@@ -146,7 +146,7 @@ export interface UserResponse {
 /** Test mode */
 export type TestMode = 'exam' | 'practice';
 
-/** Complete test state persisted to localStorage */
+/** Complete test state persisted to localStorage & sessionStorage */
 export interface TestState {
   testData: TestData;
   mode: TestMode;
@@ -156,6 +156,8 @@ export interface TestState {
   totalDurationSeconds: number;
   remainingSeconds: number;
   isSubmitted: boolean;
+  strikeCount?: number;
+  sessionId?: string;
 }
 
 /** Result for a single question after grading */

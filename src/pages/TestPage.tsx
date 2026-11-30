@@ -24,6 +24,7 @@ import { QuestionImage } from '../components/ImageLightbox';
 import type {
   TestData,
   TestMode,
+  TestState,
   UserResponse,
   QuestionStatus,
   Question,
@@ -196,14 +197,45 @@ export default function TestPage() {
   const [showPalette, setShowPalette] = useState(false);
   const [showCalculator, setShowCalculator] = useState(false);
 
-  // ─── proctoring & full-screen security state ───
+  // ─── persistent session & proctoring security state ───
+  const [sessionId] = useState<string>(() => {
+    if (savedOnMount && !savedOnMount.isSubmitted && savedOnMount.testData.title === testData.title && savedOnMount.sessionId) {
+      return savedOnMount.sessionId;
+    }
+    const sessionKey = `cbt_sess_${encodeURIComponent(testData.title)}`;
+    let existingSession = null;
+    try {
+      existingSession = sessionStorage.getItem(sessionKey) || localStorage.getItem(sessionKey);
+    } catch {}
+    if (existingSession) return existingSession;
+    const newId = 'cbt_sess_' + Date.now() + '_' + Math.random().toString(36).substring(2, 9);
+    try {
+      sessionStorage.setItem(sessionKey, newId);
+      localStorage.setItem(sessionKey, newId);
+    } catch {}
+    return newId;
+  });
+
   const [isFullscreen, setIsFullscreen] = useState(() => {
     const doc = typeof document !== 'undefined' ? (document as any) : null;
     return !!(doc?.fullscreenElement || doc?.webkitFullscreenElement || doc?.mozFullScreenElement || doc?.msFullscreenElement);
   });
   const [showFullscreenModal, setShowFullscreenModal] = useState(mode === 'exam');
-  const [strikeCount, setStrikeCount] = useState(0);
-  const strikeCountRef = useRef(0);
+
+  const [strikeCount, setStrikeCount] = useState<number>(() => {
+    const key = `cbt_strikes_${encodeURIComponent(testData.title)}`;
+    let fromLocal = 0;
+    let fromSession = 0;
+    try {
+      fromLocal = parseInt(localStorage.getItem(key) || '0', 10) || 0;
+      fromSession = parseInt(sessionStorage.getItem(key) || '0', 10) || 0;
+    } catch {}
+    const fromSaved = (savedOnMount && !savedOnMount.isSubmitted && savedOnMount.testData.title === testData.title)
+      ? (savedOnMount.strikeCount || 0)
+      : 0;
+    return Math.max(fromSaved, fromLocal, fromSession, 0);
+  });
+  const strikeCountRef = useRef(strikeCount);
   strikeCountRef.current = strikeCount;
   const [showStrike1Modal, setShowStrike1Modal] = useState(false);
 
@@ -345,7 +377,15 @@ export default function TestPage() {
     flushCurrentQuestionTime();
     setIsSubmitted(true);
     isSubmittedRef.current = true;
-    clearTestState();
+    clearTestState(testData.title);
+    const strikeKey = `cbt_strikes_${encodeURIComponent(testData.title)}`;
+    const sessionKey = `cbt_sess_${encodeURIComponent(testData.title)}`;
+    try {
+      localStorage.removeItem(strikeKey);
+      sessionStorage.removeItem(strikeKey);
+      localStorage.removeItem(sessionKey);
+      sessionStorage.removeItem(sessionKey);
+    } catch {}
     const timeTaken = totalDuration - remainingSecondsRef.current;
     
     // Compute current accumulated times
@@ -408,11 +448,22 @@ export default function TestPage() {
       lastViolationTime = now;
 
       const currentStrikes = strikeCountRef.current;
+      const strikeKey = `cbt_strikes_${encodeURIComponent(testData.title)}`;
       if (currentStrikes === 0) {
         strikeCountRef.current = 1;
         setStrikeCount(1);
+        try {
+          localStorage.setItem(strikeKey, '1');
+          sessionStorage.setItem(strikeKey, '1');
+        } catch {}
         setShowStrike1Modal(true);
       } else if (currentStrikes >= 1) {
+        strikeCountRef.current = 2;
+        setStrikeCount(2);
+        try {
+          localStorage.setItem(strikeKey, '2');
+          sessionStorage.setItem(strikeKey, '2');
+        } catch {}
         // Strike 2: Auto-submit immediately
         submitTest('SECURITY_STRIKE_LIMIT_EXCEEDED');
       }
@@ -458,7 +509,7 @@ export default function TestPage() {
   // ─── persistence ───
   useEffect(() => {
     if (isSubmitted) return;
-    const state = {
+    const state: TestState = {
       testData,
       mode,
       responses,
@@ -467,9 +518,18 @@ export default function TestPage() {
       totalDurationSeconds: totalDuration,
       remainingSeconds,
       isSubmitted,
+      strikeCount,
+      sessionId,
     };
     saveTestState(state);
-  }, [responses, currentIdx, remainingSeconds, isSubmitted]);
+  }, [responses, currentIdx, remainingSeconds, isSubmitted, strikeCount, sessionId]);
+
+  // Guard: If resumed or refreshed with 2 or more strikes, auto-submit immediately (prevents escape via reload)
+  useEffect(() => {
+    if (mode === 'exam' && strikeCount >= 2 && !isSubmittedRef.current) {
+      submitTest('SECURITY_STRIKE_LIMIT_EXCEEDED');
+    }
+  }, [mode, strikeCount, submitTest]);
 
   // Mark current question as visited on mount or navigation
   useEffect(() => {
