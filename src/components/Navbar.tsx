@@ -4,6 +4,7 @@ import { Database, Wrench, Home, Award, LogOut, ChevronDown, Sparkles, ShieldChe
 import { GoogleLogin } from '@react-oauth/google';
 import { useAuth } from '../context/AuthContext';
 import { formatGatePaperLabel } from '../utils/gatePapers';
+import { prefetchRouteChunk } from '../App';
 
 export default function Navbar() {
   const location = useLocation();
@@ -103,6 +104,8 @@ export default function Navbar() {
                 <Link
                   key={link.to}
                   to={link.to}
+                  onMouseEnter={() => prefetchRouteChunk(link.to)}
+                  onFocus={() => prefetchRouteChunk(link.to)}
                   className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-semibold transition-all ${
                     isActive
                       ? 'bg-indigo-50 text-indigo-700 shadow-xs'
@@ -506,6 +509,7 @@ export default function Navbar() {
               <Link
                 key={link.to}
                 to={link.to}
+                onTouchStart={() => prefetchRouteChunk(link.to)}
                 className={`flex flex-col items-center gap-0.5 text-[10px] sm:text-[11px] font-semibold py-1 px-1.5 rounded-lg transition-colors shrink-0 ${
                   isActive ? 'text-indigo-700 bg-indigo-50 font-bold' : 'text-slate-600 hover:text-slate-900'
                 }`}

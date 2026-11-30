@@ -5,6 +5,13 @@ import { ingestQuestions } from './ingest.js';
 
 const router = Router();
 
+// In-memory TTL cache for official test series listings (invalidated on mutations)
+const officialTestsCache = new Map<string, { tests: any[]; ts: number }>();
+const OFFICIAL_TESTS_CACHE_TTL_MS = 30 * 1000;
+function clearOfficialTestsCache() {
+  officialTestsCache.clear();
+}
+
 // Helper to auto-infer subject from title if missing
 function inferSubjectFromTitle(title?: string, examCategory?: string): string {
   if (!title) return examCategory === 'JEE_MAINS' ? 'Mathematics' : examCategory === 'OTHER' ? 'General Subject' : 'Core Engineering';
@@ -166,6 +173,19 @@ router.get('/official', async (req: Request, res: Response): Promise<void> => {
       }
     }
 
+    const cacheKey = JSON.stringify({
+      role: isTeacherOrAdmin ? 'STAFF' : user?.role || 'GUEST',
+      targetExam: user?.targetExam || null,
+      gateSubject: user?.gateSubject || null,
+      examCategory: examCategory || 'ALL',
+      gatePaper: gatePaper || 'ALL',
+    });
+    const cachedEntry = officialTestsCache.get(cacheKey);
+    if (cachedEntry && Date.now() - cachedEntry.ts < OFFICIAL_TESTS_CACHE_TTL_MS) {
+      res.json({ tests: cachedEntry.tests });
+      return;
+    }
+
     const tests = await prisma.publishedTest.findMany({
       where: whereClause,
       orderBy: { createdAt: 'desc' },
@@ -199,6 +219,7 @@ router.get('/official', async (req: Request, res: Response): Promise<void> => {
       subject: t.subject || inferSubjectFromTitle(t.title, t.examCategory),
     }));
 
+    officialTestsCache.set(cacheKey, { tests: sanitizedTests, ts: Date.now() });
     res.json({ tests: sanitizedTests });
   } catch (err: any) {
     console.error('Error fetching official test series:', err);
@@ -345,6 +366,7 @@ router.post('/upload', requireTeacherOrAdmin, async (req: AuthenticatedRequest, 
         isFree: examCategory === 'OTHER' ? true : Boolean(isFree),
       },
     });
+    clearOfficialTestsCache();
 
     // Automatically synchronize questions into the Question Bank (QB)
     let qbResult = null;
@@ -601,6 +623,7 @@ router.delete('/:id', requireAuth, async (req: AuthenticatedRequest, res: Respon
     await prisma.publishedTest.delete({
       where: { id },
     });
+    clearOfficialTestsCache();
 
     res.json({ success: true, message: 'Test deleted successfully.' });
   } catch (err: any) {
@@ -689,6 +712,7 @@ router.put('/:id', requireTeacherOrAdmin, async (req: AuthenticatedRequest, res:
       where: { id },
       data: updateData,
     });
+    clearOfficialTestsCache();
 
     res.json({ success: true, message: 'Test series updated successfully.', test: updated });
   } catch (err: any) {
@@ -725,6 +749,7 @@ router.patch('/:id/access', requireTeacherOrAdmin, async (req: AuthenticatedRequ
       where: { id },
       data: { isFree: newIsFree },
     });
+    clearOfficialTestsCache();
 
     res.json({
       success: true,

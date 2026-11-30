@@ -1,7 +1,6 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Navbar from '../components/Navbar';
-import { PaymentModal } from '../components/PaymentModal';
 import { useAuth } from '../context/AuthContext';
 import {
   fetchOfficialTestSeriesApi,
@@ -11,7 +10,12 @@ import {
   deleteTestSeriesApi,
   toggleOfficialTestAccessApi,
   fetchPricingPlansApi,
+  getCachedOfficialTestSeries,
+  invalidateOfficialTestSeriesCache,
 } from '../utils/api';
+
+const PaymentModal = lazy(() => import('../components/PaymentModal').then((m) => ({ default: m.PaymentModal })));
+const AttachDiagramsModal = lazy(() => import('../components/AttachDiagramsModal').then((m) => ({ default: m.AttachDiagramsModal })));
 import type { PricingPlan } from '../types';
 import {
   Layers,
@@ -40,7 +44,6 @@ import {
   BookOpen,
 } from 'lucide-react';
 import { AI_SYSTEM_PROMPT } from '../utils/sampleData';
-import { AttachDiagramsModal } from '../components/AttachDiagramsModal';
 import { getGatePaperBadge } from '../utils/gatePapers';
 
 interface OfficialTestItem {
@@ -111,9 +114,9 @@ export const TestSeriesPage: React.FC = () => {
     }
   }, [examFilter, user, isTeacherOrAdmin]);
 
-  // Tests & loading states
-  const [tests, setTests] = useState<OfficialTestItem[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
+  // Tests & loading states (instant SWR hydration from localStorage)
+  const [tests, setTests] = useState<OfficialTestItem[]>(() => getCachedOfficialTestSeries(examFilter) || []);
+  const [loading, setLoading] = useState<boolean>(() => !getCachedOfficialTestSeries(examFilter));
   const [launchingId, setLaunchingId] = useState<string | null>(null);
 
   // GATE Branch filter for teachers/admins or student track
@@ -165,6 +168,7 @@ export const TestSeriesPage: React.FC = () => {
         prev.map((t) => (t.id === testId ? { ...t, isFree: newStatus } : t))
       );
       await toggleOfficialTestAccessApi(testId, newStatus);
+      invalidateOfficialTestSeriesCache();
     } catch (err: any) {
       // Revert on error
       setTests((prev) =>
@@ -346,7 +350,8 @@ export const TestSeriesPage: React.FC = () => {
         setIsEditModalOpen(false);
         setEditSuccess(null);
         setEditingTestId(null);
-        loadOfficialTests();
+        invalidateOfficialTestSeriesCache();
+        loadOfficialTests(true);
       }, 1200);
     } catch (err: any) {
       setEditError(err.message || 'Failed to update test series.');
@@ -355,10 +360,16 @@ export const TestSeriesPage: React.FC = () => {
     }
   };
 
-  // Fetch official tests & pricing plans on mount
-  const loadOfficialTests = async () => {
+  // Fetch official tests with Stale-While-Revalidate caching
+  const loadOfficialTests = async (forceRefresh = false) => {
     try {
-      setLoading(true);
+      const cached = !forceRefresh ? getCachedOfficialTestSeries(examFilter) : null;
+      if (cached && cached.length > 0) {
+        setTests(cached);
+        setLoading(false);
+      } else if (tests.length === 0) {
+        setLoading(true);
+      }
       const res = await fetchOfficialTestSeriesApi(examFilter);
       setTests(res.tests || []);
     } catch (err) {
@@ -705,7 +716,8 @@ export const TestSeriesPage: React.FC = () => {
         setUploadSuccess(null);
         setParsedQuestions(null);
         setFileName('');
-        loadOfficialTests();
+        invalidateOfficialTestSeriesCache();
+        loadOfficialTests(true);
       }, 1500);
     } catch (err: any) {
       setUploadError(err.message || 'Failed to upload test series.');
@@ -738,6 +750,7 @@ export const TestSeriesPage: React.FC = () => {
     }
     try {
       await deleteTestSeriesApi(testId);
+      invalidateOfficialTestSeriesCache();
       setTests((prev) => prev.filter((t) => t.id !== testId));
     } catch (err: any) {
       alert(err.message || 'Failed to delete test.');
@@ -2097,35 +2110,43 @@ export const TestSeriesPage: React.FC = () => {
         </div>
       )}
 
-      {/* Payment Modal for ₹29 Booster Pass */}
-      <PaymentModal
-        isOpen={isPaymentModalOpen}
-        onClose={() => setIsPaymentModalOpen(false)}
-        selectedPlan={boosterPlan}
-        onSuccess={() => {
-          setIsPaymentModalOpen(false);
-          loadOfficialTests();
-        }}
-      />
+      {/* Payment Modal for ₹29 Booster Pass (Lazy Loaded) */}
+      {isPaymentModalOpen && (
+        <Suspense fallback={null}>
+          <PaymentModal
+            isOpen={isPaymentModalOpen}
+            onClose={() => setIsPaymentModalOpen(false)}
+            selectedPlan={boosterPlan}
+            onSuccess={() => {
+              setIsPaymentModalOpen(false);
+              invalidateOfficialTestSeriesCache();
+              loadOfficialTests(true);
+            }}
+          />
+        </Suspense>
+      )}
 
-      {/* Attach & Manage Diagrams Modal */}
+      {/* Attach & Manage Diagrams Modal (Lazy Loaded) */}
       {diagramModalOpen && (
-        <AttachDiagramsModal
-          isOpen={diagramModalOpen}
-          onClose={() => setDiagramModalOpen(false)}
-          testTitle={diagramModalTitle}
-          questions={diagramModalQuestions}
-          testId={diagramModalTestId}
-          onSave={(updatedQuestions) => {
-            if (!diagramModalTestId) {
-              // Updated in-memory questions before publishing
-              setParsedQuestions(updatedQuestions);
-            } else {
-              // Updated already-published test in DB
-              loadOfficialTests();
-            }
-          }}
-        />
+        <Suspense fallback={null}>
+          <AttachDiagramsModal
+            isOpen={diagramModalOpen}
+            onClose={() => setDiagramModalOpen(false)}
+            testTitle={diagramModalTitle}
+            questions={diagramModalQuestions}
+            testId={diagramModalTestId}
+            onSave={(updatedQuestions) => {
+              if (!diagramModalTestId) {
+                // Updated in-memory questions before publishing
+                setParsedQuestions(updatedQuestions);
+              } else {
+                // Updated already-published test in DB
+                invalidateOfficialTestSeriesCache();
+                loadOfficialTests(true);
+              }
+            }}
+          />
+        </Suspense>
       )}
     </div>
   );

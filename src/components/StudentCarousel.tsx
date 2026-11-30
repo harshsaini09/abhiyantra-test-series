@@ -97,6 +97,7 @@ export default function StudentCarousel() {
                 alt={`Abhiyantra Student ${st.id}`}
                 className="w-full h-full rounded-full object-cover bg-slate-100"
                 loading="lazy"
+                decoding="async"
                 onError={(e) => {
                   // Fallback if image path differs
                   (e.target as HTMLImageElement).src = '/logo.png';

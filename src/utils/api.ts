@@ -1262,7 +1262,16 @@ export async function clearPlatformDataApi(target: 'all' | 'questions' | 'report
 
 // ─── Payment & Subscription APIs ───
 
+const pricingPlansCache = new Map<string, { data: any; ts: number }>();
+const PRICING_CACHE_TTL_MS = 5 * 60 * 1000;
+
 export async function fetchPricingPlansApi(examCategory?: 'GATE' | 'JEE_MAINS' | string): Promise<{ plans: any[]; upi: { payeeId: string; payeeName: string; qrImageUrl?: string } }> {
+  const cacheKey = examCategory || 'DEFAULT';
+  const memCached = pricingPlansCache.get(cacheKey);
+  if (memCached && Date.now() - memCached.ts < PRICING_CACHE_TTL_MS) {
+    return memCached.data;
+  }
+
   try {
     const query = examCategory ? `?exam=${encodeURIComponent(examCategory)}` : '';
     const res = await fetch(`${API_BASE}/payment/plans${query}`, {
@@ -1271,6 +1280,7 @@ export async function fetchPricingPlansApi(examCategory?: 'GATE' | 'JEE_MAINS' |
     });
     if (res.ok) {
       const data = await res.json();
+      pricingPlansCache.set(cacheKey, { data, ts: Date.now() });
       return data;
     }
   } catch {
@@ -1633,6 +1643,35 @@ export async function updateTargetExamApi(
   return data;
 }
 
+const OFFICIAL_TESTS_CACHE_PREFIX = 'abhiyantra_official_tests_v1_';
+
+export function getCachedOfficialTestSeries(examCategory?: string, gatePaper?: string) {
+  try {
+    const key = `${OFFICIAL_TESTS_CACHE_PREFIX}${examCategory || 'ALL'}_${gatePaper || 'ALL'}`;
+    const raw = localStorage.getItem(key);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed?.tests)) return parsed.tests;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return null;
+}
+
+export function invalidateOfficialTestSeriesCache() {
+  try {
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(OFFICIAL_TESTS_CACHE_PREFIX)) keysToRemove.push(k);
+    }
+    keysToRemove.forEach((k) => localStorage.removeItem(k));
+  } catch {
+    // ignore
+  }
+}
+
 export async function fetchOfficialTestSeriesApi(examCategory?: string, gatePaper?: string): Promise<{
   tests: Array<{
     id: string;
@@ -1664,7 +1703,14 @@ export async function fetchOfficialTestSeriesApi(examCategory?: string, gatePape
     const data = await res.json().catch(() => ({}));
     throw new Error(data.error || 'Failed to fetch official test series.');
   }
-  return await res.json();
+  const data = await res.json();
+  try {
+    const key = `${OFFICIAL_TESTS_CACHE_PREFIX}${examCategory || 'ALL'}_${gatePaper || 'ALL'}`;
+    localStorage.setItem(key, JSON.stringify({ tests: data.tests || [], ts: Date.now() }));
+  } catch {
+    // ignore quota errors
+  }
+  return data;
 }
 
 export async function fetchOfficialTestByIdApi(id: string): Promise<{ test: any }> {

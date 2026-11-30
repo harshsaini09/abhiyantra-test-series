@@ -85,6 +85,7 @@ export default function QuestionBankPage() {
   const [selectedMarks, setSelectedMarks] = useState<MarkValue | ''>('');
   const [searchQuery, setSearchQuery] = useState('');
   const [includeArchived, setIncludeArchived] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(25);
 
   const handleExamTabChange = (tab: 'ALL' | 'GATE' | 'JEE_MAINS') => {
     setSelectedExamTab(tab);
@@ -232,6 +233,7 @@ export default function QuestionBankPage() {
       setStats(statsData);
       setHierarchy(hierarchyData);
       setQuestions(questionsData);
+      setVisibleCount(25);
       // Auto-expand all subjects on first load
       setExpandedSubjects(new Set(hierarchyData.map((s) => s.id)));
     } catch (err) {
@@ -838,7 +840,7 @@ export default function QuestionBankPage() {
                 <span>Showing {questions.length} questions</span>
               </div>
 
-              {questions.map((q, idx) => {
+              {questions.slice(0, visibleCount).map((q, idx) => {
                 const isExpanded = expandedSolutions.has(q.id);
 
                 return (
@@ -1093,6 +1095,18 @@ export default function QuestionBankPage() {
                   </div>
                 );
               })}
+
+              {visibleCount < questions.length && (
+                <div className="pt-2 flex justify-center">
+                  <button
+                    type="button"
+                    onClick={() => setVisibleCount((prev) => prev + 25)}
+                    className="px-6 py-3 rounded-2xl bg-white hover:bg-indigo-50 text-indigo-700 font-bold text-xs border border-indigo-200 shadow-xs transition cursor-pointer"
+                  >
+                    Load More Questions ({questions.length - visibleCount} remaining)
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </main>

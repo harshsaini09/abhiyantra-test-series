@@ -204,6 +204,7 @@ const handleStats = async (_req: Request, res: Response) => {
     };
 
     cachedStats = { data: result, timestamp: Date.now() };
+    res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
     res.json(result);
   } catch (error) {
     console.warn('Stats fallback:', error);
@@ -272,6 +273,7 @@ const handleHierarchy = async (req: Request, res: Response) => {
     result = result.filter((s: any) => s.gatePaper === targetPaper || !s.gatePaper);
   }
 
+  res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
   res.json(result);
 };
 app.get('/api/hierarchy', handleHierarchy);
@@ -284,7 +286,7 @@ const handleQuestions = async (req: Request, res: Response) => {
     return;
   }
   try {
-    const { subjectId, topicId, type, marks, search, includeArchived, examCategory, gatePaper } = req.query;
+    const { subjectId, topicId, type, marks, search, includeArchived, examCategory, gatePaper, limit, offset } = req.query;
 
     const where: Record<string, unknown> = {};
 
@@ -335,8 +337,13 @@ const handleQuestions = async (req: Request, res: Response) => {
       }
     }
 
+    const take = limit && !isNaN(Number(limit)) ? Math.min(500, Math.max(1, Number(limit))) : undefined;
+    const skip = offset && !isNaN(Number(offset)) ? Math.max(0, Number(offset)) : undefined;
+
     const questions = await prisma.question.findMany({
       where,
+      ...(take !== undefined ? { take } : {}),
+      ...(skip !== undefined ? { skip } : {}),
       orderBy: [{ subject: { name: 'asc' } }, { topic: { name: 'asc' } }, { id: 'asc' }],
       include: {
         subject: { select: { id: true, name: true, examCategory: true, gatePaper: true } },
