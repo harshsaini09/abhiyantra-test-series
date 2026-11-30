@@ -228,7 +228,7 @@ const handleHierarchy = async (req: Request, res: Response) => {
     return;
   }
 
-  const { examCategory } = req.query;
+  const { examCategory, gatePaper } = req.query;
 
   let allSubjects = cachedHierarchy && Date.now() - cachedHierarchy.timestamp < CACHE_TTL_MS
     ? cachedHierarchy.data
@@ -261,14 +261,18 @@ const handleHierarchy = async (req: Request, res: Response) => {
     }
   }
 
+  let result = allSubjects;
   if (examCategory && typeof examCategory === 'string' && ['GATE', 'JEE_MAINS'].includes(examCategory.toUpperCase())) {
     const target = examCategory.toUpperCase();
-    const filtered = allSubjects.filter((s: any) => s.examCategory === target);
-    res.json(filtered);
-    return;
+    result = result.filter((s: any) => s.examCategory === target);
   }
 
-  res.json(allSubjects);
+  if (gatePaper && typeof gatePaper === 'string' && gatePaper !== 'ALL') {
+    const targetPaper = gatePaper.toUpperCase();
+    result = result.filter((s: any) => s.gatePaper === targetPaper || !s.gatePaper);
+  }
+
+  res.json(result);
 };
 app.get('/api/hierarchy', handleHierarchy);
 app.get('/hierarchy', handleHierarchy);
@@ -280,7 +284,7 @@ const handleQuestions = async (req: Request, res: Response) => {
     return;
   }
   try {
-    const { subjectId, topicId, type, marks, search, includeArchived, examCategory } = req.query;
+    const { subjectId, topicId, type, marks, search, includeArchived, examCategory, gatePaper } = req.query;
 
     const where: Record<string, unknown> = {};
 
@@ -308,18 +312,34 @@ const handleQuestions = async (req: Request, res: Response) => {
       where.subject = { examCategory: examCategory.toUpperCase() };
     }
 
-    if (search && typeof search === 'string' && search.trim()) {
+    if (gatePaper && typeof gatePaper === 'string' && gatePaper !== 'ALL') {
       where.OR = [
+        { gatePaper: gatePaper.toUpperCase() },
+        { gatePaper: null },
+      ];
+    }
+
+    if (search && typeof search === 'string' && search.trim()) {
+      const searchCondition = [
         { questionText: { contains: search.trim() } },
         { solution: { contains: search.trim() } },
       ];
+      if (where.OR && Array.isArray(where.OR)) {
+        where.AND = [
+          { OR: where.OR },
+          { OR: searchCondition },
+        ];
+        delete where.OR;
+      } else {
+        where.OR = searchCondition;
+      }
     }
 
     const questions = await prisma.question.findMany({
       where,
       orderBy: [{ subject: { name: 'asc' } }, { topic: { name: 'asc' } }, { id: 'asc' }],
       include: {
-        subject: { select: { id: true, name: true, examCategory: true } },
+        subject: { select: { id: true, name: true, examCategory: true, gatePaper: true } },
         topic: { select: { id: true, name: true } },
       },
     });

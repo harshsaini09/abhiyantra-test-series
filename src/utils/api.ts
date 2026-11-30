@@ -162,14 +162,17 @@ export async function fetchStats(): Promise<QuestionBankStats> {
   };
 }
 
-export async function fetchHierarchy(examCategory?: string): Promise<SubjectWithTopics[]> {
+export async function fetchHierarchy(examCategory?: string, gatePaper?: string): Promise<SubjectWithTopics[]> {
   try {
-    const url = examCategory ? `${API_BASE}/hierarchy?examCategory=${encodeURIComponent(examCategory)}` : `${API_BASE}/hierarchy`;
+    const params = new URLSearchParams();
+    if (examCategory) params.append('examCategory', examCategory);
+    if (gatePaper) params.append('gatePaper', gatePaper);
+    const url = `${API_BASE}/hierarchy${params.toString() ? `?${params.toString()}` : ''}`;
     const res = await fetch(url);
     if (res.ok) {
       const data = await res.json();
       if (Array.isArray(data) && data.length > 0) {
-        if (!examCategory) {
+        if (!examCategory && !gatePaper) {
           try {
             localStorage.setItem(HIERARCHY_CACHE_KEY, JSON.stringify(data));
           } catch {}
@@ -242,6 +245,7 @@ export interface QuestionFilters {
   search?: string;
   includeArchived?: boolean;
   examCategory?: 'GATE' | 'JEE_MAINS' | string;
+  gatePaper?: string;
 }
 
 export async function fetchQuestions(filters: QuestionFilters = {}): Promise<QuestionBankItem[]> {
@@ -254,12 +258,13 @@ export async function fetchQuestions(filters: QuestionFilters = {}): Promise<Que
     if (filters.search) params.append('search', filters.search);
     if (filters.includeArchived) params.append('includeArchived', 'true');
     if (filters.examCategory) params.append('examCategory', filters.examCategory);
+    if (filters.gatePaper) params.append('gatePaper', filters.gatePaper);
 
     const res = await fetch(`${API_BASE}/questions?${params.toString()}`);
     if (res.ok) {
       const data = await res.json();
       if (Array.isArray(data)) {
-        if (!filters.subjectId && !filters.topicId && !filters.type && !filters.marks && !filters.search && !filters.examCategory) {
+        if (!filters.subjectId && !filters.topicId && !filters.type && !filters.marks && !filters.search && !filters.examCategory && !filters.gatePaper) {
           saveLocalQuestions(data);
         }
         return data;
@@ -1628,13 +1633,14 @@ export async function updateTargetExamApi(
   return data;
 }
 
-export async function fetchOfficialTestSeriesApi(examCategory?: string): Promise<{
+export async function fetchOfficialTestSeriesApi(examCategory?: string, gatePaper?: string): Promise<{
   tests: Array<{
     id: string;
     title: string;
     description: string | null;
     category: string;
     examCategory?: string;
+    gatePaper?: string | null;
     subject: string | null;
     totalQuestions: number;
     totalMarks: number;
@@ -1646,9 +1652,10 @@ export async function fetchOfficialTestSeriesApi(examCategory?: string): Promise
     creator?: { name: string; email: string };
   }>;
 }> {
-  const url = examCategory
-    ? `${API_BASE}/test-series/official?examCategory=${encodeURIComponent(examCategory)}`
-    : `${API_BASE}/test-series/official`;
+  const params = new URLSearchParams();
+  if (examCategory) params.append('examCategory', examCategory);
+  if (gatePaper) params.append('gatePaper', gatePaper);
+  const url = `${API_BASE}/test-series/official${params.toString() ? `?${params.toString()}` : ''}`;
   const res = await fetch(url, {
     headers: { ...getAuthHeaders() },
     credentials: 'include',
@@ -1677,6 +1684,7 @@ export async function uploadOfficialTestSeriesApi(payload: {
   description?: string;
   category?: string;
   examCategory?: 'GATE' | 'JEE_MAINS' | 'OTHER' | string;
+  gatePaper?: string | null;
   subject?: string;
   isFree?: boolean;
   testData: any;
@@ -1853,6 +1861,7 @@ export async function updateTestSeriesApi(
     description?: string;
     category?: string;
     examCategory?: 'GATE' | 'JEE_MAINS' | 'OTHER' | string;
+    gatePaper?: string | null;
     subject?: string;
     duration?: number;
     durationMinutes?: number;

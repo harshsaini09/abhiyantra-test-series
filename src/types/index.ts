@@ -73,6 +73,7 @@ export interface SubjectWithTopics {
   id: number;
   name: string;
   examCategory?: 'GATE' | 'JEE_MAINS' | string;
+  gatePaper?: string | null;
   topics: TopicItem[];
   _count?: {
     questions: number;
@@ -84,10 +85,12 @@ export interface QuestionBankItem {
   id: number;
   contentHash: string;
   subjectId: number;
+  gatePaper?: string | null;
   subject: {
     id: number;
     name: string;
     examCategory?: 'GATE' | 'JEE_MAINS' | string;
+    gatePaper?: string | null;
   };
   topicId: number;
   topic: {

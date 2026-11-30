@@ -53,6 +53,7 @@ import {
 } from 'lucide-react';
 import RichContent from '../components/RichContent';
 import { QuestionImage } from '../components/ImageLightbox';
+import { getGatePaperBadge } from '../utils/gatePapers';
 import { DiagramUploader } from '../components/DiagramUploader';
 
 export default function QuestionBankPage() {
@@ -74,6 +75,9 @@ export default function QuestionBankPage() {
   // Filters
   const [selectedExamTab, setSelectedExamTab] = useState<'ALL' | 'GATE' | 'JEE_MAINS'>(
     targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : targetExam === 'GATE' ? 'GATE' : 'ALL'
+  );
+  const [selectedGateBranch, setSelectedGateBranch] = useState<'ALL' | 'DA' | 'AE'>(
+    user?.gateSubject === 'AE' ? 'AE' : user?.gateSubject === 'DA' ? 'DA' : 'ALL'
   );
   const [selectedSubjectId, setSelectedSubjectId] = useState<number | undefined>(undefined);
   const [selectedTopicId, setSelectedTopicId] = useState<number | undefined>(undefined);
@@ -207,9 +211,13 @@ export default function QuestionBankPage() {
       if (questions.length === 0) {
         setLoading(true);
       }
+      const activeGatePaper = selectedExamTab === 'GATE'
+        ? (isTeacherOrAdmin ? (selectedGateBranch === 'ALL' ? undefined : selectedGateBranch) : (user?.gateSubject || undefined))
+        : undefined;
+
       const [statsData, hierarchyData, questionsData] = await Promise.all([
         fetchStats(),
-        fetchHierarchy(),
+        fetchHierarchy(selectedExamTab === 'ALL' ? undefined : selectedExamTab, activeGatePaper),
         fetchQuestions({
           subjectId: selectedSubjectId,
           topicId: selectedTopicId,
@@ -218,6 +226,7 @@ export default function QuestionBankPage() {
           search: searchQuery,
           includeArchived,
           examCategory: selectedExamTab === 'ALL' ? undefined : selectedExamTab,
+          gatePaper: activeGatePaper,
         }),
       ]);
       setStats(statsData);
@@ -230,7 +239,7 @@ export default function QuestionBankPage() {
     } finally {
       setLoading(false);
     }
-  }, [selectedSubjectId, selectedTopicId, selectedType, selectedMarks, searchQuery, includeArchived, selectedExamTab, questions.length]);
+  }, [selectedSubjectId, selectedTopicId, selectedType, selectedMarks, searchQuery, includeArchived, selectedExamTab, selectedGateBranch, isTeacherOrAdmin, user?.gateSubject, questions.length]);
 
   useEffect(() => {
     loadData();
@@ -356,21 +365,31 @@ export default function QuestionBankPage() {
     }
   };
 
-  // Filter hierarchy by active exam tab
+  // Filter hierarchy by active exam tab and branch
   const visibleHierarchy = useMemo(() => {
-    if (selectedExamTab === 'ALL') return hierarchy;
-    return hierarchy.filter((s) => {
-      const cat = s.examCategory || (
-        s.name.toLowerCase().includes('physic') ||
-        s.name.toLowerCase().includes('chemist') ||
-        s.name.toLowerCase().includes('isc') ||
-        (s.name.toLowerCase().includes('math') && !s.name.toLowerCase().includes('engineering'))
-          ? 'JEE_MAINS'
-          : 'GATE'
-      );
-      return cat === selectedExamTab;
-    });
-  }, [hierarchy, selectedExamTab]);
+    let list = hierarchy;
+    if (selectedExamTab !== 'ALL') {
+      list = list.filter((s) => {
+        const cat = s.examCategory || (
+          s.name.toLowerCase().includes('physic') ||
+          s.name.toLowerCase().includes('chemist') ||
+          s.name.toLowerCase().includes('isc') ||
+          (s.name.toLowerCase().includes('math') && !s.name.toLowerCase().includes('engineering'))
+            ? 'JEE_MAINS'
+            : 'GATE'
+        );
+        return cat === selectedExamTab;
+      });
+    }
+
+    if (selectedExamTab === 'GATE') {
+      const activePaper = !isTeacherOrAdmin ? user?.gateSubject : (selectedGateBranch === 'ALL' ? null : selectedGateBranch);
+      if (activePaper) {
+        list = list.filter((s) => !s.gatePaper || s.gatePaper === activePaper);
+      }
+    }
+    return list;
+  }, [hierarchy, selectedExamTab, selectedGateBranch, isTeacherOrAdmin, user?.gateSubject]);
 
   // Find active subject and topic names
   const activeSubjectName = hierarchy.find((s) => s.id === selectedSubjectId)?.name;
@@ -680,6 +699,45 @@ export default function QuestionBankPage() {
                     <span>JEE Mains</span>
                   </button>
                 )}
+
+                {/* GATE Branch Selector for Teachers or Student Enrolled Badge */}
+                {selectedExamTab === 'GATE' && (
+                  isTeacherOrAdmin ? (
+                    <div className="flex items-center gap-1 pl-2 border-l border-slate-200">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedGateBranch('ALL')}
+                        className={`px-2 py-1 rounded-md text-[11px] font-bold transition cursor-pointer ${
+                          selectedGateBranch === 'ALL' ? 'bg-indigo-600 text-white shadow-2xs' : 'text-slate-500 hover:text-slate-800'
+                        }`}
+                      >
+                        All Papers
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedGateBranch('DA')}
+                        className={`px-2 py-1 rounded-md text-[11px] font-bold transition flex items-center gap-0.5 cursor-pointer ${
+                          selectedGateBranch === 'DA' ? 'bg-indigo-600 text-white shadow-2xs' : 'text-slate-500 hover:text-slate-800'
+                        }`}
+                      >
+                        <span>🤖 DA</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedGateBranch('AE')}
+                        className={`px-2 py-1 rounded-md text-[11px] font-bold transition flex items-center gap-0.5 cursor-pointer ${
+                          selectedGateBranch === 'AE' ? 'bg-indigo-600 text-white shadow-2xs' : 'text-slate-500 hover:text-slate-800'
+                        }`}
+                      >
+                        <span>🚀 AE</span>
+                      </button>
+                    </div>
+                  ) : user?.gateSubject ? (
+                    <span className="text-[11px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-1 rounded-lg flex items-center gap-1">
+                      <span>{user.gateSubject === 'AE' ? '🚀 Aerospace (AE)' : '🤖 Data Science & AI (DA)'}</span>
+                    </span>
+                  ) : null
+                )}
               </div>
 
               <div className="text-xs text-slate-500 font-medium">
@@ -811,9 +869,9 @@ export default function QuestionBankPage() {
                               JEE Mains
                             </span>
                           ) : (
-                            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 flex items-center gap-1 shadow-2xs">
-                              <GraduationCap className="w-3.5 h-3.5 text-indigo-600" />
-                              GATE
+                            <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold border flex items-center gap-1 shadow-2xs ${getGatePaperBadge(q.gatePaper || q.subject?.gatePaper).badgeClass}`}>
+                              <span>{getGatePaperBadge(q.gatePaper || q.subject?.gatePaper).emoji}</span>
+                              <span>{getGatePaperBadge(q.gatePaper || q.subject?.gatePaper).label}</span>
                             </span>
                           );
                         })()}

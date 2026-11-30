@@ -276,3 +276,105 @@ export function formatGatePaperLabel(code?: string | null): string {
   if (!paper) return code || 'GATE Paper';
   return `${paper.shortName} (${paper.code})`;
 }
+
+/** Auto-infer GATE paper code from text (title, description, or subject) */
+export function inferGatePaperFromText(text?: string | null): string | null {
+  if (!text) return null;
+  const lower = text.toLowerCase();
+
+  // Aerospace Engineering keywords
+  if (
+    lower.includes('aerospace') ||
+    lower.includes('aerodynamics') ||
+    lower.includes('flight mechanics') ||
+    lower.includes('space dynamics') ||
+    lower.includes('propulsion') ||
+    lower.includes('aircraft structures') ||
+    lower.includes('gate ae') ||
+    lower.includes('(ae)') ||
+    lower.includes(' ae:') ||
+    lower.includes('gate-ae')
+  ) {
+    return 'AE';
+  }
+
+  // Data Science and AI keywords
+  if (
+    lower.includes('data science') ||
+    lower.includes('machine learning') ||
+    lower.includes('artificial intelligence') ||
+    lower.includes('deep learning') ||
+    lower.includes('neural network') ||
+    lower.includes('gate da') ||
+    lower.includes('(da)') ||
+    lower.includes(' da:') ||
+    lower.includes('gate-da') ||
+    lower.includes('linear regression') ||
+    lower.includes('support vector machine') ||
+    lower.includes('dbms') ||
+    lower.includes('database management')
+  ) {
+    return 'DA';
+  }
+
+  // Computer Science keywords (future)
+  if (
+    lower.includes('computer science') ||
+    lower.includes('operating systems') ||
+    lower.includes('computer networks') ||
+    lower.includes('theory of computation') ||
+    lower.includes('compiler design') ||
+    lower.includes('gate cs') ||
+    lower.includes('(cs)')
+  ) {
+    return 'CS';
+  }
+
+  return null;
+}
+
+/** Check if a GATE subject is common across multiple papers (e.g. Aptitude, Math) */
+export function isSubjectCommonGate(subjectName?: string | null): boolean {
+  if (!subjectName) return false;
+  const lower = subjectName.toLowerCase();
+  return (
+    lower.includes('general aptitude') ||
+    lower.includes('aptitude') ||
+    lower.includes('engineering mathematics')
+  );
+}
+
+/** Returns styling metadata and badges for a given GATE paper code */
+export function getGatePaperBadge(code?: string | null): {
+  label: string;
+  emoji: string;
+  badgeClass: string;
+} {
+  const paper = getGatePaperByCode(code);
+  if (paper?.code === 'DA') {
+    return {
+      label: 'GATE · DA',
+      emoji: '🤖',
+      badgeClass: 'bg-indigo-100 text-indigo-800 border-indigo-200',
+    };
+  }
+  if (paper?.code === 'AE') {
+    return {
+      label: 'GATE · Aerospace',
+      emoji: '🚀',
+      badgeClass: 'bg-sky-100 text-sky-800 border-sky-200',
+    };
+  }
+  if (paper) {
+    return {
+      label: `GATE · ${paper.code}`,
+      emoji: paper.emoji,
+      badgeClass: 'bg-slate-100 text-slate-800 border-slate-200',
+    };
+  }
+  return {
+    label: 'GATE · All Branches',
+    emoji: '🎓',
+    badgeClass: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+  };
+}

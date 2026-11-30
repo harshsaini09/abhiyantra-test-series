@@ -59,7 +59,7 @@ export default function CustomTestBuilderPage() {
   // Students are strictly locked to their enrolled track; faculty can toggle
   const effectiveExam: 'GATE' | 'JEE_MAINS' = isTeacherOrAdmin ? selectedExam : (targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : 'GATE');
 
-  // Filter subjects and topics strictly by the active track
+  // Filter subjects and topics strictly by the active track and branch
   const filteredHierarchy = useMemo(() => {
     return hierarchy.filter((s) => {
       const cat = s.examCategory || (
@@ -70,9 +70,17 @@ export default function CustomTestBuilderPage() {
           ? 'JEE_MAINS'
           : 'GATE'
       );
-      return cat === effectiveExam;
+      if (cat !== effectiveExam) return false;
+
+      // For enrolled GATE students, restrict subject pool to their selected branch & common subjects
+      if (effectiveExam === 'GATE' && !isTeacherOrAdmin && user?.gateSubject) {
+        if (s.gatePaper && s.gatePaper !== user.gateSubject) {
+          return false;
+        }
+      }
+      return true;
     });
-  }, [hierarchy, effectiveExam]);
+  }, [hierarchy, effectiveExam, isTeacherOrAdmin, user?.gateSubject]);
 
   // Sync selected exam if user targetExam updates
   useEffect(() => {

@@ -29,6 +29,37 @@ function inferSubjectFromTitle(title?: string, examCategory?: string): string {
   return examCategory === 'JEE_MAINS' ? 'Mathematics' : examCategory === 'OTHER' ? 'General Subject' : 'Technical Subject';
 }
 
+// Helper to auto-infer GATE paper from title
+function inferGatePaperFromTitle(title?: string): string | null {
+  if (!title) return null;
+  const lower = title.toLowerCase();
+  if (
+    lower.includes('aerospace') ||
+    lower.includes('aerodynamics') ||
+    lower.includes('flight mechanics') ||
+    lower.includes('space dynamics') ||
+    lower.includes('propulsion') ||
+    lower.includes('aircraft structures') ||
+    lower.includes('gate ae') ||
+    lower.includes('(ae)') ||
+    lower.includes('ae:')
+  ) return 'AE';
+  if (
+    lower.includes('data science') ||
+    lower.includes('machine learning') ||
+    lower.includes('artificial intelligence') ||
+    lower.includes('deep learning') ||
+    lower.includes('gate da') ||
+    lower.includes('(da)') ||
+    lower.includes('da:') ||
+    lower.includes('linear regression') ||
+    lower.includes('support vector machine') ||
+    lower.includes('dbms') ||
+    lower.includes('database management')
+  ) return 'DA';
+  return null;
+}
+
 // Helper to sanitize test data payload
 function sanitizeTestData(input: any, defaultTitle = 'GATE Test Paper') {
   let questions: any[] = [];
@@ -94,29 +125,44 @@ router.get('/official', async (req: Request, res: Response): Promise<void> => {
     const token = req.cookies?.token || (req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.slice(7) : null);
     const user = token ? verifyUserToken(token) : null;
 
-    const { examCategory } = req.query;
+    const { examCategory, gatePaper } = req.query;
     const whereClause: any = { isOfficial: true };
 
     const isTeacherOrAdmin = user && (user.role === 'ADMIN' || user.role === 'TEACHER' || ['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(user.email.toLowerCase()));
 
-    // Strict Track Isolation for Student Accounts:
-    // Enrolled students can ONLY view their enrolled track (GATE or JEE_MAINS) and the open OTHER category.
-    if (user && user.role === 'STUDENT' && user.targetExam && !isTeacherOrAdmin) {
+    // Strict Track & Branch Isolation for Student Accounts:
+    // Enrolled students can ONLY view their enrolled track and open OTHER category.
+    // For GATE students with a gateSubject (e.g. DA or AE), they only see their branch's tests and common tests.
+    if (user && user.role === 'STUDENT' && !isTeacherOrAdmin) {
       if (examCategory === 'OTHER') {
         whereClause.examCategory = 'OTHER';
-      } else if (examCategory === user.targetExam) {
-        whereClause.examCategory = user.targetExam;
-      } else if (examCategory && examCategory !== 'ALL' && examCategory !== user.targetExam) {
-        // Prevent cross-track access: lock strictly to student's enrolled track
+      } else if (user.targetExam === 'GATE') {
+        if (examCategory === 'GATE' || !examCategory || examCategory === 'ALL') {
+          whereClause.examCategory = 'GATE';
+          if (user.gateSubject) {
+            whereClause.OR = [
+              { gatePaper: user.gateSubject },
+              { gatePaper: null },
+              { gatePaper: 'ALL' },
+            ];
+          }
+        } else {
+          whereClause.examCategory = user.targetExam;
+        }
+      } else if (user.targetExam === 'JEE_MAINS') {
+        whereClause.examCategory = 'JEE_MAINS';
+      } else if (user.targetExam) {
         whereClause.examCategory = user.targetExam;
       } else {
-        // If ALL or unspecified, limit to enrolled track + OTHER
-        whereClause.examCategory = { in: [user.targetExam, 'OTHER'] };
+        whereClause.examCategory = { in: ['OTHER'] };
       }
     } else {
       // Faculty, Admin, or Guest view
       if (examCategory && examCategory !== 'ALL') {
         whereClause.examCategory = examCategory;
+      }
+      if (gatePaper && gatePaper !== 'ALL') {
+        whereClause.gatePaper = gatePaper;
       }
     }
 
@@ -129,6 +175,7 @@ router.get('/official', async (req: Request, res: Response): Promise<void> => {
         description: true,
         category: true,
         examCategory: true,
+        gatePaper: true,
         subject: true,
         totalQuestions: true,
         totalMarks: true,
@@ -185,13 +232,22 @@ router.get('/official/:id', async (req: Request, res: Response): Promise<void> =
     // Enforce track isolation for student accounts
     const token = req.cookies?.token || (req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.slice(7) : null);
     const user = token ? verifyUserToken(token) : null;
-    if (user && user.role === 'STUDENT' && user.targetExam && test.examCategory) {
+    if (user && user.role === 'STUDENT' && !isTeacherOrAdmin) {
       // 'OTHER' category exams can be accessed by all students, or if tracks match
       if (test.examCategory !== 'OTHER' && user.targetExam !== 'OTHER' && test.examCategory !== user.targetExam) {
         res.status(403).json({
           error: `Access restricted. Your account is enrolled in the ${user.targetExam === 'JEE_MAINS' ? 'JEE Mains' : 'GATE'} track. You cannot access ${test.examCategory === 'JEE_MAINS' ? 'JEE Mains' : 'GATE'} test papers.`,
         });
         return;
+      }
+      // Branch-level isolation for GATE students
+      if (user.targetExam === 'GATE' && test.examCategory === 'GATE' && user.gateSubject) {
+        if (test.gatePaper && test.gatePaper !== 'ALL' && test.gatePaper !== user.gateSubject) {
+          res.status(403).json({
+            error: `Access restricted. This paper is specifically curated for GATE ${test.gatePaper}. Your enrolled track is GATE ${user.gateSubject}.`,
+          });
+          return;
+        }
       }
     }
 
@@ -230,6 +286,7 @@ router.get('/official/:id', async (req: Request, res: Response): Promise<void> =
         totalMarks: test.totalMarks,
         category: test.category,
         examCategory: test.examCategory,
+        gatePaper: test.gatePaper,
         subject: test.subject || inferSubjectFromTitle(test.title, test.examCategory),
         isFree: test.isFree,
         questions: parsedQuestions,
@@ -251,7 +308,7 @@ router.post('/upload', requireTeacherOrAdmin, async (req: AuthenticatedRequest, 
       return;
     }
 
-    const { title, description, category = 'FULL_MOCK', examCategory = 'GATE', subject, isFree, testData } = req.body;
+    const { title, description, category = 'FULL_MOCK', examCategory = 'GATE', gatePaper, subject, isFree, testData } = req.body;
     const rawData = testData || req.body;
     const sanitized = sanitizeTestData(rawData, title || 'Official GATE Test Series');
 
@@ -265,12 +322,18 @@ router.post('/upload', requireTeacherOrAdmin, async (req: AuthenticatedRequest, 
       return;
     }
 
+    const effectiveExamCategory = (examCategory === 'JEE_MAINS' || examCategory === 'OTHER') ? examCategory : 'GATE';
+    const effectiveGatePaper = effectiveExamCategory === 'GATE'
+      ? (gatePaper && gatePaper !== 'ALL' ? gatePaper.toUpperCase() : inferGatePaperFromTitle(title || sanitized.title) || null)
+      : null;
+
     const created = await prisma.publishedTest.create({
       data: {
         title: title || sanitized.title,
         description: description || sanitized.description,
         category: category || (sanitized.totalQuestions >= 50 ? 'FULL_MOCK' : 'SUBJECT_PACK'),
-        examCategory: (examCategory === 'JEE_MAINS' || examCategory === 'OTHER') ? examCategory : 'GATE',
+        examCategory: effectiveExamCategory,
+        gatePaper: effectiveGatePaper,
         subject: subject || sanitized.questions[0]?.subject || inferSubjectFromTitle(title || sanitized.title, examCategory),
         totalQuestions: sanitized.totalQuestions,
         totalMarks: sanitized.totalMarks,
@@ -288,7 +351,8 @@ router.post('/upload', requireTeacherOrAdmin, async (req: AuthenticatedRequest, 
     try {
       qbResult = await ingestQuestions({
         title: title || sanitized.title,
-        examCategory: (examCategory === 'JEE_MAINS' || examCategory === 'OTHER') ? examCategory : 'GATE',
+        examCategory: effectiveExamCategory,
+        gatePaper: effectiveGatePaper,
         subject: subject || (sanitized.questions[0]?.subject || undefined),
         defaultSubject: subject || (sanitized.questions[0]?.subject || undefined),
         questions: sanitized.questions,
@@ -423,6 +487,7 @@ router.get('/my-personal/:id', requireAuth, async (req: AuthenticatedRequest, re
         totalMarks: test.totalMarks,
         category: test.category,
         examCategory: test.examCategory,
+        gatePaper: test.gatePaper,
         subject: test.subject || inferSubjectFromTitle(test.title, test.examCategory),
         questions: parsedQuestions,
       },
@@ -554,6 +619,7 @@ router.put('/:id', requireTeacherOrAdmin, async (req: AuthenticatedRequest, res:
       description,
       category,
       examCategory,
+      gatePaper,
       subject,
       duration,
       durationMinutes,
@@ -590,6 +656,9 @@ router.put('/:id', requireTeacherOrAdmin, async (req: AuthenticatedRequest, res:
     if (category !== undefined) updateData.category = category;
     if (examCategory !== undefined) {
       updateData.examCategory = (examCategory === 'JEE_MAINS' || examCategory === 'OTHER') ? examCategory : 'GATE';
+    }
+    if (gatePaper !== undefined) {
+      updateData.gatePaper = gatePaper && gatePaper !== 'ALL' ? gatePaper.toUpperCase() : null;
     }
     if (subject !== undefined) updateData.subject = String(subject).trim() || null;
 

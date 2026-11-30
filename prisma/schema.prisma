@@ -118,11 +118,13 @@ model Subject {
   id           Int        @id @default(autoincrement())
   name         String     @unique
   examCategory String     @default("GATE") // "GATE" | "JEE_MAINS"
+  gatePaper    String?    // e.g. "DA", "AE", or null for common/all branches
   createdAt    DateTime   @default(now())
   topics       Topic[]
   questions    Question[]
 
   @@index([examCategory])
+  @@index([gatePaper])
 }
 
 model Topic {
@@ -153,6 +155,7 @@ model Question {
   solutionImageUrl String?
   tikzCode        String?
   sourceTestTitle String?
+  gatePaper       String?  // e.g. "DA", "AE", or null for common/all branches
   isArchived      Boolean  @default(false)
   createdAt       DateTime @default(now())
 
@@ -161,6 +164,7 @@ model Question {
   @@index([type])
   @@index([marks])
   @@index([isArchived])
+  @@index([gatePaper])
 }
 
 model PublishedTest {
@@ -169,6 +173,7 @@ model PublishedTest {
   description     String?
   category        String   @default("FULL_MOCK") // "FULL_MOCK" | "SUBJECT_PACK" | "CHAPTER_TEST" | "PERSONAL"
   examCategory    String   @default("GATE")      // "GATE" | "JEE_MAINS"
+  gatePaper       String?  // e.g. "DA", "AE", or null for common/all branches
   subject         String?
   totalQuestions  Int
   totalMarks      Float
@@ -186,6 +191,7 @@ model PublishedTest {
   @@index([isOfficial])
   @@index([category])
   @@index([examCategory])
+  @@index([gatePaper])
   @@index([isFree])
 }
 

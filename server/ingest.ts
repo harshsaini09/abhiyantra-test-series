@@ -21,6 +21,7 @@ export interface IngestQuestionInput {
 export interface IngestTestInput {
   title?: string;
   examCategory?: string;
+  gatePaper?: string | null;
   subject?: string;
   topic?: string;
   defaultSubject?: string;
@@ -133,6 +134,30 @@ function inferTopicFromQuestion(qText: string, defaultTopic: string = 'General')
   return defaultTopic;
 }
 
+function inferGatePaperFromTitle(title?: string): string | null {
+  if (!title) return null;
+  const lower = title.toLowerCase();
+  if (
+    lower.includes('aerospace') ||
+    lower.includes('aerodynamics') ||
+    lower.includes('flight mechanics') ||
+    lower.includes('space dynamics') ||
+    lower.includes('propulsion') ||
+    lower.includes('gate ae') ||
+    lower.includes('(ae)') ||
+    lower.includes('ae:')
+  ) return 'AE';
+  if (
+    lower.includes('data science') ||
+    lower.includes('machine learning') ||
+    lower.includes('artificial intelligence') ||
+    lower.includes('gate da') ||
+    lower.includes('(da)') ||
+    lower.includes('da:')
+  ) return 'DA';
+  return null;
+}
+
 export async function ingestQuestions(data: IngestTestInput): Promise<IngestResult> {
   let newInserted = 0;
   let duplicatesSkipped = 0;
@@ -142,6 +167,7 @@ export async function ingestQuestions(data: IngestTestInput): Promise<IngestResu
   const defaultSub = data.defaultSubject?.trim() || data.subject?.trim() || inferSubjectFromTitle(data.title, data.examCategory);
   const defaultTop = data.defaultTopic?.trim() || data.topic?.trim() || 'General';
   const examCat = data.examCategory === 'JEE_MAINS' ? 'JEE_MAINS' : 'GATE';
+  const paperCode = data.gatePaper || (examCat === 'GATE' ? inferGatePaperFromTitle(data.title) : null);
 
   // In-memory caches to eliminate redundant roundtrips across the network
   const subjectCache = new Map<string, number>();
@@ -150,10 +176,12 @@ export async function ingestQuestions(data: IngestTestInput): Promise<IngestResu
   // Helper to resolve Subject ID quickly
   async function getSubjectId(name: string): Promise<number> {
     if (subjectCache.has(name)) return subjectCache.get(name)!;
+    const isCommon = ['General Aptitude', 'Engineering Mathematics'].some(c => name.toLowerCase().includes(c.toLowerCase()));
+    const subGatePaper = isCommon ? null : paperCode;
     const subj = await prisma.subject.upsert({
       where: { name },
-      create: { name, examCategory: examCat },
-      update: { examCategory: examCat },
+      create: { name, examCategory: examCat, gatePaper: subGatePaper },
+      update: { examCategory: examCat, ...(subGatePaper ? { gatePaper: subGatePaper } : {}) },
       select: { id: true },
     });
     subjectCache.set(name, subj.id);
@@ -255,6 +283,9 @@ export async function ingestQuestions(data: IngestTestInput): Promise<IngestResu
       const subjectId = await getSubjectId(p.subjectName);
       const topicId = await getTopicId(subjectId, p.topicName);
 
+      const isCommonSub = ['General Aptitude', 'Engineering Mathematics'].some(c => p.subjectName.toLowerCase().includes(c.toLowerCase()));
+      const qGatePaper = isCommonSub ? null : paperCode;
+
       const created = await prisma.question.create({
         data: {
           contentHash: p.contentHash,
@@ -269,6 +300,7 @@ export async function ingestQuestions(data: IngestTestInput): Promise<IngestResu
           imageUrl: p.imageUrl,
           solutionImageUrl: p.solutionImageUrl,
           sourceTestTitle: testTitle,
+          gatePaper: qGatePaper,
           isArchived: false,
         },
         select: { id: true },

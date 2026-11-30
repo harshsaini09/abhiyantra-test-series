@@ -41,6 +41,7 @@ import {
 } from 'lucide-react';
 import { AI_SYSTEM_PROMPT } from '../utils/sampleData';
 import { AttachDiagramsModal } from '../components/AttachDiagramsModal';
+import { getGatePaperBadge } from '../utils/gatePapers';
 
 interface OfficialTestItem {
   id: string;
@@ -48,6 +49,7 @@ interface OfficialTestItem {
   description: string | null;
   category: string;
   examCategory?: string;
+  gatePaper?: string | null;
   subject: string | null;
   totalQuestions: number;
   totalMarks: number;
@@ -113,6 +115,13 @@ export const TestSeriesPage: React.FC = () => {
   const [tests, setTests] = useState<OfficialTestItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [launchingId, setLaunchingId] = useState<string | null>(null);
+
+  // GATE Branch filter for teachers/admins or student track
+  const [gateBranchFilter, setGateBranchFilter] = useState<'ALL' | 'DA' | 'AE'>(
+    user?.gateSubject === 'AE' ? 'AE' : user?.gateSubject === 'DA' ? 'DA' : 'ALL'
+  );
+  const [uploadGatePaper, setUploadGatePaper] = useState<string>('DA');
+  const [editGatePaper, setEditGatePaper] = useState<string>('DA');
 
   // Filters & search
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
@@ -258,6 +267,7 @@ export const TestSeriesPage: React.FC = () => {
     setEditTitle(test.title || '');
     setEditDescription(test.description || '');
     setEditExamCategory(test.examCategory === 'JEE_MAINS' ? 'JEE_MAINS' : test.examCategory === 'OTHER' ? 'OTHER' : 'GATE');
+    setEditGatePaper(test.gatePaper || 'DA');
     setEditCategory((test.category as any) || 'FULL_MOCK');
     setEditSubject(test.subject || '');
     const qCount = Number(test.totalQuestions) || 1;
@@ -324,6 +334,7 @@ export const TestSeriesPage: React.FC = () => {
         description: editDescription.trim(),
         category: editCategory,
         examCategory: editExamCategory,
+        gatePaper: editExamCategory === 'GATE' ? editGatePaper : null,
         subject: editSubject.trim() || undefined,
         durationMinutes: Number(editDuration) || 180,
         totalMarks: Number(editTotalMarks) || 100,
@@ -670,12 +681,14 @@ export const TestSeriesPage: React.FC = () => {
         description: uploadDescription.trim(),
         category: uploadCategory,
         examCategory: uploadExamCategory,
+        gatePaper: uploadExamCategory === 'GATE' ? uploadGatePaper : null,
         subject: uploadSubject.trim() || undefined,
         isFree: uploadIsFree,
         testData: {
           title: uploadTitle.trim(),
           description: uploadDescription.trim(),
           examCategory: uploadExamCategory,
+          gatePaper: uploadExamCategory === 'GATE' ? uploadGatePaper : null,
           duration: Number(uploadDuration) || 180,
           questions: parsedQuestions,
         },
@@ -740,13 +753,27 @@ export const TestSeriesPage: React.FC = () => {
       t.examCategory === 'OTHER' ||
       t.examCategory === user.targetExam;
 
+    if (!isAllowedExam) return false;
+
+    // Strict GATE Branch Isolation
+    if (examFilter === 'GATE' || t.examCategory === 'GATE') {
+      if (!isTeacherOrAdmin && user?.targetExam === 'GATE' && user?.gateSubject) {
+        // Enrolled GATE students only access their branch's tests or common tests
+        const isBranchMatch = !t.gatePaper || t.gatePaper === 'ALL' || t.gatePaper === user.gateSubject;
+        if (!isBranchMatch) return false;
+      } else if (isTeacherOrAdmin && examFilter === 'GATE' && gateBranchFilter !== 'ALL') {
+        const isBranchMatch = t.gatePaper === gateBranchFilter;
+        if (!isBranchMatch) return false;
+      }
+    }
+
     const matchesCat = selectedCategory === 'ALL' || t.category === selectedCategory;
     const matchesQuery =
       searchQuery.trim() === '' ||
       t.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
       (t.subject && t.subject.toLowerCase().includes(searchQuery.toLowerCase())) ||
       (t.description && t.description.toLowerCase().includes(searchQuery.toLowerCase()));
-    return isAllowedExam && matchesCat && matchesQuery;
+    return matchesCat && matchesQuery;
   });
 
   return (
@@ -936,6 +963,46 @@ export const TestSeriesPage: React.FC = () => {
               )}
             </div>
 
+            {/* GATE Branch Indicator or Teacher Filter */}
+            {examFilter === 'GATE' && (
+              isTeacherOrAdmin ? (
+                <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200 gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setGateBranchFilter('ALL')}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
+                      gateBranchFilter === 'ALL' ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    All Papers
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setGateBranchFilter('DA')}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer ${
+                      gateBranchFilter === 'DA' ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <span>🤖 DA</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setGateBranchFilter('AE')}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer ${
+                      gateBranchFilter === 'AE' ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <span>🚀 AE</span>
+                  </button>
+                </div>
+              ) : user?.gateSubject ? (
+                <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                  <span>Enrolled Paper:</span>
+                  <span className="font-extrabold">{user.gateSubject === 'AE' ? '🚀 Aerospace (AE)' : '🤖 Data Science & AI (DA)'}</span>
+                </div>
+              ) : null
+            )}
+
             {/* Category Tabs */}
             <div className="flex flex-wrap items-center gap-1.5">
               {[
@@ -1025,15 +1092,20 @@ export const TestSeriesPage: React.FC = () => {
                   {/* Top Badges */}
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className={`px-2.5 py-1 rounded-lg text-[10px] font-extrabold tracking-wider border ${
-                        test.examCategory === 'JEE_MAINS'
-                          ? 'bg-cyan-100 text-cyan-800 border-cyan-200'
-                          : test.examCategory === 'OTHER'
-                          ? 'bg-amber-100 text-amber-800 border-amber-200'
-                          : 'bg-indigo-100 text-indigo-800 border-indigo-200'
-                      }`}>
-                        {test.examCategory === 'JEE_MAINS' ? '⚛️ JEE Mains' : test.examCategory === 'OTHER' ? '📚 Other' : '🎓 GATE'}
-                      </span>
+                      {test.examCategory === 'JEE_MAINS' ? (
+                        <span className="px-2.5 py-1 rounded-lg text-[10px] font-extrabold tracking-wider border bg-cyan-100 text-cyan-800 border-cyan-200">
+                          ⚛️ JEE Mains
+                        </span>
+                      ) : test.examCategory === 'OTHER' ? (
+                        <span className="px-2.5 py-1 rounded-lg text-[10px] font-extrabold tracking-wider border bg-amber-100 text-amber-800 border-amber-200">
+                          📚 Other
+                        </span>
+                      ) : (
+                        <span className={`px-2.5 py-1 rounded-lg text-[10px] font-extrabold tracking-wider border flex items-center gap-1 ${getGatePaperBadge(test.gatePaper).badgeClass}`}>
+                          <span>{getGatePaperBadge(test.gatePaper).emoji}</span>
+                          <span>{getGatePaperBadge(test.gatePaper).label}</span>
+                        </span>
+                      )}
                       <span className="px-2.5 py-1 rounded-lg text-[10px] font-extrabold uppercase tracking-wider bg-slate-100 text-slate-700 border border-slate-200">
                         {test.category === 'FULL_MOCK'
                           ? (test.examCategory === 'JEE_MAINS' ? 'Full 75-Q Mock' : test.examCategory === 'OTHER' ? 'Mock Test' : 'Full 65-Q Mock')
@@ -1417,6 +1489,24 @@ export const TestSeriesPage: React.FC = () => {
                   </div>
                 </div>
 
+                {/* GATE Paper Branch Selector (Only for GATE) */}
+                {uploadExamCategory === 'GATE' && (
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      GATE Paper (Specialization Branch)
+                    </label>
+                    <select
+                      value={uploadGatePaper}
+                      onChange={(e) => setUploadGatePaper(e.target.value)}
+                      className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 font-semibold"
+                    >
+                      <option value="DA">🤖 Data Science &amp; Artificial Intelligence (DA)</option>
+                      <option value="AE">🚀 Aerospace Engineering (AE)</option>
+                      <option value="ALL">🎓 Common to All GATE Papers (Aptitude, Math, etc.)</option>
+                    </select>
+                  </div>
+                )}
+
                 {/* Auto-Calculated Timing & Pacing Controls */}
                 <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200/90 space-y-3">
                   <div className="flex flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between">
@@ -1716,6 +1806,24 @@ export const TestSeriesPage: React.FC = () => {
                     <option value="OTHER">📚 Other (School 8th–12th, B.Tech & Custom Exams)</option>
                   </select>
                 </div>
+
+                {/* GATE Paper Branch Selector (Only for GATE) */}
+                {editExamCategory === 'GATE' && (
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      GATE Paper (Specialization Branch)
+                    </label>
+                    <select
+                      value={editGatePaper}
+                      onChange={(e) => setEditGatePaper(e.target.value)}
+                      className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 font-semibold"
+                    >
+                      <option value="DA">🤖 Data Science &amp; Artificial Intelligence (DA)</option>
+                      <option value="AE">🚀 Aerospace Engineering (AE)</option>
+                      <option value="ALL">🎓 Common to All GATE Papers (Aptitude, Math, etc.)</option>
+                    </select>
+                  </div>
+                )}
 
                 {/* Test Title */}
                 <div>
