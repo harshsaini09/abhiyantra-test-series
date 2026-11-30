@@ -37,6 +37,7 @@ export default function Navbar() {
   const baseLinks = [
     { to: '/', label: 'Home', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
     { to: '/test-series', label: 'Test Series', shortLabel: 'Series', icon: <Layers className="w-4 h-4" /> },
+    { to: '/my-personal-tests', label: 'My Personal Tests', shortLabel: 'My Tests', icon: <BookOpen className="w-4 h-4" /> },
     ...(!isPassUnlocked
       ? [{ to: '/pricing', label: user?.targetExam === 'JEE_MAINS' ? 'JEE Pass' : user?.targetExam === 'GATE' ? 'GATE Pass' : 'Exam Pass', shortLabel: 'Pass', icon: <Sparkles className="w-4 h-4 text-amber-500" /> }]
       : []),
@@ -351,12 +352,12 @@ export default function Navbar() {
                         My Saved Report Cards
                       </Link>
                       <Link
-                        to="/report-cards?tab=personal-series"
+                        to="/my-personal-tests"
                         onClick={() => setDropdownOpen(false)}
                         className="flex items-center gap-2.5 px-4 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-50 transition-colors"
                       >
                         <Layers className="w-4 h-4 text-indigo-600" />
-                        My Personal Test Series
+                        My Personal Tests
                       </Link>
                       {(isTeacherOrAdmin || isProPassHolder) && (
                         <Link
