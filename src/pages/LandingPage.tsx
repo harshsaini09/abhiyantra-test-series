@@ -81,21 +81,44 @@ export default function LandingPage() {
             <StudentCarousel />
           </div>
 
-          {/* Bloomscroll Quick-Launch CTA */}
-          <div className="mt-4">
+          {/* Bloomscroll Quick-Launch Aurora Reels CTA */}
+          <div className="w-full max-w-md sm:max-w-lg mx-auto mt-5">
             <button
               type="button"
               onClick={() => navigate('/bloomscroll')}
               onMouseEnter={() => prefetchRouteChunk('/bloomscroll')}
               onTouchStart={() => prefetchRouteChunk('/bloomscroll')}
-              className="group inline-flex items-center gap-2.5 px-5 py-2.5 rounded-full bg-gradient-to-r from-emerald-600 via-teal-600 to-indigo-600 hover:from-emerald-700 hover:via-teal-700 hover:to-indigo-700 text-white text-xs sm:text-sm font-bold shadow-lg shadow-teal-600/20 hover:shadow-xl hover:-translate-y-0.5 transition-all cursor-pointer"
+              className="group w-full p-[1.5px] rounded-2xl sm:rounded-full bg-gradient-to-r from-emerald-400 via-cyan-400 to-fuchsia-500 shadow-[0_8px_30px_-6px_rgba(20,184,166,0.45)] hover:shadow-[0_12px_36px_-4px_rgba(99,102,241,0.55)] hover:-translate-y-0.5 active:scale-[0.99] transition-all duration-200 cursor-pointer"
             >
-              <Sparkles className="w-4 h-4 text-amber-300 shrink-0" />
-              <span>Bloomscroll</span>
-              <span className="px-2 py-0.5 rounded-full bg-white/15 text-[10px] font-extrabold tracking-wide">
-                Infinite Swipe &amp; Solve
-              </span>
-              <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform shrink-0" />
+              <div className="w-full bg-slate-950/95 group-hover:bg-slate-900/95 rounded-[14px] sm:rounded-full px-3.5 sm:px-4 py-2.5 flex items-center justify-between gap-3 transition-colors">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-xl sm:rounded-full bg-gradient-to-br from-emerald-400 via-teal-500 to-indigo-600 flex items-center justify-center shadow-md shadow-emerald-500/30 group-hover:scale-105 group-hover:rotate-3 transition-transform shrink-0">
+                    <Sparkles className="w-5 h-5 text-white" />
+                  </div>
+                  <div className="text-left min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="font-black text-sm sm:text-base tracking-tight bg-gradient-to-r from-white via-emerald-100 to-cyan-200 bg-clip-text text-transparent">
+                        Bloomscroll
+                      </span>
+                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-[9px] font-extrabold uppercase tracking-wider text-emerald-300 shrink-0">
+                        <span className="relative flex h-1.5 w-1.5">
+                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                          <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-400" />
+                        </span>
+                        Live
+                      </span>
+                    </div>
+                    <p className="text-[11px] sm:text-xs font-medium text-slate-300 truncate">
+                      Swipe · Solve · Build Your Streak 🔥
+                    </p>
+                  </div>
+                </div>
+
+                <span className="px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-xl sm:rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400 group-hover:from-emerald-300 group-hover:to-cyan-300 text-slate-950 text-xs font-black tracking-tight flex items-center gap-1 shadow-md shadow-emerald-500/25 shrink-0 whitespace-nowrap transition-all">
+                  <span>Swipe</span>
+                  <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform stroke-[2.75]" />
+                </span>
+              </div>
             </button>
           </div>
         </div>
