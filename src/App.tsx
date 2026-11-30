@@ -12,9 +12,11 @@ const QuestionBankPage = lazy(() => import('./pages/QuestionBankPage'));
 const CustomTestBuilderPage = lazy(() => import('./pages/CustomTestBuilderPage'));
 const PricingPage = lazy(() => import('./pages/PricingPage'));
 const AdminPaymentsPage = lazy(() => import('./pages/AdminPaymentsPage'));
+const BloomscrollPage = lazy(() => import('./pages/BloomscrollPage'));
 
 export function prefetchRouteChunk(path: string) {
   if (path === '/' || path === '') void import('./pages/LandingPage');
+  else if (path.startsWith('/bloomscroll')) void import('./pages/BloomscrollPage');
   else if (path.startsWith('/test-series') || path === '/series') void import('./pages/TestSeriesPage');
   else if (path.startsWith('/question-bank') || path === '/qbank') void import('./pages/QuestionBankPage');
   else if (path.startsWith('/custom-builder') || path === '/builder') void import('./pages/CustomTestBuilderPage');
@@ -59,6 +61,7 @@ export default function App() {
           <Route path="/builder" element={<CustomTestBuilderPage />} />
           <Route path="/pricing" element={<PricingPage />} />
           <Route path="/admin/payments" element={<AdminPaymentsPage />} />
+          <Route path="/bloomscroll" element={<BloomscrollPage />} />
           <Route path="*" element={<LandingPage />} />
         </Routes>
       </Suspense>

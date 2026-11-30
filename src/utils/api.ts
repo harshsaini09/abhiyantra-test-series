@@ -291,6 +291,37 @@ export async function fetchQuestions(filters: QuestionFilters = {}): Promise<Que
   return qs;
 }
 
+export async function fetchBloomscrollFeedApi(options: {
+  examCategory?: string;
+  gatePaper?: string | null;
+  subjectId?: number;
+  excludeIds?: number[];
+  limit?: number;
+} = {}): Promise<{
+  questions: QuestionBankItem[];
+  totalAvailable: number;
+  examCategory?: string;
+  gatePaper?: string | null;
+}> {
+  const params = new URLSearchParams();
+  if (options.examCategory) params.append('examCategory', options.examCategory);
+  if (options.gatePaper) params.append('gatePaper', options.gatePaper);
+  if (options.subjectId) params.append('subjectId', String(options.subjectId));
+  if (options.excludeIds && options.excludeIds.length > 0) {
+    params.append('excludeIds', options.excludeIds.slice(-300).join(','));
+  }
+  if (options.limit) params.append('limit', String(options.limit));
+
+  const res = await fetch(`${API_BASE}/questions/feed?${params.toString()}`, {
+    headers: { ...getAuthHeaders() },
+    credentials: 'include',
+  });
+  if (!res.ok) {
+    throw new Error('Failed to load Bloomscroll feed.');
+  }
+  return await res.json();
+}
+
 export async function ingestTestData(testData: TestData): Promise<IngestResponse> {
   try {
     const res = await fetch(`${API_BASE}/ingest`, {

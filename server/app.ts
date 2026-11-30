@@ -366,6 +366,129 @@ const handleQuestions = async (req: Request, res: Response) => {
 app.get('/api/questions', handleQuestions);
 app.get('/questions', handleQuestions);
 
+// ─── 5b. Bloomscroll Infinite Question Feed (Strictly Track & Branch Isolated) ───
+const handleQuestionFeed = async (req: Request, res: Response) => {
+  if (!isDbConfigured || !prisma) {
+    res.status(200).json({ questions: [], totalAvailable: 0 });
+    return;
+  }
+  try {
+    const token =
+      req.cookies?.token ||
+      (req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.slice(7) : null);
+    const user = token ? verifyUserToken(token) : null;
+    const isTeacherOrAdmin =
+      user &&
+      (user.role === 'ADMIN' ||
+        user.role === 'TEACHER' ||
+        ['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(user.email.toLowerCase()));
+
+    const { examCategory, gatePaper, subjectId, excludeIds, limit } = req.query;
+    const take = limit && !isNaN(Number(limit)) ? Math.min(30, Math.max(1, Number(limit))) : 15;
+
+    const where: Record<string, unknown> = { isArchived: false };
+
+    // STRICT TRACK & BRANCH ISOLATION FOR STUDENTS
+    let resolvedExam = typeof examCategory === 'string' ? examCategory.toUpperCase() : 'GATE';
+    let resolvedGatePaper: string | null =
+      typeof gatePaper === 'string' && gatePaper !== 'ALL' ? gatePaper.toUpperCase() : null;
+
+    if (user && user.role === 'STUDENT' && !isTeacherOrAdmin && user.targetExam) {
+      if (user.targetExam === 'JEE_MAINS') {
+        resolvedExam = 'JEE_MAINS';
+        resolvedGatePaper = null;
+      } else if (user.targetExam === 'GATE') {
+        resolvedExam = 'GATE';
+        if (user.gateSubject) {
+          resolvedGatePaper = user.gateSubject.toUpperCase();
+        }
+      } else {
+        resolvedExam = user.targetExam;
+      }
+    }
+
+    if (resolvedExam === 'JEE_MAINS') {
+      where.subject = { examCategory: 'JEE_MAINS' };
+    } else if (resolvedExam === 'GATE') {
+      where.subject = { examCategory: 'GATE' };
+      if (resolvedGatePaper) {
+        where.gatePaper = resolvedGatePaper;
+      }
+    }
+
+    if (subjectId && !isNaN(Number(subjectId))) {
+      where.subjectId = Number(subjectId);
+    }
+
+    const excluded =
+      typeof excludeIds === 'string' && excludeIds.trim()
+        ? excludeIds
+            .split(',')
+            .map((x) => Number(x.trim()))
+            .filter((n) => !isNaN(n) && n > 0)
+        : [];
+
+    if (excluded.length > 0) {
+      where.id = { notIn: excluded };
+    }
+
+    const matchingIds = await prisma.question.findMany({
+      where,
+      select: { id: true },
+    });
+
+    const totalAvailable = matchingIds.length;
+    if (totalAvailable === 0) {
+      res.json({
+        questions: [],
+        totalAvailable: 0,
+        examCategory: resolvedExam,
+        gatePaper: resolvedGatePaper,
+      });
+      return;
+    }
+
+    // Fisher-Yates shuffle for fresh Reels-style discovery
+    const ids = matchingIds.map((m) => m.id);
+    for (let i = ids.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [ids[i], ids[j]] = [ids[j], ids[i]];
+    }
+    const pickedIds = ids.slice(0, take);
+
+    const rows = await prisma.question.findMany({
+      where: { id: { in: pickedIds } },
+      include: {
+        subject: { select: { id: true, name: true, examCategory: true, gatePaper: true } },
+        topic: { select: { id: true, name: true } },
+      },
+    });
+
+    // Preserve shuffled order
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    const ordered = pickedIds
+      .map((id) => byId.get(id))
+      .filter((r): r is NonNullable<typeof r> => Boolean(r))
+      .map((q) => ({
+        ...q,
+        options: q.optionsJson ? JSON.parse(q.optionsJson) : undefined,
+        answer: JSON.parse(q.answerJson),
+      }));
+
+    res.json({
+      questions: ordered,
+      totalAvailable,
+      examCategory: resolvedExam,
+      gatePaper: resolvedGatePaper,
+    });
+  } catch (error) {
+    console.warn('Bloomscroll feed error:', error);
+    res.status(200).json({ questions: [], totalAvailable: 0 });
+  }
+};
+app.get('/api/questions/feed', handleQuestionFeed);
+app.get('/questions/feed', handleQuestionFeed);
+
 // ─── 6. Single Question by ID ───
 const handleQuestionById = async (req: Request, res: Response) => {
   try {

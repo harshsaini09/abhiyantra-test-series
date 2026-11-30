@@ -33,6 +33,7 @@ import { hasInProgressTest } from '../utils/storage';
 import { ingestTestData } from '../utils/api';
 import { useAuth } from '../context/AuthContext';
 import { PaymentModal } from '../components/PaymentModal';
+import { prefetchRouteChunk } from '../App';
 
 type InputTab = 'paste' | 'upload';
 
@@ -234,6 +235,24 @@ export default function LandingPage() {
           {/* Student Avatar Carousel with Teal Rings and Navigation Arrows */}
           <div className="w-full mt-2">
             <StudentCarousel />
+          </div>
+
+          {/* Bloomscroll Quick-Launch CTA */}
+          <div className="mt-4">
+            <button
+              type="button"
+              onClick={() => navigate('/bloomscroll')}
+              onMouseEnter={() => prefetchRouteChunk('/bloomscroll')}
+              onTouchStart={() => prefetchRouteChunk('/bloomscroll')}
+              className="group inline-flex items-center gap-2.5 px-5 py-2.5 rounded-full bg-gradient-to-r from-emerald-600 via-teal-600 to-indigo-600 hover:from-emerald-700 hover:via-teal-700 hover:to-indigo-700 text-white text-xs sm:text-sm font-bold shadow-lg shadow-teal-600/20 hover:shadow-xl hover:-translate-y-0.5 transition-all cursor-pointer"
+            >
+              <Sparkles className="w-4 h-4 text-amber-300 shrink-0" />
+              <span>Bloomscroll</span>
+              <span className="px-2 py-0.5 rounded-full bg-white/15 text-[10px] font-extrabold tracking-wide">
+                Infinite Swipe &amp; Solve
+              </span>
+              <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform shrink-0" />
+            </button>
           </div>
         </div>
       </section>
