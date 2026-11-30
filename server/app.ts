@@ -412,7 +412,10 @@ const handleQuestionFeed = async (req: Request, res: Response) => {
     } else if (resolvedExam === 'GATE') {
       where.subject = { examCategory: 'GATE' };
       if (resolvedGatePaper) {
-        where.gatePaper = resolvedGatePaper;
+        where.OR = [
+          { gatePaper: resolvedGatePaper },
+          { gatePaper: null, subject: { examCategory: 'GATE', gatePaper: resolvedGatePaper } },
+        ];
       }
     }
 

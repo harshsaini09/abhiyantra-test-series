@@ -1,6 +1,12 @@
 import { prisma } from './db.js';
 import { computeContentHash } from './contentHash.js';
-import { canonicalizeSubject, canonicalizeTopic, inferSubjectFromContext } from './syllabusNormalizer.js';
+import {
+  canonicalizeSubject,
+  canonicalizeTopic,
+  inferSubjectFromContext,
+  OFFICIAL_GATE_DA_SUBJECTS,
+  OFFICIAL_GATE_AE_SUBJECTS,
+} from './syllabusNormalizer.js';
 
 export interface IngestQuestionInput {
   id?: number;
@@ -159,6 +165,16 @@ function inferGatePaperFromTitle(title?: string): string | null {
   return null;
 }
 
+function inferGatePaperFromSubject(subjectName?: string): string | null {
+  if (!subjectName) return null;
+  if (['General Aptitude', 'Engineering Mathematics'].some((c) => subjectName.toLowerCase().includes(c.toLowerCase()))) {
+    return null;
+  }
+  if ((OFFICIAL_GATE_DA_SUBJECTS as readonly string[]).includes(subjectName)) return 'DA';
+  if ((OFFICIAL_GATE_AE_SUBJECTS as readonly string[]).includes(subjectName)) return 'AE';
+  return null;
+}
+
 export async function ingestQuestions(data: IngestTestInput): Promise<IngestResult> {
   let newInserted = 0;
   let duplicatesSkipped = 0;
@@ -182,7 +198,7 @@ export async function ingestQuestions(data: IngestTestInput): Promise<IngestResu
   async function getSubjectId(name: string): Promise<number> {
     if (subjectCache.has(name)) return subjectCache.get(name)!;
     const isCommon = ['General Aptitude', 'Engineering Mathematics'].some(c => name.toLowerCase().includes(c.toLowerCase()));
-    const subGatePaper = isCommon ? null : paperCode;
+    const subGatePaper = isCommon ? null : (paperCode || (examCat === 'GATE' ? inferGatePaperFromSubject(name) : null));
     const subj = await prisma.subject.upsert({
       where: { name },
       create: { name, examCategory: examCat, gatePaper: subGatePaper },
@@ -294,7 +310,7 @@ export async function ingestQuestions(data: IngestTestInput): Promise<IngestResu
       const topicId = await getTopicId(subjectId, p.topicName);
 
       const isCommonSub = ['General Aptitude', 'Engineering Mathematics'].some(c => p.subjectName.toLowerCase().includes(c.toLowerCase()));
-      const qGatePaper = isCommonSub ? null : paperCode;
+      const qGatePaper = isCommonSub ? null : (paperCode || (examCat === 'GATE' ? inferGatePaperFromSubject(p.subjectName) : null));
 
       const created = await prisma.question.create({
         data: {
