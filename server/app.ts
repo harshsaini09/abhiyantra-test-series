@@ -4,7 +4,7 @@ import cookieParser from 'cookie-parser';
 import { prisma, isDbConfigured } from './db.js';
 import { ingestQuestions, IngestTestInput } from './ingest.js';
 import { computeContentHash } from './contentHash.js';
-import authRouter, { verifyUserToken } from './auth.js';
+import authRouter, { verifyUserToken, resolveLiveAuthUser } from './auth.js';
 import reportCardsRouter from './reportCards.js';
 import mistakesRouter from './mistakes.js';
 import bookmarksRouter from './bookmarks.js';
@@ -376,7 +376,7 @@ const handleQuestionFeed = async (req: Request, res: Response) => {
     const token =
       req.cookies?.token ||
       (req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.slice(7) : null);
-    const user = token ? verifyUserToken(token) : null;
+    const user = await resolveLiveAuthUser(token ? verifyUserToken(token) : null);
     const isTeacherOrAdmin =
       user &&
       (user.role === 'ADMIN' ||

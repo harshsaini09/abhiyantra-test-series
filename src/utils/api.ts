@@ -1671,10 +1671,16 @@ export async function updateTargetExamApi(
   if (!res.ok) {
     throw new Error(data.error || 'Failed to update target examination.');
   }
+  if (data.token) {
+    try {
+      localStorage.setItem('abhiyantra_auth_token', data.token);
+    } catch {}
+  }
+  invalidateOfficialTestSeriesCache();
   return data;
 }
 
-const OFFICIAL_TESTS_CACHE_PREFIX = 'abhiyantra_official_tests_v1_';
+const OFFICIAL_TESTS_CACHE_PREFIX = 'abhiyantra_official_tests_v2_';
 
 export function getCachedOfficialTestSeries(examCategory?: string, gatePaper?: string) {
   try {

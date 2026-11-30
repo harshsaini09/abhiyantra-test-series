@@ -1,6 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { prisma, isDbConfigured } from './db.js';
-import { requireAuth, requireTeacherOrAdmin, AuthenticatedRequest, verifyUserToken } from './auth.js';
+import { requireAuth, requireTeacherOrAdmin, AuthenticatedRequest, verifyUserToken, resolveLiveAuthUser } from './auth.js';
 import { ingestQuestions } from './ingest.js';
 import { inferSubjectFromContext } from './syllabusNormalizer.js';
 
@@ -112,7 +112,7 @@ router.get('/official', async (req: Request, res: Response): Promise<void> => {
     }
 
     const token = req.cookies?.token || (req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.slice(7) : null);
-    const user = token ? verifyUserToken(token) : null;
+    const user = await resolveLiveAuthUser(token ? verifyUserToken(token) : null);
 
     const { examCategory, gatePaper } = req.query;
     const whereClause: any = { isOfficial: true };
@@ -234,7 +234,7 @@ router.get('/official/:id', async (req: Request, res: Response): Promise<void> =
 
     // Enforce track isolation for student accounts
     const token = req.cookies?.token || (req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.slice(7) : null);
-    const user = token ? verifyUserToken(token) : null;
+    const user = await resolveLiveAuthUser(token ? verifyUserToken(token) : null);
     if (user && user.role === 'STUDENT' && !isTeacherOrAdmin) {
       // 'OTHER' category exams can be accessed by all students, or if tracks match
       if (test.examCategory !== 'OTHER' && user.targetExam !== 'OTHER' && test.examCategory !== user.targetExam) {

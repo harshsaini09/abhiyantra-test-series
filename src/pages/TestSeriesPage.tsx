@@ -381,7 +381,7 @@ export const TestSeriesPage: React.FC = () => {
 
   useEffect(() => {
     loadOfficialTests();
-  }, [examFilter]);
+  }, [examFilter, user?.id, user?.targetExam, user?.gateSubject]);
 
   useEffect(() => {
     fetchPricingPlansApi()
@@ -759,6 +759,11 @@ export const TestSeriesPage: React.FC = () => {
 
   // Filtered test items
   const filteredTests = tests.filter((t) => {
+    // Strictly match the active tab (GATE tab shows only GATE, OTHER tab shows only OTHER)
+    if (examFilter !== 'ALL' && t.examCategory !== examFilter) {
+      return false;
+    }
+
     // Strictly isolate competitive exam tracks for students; OTHER is accessible to everyone
     const isAllowedExam =
       isTeacherOrAdmin ||

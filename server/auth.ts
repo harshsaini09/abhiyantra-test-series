@@ -38,10 +38,38 @@ export function signUserToken(user: AuthUser): string {
       name: user.name,
       avatarUrl: user.avatarUrl,
       role: user.role || (['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(user.email.toLowerCase()) ? 'ADMIN' : 'STUDENT'),
+      targetExam: user.targetExam || null,
+      gateSubject: user.gateSubject || null,
     },
     JWT_SECRET,
     { expiresIn: '30d' }
   );
+}
+
+export async function resolveLiveAuthUser(tokenUser: AuthUser | null): Promise<AuthUser | null> {
+  if (!tokenUser) return null;
+  if (isDbConfigured && prisma) {
+    try {
+      const dbUser = await prisma.user.findUnique({
+        where: { email: tokenUser.email },
+        select: { id: true, role: true, targetExam: true, gateSubject: true, isSubscribed: true, subscriptionTier: true },
+      });
+      if (dbUser) {
+        return {
+          ...tokenUser,
+          id: dbUser.id,
+          role: (dbUser.role as any) || tokenUser.role,
+          targetExam: (dbUser.targetExam as any) || null,
+          gateSubject: dbUser.gateSubject || null,
+          isSubscribed: dbUser.isSubscribed,
+          subscriptionTier: dbUser.subscriptionTier,
+        };
+      }
+    } catch {
+      // fallback to token claims
+    }
+  }
+  return tokenUser;
 }
 
 export function verifyUserToken(token: string): AuthUser | null {
@@ -402,11 +430,25 @@ router.post('/target-exam', requireAuth, async (req: AuthenticatedRequest, res: 
       }
     }
 
+    const updatedToken = signUserToken({
+      ...user,
+      targetExam,
+      gateSubject: cleanGateSubject,
+    });
+    res.cookie('token', updatedToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      maxAge: 30 * 24 * 60 * 60 * 1000,
+    });
+    res.setHeader('x-auth-token', updatedToken);
+
     res.json({
       success: true,
       message: `Target exam set to ${targetExam}`,
       targetExam,
       gateSubject: cleanGateSubject,
+      token: updatedToken,
     });
   } catch (err: any) {
     console.error('Update targetExam error:', err);
