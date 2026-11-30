@@ -604,30 +604,38 @@ export default function LandingPage() {
             </div>
 
             {/* Quick Syntax Rules Grid */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2.5 mb-5 text-[11px]">
+            <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-8 gap-2 mb-5 text-[11px]">
               <div className="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800">
                 <span className="font-bold text-indigo-300 block mb-1">1. MCQ</span>
-                <span className="text-slate-400">answer: <code className="text-emerald-400 font-mono">0..3</code> (0-indexed int)</span>
+                <span className="text-slate-400">answer: <code className="text-emerald-400 font-mono">0..3</code> (0-idx)</span>
               </div>
               <div className="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800">
                 <span className="font-bold text-indigo-300 block mb-1">2. MSQ</span>
-                <span className="text-slate-400">answer: <code className="text-emerald-400 font-mono">[0, 2]</code> (int array)</span>
+                <span className="text-slate-400">answer: <code className="text-emerald-400 font-mono">[0, 2]</code></span>
               </div>
               <div className="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800">
                 <span className="font-bold text-indigo-300 block mb-1">3. NAT</span>
-                <span className="text-slate-400">answer: <code className="text-emerald-400 font-mono">10</code> or <code className="text-emerald-400 font-mono">{"{min, max}"}</code></span>
+                <span className="text-slate-400">answer: <code className="text-emerald-400 font-mono">10</code> / range</span>
+              </div>
+              <div className="p-2.5 rounded-lg bg-slate-950/80 border border-amber-900/60 bg-amber-950/20">
+                <span className="font-bold text-amber-300 block mb-1">4. Solutions</span>
+                <span className="text-amber-200 font-semibold">Strictly Required</span>
+              </div>
+              <div className="p-2.5 rounded-lg bg-slate-950/80 border border-emerald-900/60 bg-emerald-950/20">
+                <span className="font-bold text-emerald-300 block mb-1">5. Download</span>
+                <span className="text-emerald-200 font-semibold">.json File Output</span>
               </div>
               <div className="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800">
-                <span className="font-bold text-indigo-300 block mb-1">4. LaTeX Math</span>
-                <span className="text-slate-400"><code className="text-emerald-400 font-mono">$...$</code> with <code className="text-amber-300 font-mono">\\escapes</code></span>
+                <span className="font-bold text-indigo-300 block mb-1">6. LaTeX</span>
+                <span className="text-slate-400"><code className="text-emerald-400 font-mono">$...$</code> math</span>
               </div>
               <div className="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800">
-                <span className="font-bold text-indigo-300 block mb-1">5. Tables</span>
-                <span className="text-slate-400">Markdown <code className="text-emerald-400 font-mono">| col | col |</code></span>
+                <span className="font-bold text-indigo-300 block mb-1">7. Tables</span>
+                <span className="text-slate-400">Markdown tables</span>
               </div>
               <div className="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800">
-                <span className="font-bold text-indigo-300 block mb-1">6. Fill Blank</span>
-                <span className="text-slate-400">Six underscores <code className="text-emerald-400 font-mono">______</code></span>
+                <span className="font-bold text-indigo-300 block mb-1">8. Fill Blank</span>
+                <span className="text-slate-400">Six <code className="text-emerald-400 font-mono">______</code></span>
               </div>
             </div>
 

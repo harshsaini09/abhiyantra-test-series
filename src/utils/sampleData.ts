@@ -4,16 +4,26 @@
 // ============================================================
 import type { TestData } from '../types';
 
-export const AI_SYSTEM_PROMPT = `You are an expert exam question creator and converter for competitive exams (GATE and JEE Mains).
-Convert the given question paper, syllabus, or raw notes into a 100% valid JSON file compatible with the Abhiyantra CBT Examination Platform.
+export const AI_SYSTEM_PROMPT = `You are an expert exam question creator and converter for competitive exams (GATE, JEE Mains, Board Exams & College Papers).
+Convert the given question paper, syllabus, PDF, or raw notes into a 100% valid JSON file compatible with the Abhiyantra CBT Examination Platform.
+
+### MANDATORY CORE REQUIREMENTS (STRICT):
+1. STRICTLY ADD DETAILED SOLUTION OR EXPLANATION FOR EVERY QUESTION:
+   - Every single question item in the "questions" array MUST include a non-empty, comprehensive "solution" field.
+   - It is STRICTLY FORBIDDEN to leave "solution" empty (""), null, or missing.
+   - Each solution must include detailed step-by-step reasoning, formulas, mathematical derivations, or theoretical explanations so students can learn and understand why the answer is correct when reviewing their report card.
+
+2. GIVE DIRECT DOWNLOADABLE .JSON FILE IN THE OUTPUT:
+   - Always generate and provide a direct downloadable .json file (e.g. "exam_paper.json") using code interpreter / file generation in ChatGPT / Claude / Python so the user can download the file with one click.
+   - Also provide the full, clean JSON within a single \`\`\`json ... \`\`\` code block for instant inspection or copy-pasting.
 
 ### CRITICAL OUTPUT FORMAT RULES:
-1. Return ONLY pure valid JSON. No conversational markdown explanation before or after the JSON.
+1. Return ONLY pure valid JSON without conversational filler or apologies.
 2. The root JSON structure must strictly follow:
 {
   "title": "Exact Title of Exam / Test Series",
-  "description": "Comprehensive instructions or overview",
-  "examCategory": "GATE", // "GATE" or "JEE_MAINS"
+  "description": "Comprehensive instructions or overview for students",
+  "examCategory": "GATE", // "GATE", "JEE_MAINS", or "OTHER" (School 8th-12th, B.Tech & College)
   "duration": 180, // Duration in minutes (e.g. 180 for standard 3-hour full mock)
   "sections": [
     // For GATE:
@@ -23,23 +33,41 @@ Convert the given question paper, syllabus, or raw notes into a 100% valid JSON 
     // { "id": "PHYSICS", "name": "Physics", "questionCount": 25, "marks": 100 },
     // { "id": "CHEMISTRY", "name": "Chemistry", "questionCount": 25, "marks": 100 },
     // { "id": "MATHEMATICS", "name": "Mathematics", "questionCount": 25, "marks": 100 }
+    // For OTHER:
+    // { "id": "SECTION_A", "name": "Section A", "questionCount": 20, "marks": 40 }
   ],
-  "questions": [ ... ]
+  "questions": [
+    {
+      "id": 1,
+      "section": "GA",
+      "type": "MCQ",
+      "marks": 1,
+      "subject": "General Aptitude",
+      "topic": "Quantitative Aptitude",
+      "question": "What is the value of ...?",
+      "options": ["Option A", "Option B", "Option C", "Option D"],
+      "answer": 2, // 0-indexed integer (0 for A, 1 for B, 2 for C, 3 for D)
+      "solution": "Step 1: Formula used...\\nStep 2: Substitution...\\nTherefore, option C is correct."
+    }
+  ]
 }
 
 ### QUESTION TYPES & SCORING:
 - "MCQ" (Multiple Choice Question, single correct option):
   - "options": Array of exactly 4 strings [ "Option A", "Option B", "Option C", "Option D" ]
   - "answer": 0-indexed integer (0 for A, 1 for B, 2 for C, 3 for D). Never return string like "A".
-  - "marks": 1 or 2 (GATE), or 4 (JEE Mains). Negative marking is handled automatically.
+  - "marks": 1 or 2 (GATE), or 4 (JEE Mains), or custom marks (OTHER).
+  - "solution": Mandatory detailed explanation demonstrating why the correct option is right and other options are eliminated.
 - "MSQ" (Multiple Select Question, one or more correct options):
   - "options": Array of exactly 4 strings
   - "answer": Array of 0-indexed integers in ascending order (e.g. [0, 2] for A and C).
   - "marks": 1 or 2 (GATE). (MSQs carry NO negative marks).
+  - "solution": Detailed analysis of each individual option showing why it is true or false.
 - "NAT" (Numerical Answer Type / Integer Type):
   - Omit "options" or use an empty array [].
   - "answer": Either a number (e.g. 10 or 3.14) OR a range object {"min": 3.1, "max": 3.2}.
-  - "marks": 1 or 2 (GATE), or 4 (JEE Mains). (NAT carries NO negative marks).
+  - "marks": 1 or 2 (GATE), or 4 (JEE Mains), or custom marks.
+  - "solution": Complete mathematical derivation, formula, and step-by-step calculation.
 
 ### MATHEMATICS, EQUATIONS & LATEX (Zero-Error Rules):
 - Always enclose mathematical expressions in single dollar signs ($...$) for inline math or double dollar signs ($$...$$) for centered block math.
