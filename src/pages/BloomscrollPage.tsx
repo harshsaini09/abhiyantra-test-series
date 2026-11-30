@@ -14,6 +14,7 @@ import {
   RotateCcw,
   GraduationCap,
   Atom,
+  Lock,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -278,7 +279,7 @@ export default function BloomscrollPage() {
     const isCorrect = gradeQuestion(q, [optIdx], '');
     setAnswerStates((s) => ({
       ...s,
-      [q.id]: { ...prev, selectedOptions: [optIdx], checked: true, isCorrect, showSolution: !isCorrect },
+      [q.id]: { ...prev, selectedOptions: [optIdx], checked: true, isCorrect, showSolution: true },
     }));
     setSolvedCount((c) => c + 1);
     if (isCorrect) {
@@ -308,7 +309,7 @@ export default function BloomscrollPage() {
     const isCorrect = gradeQuestion(q, prev.selectedOptions, prev.natInput);
     setAnswerStates((s) => ({
       ...s,
-      [q.id]: { ...prev, checked: true, isCorrect, showSolution: !isCorrect },
+      [q.id]: { ...prev, checked: true, isCorrect, showSolution: true },
     }));
     setSolvedCount((c) => c + 1);
     if (isCorrect) {
@@ -321,6 +322,7 @@ export default function BloomscrollPage() {
 
   const toggleSolution = (qId: number) => {
     const prev = getState(qId);
+    if (!prev.checked) return;
     setAnswerStates((s) => ({
       ...s,
       [qId]: { ...prev, showSolution: !prev.showSolution },
@@ -714,27 +716,36 @@ export default function BloomscrollPage() {
                       </div>
                     )}
 
-                    {/* Expandable Solution Drawer */}
+                    {/* Solution Drawer (Strictly locked until user submits an answer) */}
                     {hasSolution && (
                       <div className="pt-1">
-                        <button
-                          type="button"
-                          onClick={() => toggleSolution(q.id)}
-                          className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-600 hover:text-indigo-800 transition cursor-pointer"
-                        >
-                          <Lightbulb className="w-3.5 h-3.5 text-amber-500" />
-                          <span>{st.showSolution ? 'Hide Solution' : 'Show Step-by-Step Solution'}</span>
-                        </button>
+                        {!st.checked ? (
+                          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200/80 text-[11px] font-semibold text-slate-500">
+                            <Lock className="w-3 h-3 text-slate-400 shrink-0" />
+                            <span>Submit your answer to unlock step-by-step solution</span>
+                          </div>
+                        ) : (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => toggleSolution(q.id)}
+                              className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-600 hover:text-indigo-800 transition cursor-pointer"
+                            >
+                              <Lightbulb className="w-3.5 h-3.5 text-amber-500" />
+                              <span>{st.showSolution ? 'Hide Solution' : 'Show Step-by-Step Solution'}</span>
+                            </button>
 
-                        {st.showSolution && (
-                          <div className="mt-2.5 p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200/80 text-xs sm:text-sm text-slate-800 space-y-2 leading-relaxed select-text">
-                            {q.solutionImageUrl && (
-                              <div className="max-w-sm">
-                                <QuestionImage src={q.solutionImageUrl} alt="Solution diagram" />
+                            {st.showSolution && (
+                              <div className="mt-2.5 p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200/80 text-xs sm:text-sm text-slate-800 space-y-2 leading-relaxed select-text">
+                                {q.solutionImageUrl && (
+                                  <div className="max-w-sm">
+                                    <QuestionImage src={q.solutionImageUrl} alt="Solution diagram" />
+                                  </div>
+                                )}
+                                <RichContent content={q.solution || q.explanation || ''} />
                               </div>
                             )}
-                            <RichContent content={q.solution || q.explanation || ''} />
-                          </div>
+                          </>
                         )}
                       </div>
                     )}
