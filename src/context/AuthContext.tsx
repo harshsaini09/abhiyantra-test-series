@@ -7,7 +7,8 @@ interface AuthContextType {
   user: UserProfile | null;
   loading: boolean;
   targetExam: 'GATE' | 'JEE_MAINS' | 'OTHER';
-  setTargetExam: (exam: 'GATE' | 'JEE_MAINS' | 'OTHER') => Promise<void>;
+  gateSubject: string | null;
+  setTargetExam: (exam: 'GATE' | 'JEE_MAINS' | 'OTHER', gateSubject?: string | null) => Promise<void>;
   login: (credential: string) => Promise<boolean>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<UserProfile | null>;
@@ -47,7 +48,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return 'GATE';
   });
 
-  // Keep targetExam in sync with user profile
+  const [gateSubjectState, setGateSubjectState] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem('abhiyantra_active_gate_subject');
+    } catch {}
+    return null;
+  });
+
+  // Keep targetExam & gateSubject in sync with user profile
   useEffect(() => {
     if (user?.targetExam) {
       setTargetExamState(user.targetExam);
@@ -55,22 +63,39 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         localStorage.setItem('abhiyantra_active_exam', user.targetExam);
       } catch {}
     }
-  }, [user?.targetExam]);
+    if (user?.gateSubject) {
+      setGateSubjectState(user.gateSubject);
+      try {
+        localStorage.setItem('abhiyantra_active_gate_subject', user.gateSubject);
+      } catch {}
+    }
+  }, [user?.targetExam, user?.gateSubject]);
 
-  const setTargetExam = async (exam: 'GATE' | 'JEE_MAINS' | 'OTHER') => {
+  const setTargetExam = async (exam: 'GATE' | 'JEE_MAINS' | 'OTHER', gateSubject?: string | null) => {
     // Prevent switching once a student has already selected an exam track
     if (user && user.role === 'STUDENT' && user.targetExam && user.targetExam !== exam) {
       console.warn(`Target exam is locked to ${user.targetExam} for student accounts.`);
       return;
     }
     setTargetExamState(exam);
+    if (exam === 'GATE' && gateSubject) {
+      const cleanSubject = gateSubject.toUpperCase();
+      setGateSubjectState(cleanSubject);
+      try {
+        localStorage.setItem('abhiyantra_active_gate_subject', cleanSubject);
+      } catch {}
+    }
     try {
       localStorage.setItem('abhiyantra_active_exam', exam);
     } catch {}
     if (user) {
-      setUser((prev) => (prev ? { ...prev, targetExam: exam } : null));
+      setUser((prev) => (prev ? {
+        ...prev,
+        targetExam: exam,
+        gateSubject: exam === 'GATE' ? (gateSubject ? gateSubject.toUpperCase() : prev.gateSubject) : null
+      } : null));
       try {
-        await updateTargetExamApi(exam);
+        await updateTargetExamApi(exam, gateSubject);
       } catch (err) {
         console.warn('Failed to persist target exam to DB:', err);
       }
@@ -166,6 +191,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user,
         loading,
         targetExam,
+        gateSubject: user?.gateSubject || gateSubjectState,
         setTargetExam,
         login,
         logout,

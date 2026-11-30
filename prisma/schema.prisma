@@ -21,6 +21,7 @@ model User {
   avatarUrl   String?
   role        String         @default("STUDENT") // "STUDENT" | "TEACHER" | "ADMIN"
   targetExam  String?        // "GATE" | "JEE_MAINS" (null for new users until onboarding modal)
+  gateSubject String?        // "DA" | "AE" (GATE paper code)
   createdAt   DateTime       @default(now())
   isSubscribed      Boolean         @default(false)
   subscriptionTier  String?         // "GATE_FULL_PASS" | "PREMIUM"

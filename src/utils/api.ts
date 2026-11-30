@@ -1608,7 +1608,10 @@ export async function syncRazorpayPaymentsApi(): Promise<{
 
 // ─── Test Series APIs (Official Teacher Series & Personal Series) ───
 
-export async function updateTargetExamApi(targetExam: 'GATE' | 'JEE_MAINS' | 'OTHER'): Promise<{ success: boolean; targetExam: string }> {
+export async function updateTargetExamApi(
+  targetExam: 'GATE' | 'JEE_MAINS' | 'OTHER',
+  gateSubject?: string | null
+): Promise<{ success: boolean; targetExam: string; gateSubject?: string | null }> {
   const res = await fetch(`${API_BASE}/auth/target-exam`, {
     method: 'POST',
     headers: {
@@ -1616,7 +1619,7 @@ export async function updateTargetExamApi(targetExam: 'GATE' | 'JEE_MAINS' | 'OT
       ...getAuthHeaders(),
     },
     credentials: 'include',
-    body: JSON.stringify({ targetExam }),
+    body: JSON.stringify({ targetExam, gateSubject }),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {

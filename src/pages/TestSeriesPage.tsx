@@ -1199,7 +1199,7 @@ export const TestSeriesPage: React.FC = () => {
 
       {/* Upload JSON Modal for Teachers & Admins */}
       {isUploadModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 md:p-6 overflow-y-auto">
+        <div className="fixed inset-0 z-[100] bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 md:p-6 overflow-y-auto">
           <div className="bg-white rounded-2xl sm:rounded-3xl max-w-lg w-full max-h-[90vh] sm:max-h-[85vh] my-auto shrink-0 flex flex-col shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
             <form onSubmit={handleUploadSubmit} className="flex flex-col h-full max-h-[90vh] sm:max-h-[85vh] min-h-0">
               {/* Fixed Header */}
@@ -1616,7 +1616,7 @@ export const TestSeriesPage: React.FC = () => {
 
       {/* ═══ EDIT TEST SERIES MODAL (Teachers & Admins) ═══ */}
       {isEditModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 md:p-6 overflow-y-auto">
+        <div className="fixed inset-0 z-[100] bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 md:p-6 overflow-y-auto">
           <div className="bg-white rounded-2xl sm:rounded-3xl max-w-lg w-full max-h-[90vh] sm:max-h-[85vh] my-auto shrink-0 flex flex-col shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
             <form onSubmit={handleEditSubmit} className="flex flex-col h-full max-h-[90vh] sm:max-h-[85vh] min-h-0">
               {/* Fixed Header */}

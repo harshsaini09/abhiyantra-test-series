@@ -19,6 +19,7 @@ export interface AuthUser {
   avatarUrl?: string | null;
   role?: 'STUDENT' | 'TEACHER' | 'ADMIN' | string;
   targetExam?: 'GATE' | 'JEE_MAINS' | 'OTHER' | null;
+  gateSubject?: string | null;
   isSubscribed?: boolean;
   subscriptionTier?: string | null;
   subscriptionUntil?: string | null;
@@ -243,6 +244,7 @@ router.post('/google', async (req: Request, res: Response): Promise<void> => {
           avatarUrl: dbUser.avatarUrl,
           role: dbUser.role || (isAdminUser ? 'ADMIN' : 'STUDENT'),
           targetExam: (dbUser as any).targetExam || null,
+          gateSubject: (dbUser as any).gateSubject || null,
           isSubscribed: isSubActive,
           subscriptionTier: dbUser.subscriptionTier,
           subscriptionUntil: dbUser.subscriptionUntil?.toISOString() || null,
@@ -326,6 +328,7 @@ router.get('/me', async (req: Request, res: Response): Promise<void> => {
               avatarUrl: dbUser.avatarUrl,
               role: dbUser.role || (isAdminUser ? 'ADMIN' : 'STUDENT'),
               targetExam: (dbUser as any).targetExam || null,
+              gateSubject: (dbUser as any).gateSubject || null,
               isSubscribed: isSubActive,
               subscriptionTier: dbUser.subscriptionTier,
               subscriptionUntil: dbUser.subscriptionUntil?.toISOString() || null,
@@ -365,11 +368,13 @@ router.post('/target-exam', requireAuth, async (req: AuthenticatedRequest, res: 
       return;
     }
 
-    const { targetExam } = req.body;
+    const { targetExam, gateSubject } = req.body;
     if (targetExam !== 'GATE' && targetExam !== 'JEE_MAINS' && targetExam !== 'OTHER') {
       res.status(400).json({ error: 'Invalid targetExam. Must be "GATE", "JEE_MAINS", or "OTHER".' });
       return;
     }
+
+    const cleanGateSubject = targetExam === 'GATE' && gateSubject ? String(gateSubject).trim().toUpperCase() : null;
 
     if (isDbConfigured && prisma) {
       const existingUser = await prisma.user.findUnique({ where: { email: user.email } });
@@ -380,13 +385,19 @@ router.post('/target-exam', requireAuth, async (req: AuthenticatedRequest, res: 
           res.status(403).json({
             error: `Your target examination is locked to ${existingUser.targetExam}. Students cannot switch between tracks.`,
             targetExam: existingUser.targetExam,
+            gateSubject: (existingUser as any).gateSubject || null,
           });
           return;
         }
 
+        const updateData: any = { targetExam };
+        if (cleanGateSubject) {
+          updateData.gateSubject = cleanGateSubject;
+        }
+
         await prisma.user.update({
           where: { email: user.email },
-          data: { targetExam },
+          data: updateData,
         });
       }
     }
@@ -395,6 +406,7 @@ router.post('/target-exam', requireAuth, async (req: AuthenticatedRequest, res: 
       success: true,
       message: `Target exam set to ${targetExam}`,
       targetExam,
+      gateSubject: cleanGateSubject,
     });
   } catch (err: any) {
     console.error('Update targetExam error:', err);

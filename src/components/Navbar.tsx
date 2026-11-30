@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { Database, Wrench, Home, Award, LogOut, ChevronDown, Sparkles, ShieldCheck, Layers, Atom, GraduationCap, Check, BookOpen } from 'lucide-react';
 import { GoogleLogin } from '@react-oauth/google';
 import { useAuth } from '../context/AuthContext';
+import { formatGatePaperLabel } from '../utils/gatePapers';
 
 export default function Navbar() {
   const location = useLocation();
@@ -66,8 +67,11 @@ export default function Navbar() {
   };
 
   return (
-    <nav className="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-xs w-full max-w-full overflow-visible min-w-0">
-      <div className="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8 w-full max-w-full min-w-0">
+    <nav
+      className="bg-white border-b border-slate-200 sticky top-0 z-50 shadow-xs w-full max-w-full overflow-visible min-w-0"
+      style={{ zIndex: 50, overflow: 'visible' }}
+    >
+      <div className="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8 w-full max-w-full min-w-0 overflow-visible">
         <div className="flex items-center justify-between h-14 sm:h-16 gap-1.5 sm:gap-4 w-full max-w-full min-w-0">
           {/* Logo & Brand */}
           <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 shrink">
@@ -79,7 +83,13 @@ export default function Navbar() {
               />
               <div className="hidden sm:block border-l border-slate-200 pl-2.5">
                 <span className="block text-[10px] uppercase font-bold tracking-wider text-teal-700">
-                  {user?.targetExam === 'JEE_MAINS' ? 'JEE Mains Portal' : user?.targetExam === 'OTHER' ? 'School & College Portal' : user?.targetExam === 'GATE' ? 'GATE CBT Portal' : 'Examination Portal'}
+                  {user?.targetExam === 'JEE_MAINS'
+                    ? 'JEE Mains Portal'
+                    : user?.targetExam === 'OTHER'
+                    ? 'School & College Portal'
+                    : user?.targetExam === 'GATE'
+                    ? (user?.gateSubject ? `GATE ${user.gateSubject} Portal` : 'GATE CBT Portal')
+                    : 'Examination Portal'}
                 </span>
               </div>
             </Link>
@@ -112,7 +122,7 @@ export default function Navbar() {
               <div className="w-8 h-8 rounded-full bg-slate-100 animate-pulse" />
             ) : user ? (
               /* Signed In Profile Dropdown */
-              <div className="relative" ref={dropdownRef}>
+              <div className="relative z-50" ref={dropdownRef} style={{ zIndex: 50 }}>
                 <button
                   type="button"
                   onClick={() => setDropdownOpen(!dropdownOpen)}
@@ -158,7 +168,10 @@ export default function Navbar() {
                 </button>
 
                 {dropdownOpen && (
-                  <div className="absolute right-0 mt-2 w-72 max-w-[calc(100vw-1.5rem)] bg-white rounded-2xl shadow-2xl border border-slate-200 py-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
+                  <div
+                    className="absolute right-0 mt-2 w-72 max-w-[calc(100vw-1.5rem)] bg-white rounded-2xl shadow-2xl border border-slate-200 py-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150"
+                    style={{ zIndex: 60 }}
+                  >
                     <div className="px-4 py-2 border-b border-slate-100">
                       <div className="flex items-center justify-between">
                         <p className="text-xs font-bold text-slate-900">{user.name}</p>
@@ -218,7 +231,11 @@ export default function Navbar() {
                             ? isTeacherOrAdmin ? 'JEE Mains Active' : 'JEE Mains (Locked)'
                             : targetExam === 'OTHER'
                             ? isTeacherOrAdmin ? 'Other Exams Active' : 'Other Exams'
-                            : isTeacherOrAdmin ? 'GATE Active' : 'GATE (Locked)'}
+                            : isTeacherOrAdmin
+                            ? 'GATE Active'
+                            : user?.gateSubject
+                            ? `GATE ${user.gateSubject} (Locked)`
+                            : 'GATE (Locked)'}
                         </span>
                       </div>
                       {isTeacherOrAdmin ? (
@@ -284,7 +301,9 @@ export default function Navbar() {
                           ) : (
                             <>
                               <GraduationCap className="w-4 h-4 text-indigo-600 shrink-0" />
-                              <span className="truncate">GATE Track</span>
+                              <span className="truncate">
+                                {user?.gateSubject ? `GATE · ${formatGatePaperLabel(user.gateSubject)}` : 'GATE Track'}
+                              </span>
                             </>
                           )}
                         </div>
@@ -367,7 +386,7 @@ export default function Navbar() {
             ) : (
               /* Signed Out: Exam Target Switcher + Google Sign In Button */
               <div className="flex items-center gap-2 shrink-0">
-                <div className="relative shrink-0" ref={examDropdownRef}>
+                <div className="relative shrink-0 z-50" ref={examDropdownRef} style={{ zIndex: 50 }}>
                   <button
                     type="button"
                     onClick={() => setExamDropdownOpen(!examDropdownOpen)}
@@ -400,7 +419,10 @@ export default function Navbar() {
                   </button>
 
                   {examDropdownOpen && (
-                    <div className="absolute right-0 mt-2 w-48 bg-white rounded-2xl shadow-xl border border-slate-200 py-1.5 z-50 animate-in fade-in zoom-in-95 duration-100">
+                    <div
+                      className="absolute right-0 mt-2 w-48 bg-white rounded-2xl shadow-xl border border-slate-200 py-1.5 z-50 animate-in fade-in zoom-in-95 duration-100"
+                      style={{ zIndex: 60 }}
+                    >
                       <div className="px-3 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
                         Target Examination
                       </div>

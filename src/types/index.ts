@@ -222,6 +222,7 @@ export interface UserProfile {
   avatarUrl?: string | null;
   role?: 'STUDENT' | 'TEACHER' | 'ADMIN';
   targetExam?: 'GATE' | 'JEE_MAINS' | 'OTHER' | null;
+  gateSubject?: string | null; // e.g. "DA" | "AE"
   isSubscribed?: boolean;
   subscriptionTier?: string | null;
   subscriptionUntil?: string | null;
@@ -234,6 +235,7 @@ export interface PlatformUser {
   avatarUrl?: string | null;
   role: 'STUDENT' | 'TEACHER' | 'ADMIN';
   targetExam?: 'GATE' | 'JEE_MAINS' | 'OTHER' | null;
+  gateSubject?: string | null;
   isSubscribed?: boolean;
   subscriptionTier?: string | null;
   subscriptionUntil?: string | null;
