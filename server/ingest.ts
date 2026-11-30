@@ -1,5 +1,6 @@
 import { prisma } from './db.js';
 import { computeContentHash } from './contentHash.js';
+import { canonicalizeSubject, canonicalizeTopic, inferSubjectFromContext } from './syllabusNormalizer.js';
 
 export interface IngestQuestionInput {
   id?: number;
@@ -164,9 +165,13 @@ export async function ingestQuestions(data: IngestTestInput): Promise<IngestResu
   const insertedIds: number[] = [];
 
   const testTitle = data.title?.trim() || 'Imported Test';
-  const defaultSub = data.defaultSubject?.trim() || data.subject?.trim() || inferSubjectFromTitle(data.title, data.examCategory);
-  const defaultTop = data.defaultTopic?.trim() || data.topic?.trim() || 'General';
-  const examCat = data.examCategory === 'JEE_MAINS' ? 'JEE_MAINS' : 'GATE';
+  const examCat = data.examCategory === 'JEE_MAINS' ? 'JEE_MAINS' : data.examCategory === 'OTHER' ? 'OTHER' : 'GATE';
+  const defaultSub = canonicalizeSubject(
+    data.defaultSubject?.trim() || data.subject?.trim() || inferSubjectFromContext(data.title, examCat),
+    examCat,
+    data.title
+  );
+  const defaultTop = canonicalizeTopic(data.defaultTopic?.trim() || data.topic?.trim() || 'General');
   const paperCode = data.gatePaper || (examCat === 'GATE' ? inferGatePaperFromTitle(data.title) : null);
 
   // In-memory caches to eliminate redundant roundtrips across the network
@@ -232,8 +237,13 @@ export async function ingestQuestions(data: IngestTestInput): Promise<IngestResu
     const rawQuestionText = (q.question || q.questionText || q.text || '').trim();
     if (!rawQuestionText) continue;
 
-    const subjectName = q.subject?.trim() || defaultSub;
-    const topicName = q.topic?.trim() || inferTopicFromQuestion(rawQuestionText, defaultTop);
+    const rawTopicName = q.topic?.trim() || inferTopicFromQuestion(rawQuestionText, defaultTop);
+    const topicName = canonicalizeTopic(rawTopicName);
+    const subjectName = canonicalizeSubject(
+      q.subject?.trim() || defaultSub,
+      examCat,
+      `${testTitle} ${topicName}`
+    );
     const rawType = (q.type || 'MCQ').toString().trim().toUpperCase();
     const qType = (['MCQ', 'MSQ', 'NAT'].includes(rawType) ? rawType : 'MCQ') as 'MCQ' | 'MSQ' | 'NAT';
     const qMarks = (q.marks === 2 ? 2 : 1) as 1 | 2;

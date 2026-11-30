@@ -390,7 +390,7 @@ export default function QuestionBankPage() {
         list = list.filter((s) => !s.gatePaper || s.gatePaper === activePaper);
       }
     }
-    return list;
+    return list.filter((s) => (s._count?.questions ?? 0) > 0);
   }, [hierarchy, selectedExamTab, selectedGateBranch, isTeacherOrAdmin, user?.gateSubject]);
 
   // Find active subject and topic names
@@ -612,9 +612,11 @@ export default function QuestionBankPage() {
                       </div>
 
                       {/* Level 2: Nested Topics */}
-                      {isExpanded && subj.topics.length > 0 && (
+                      {isExpanded && subj.topics.filter((t) => (t._count?.questions ?? 0) > 0).length > 0 && (
                         <div className="bg-slate-50/70 border-t border-slate-100 py-1 pl-6 pr-2 space-y-0.5">
-                          {subj.topics.map((topic) => {
+                          {subj.topics
+                            .filter((topic) => (topic._count?.questions ?? 0) > 0)
+                            .map((topic) => {
                             const isTopicSelected = selectedTopicId === topic.id;
                             return (
                               <div
@@ -623,18 +625,18 @@ export default function QuestionBankPage() {
                                   setSelectedSubjectId(subj.id);
                                   setSelectedTopicId(topic.id);
                                 }}
-                                className={`flex items-center justify-between px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition-colors ${
+                                className={`flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition-colors ${
                                   isTopicSelected
                                     ? 'bg-indigo-600 text-white font-semibold'
                                     : 'text-slate-600 hover:bg-indigo-50 hover:text-indigo-700'
                                 }`}
                               >
-                                <span className="truncate flex items-center gap-1.5">
-                                  <Tag className="w-3 h-3 opacity-70" />
-                                  {topic.name}
+                                <span className="flex items-center gap-1.5 min-w-0">
+                                  <Tag className="w-3 h-3 opacity-70 shrink-0" />
+                                  <span className="truncate">{topic.name}</span>
                                 </span>
                                 <span
-                                  className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
+                                  className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold shrink-0 ${
                                     isTopicSelected ? 'bg-white/20 text-white' : 'bg-slate-200/80 text-slate-600'
                                   }`}
                                 >

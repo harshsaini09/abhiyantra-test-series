@@ -2,6 +2,7 @@ import { Router, Request, Response } from 'express';
 import { prisma, isDbConfigured } from './db.js';
 import { requireAuth, requireTeacherOrAdmin, AuthenticatedRequest, verifyUserToken } from './auth.js';
 import { ingestQuestions } from './ingest.js';
+import { inferSubjectFromContext } from './syllabusNormalizer.js';
 
 const router = Router();
 
@@ -14,26 +15,7 @@ function clearOfficialTestsCache() {
 
 // Helper to auto-infer subject from title if missing
 function inferSubjectFromTitle(title?: string, examCategory?: string): string {
-  if (!title) return examCategory === 'JEE_MAINS' ? 'Mathematics' : examCategory === 'OTHER' ? 'General Subject' : 'Core Engineering';
-  const lower = title.toLowerCase();
-  if (lower.includes('mathematics') || lower.includes('maths') || lower.includes('math')) return 'Mathematics';
-  if (lower.includes('physics')) return 'Physics';
-  if (lower.includes('chemistry')) return 'Chemistry';
-  if (lower.includes('biology')) return 'Biology';
-  if (lower.includes('science')) return 'Science';
-  if (lower.includes('social') || lower.includes('history') || lower.includes('civics') || lower.includes('geography')) return 'Social Science';
-  if (lower.includes('english')) return 'English';
-  if (lower.includes('artificial intelligence') || lower.includes('ai mock') || lower.includes('search —') || lower.includes('da:')) return 'Artificial Intelligence (AI)';
-  if (lower.includes('data structures') || lower.includes('algorithms')) return 'Data Structures & Algorithms';
-  if (lower.includes('database') || lower.includes('dbms')) return 'Database Management Systems (DBMS)';
-  if (lower.includes('operating system') || lower.includes('os ')) return 'Operating Systems';
-  if (lower.includes('computer network') || lower.includes('cn ')) return 'Computer Networks';
-  if (lower.includes('theory of computation') || lower.includes('toc')) return 'Theory of Computation';
-  if (lower.includes('compiler')) return 'Compiler Design';
-  if (lower.includes('digital logic')) return 'Digital Logic';
-  if (lower.includes('general aptitude') || lower.includes('aptitude')) return 'General Aptitude';
-  if (lower.includes('machine learning') || lower.includes('ml ')) return 'Machine Learning';
-  return examCategory === 'JEE_MAINS' ? 'Mathematics' : examCategory === 'OTHER' ? 'General Subject' : 'Technical Subject';
+  return inferSubjectFromContext(title, examCategory);
 }
 
 // Helper to auto-infer GATE paper from title
