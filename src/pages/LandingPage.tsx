@@ -1,4 +1,4 @@
-import { useState, useEffect, lazy, Suspense } from 'react';
+import { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Play,
@@ -26,6 +26,7 @@ export default function LandingPage() {
   const { user } = useAuth();
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [showResumeBanner, setShowResumeBanner] = useState(false);
+  const swipeStartXRef = useRef<number | null>(null);
 
   useEffect(() => {
     setShowResumeBanner(hasInProgressTest());
@@ -86,9 +87,18 @@ export default function LandingPage() {
             <button
               type="button"
               onClick={() => navigate('/bloomscroll')}
+              onPointerDown={(e) => {
+                swipeStartXRef.current = e.clientX;
+              }}
+              onPointerUp={(e) => {
+                if (swipeStartXRef.current !== null && Math.abs(e.clientX - swipeStartXRef.current) > 36) {
+                  navigate('/bloomscroll');
+                }
+                swipeStartXRef.current = null;
+              }}
               onMouseEnter={() => prefetchRouteChunk('/bloomscroll')}
               onTouchStart={() => prefetchRouteChunk('/bloomscroll')}
-              className="group w-full p-[1.5px] rounded-2xl sm:rounded-full bg-gradient-to-r from-emerald-400 via-cyan-400 to-fuchsia-500 shadow-[0_8px_30px_-6px_rgba(20,184,166,0.45)] hover:shadow-[0_12px_36px_-4px_rgba(99,102,241,0.55)] hover:-translate-y-0.5 active:scale-[0.99] transition-all duration-200 cursor-pointer"
+              className="group w-full p-[1.5px] rounded-2xl sm:rounded-full bg-gradient-to-r from-emerald-400 via-cyan-400 to-fuchsia-500 shadow-[0_8px_30px_-6px_rgba(20,184,166,0.45)] hover:shadow-[0_12px_36px_-4px_rgba(99,102,241,0.55)] hover:-translate-y-0.5 active:scale-[0.99] transition-all duration-200 cursor-pointer touch-pan-y"
             >
               <div className="w-full bg-slate-950/95 group-hover:bg-slate-900/95 rounded-[14px] sm:rounded-full px-3.5 sm:px-4 py-2.5 flex items-center justify-between gap-3 transition-colors">
                 <div className="flex items-center gap-3 min-w-0">
@@ -115,7 +125,7 @@ export default function LandingPage() {
                 </div>
 
                 <span className="px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-xl sm:rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400 group-hover:from-emerald-300 group-hover:to-cyan-300 text-slate-950 text-xs font-black tracking-tight flex items-center gap-1 shadow-md shadow-emerald-500/25 shrink-0 whitespace-nowrap transition-all">
-                  <span>Swipe</span>
+                  <span>Start</span>
                   <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform stroke-[2.75]" />
                 </span>
               </div>
