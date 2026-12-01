@@ -121,34 +121,42 @@ export function inferSubjectFromContext(
     return 'Structures';
   }
 
+  // Strip full GATE DA paper name so it doesn't falsely trigger Artificial Intelligence for every question
+  const cleanedCombined = combined.replace(/data science and artificial intelligence/g, ' ');
+
   // GATE DA (Check specific subjects BEFORE generic labels!)
-  if (ML_KEYWORDS.some((kw) => combined.includes(kw))) {
+  if (ML_KEYWORDS.some((kw) => cleanedCombined.includes(kw))) {
     return 'Machine Learning';
   }
-  if (AI_KEYWORDS.some((kw) => combined.includes(kw))) {
+  if (AI_KEYWORDS.some((kw) => cleanedCombined.includes(kw))) {
     return 'Artificial Intelligence';
   }
-  if (combined.includes('general aptitude') || combined.includes('verbal aptitude') || combined.includes('spatial aptitude')) {
+  if (cleanedCombined.includes('general aptitude') || cleanedCombined.includes('verbal aptitude') || cleanedCombined.includes('spatial aptitude')) {
     return 'General Aptitude';
   }
-  if (combined.includes('probability') || combined.includes('statistics') || combined.includes('bayes') || combined.includes('central limit')) {
+  if (cleanedCombined.includes('probability') || cleanedCombined.includes('statistics') || cleanedCombined.includes('bayes') || cleanedCombined.includes('central limit')) {
     return 'Probability and Statistics';
   }
-  if (combined.includes('linear algebra') || combined.includes('eigenvalue') || combined.includes('singular value') || combined.includes('svd') || combined.includes('lu decomposition')) {
+  if (cleanedCombined.includes('linear algebra') || cleanedCombined.includes('eigenvalue') || cleanedCombined.includes('singular value') || cleanedCombined.includes('svd') || cleanedCombined.includes('lu decomposition')) {
     return 'Linear Algebra';
   }
-  if (combined.includes('calculus') || combined.includes('optimization') || combined.includes('lagrange multiplier') || combined.includes('taylor')) {
+  if (cleanedCombined.includes('calculus') || cleanedCombined.includes('optimization') || cleanedCombined.includes('lagrange multiplier') || cleanedCombined.includes('taylor')) {
     return 'Calculus and Optimization';
   }
-  if (combined.includes('database') || combined.includes('dbms') || combined.includes('sql') || combined.includes('relational algebra') || combined.includes('warehousing')) {
+  if (cleanedCombined.includes('database') || cleanedCombined.includes('dbms') || cleanedCombined.includes('sql') || cleanedCombined.includes('relational algebra') || cleanedCombined.includes('warehousing')) {
     return 'Database Management and Warehousing';
   }
   if (
-    combined.includes('data structure') ||
-    combined.includes('algorithm') ||
-    combined.includes('python') ||
-    combined.includes('binary tree') ||
-    combined.includes('graph theory')
+    cleanedCombined.includes('data structure') ||
+    cleanedCombined.includes('algorithm') ||
+    cleanedCombined.includes('python') ||
+    cleanedCombined.includes('binary tree') ||
+    cleanedCombined.includes('binary search') ||
+    cleanedCombined.includes('quicksort') ||
+    cleanedCombined.includes('hashing') ||
+    cleanedCombined.includes('double-ended queue') ||
+    cleanedCombined.includes('tree traversal') ||
+    cleanedCombined.includes('graph theory')
   ) {
     return 'Programming, Data Structures and Algorithms';
   }

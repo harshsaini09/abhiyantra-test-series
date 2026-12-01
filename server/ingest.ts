@@ -255,8 +255,15 @@ export async function ingestQuestions(data: IngestTestInput): Promise<IngestResu
 
     const rawTopicName = q.topic?.trim() || inferTopicFromQuestion(rawQuestionText, defaultTop);
     const topicName = canonicalizeTopic(rawTopicName);
+    const inferredFromQuestion =
+      !q.subject?.trim() && !data.defaultSubject?.trim() && !data.subject?.trim()
+        ? inferSubjectFromContext(undefined, examCat, rawQuestionText)
+        : null;
     const subjectName = canonicalizeSubject(
-      q.subject?.trim() || defaultSub,
+      q.subject?.trim() ||
+        (inferredFromQuestion && inferredFromQuestion !== 'Technical Subject'
+          ? inferredFromQuestion
+          : defaultSub),
       examCat,
       `${testTitle} ${topicName}`
     );
