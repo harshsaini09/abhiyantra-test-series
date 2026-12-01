@@ -93,6 +93,7 @@ export default function BloomscrollPage() {
 
   // Sync subject list strictly for active track & branch
   useEffect(() => {
+    setSelectedSubjectId(undefined);
     fetchHierarchy(effectiveExam, effectiveGatePaper || undefined)
       .then((list) => {
         const strictlyFiltered = list.filter((s) => {

@@ -865,8 +865,17 @@ export default function TestPage() {
             <RichContent content={question.question} />
           </div>
 
-          {/* ─── MCQ ─── */}
-          {question.type === 'MCQ' && question.options && (
+          {/* ─── MCQ / Subjective ─── */}
+          {question.type === 'MCQ' && (!question.options || question.options.length === 0) && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 text-sm text-amber-900">
+              <p className="font-semibold">Subjective / Written Question</p>
+              <p className="mt-1 text-xs text-amber-800">
+                Write your answer in your notebook or copy. You can review the model answer after finishing.
+              </p>
+            </div>
+          )}
+
+          {question.type === 'MCQ' && question.options && question.options.length > 0 && (
             <div className="space-y-3">
               {question.options.map((opt, i) => (
                 <label

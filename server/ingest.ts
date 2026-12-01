@@ -195,10 +195,22 @@ export async function ingestQuestions(data: IngestTestInput): Promise<IngestResu
   const topicCache = new Map<string, number>();
 
   // Helper to resolve Subject ID quickly
+  const CS_ONLY_SUBJECTS = new Set([
+    'Operating Systems',
+    'Computer Networks',
+    'Theory of Computation',
+    'Compiler Design',
+    'Digital Logic',
+  ]);
   async function getSubjectId(name: string): Promise<number> {
     if (subjectCache.has(name)) return subjectCache.get(name)!;
     const isCommon = ['General Aptitude', 'Engineering Mathematics'].some(c => name.toLowerCase().includes(c.toLowerCase()));
-    const subGatePaper = isCommon ? null : (paperCode || (examCat === 'GATE' ? inferGatePaperFromSubject(name) : null));
+    const isCsOnly = CS_ONLY_SUBJECTS.has(name);
+    const subGatePaper = isCommon
+      ? null
+      : isCsOnly
+      ? 'CS'
+      : paperCode || (examCat === 'GATE' ? inferGatePaperFromSubject(name) : null);
     const subj = await prisma.subject.upsert({
       where: { name },
       create: { name, examCategory: examCat, gatePaper: subGatePaper },

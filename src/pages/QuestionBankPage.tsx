@@ -1055,6 +1055,18 @@ export default function QuestionBankPage() {
                         </div>
                       )}
 
+                      {/* Subjective / Written Answer Display (0-option questions) */}
+                      {q.type === 'MCQ' && (!q.options || q.options.length === 0) && typeof q.answer === 'string' && q.answer.trim() && (
+                        <div className="p-3.5 bg-amber-50/70 border border-amber-200 rounded-xl text-sm text-slate-800 space-y-1">
+                          <span className="text-xs font-bold uppercase tracking-wider text-amber-800">
+                            Subjective Model Answer (Solve in Notebook)
+                          </span>
+                          <div className="leading-relaxed">
+                            <RichContent content={q.answer} />
+                          </div>
+                        </div>
+                      )}
+
                       {/* NAT Answer Display */}
                       {q.type === 'NAT' && (
                         <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-700 flex items-center gap-2">
