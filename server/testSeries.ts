@@ -235,6 +235,7 @@ router.get('/official/:id', async (req: Request, res: Response): Promise<void> =
     // Enforce track isolation for student accounts
     const token = req.cookies?.token || (req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.slice(7) : null);
     const user = await resolveLiveAuthUser(token ? verifyUserToken(token) : null);
+    const isTeacherOrAdmin = user && (user.role === 'ADMIN' || user.role === 'TEACHER' || ['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(user.email.toLowerCase()));
     if (user && user.role === 'STUDENT' && !isTeacherOrAdmin) {
       // 'OTHER' category exams can be accessed by all students, or if tracks match
       if (test.examCategory !== 'OTHER' && user.targetExam !== 'OTHER' && test.examCategory !== user.targetExam) {
@@ -256,7 +257,6 @@ router.get('/official/:id', async (req: Request, res: Response): Promise<void> =
 
     // Access check: Free for all if test.isFree OR test.examCategory === 'OTHER', otherwise requires subscribed student or teacher/admin
     const isOtherExam = test.examCategory === 'OTHER';
-    const isTeacherOrAdmin = user && (user.role === 'ADMIN' || user.role === 'TEACHER' || ['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(user.email.toLowerCase()));
     if (!test.isFree && !isOtherExam && !isTeacherOrAdmin && (!user || !user.isSubscribed)) {
       res.status(403).json({
         error: 'This test series paper is locked for Pro / Test Series Pass subscribers. Please unlock with a pass to start.',
