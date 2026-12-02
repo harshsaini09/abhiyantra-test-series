@@ -384,7 +384,7 @@ const handleQuestionFeed = async (req: Request, res: Response) => {
         user.role === 'TEACHER' ||
         ['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(user.email.toLowerCase()));
 
-    const { examCategory, gatePaper, subjectId, excludeIds, limit } = req.query;
+    const { examCategory, gatePaper, subjectId, topicId, sectionMode, excludeIds, limit } = req.query;
     const take = limit && !isNaN(Number(limit)) ? Math.min(30, Math.max(1, Number(limit))) : 15;
 
     const where: Record<string, unknown> = { isArchived: false };
@@ -411,19 +411,38 @@ const handleQuestionFeed = async (req: Request, res: Response) => {
     if (resolvedExam === 'JEE_MAINS') {
       where.subject = { examCategory: 'JEE_MAINS' };
     } else if (resolvedExam === 'GATE') {
-      where.subject = { examCategory: 'GATE' };
-      if (resolvedGatePaper) {
-        where.OR = [
-          { gatePaper: resolvedGatePaper },
-          { gatePaper: null, subject: { examCategory: 'GATE', gatePaper: resolvedGatePaper } },
-          { subject: { examCategory: 'GATE', name: 'Engineering Mathematics' } },
-          { gatePaper: null, subject: { examCategory: 'GATE', name: 'General Aptitude' } },
-        ];
+      const mode = typeof sectionMode === 'string' ? sectionMode.toUpperCase() : 'ALL';
+      if (mode === 'MATH') {
+        where.subject = { examCategory: 'GATE', name: 'Engineering Mathematics' };
+      } else {
+        where.subject =
+          mode === 'CORE'
+            ? { examCategory: 'GATE', name: { not: 'Engineering Mathematics' } }
+            : { examCategory: 'GATE' };
+        if (resolvedGatePaper) {
+          where.OR =
+            mode === 'CORE'
+              ? [
+                  { gatePaper: resolvedGatePaper },
+                  { gatePaper: null, subject: { examCategory: 'GATE', gatePaper: resolvedGatePaper } },
+                  { gatePaper: null, subject: { examCategory: 'GATE', name: 'General Aptitude' } },
+                ]
+              : [
+                  { gatePaper: resolvedGatePaper },
+                  { gatePaper: null, subject: { examCategory: 'GATE', gatePaper: resolvedGatePaper } },
+                  { subject: { examCategory: 'GATE', name: 'Engineering Mathematics' } },
+                  { gatePaper: null, subject: { examCategory: 'GATE', name: 'General Aptitude' } },
+                ];
+        }
       }
     }
 
     if (subjectId && !isNaN(Number(subjectId))) {
       where.subjectId = Number(subjectId);
+    }
+
+    if (topicId && !isNaN(Number(topicId))) {
+      where.topicId = Number(topicId);
     }
 
     const excluded =

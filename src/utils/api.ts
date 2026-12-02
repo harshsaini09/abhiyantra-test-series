@@ -295,6 +295,8 @@ export async function fetchBloomscrollFeedApi(options: {
   examCategory?: string;
   gatePaper?: string | null;
   subjectId?: number;
+  topicId?: number;
+  sectionMode?: 'ALL' | 'CORE' | 'MATH';
   excludeIds?: number[];
   limit?: number;
 } = {}): Promise<{
@@ -307,6 +309,8 @@ export async function fetchBloomscrollFeedApi(options: {
   if (options.examCategory) params.append('examCategory', options.examCategory);
   if (options.gatePaper) params.append('gatePaper', options.gatePaper);
   if (options.subjectId) params.append('subjectId', String(options.subjectId));
+  if (options.topicId) params.append('topicId', String(options.topicId));
+  if (options.sectionMode && options.sectionMode !== 'ALL') params.append('sectionMode', options.sectionMode);
   if (options.excludeIds && options.excludeIds.length > 0) {
     params.append('excludeIds', options.excludeIds.slice(-300).join(','));
   }

@@ -73,7 +73,9 @@ export default function BloomscrollPage() {
         : previewGatePaper
       : null;
 
+  const [gateSectionMode, setGateSectionMode] = useState<'ALL' | 'CORE' | 'MATH'>('ALL');
   const [selectedSubjectId, setSelectedSubjectId] = useState<number | undefined>(undefined);
+  const [selectedTopicId, setSelectedTopicId] = useState<number | undefined>(undefined);
   const [subjects, setSubjects] = useState<SubjectWithTopics[]>([]);
 
   const [questions, setQuestions] = useState<QuestionBankItem[]>([]);
@@ -94,6 +96,8 @@ export default function BloomscrollPage() {
   // Sync subject list strictly for active track & branch
   useEffect(() => {
     setSelectedSubjectId(undefined);
+    setSelectedTopicId(undefined);
+    setGateSectionMode('ALL');
     fetchHierarchy(effectiveExam, effectiveGatePaper || undefined)
       .then((list) => {
         const strictlyFiltered = list.filter((s) => {
@@ -137,7 +141,16 @@ export default function BloomscrollPage() {
     [effectiveExam, effectiveGatePaper]
   );
 
-  // Initial feed load whenever track/branch/subject changes
+  const displayedSubjects = subjects.filter((s) => {
+    if (effectiveExam !== 'GATE' || gateSectionMode === 'ALL') return true;
+    const isEngMath = s.name.toLowerCase().includes('engineering mathematics');
+    return gateSectionMode === 'MATH' ? isEngMath : !isEngMath;
+  });
+
+  const availableTopics =
+    (selectedSubjectId ? displayedSubjects.find((s) => s.id === selectedSubjectId)?.topics : undefined) || [];
+
+  // Initial feed load whenever track/branch/section/subject/topic changes
   const loadInitialFeed = useCallback(async () => {
     setLoadingInitial(true);
     seenIdsRef.current = new Set();
@@ -149,6 +162,8 @@ export default function BloomscrollPage() {
         examCategory: effectiveExam,
         gatePaper: effectiveGatePaper,
         subjectId: selectedSubjectId,
+        topicId: selectedTopicId,
+        sectionMode: effectiveExam === 'GATE' ? gateSectionMode : undefined,
         limit: 15,
       });
       const safe = filterStrictlyForTrack(res.questions || []);
@@ -159,7 +174,7 @@ export default function BloomscrollPage() {
     } finally {
       setLoadingInitial(false);
     }
-  }, [effectiveExam, effectiveGatePaper, selectedSubjectId, filterStrictlyForTrack]);
+  }, [effectiveExam, effectiveGatePaper, gateSectionMode, selectedSubjectId, selectedTopicId, filterStrictlyForTrack]);
 
   useEffect(() => {
     loadInitialFeed();
@@ -176,6 +191,8 @@ export default function BloomscrollPage() {
         examCategory: effectiveExam,
         gatePaper: effectiveGatePaper,
         subjectId: selectedSubjectId,
+        topicId: selectedTopicId,
+        sectionMode: effectiveExam === 'GATE' ? gateSectionMode : undefined,
         excludeIds: excludeList,
         limit: 15,
       });
@@ -189,6 +206,8 @@ export default function BloomscrollPage() {
           examCategory: effectiveExam,
           gatePaper: effectiveGatePaper,
           subjectId: selectedSubjectId,
+          topicId: selectedTopicId,
+          sectionMode: effectiveExam === 'GATE' ? gateSectionMode : undefined,
           limit: 15,
         });
         safe = filterStrictlyForTrack(res.questions || []);
@@ -205,7 +224,7 @@ export default function BloomscrollPage() {
       isFetchingMoreRef.current = false;
       setLoadingMore(false);
     }
-  }, [effectiveExam, effectiveGatePaper, selectedSubjectId, loadingInitial, filterStrictlyForTrack]);
+  }, [effectiveExam, effectiveGatePaper, gateSectionMode, selectedSubjectId, selectedTopicId, loadingInitial, filterStrictlyForTrack]);
 
   // Track visible slide index & trigger prefetch near end
   const handleScroll = () => {
@@ -469,23 +488,8 @@ export default function BloomscrollPage() {
             )}
           </div>
 
-          {/* Right: Subject Filter + Streak HUD */}
+          {/* Right: Streak HUD */}
           <div className="flex items-center gap-2">
-            {subjects.length > 0 && (
-              <select
-                value={selectedSubjectId ?? ''}
-                onChange={(e) => setSelectedSubjectId(e.target.value ? Number(e.target.value) : undefined)}
-                className="max-w-[140px] sm:max-w-[190px] bg-slate-800 border border-slate-700 text-slate-200 text-[11px] font-semibold rounded-xl px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-emerald-500 truncate"
-              >
-                <option value="">All Subjects</option>
-                {subjects.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
-            )}
-
             <div className="flex items-center gap-2 px-2.5 py-1 rounded-xl bg-amber-500/15 border border-amber-400/30 text-amber-300 text-xs font-extrabold whitespace-nowrap">
               <Flame className={`w-3.5 h-3.5 ${streak > 0 ? 'text-amber-400 fill-amber-400' : 'text-slate-500'}`} />
               <span>{streak}</span>
@@ -497,6 +501,76 @@ export default function BloomscrollPage() {
             </div>
           </div>
         </div>
+
+        {/* Ultra-Compact 1-Line Filter Strip (Core/Math -> Subject -> Topic) */}
+        {(effectiveExam === 'GATE' || subjects.length > 0) && (
+          <div className="max-w-3xl mx-auto px-3 sm:px-6 pb-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            {effectiveExam === 'GATE' && (
+              <div className="inline-flex items-center bg-slate-800/90 border border-slate-700 rounded-lg p-0.5 shrink-0 text-[10px] font-bold">
+                {(
+                  [
+                    { id: 'ALL', label: 'All' },
+                    { id: 'CORE', label: 'Core' },
+                    { id: 'MATH', label: 'Math' },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => {
+                      setGateSectionMode(tab.id);
+                      setSelectedSubjectId(undefined);
+                      setSelectedTopicId(undefined);
+                    }}
+                    className={`px-2 py-1 rounded-md transition cursor-pointer ${
+                      gateSectionMode === tab.id
+                        ? tab.id === 'MATH'
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-indigo-600 text-white'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {displayedSubjects.length > 0 && (
+              <select
+                value={selectedSubjectId ?? ''}
+                onChange={(e) => {
+                  setSelectedSubjectId(e.target.value ? Number(e.target.value) : undefined);
+                  setSelectedTopicId(undefined);
+                }}
+                aria-label="Filter by subject"
+                className="min-w-0 flex-1 max-w-[180px] bg-slate-800/90 border border-slate-700 text-slate-200 text-[11px] font-semibold rounded-lg px-2 py-1 focus:outline-none focus:ring-1 focus:ring-emerald-500 truncate"
+              >
+                <option value="">All Subjects</option>
+                {displayedSubjects.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            )}
+
+            <select
+              value={selectedTopicId ?? ''}
+              onChange={(e) => setSelectedTopicId(e.target.value ? Number(e.target.value) : undefined)}
+              disabled={!selectedSubjectId || availableTopics.length === 0}
+              aria-label="Filter by topic"
+              className="min-w-0 flex-1 max-w-[180px] bg-slate-800/90 border border-slate-700 text-slate-200 text-[11px] font-semibold rounded-lg px-2 py-1 focus:outline-none focus:ring-1 focus:ring-emerald-500 truncate disabled:opacity-45"
+            >
+              <option value="">{selectedSubjectId ? 'All Topics' : 'Topic (pick subject)'}</option>
+              {availableTopics.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
       </header>
 
       {/* ─── Vertical Reels Snap Feed ─── */}
@@ -525,14 +599,18 @@ export default function BloomscrollPage() {
             </p>
           </div>
           <div className="flex items-center gap-3">
-            {selectedSubjectId && (
+            {(selectedSubjectId || selectedTopicId || gateSectionMode !== 'ALL') && (
               <button
                 type="button"
-                onClick={() => setSelectedSubjectId(undefined)}
+                onClick={() => {
+                  setGateSectionMode('ALL');
+                  setSelectedSubjectId(undefined);
+                  setSelectedTopicId(undefined);
+                }}
                 className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition cursor-pointer flex items-center gap-1.5"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                Show All Subjects
+                Reset Filters
               </button>
             )}
             <button
