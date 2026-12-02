@@ -318,6 +318,7 @@ const handleQuestions = async (req: Request, res: Response) => {
       where.OR = [
         { gatePaper: gatePaper.toUpperCase() },
         { gatePaper: null },
+        { subject: { name: 'Engineering Mathematics' } },
       ];
     }
 
@@ -415,6 +416,8 @@ const handleQuestionFeed = async (req: Request, res: Response) => {
         where.OR = [
           { gatePaper: resolvedGatePaper },
           { gatePaper: null, subject: { examCategory: 'GATE', gatePaper: resolvedGatePaper } },
+          { subject: { examCategory: 'GATE', name: 'Engineering Mathematics' } },
+          { gatePaper: null, subject: { examCategory: 'GATE', name: 'General Aptitude' } },
         ];
       }
     }

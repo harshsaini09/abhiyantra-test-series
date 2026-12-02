@@ -61,8 +61,8 @@ export default function BloomscrollPage() {
       ? 'JEE_MAINS'
       : 'GATE'
   );
-  const [previewGatePaper, setPreviewGatePaper] = useState<'DA' | 'AE'>(
-    user?.gateSubject === 'AE' ? 'AE' : 'DA'
+  const [previewGatePaper, setPreviewGatePaper] = useState<'DA' | 'AE' | 'CE'>(
+    user?.gateSubject === 'AE' ? 'AE' : user?.gateSubject === 'CE' ? 'CE' : 'DA'
   );
 
   const effectiveExam = isStudentLocked ? studentLockedExam : previewExam;
@@ -99,7 +99,7 @@ export default function BloomscrollPage() {
         const strictlyFiltered = list.filter((s) => {
           if (s.examCategory && s.examCategory !== effectiveExam) return false;
           if (effectiveExam === 'GATE' && effectiveGatePaper) {
-            return s.gatePaper === effectiveGatePaper;
+            return s.gatePaper === effectiveGatePaper || !s.gatePaper;
           }
           return true;
         });
@@ -128,7 +128,8 @@ export default function BloomscrollPage() {
         if (qExam !== effectiveExam) return false;
         if (effectiveExam === 'GATE' && effectiveGatePaper) {
           const qPaper = q.gatePaper || q.subject?.gatePaper;
-          if (qPaper !== effectiveGatePaper) return false;
+          const isEngMath = q.subject?.name === 'Engineering Mathematics';
+          if (!isEngMath && qPaper && qPaper !== effectiveGatePaper) return false;
         }
         return true;
       });
@@ -429,6 +430,21 @@ export default function BloomscrollPage() {
                   }`}
                 >
                   🚀 AE
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPreviewExam('GATE');
+                    setPreviewGatePaper('CE');
+                    setSelectedSubjectId(undefined);
+                  }}
+                  className={`px-2 py-1 rounded-md transition cursor-pointer ${
+                    previewExam === 'GATE' && previewGatePaper === 'CE'
+                      ? 'bg-amber-600 text-white'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  🏗️ CE
                 </button>
                 <button
                   type="button"

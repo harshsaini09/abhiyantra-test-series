@@ -70,7 +70,7 @@ export const OFFICIAL_GATE_PAPERS: GatePaper[] = [
     shortName: 'Civil Engineering',
     description: 'Structural Engineering, Geotechnical, Water Resources, Transportation & Environmental.',
     emoji: '🏗️',
-    isActive: false,
+    isActive: true,
   },
   {
     code: 'IN',

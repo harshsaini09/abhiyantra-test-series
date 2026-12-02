@@ -133,6 +133,8 @@ router.get('/official', async (req: Request, res: Response): Promise<void> => {
               { gatePaper: user.gateSubject },
               { gatePaper: null },
               { gatePaper: 'ALL' },
+              { subject: { contains: 'Engineering Mathematics', mode: 'insensitive' } },
+              { title: { contains: 'Engineering Mathematics', mode: 'insensitive' } },
             ];
           }
         } else {
@@ -244,8 +246,11 @@ router.get('/official/:id', async (req: Request, res: Response): Promise<void> =
         });
         return;
       }
-      // Branch-level isolation for GATE students
-      if (user.targetExam === 'GATE' && test.examCategory === 'GATE' && user.gateSubject) {
+      // Branch-level isolation for GATE students (Engineering Mathematics is open to all GATE branches)
+      const isEngMathTest =
+        (test.subject || '').toLowerCase().includes('engineering mathematics') ||
+        (test.title || '').toLowerCase().includes('engineering mathematics');
+      if (user.targetExam === 'GATE' && test.examCategory === 'GATE' && user.gateSubject && !isEngMathTest) {
         if (test.gatePaper && test.gatePaper !== 'ALL' && test.gatePaper !== user.gateSubject) {
           res.status(403).json({
             error: `Access restricted. This paper is specifically curated for GATE ${test.gatePaper}. Your enrolled track is GATE ${user.gateSubject}.`,

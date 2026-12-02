@@ -21,6 +21,17 @@ export const OFFICIAL_GATE_AE_SUBJECTS = [
   'Propulsion',
 ] as const;
 
+export const OFFICIAL_GATE_CE_SUBJECTS = [
+  'General Aptitude',
+  'Engineering Mathematics',
+  'Structural Engineering',
+  'Geotechnical Engineering',
+  'Water Resources Engineering',
+  'Environmental Engineering',
+  'Transportation Engineering',
+  'Geomatics Engineering',
+] as const;
+
 export const OFFICIAL_JEE_SUBJECTS = ['Physics', 'Chemistry', 'Mathematics'] as const;
 
 const ML_KEYWORDS = [
@@ -119,6 +130,31 @@ export function inferSubjectFromContext(
   }
   if (combined.includes('flight structures') || combined.includes('aircraft structures') || combined.includes('shear flow')) {
     return 'Structures';
+  }
+
+  // Civil Engineering (CE)
+  if (combined.includes('structural engineering') || combined.includes('reinforced concrete') || combined.includes('steel structure') || combined.includes('bending moment') || combined.includes('shear force')) {
+    return 'Structural Engineering';
+  }
+  if (combined.includes('geotechnical') || combined.includes('soil mechanics') || combined.includes('foundation engineering') || combined.includes('terzaghi')) {
+    return 'Geotechnical Engineering';
+  }
+  if (combined.includes('water resources') || combined.includes('fluid mechanics') || combined.includes('open channel') || combined.includes('hydrology') || combined.includes('irrigation')) {
+    return 'Water Resources Engineering';
+  }
+  if (combined.includes('environmental engineering') || combined.includes('wastewater') || combined.includes('sewage') || combined.includes('bod') || combined.includes('air pollution')) {
+    return 'Environmental Engineering';
+  }
+  if (combined.includes('transportation engineering') || combined.includes('highway') || combined.includes('pavement') || combined.includes('traffic engineering')) {
+    return 'Transportation Engineering';
+  }
+  if (combined.includes('geomatics') || combined.includes('surveying') || combined.includes('theodolite') || combined.includes('photogrammetry')) {
+    return 'Geomatics Engineering';
+  }
+
+  // Check Engineering Mathematics BEFORE DA-specific math subjects if explicitly titled Engineering Mathematics
+  if (combined.includes('engineering mathematics')) {
+    return 'Engineering Mathematics';
   }
 
   // Strip full GATE DA paper name so it doesn't falsely trigger Artificial Intelligence for every question

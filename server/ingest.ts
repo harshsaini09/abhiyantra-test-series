@@ -6,6 +6,7 @@ import {
   inferSubjectFromContext,
   OFFICIAL_GATE_DA_SUBJECTS,
   OFFICIAL_GATE_AE_SUBJECTS,
+  OFFICIAL_GATE_CE_SUBJECTS,
 } from './syllabusNormalizer.js';
 
 export interface IngestQuestionInput {
@@ -155,6 +156,17 @@ function inferGatePaperFromTitle(title?: string): string | null {
     lower.includes('ae:')
   ) return 'AE';
   if (
+    lower.includes('civil engineering') ||
+    lower.includes('geotechnical') ||
+    lower.includes('structural engineering') ||
+    lower.includes('water resources') ||
+    lower.includes('transportation engineering') ||
+    lower.includes('geomatics') ||
+    lower.includes('gate ce') ||
+    lower.includes('(ce)') ||
+    lower.includes('ce:')
+  ) return 'CE';
+  if (
     lower.includes('data science') ||
     lower.includes('machine learning') ||
     lower.includes('artificial intelligence') ||
@@ -172,6 +184,7 @@ function inferGatePaperFromSubject(subjectName?: string): string | null {
   }
   if ((OFFICIAL_GATE_DA_SUBJECTS as readonly string[]).includes(subjectName)) return 'DA';
   if ((OFFICIAL_GATE_AE_SUBJECTS as readonly string[]).includes(subjectName)) return 'AE';
+  if ((OFFICIAL_GATE_CE_SUBJECTS as readonly string[]).includes(subjectName)) return 'CE';
   return null;
 }
 

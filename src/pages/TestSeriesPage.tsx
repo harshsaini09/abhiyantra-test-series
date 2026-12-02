@@ -120,8 +120,8 @@ export const TestSeriesPage: React.FC = () => {
   const [launchingId, setLaunchingId] = useState<string | null>(null);
 
   // GATE Branch filter for teachers/admins or student track
-  const [gateBranchFilter, setGateBranchFilter] = useState<'ALL' | 'DA' | 'AE'>(
-    user?.gateSubject === 'AE' ? 'AE' : user?.gateSubject === 'DA' ? 'DA' : 'ALL'
+  const [gateBranchFilter, setGateBranchFilter] = useState<'ALL' | 'DA' | 'AE' | 'CE'>(
+    user?.gateSubject === 'AE' ? 'AE' : user?.gateSubject === 'CE' ? 'CE' : user?.gateSubject === 'DA' ? 'DA' : 'ALL'
   );
   const [uploadGatePaper, setUploadGatePaper] = useState<string>('DA');
   const [editGatePaper, setEditGatePaper] = useState<string>('DA');
@@ -773,14 +773,18 @@ export const TestSeriesPage: React.FC = () => {
 
     if (!isAllowedExam) return false;
 
-    // Strict GATE Branch Isolation
+    const isEngineeringMath = (item: OfficialTestItem) =>
+      (item.subject || '').toLowerCase().includes('engineering mathematics') ||
+      (item.title || '').toLowerCase().includes('engineering mathematics');
+
+    // Strict GATE Branch Isolation (Engineering Mathematics is open to all GATE branches)
     if (examFilter === 'GATE' || t.examCategory === 'GATE') {
       if (!isTeacherOrAdmin && user?.targetExam === 'GATE' && user?.gateSubject) {
-        // Enrolled GATE students only access their branch's tests or common tests
-        const isBranchMatch = !t.gatePaper || t.gatePaper === 'ALL' || t.gatePaper === user.gateSubject;
+        // Enrolled GATE students access their branch's tests, common tests, and all Engineering Mathematics tests
+        const isBranchMatch = isEngineeringMath(t) || !t.gatePaper || t.gatePaper === 'ALL' || t.gatePaper === user.gateSubject;
         if (!isBranchMatch) return false;
       } else if (isTeacherOrAdmin && examFilter === 'GATE' && gateBranchFilter !== 'ALL') {
-        const isBranchMatch = t.gatePaper === gateBranchFilter;
+        const isBranchMatch = isEngineeringMath(t) || t.gatePaper === gateBranchFilter;
         if (!isBranchMatch) return false;
       }
     }
@@ -1012,11 +1016,20 @@ export const TestSeriesPage: React.FC = () => {
                   >
                     <span>🚀 AE</span>
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => setGateBranchFilter('CE')}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer ${
+                      gateBranchFilter === 'CE' ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <span>🏗️ CE</span>
+                  </button>
                 </div>
               ) : user?.gateSubject ? (
                 <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
                   <span>Enrolled Paper:</span>
-                  <span className="font-extrabold">{user.gateSubject === 'AE' ? '🚀 Aerospace (AE)' : '🤖 Data Science & AI (DA)'}</span>
+                  <span className="font-extrabold">{getGatePaperBadge(user.gateSubject).emoji} {getGatePaperBadge(user.gateSubject).label}</span>
                 </div>
               ) : null
             )}
@@ -1092,12 +1105,15 @@ export const TestSeriesPage: React.FC = () => {
               </div>
             )}
           </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredTests.map((test) => {
-              const isOtherTest = test.examCategory === 'OTHER';
-              const canTakeThisTest = isTeacherOrAdmin || isOtherTest || Boolean(test.isFree) || Boolean(user?.isSubscribed);
-              return (
+        ) : (() => {
+          const isEngMathItem = (item: OfficialTestItem) =>
+            (item.subject || '').toLowerCase().includes('engineering mathematics') ||
+            (item.title || '').toLowerCase().includes('engineering mathematics');
+
+          const renderTestCard = (test: OfficialTestItem) => {
+            const isOtherTest = test.examCategory === 'OTHER';
+            const canTakeThisTest = isTeacherOrAdmin || isOtherTest || Boolean(test.isFree) || Boolean(user?.isSubscribed);
+            return (
               <div
                 key={test.id}
                 className={`bg-white rounded-3xl border p-5 sm:p-6 shadow-xs hover:shadow-xl hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between gap-4 relative overflow-hidden ${
@@ -1285,10 +1301,83 @@ export const TestSeriesPage: React.FC = () => {
                   )}
                 </div>
               </div>
-              );
-            })}
-          </div>
-        )}
+            );
+          };
+
+          if (examFilter === 'GATE') {
+            const engMathTests = filteredTests.filter(isEngMathItem);
+            const coreTests = filteredTests.filter((t) => !isEngMathItem(t));
+            const activeGateLabel = user?.gateSubject
+              ? `${getGatePaperBadge(user.gateSubject).emoji} ${getGatePaperBadge(user.gateSubject).label}`
+              : gateBranchFilter !== 'ALL'
+              ? `${getGatePaperBadge(gateBranchFilter).emoji} ${getGatePaperBadge(gateBranchFilter).label}`
+              : 'All GATE Branches';
+
+            return (
+              <div className="space-y-10">
+                {/* Section 1: Core Subject Series */}
+                <section className="space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-2 border-b border-slate-200">
+                    <div>
+                      <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 flex items-center gap-2">
+                        <span>📘</span>
+                        <span>Core Subject Series — {activeGateLabel}</span>
+                      </h2>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        Full mocks, subject packs, and chapter tests curated for your core GATE paper.
+                      </p>
+                    </div>
+                    <span className="self-start sm:self-auto px-3 py-1 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                      {coreTests.length} {coreTests.length === 1 ? 'Test' : 'Tests'}
+                    </span>
+                  </div>
+                  {coreTests.length === 0 ? (
+                    <div className="bg-white rounded-2xl border border-slate-200 p-6 text-center text-xs sm:text-sm text-slate-500">
+                      No Core Subject tests match the current filter.
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                      {coreTests.map(renderTestCard)}
+                    </div>
+                  )}
+                </section>
+
+                {/* Section 2: Engineering Mathematics (Common & Unbounded for All GATE Students) */}
+                <section className="space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-2 border-b border-slate-200">
+                    <div>
+                      <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 flex items-center gap-2">
+                        <span>📐</span>
+                        <span>Engineering Mathematics — Common for All GATE Branches</span>
+                      </h2>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        Open to all GATE branches (DA, AE, CE). Select tests according to your branch syllabus — included with every Core GATE Pass.
+                      </p>
+                    </div>
+                    <span className="self-start sm:self-auto px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                      {engMathTests.length} {engMathTests.length === 1 ? 'Test' : 'Tests'}
+                    </span>
+                  </div>
+                  {engMathTests.length === 0 ? (
+                    <div className="bg-white rounded-2xl border border-slate-200 p-6 text-center text-xs sm:text-sm text-slate-500">
+                      No Engineering Mathematics tests match the current filter.
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                      {engMathTests.map(renderTestCard)}
+                    </div>
+                  )}
+                </section>
+              </div>
+            );
+          }
+
+          return (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {filteredTests.map(renderTestCard)}
+            </div>
+          );
+        })()}
       </main>
 
       {/* Upload JSON Modal for Teachers & Admins */}
@@ -1524,6 +1613,7 @@ export const TestSeriesPage: React.FC = () => {
                     >
                       <option value="DA">🤖 Data Science &amp; Artificial Intelligence (DA)</option>
                       <option value="AE">🚀 Aerospace Engineering (AE)</option>
+                      <option value="CE">🏗️ Civil Engineering (CE)</option>
                       <option value="ALL">🎓 Common to All GATE Papers (Aptitude, Math, etc.)</option>
                     </select>
                   </div>
@@ -1842,6 +1932,7 @@ export const TestSeriesPage: React.FC = () => {
                     >
                       <option value="DA">🤖 Data Science &amp; Artificial Intelligence (DA)</option>
                       <option value="AE">🚀 Aerospace Engineering (AE)</option>
+                      <option value="CE">🏗️ Civil Engineering (CE)</option>
                       <option value="ALL">🎓 Common to All GATE Papers (Aptitude, Math, etc.)</option>
                     </select>
                   </div>

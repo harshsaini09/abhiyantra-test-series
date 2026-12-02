@@ -47,7 +47,13 @@ export const PricingPage: React.FC = () => {
                 ),
               };
             } else if (isEnrolledGate && hasSpecificLockedTrack) {
-              return p;
+              return {
+                ...p,
+                features: [
+                  ...p.features,
+                  'Includes Core Branch (DA / AE / CE) + Complete Engineering Mathematics Pack',
+                ],
+              };
             } else {
               // Unenrolled student, guest, or platform explorer: inclusive competitive exams presentation
               return {

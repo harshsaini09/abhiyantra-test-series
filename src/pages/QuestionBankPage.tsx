@@ -76,8 +76,8 @@ export default function QuestionBankPage() {
   const [selectedExamTab, setSelectedExamTab] = useState<'ALL' | 'GATE' | 'JEE_MAINS'>(
     targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : targetExam === 'GATE' ? 'GATE' : 'ALL'
   );
-  const [selectedGateBranch, setSelectedGateBranch] = useState<'ALL' | 'DA' | 'AE'>(
-    user?.gateSubject === 'AE' ? 'AE' : user?.gateSubject === 'DA' ? 'DA' : 'ALL'
+  const [selectedGateBranch, setSelectedGateBranch] = useState<'ALL' | 'DA' | 'AE' | 'CE'>(
+    user?.gateSubject === 'AE' ? 'AE' : user?.gateSubject === 'CE' ? 'CE' : user?.gateSubject === 'DA' ? 'DA' : 'ALL'
   );
   const [selectedSubjectId, setSelectedSubjectId] = useState<number | undefined>(undefined);
   const [selectedTopicId, setSelectedTopicId] = useState<number | undefined>(undefined);
@@ -735,10 +735,19 @@ export default function QuestionBankPage() {
                       >
                         <span>🚀 AE</span>
                       </button>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedGateBranch('CE')}
+                        className={`px-2 py-1 rounded-md text-[11px] font-bold transition flex items-center gap-0.5 cursor-pointer ${
+                          selectedGateBranch === 'CE' ? 'bg-indigo-600 text-white shadow-2xs' : 'text-slate-500 hover:text-slate-800'
+                        }`}
+                      >
+                        <span>🏗️ CE</span>
+                      </button>
                     </div>
                   ) : user?.gateSubject ? (
                     <span className="text-[11px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-1 rounded-lg flex items-center gap-1">
-                      <span>{user.gateSubject === 'AE' ? '🚀 Aerospace (AE)' : '🤖 Data Science & AI (DA)'}</span>
+                      <span>{getGatePaperBadge(user.gateSubject).emoji} {getGatePaperBadge(user.gateSubject).label}</span>
                     </span>
                   ) : null
                 )}
