@@ -128,6 +128,7 @@ export const TestSeriesPage: React.FC = () => {
 
   // Filters & search
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
+  const [gateSectionTab, setGateSectionTab] = useState<'ALL' | 'CORE' | 'MATH'>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
   // Payment modal state
@@ -1314,8 +1315,54 @@ export const TestSeriesPage: React.FC = () => {
               : 'All GATE Branches';
 
             return (
-              <div className="space-y-10">
+              <div className="space-y-8">
+                {/* Above-the-fold 1-Click Section Switcher */}
+                <div className="bg-white rounded-2xl border border-slate-200/90 p-2.5 sm:p-3 shadow-xs flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setGateSectionTab('CORE')}
+                      className={`px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all flex items-center gap-2 cursor-pointer ${
+                        gateSectionTab === 'CORE'
+                          ? 'bg-indigo-600 text-white shadow-sm'
+                          : 'bg-slate-100 text-slate-700 hover:bg-indigo-50 hover:text-indigo-700'
+                      }`}
+                    >
+                      <span>📘</span>
+                      <span>Core Subject ({coreTests.length})</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setGateSectionTab('MATH')}
+                      className={`px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all flex items-center gap-2 cursor-pointer ${
+                        gateSectionTab === 'MATH'
+                          ? 'bg-emerald-600 text-white shadow-sm'
+                          : 'bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100'
+                      }`}
+                    >
+                      <span>📐</span>
+                      <span>Engineering Mathematics ({engMathTests.length})</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setGateSectionTab('ALL')}
+                      className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                        gateSectionTab === 'ALL'
+                          ? 'bg-slate-900 text-white shadow-sm'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      }`}
+                    >
+                      <span>✨</span>
+                      <span>View Both</span>
+                    </button>
+                  </div>
+                  <span className="text-[11px] font-medium text-slate-500 px-1">
+                    1-click switch — no scrolling needed
+                  </span>
+                </div>
+
                 {/* Section 1: Core Subject Series */}
+                {(gateSectionTab === 'ALL' || gateSectionTab === 'CORE') && (
                 <section className="space-y-4">
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-2 border-b border-slate-200">
                     <div>
@@ -1341,8 +1388,10 @@ export const TestSeriesPage: React.FC = () => {
                     </div>
                   )}
                 </section>
+                )}
 
                 {/* Section 2: Engineering Mathematics (Common & Unbounded for All GATE Students) */}
+                {(gateSectionTab === 'ALL' || gateSectionTab === 'MATH') && (
                 <section className="space-y-4">
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-2 border-b border-slate-200">
                     <div>
@@ -1368,6 +1417,7 @@ export const TestSeriesPage: React.FC = () => {
                     </div>
                   )}
                 </section>
+                )}
               </div>
             );
           }
