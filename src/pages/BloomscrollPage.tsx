@@ -142,6 +142,7 @@ export default function BloomscrollPage() {
   );
 
   const displayedSubjects = subjects.filter((s) => {
+    if (s._count && s._count.questions === 0) return false;
     if (effectiveExam !== 'GATE' || gateSectionMode === 'ALL') return true;
     const isEngMath = s.name.toLowerCase().includes('engineering mathematics');
     return gateSectionMode === 'MATH' ? isEngMath : !isEngMath;
@@ -519,7 +520,15 @@ export default function BloomscrollPage() {
                     type="button"
                     onClick={() => {
                       setGateSectionMode(tab.id);
-                      setSelectedSubjectId(undefined);
+                      if (tab.id === 'MATH') {
+                        const mathSubs = subjects.filter((s) =>
+                          s.name.toLowerCase().includes('engineering mathematics') &&
+                          (!s._count || s._count.questions > 0)
+                        );
+                        setSelectedSubjectId(mathSubs.length === 1 ? mathSubs[0].id : undefined);
+                      } else {
+                        setSelectedSubjectId(undefined);
+                      }
                       setSelectedTopicId(undefined);
                     }}
                     className={`px-2 py-1 rounded-md transition cursor-pointer ${
