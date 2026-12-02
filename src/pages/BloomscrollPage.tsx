@@ -36,6 +36,16 @@ interface CardAnswerState {
   showSolution: boolean;
 }
 
+const GATE_MATH_SUBJECTS = [
+  'engineering mathematics',
+  'linear algebra',
+  'calculus and optimization',
+  'probability and statistics',
+];
+
+const isGateMathSubject = (name?: string | null) =>
+  GATE_MATH_SUBJECTS.some((m) => (name || '').toLowerCase().includes(m));
+
 export default function BloomscrollPage() {
   const navigate = useNavigate();
   const { user, targetExam } = useAuth();
@@ -103,7 +113,7 @@ export default function BloomscrollPage() {
         const strictlyFiltered = list.filter((s) => {
           if (s.examCategory && s.examCategory !== effectiveExam) return false;
           if (effectiveExam === 'GATE' && effectiveGatePaper) {
-            return s.gatePaper === effectiveGatePaper || !s.gatePaper;
+            return s.gatePaper === effectiveGatePaper || !s.gatePaper || isGateMathSubject(s.name);
           }
           return true;
         });
@@ -132,7 +142,7 @@ export default function BloomscrollPage() {
         if (qExam !== effectiveExam) return false;
         if (effectiveExam === 'GATE' && effectiveGatePaper) {
           const qPaper = q.gatePaper || q.subject?.gatePaper;
-          const isEngMath = q.subject?.name === 'Engineering Mathematics';
+          const isEngMath = isGateMathSubject(q.subject?.name);
           if (!isEngMath && qPaper && qPaper !== effectiveGatePaper) return false;
         }
         return true;
@@ -144,7 +154,7 @@ export default function BloomscrollPage() {
   const displayedSubjects = subjects.filter((s) => {
     if (s._count && s._count.questions === 0) return false;
     if (effectiveExam !== 'GATE' || gateSectionMode === 'ALL') return true;
-    const isEngMath = s.name.toLowerCase().includes('engineering mathematics');
+    const isEngMath = isGateMathSubject(s.name);
     return gateSectionMode === 'MATH' ? isEngMath : !isEngMath;
   });
 
@@ -521,9 +531,8 @@ export default function BloomscrollPage() {
                     onClick={() => {
                       setGateSectionMode(tab.id);
                       if (tab.id === 'MATH') {
-                        const mathSubs = subjects.filter((s) =>
-                          s.name.toLowerCase().includes('engineering mathematics') &&
-                          (!s._count || s._count.questions > 0)
+                        const mathSubs = subjects.filter(
+                          (s) => isGateMathSubject(s.name) && (!s._count || s._count.questions > 0)
                         );
                         setSelectedSubjectId(mathSubs.length === 1 ? mathSubs[0].id : undefined);
                       } else {

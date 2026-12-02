@@ -270,7 +270,13 @@ const handleHierarchy = async (req: Request, res: Response) => {
 
   if (gatePaper && typeof gatePaper === 'string' && gatePaper !== 'ALL') {
     const targetPaper = gatePaper.toUpperCase();
-    result = result.filter((s: any) => s.gatePaper === targetPaper || !s.gatePaper);
+    const mathNames = ['engineering mathematics', 'linear algebra', 'calculus and optimization', 'probability and statistics'];
+    result = result.filter(
+      (s: any) =>
+        s.gatePaper === targetPaper ||
+        !s.gatePaper ||
+        mathNames.some((m) => (s.name || '').toLowerCase().includes(m))
+    );
   }
 
   res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
@@ -411,13 +417,19 @@ const handleQuestionFeed = async (req: Request, res: Response) => {
     if (resolvedExam === 'JEE_MAINS') {
       where.subject = { examCategory: 'JEE_MAINS' };
     } else if (resolvedExam === 'GATE') {
+      const MATH_SUBJECT_NAMES = [
+        'Engineering Mathematics',
+        'Linear Algebra',
+        'Calculus and Optimization',
+        'Probability and Statistics',
+      ];
       const mode = typeof sectionMode === 'string' ? sectionMode.toUpperCase() : 'ALL';
       if (mode === 'MATH') {
-        where.subject = { examCategory: 'GATE', name: 'Engineering Mathematics' };
+        where.subject = { examCategory: 'GATE', name: { in: MATH_SUBJECT_NAMES } };
       } else {
         where.subject =
           mode === 'CORE'
-            ? { examCategory: 'GATE', name: { not: 'Engineering Mathematics' } }
+            ? { examCategory: 'GATE', name: { notIn: MATH_SUBJECT_NAMES } }
             : { examCategory: 'GATE' };
         if (resolvedGatePaper) {
           where.OR =
@@ -430,7 +442,7 @@ const handleQuestionFeed = async (req: Request, res: Response) => {
               : [
                   { gatePaper: resolvedGatePaper },
                   { gatePaper: null, subject: { examCategory: 'GATE', gatePaper: resolvedGatePaper } },
-                  { subject: { examCategory: 'GATE', name: 'Engineering Mathematics' } },
+                  { subject: { examCategory: 'GATE', name: { in: MATH_SUBJECT_NAMES } } },
                   { gatePaper: null, subject: { examCategory: 'GATE', name: 'General Aptitude' } },
                 ];
         }
