@@ -146,33 +146,17 @@ export const TestInstructionsPage: React.FC = () => {
   const [acknowledged, setAcknowledged] = useState(false);
   const [activeTab, setActiveTab] = useState<'instructions' | 'syllabus'>('instructions');
 
-  // Guard: if no testData passed, navigate back to test series
-  if (!testData) {
-    return (
-      <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4">
-        <div className="max-w-md w-full bg-slate-800 p-8 rounded-3xl border border-slate-700 text-center space-y-4 shadow-2xl">
-          <AlertTriangle className="w-12 h-12 text-amber-400 mx-auto" />
-          <h2 className="text-xl font-bold text-white">No Test Paper Selected</h2>
-          <p className="text-xs text-slate-300">
-            Please select an official or custom mock test paper from the Test Series portal before starting.
-          </p>
-          <button
-            onClick={() => navigate('/test-series')}
-            className="w-full py-3 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold transition shadow-sm cursor-pointer"
-          >
-            Go to Test Series
-          </button>
-        </div>
-      </div>
-    );
-  }
+  const isOther = testData?.examCategory === 'OTHER';
+  const isJEE = !isOther && (testData?.examCategory === 'JEE_MAINS' || (!testData?.examCategory && targetExam === 'JEE_MAINS'));
+  const examName = isOther ? 'Custom / Board Practice Pattern' : isJEE ? 'JEE Mains (NTA Pattern)' : 'GATE (IIT Pattern)';
+  const rawDur = Number(testData?.duration || (testData as any)?.durationMinutes);
+  const qLen = testData?.questions?.length ?? 0;
+  const examDuration = rawDur > 0 ? rawDur : (qLen >= 50 ? 180 : Math.ceil(Math.max(1, qLen) * 2.5));
 
-  const isJEE = testData.examCategory === 'JEE_MAINS' || targetExam === 'JEE_MAINS';
-  const examName = isJEE ? 'JEE Mains (NTA Pattern)' : 'GATE (IIT Pattern)';
-  const examDuration = testData.duration || (testData.questions.length >= 50 ? 180 : Math.ceil(testData.questions.length * 2.5));
-
-  // Analyze Questions Breakdown
+  // Analyze Questions Breakdown (Hook always called unconditionally before early return)
   const analysis = useMemo(() => {
+    const empty = { totalQuestions: 0, totalMarks: 0, mcqCount: 0, msqCount: 0, natCount: 0, subjects: [] as { name: string; count: number; marks: number; topics: string[] }[] };
+    if (!testData) return empty;
     const questions = testData.questions || [];
     let mcqCount = 0;
     let msqCount = 0;
@@ -182,12 +166,12 @@ export const TestInstructionsPage: React.FC = () => {
     const subjectsMap = new Map<string, { count: number; marks: number; topics: Set<string> }>();
 
     questions.forEach((q) => {
-      const marks = Number(q.marks) || (isJEE ? 4 : 1);
+      const marks = isJEE ? 4 : (Number(q.marks) || 1);
       totalMarks += marks;
 
       if (q.type === 'MSQ') msqCount++;
       else if (q.type === 'NAT') natCount++;
-      else mcqCount++;
+      else if (q.type === 'MCQ') mcqCount++;
 
       const subj = resolveSubject(testData, q.subject);
       const topic = resolveTopic(q.question || q.questionText, q.topic, testData.topic, subj);
@@ -215,6 +199,27 @@ export const TestInstructionsPage: React.FC = () => {
       })),
     };
   }, [testData, isJEE]);
+
+  // Guard: if no testData passed, navigate back to test series
+  if (!testData) {
+    return (
+      <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4">
+        <div className="max-w-md w-full bg-slate-800 p-8 rounded-3xl border border-slate-700 text-center space-y-4 shadow-2xl">
+          <AlertTriangle className="w-12 h-12 text-amber-400 mx-auto" />
+          <h2 className="text-xl font-bold text-white">No Test Paper Selected</h2>
+          <p className="text-xs text-slate-300">
+            Please select an official or custom mock test paper from the Test Series portal before starting.
+          </p>
+          <button
+            onClick={() => navigate('/test-series')}
+            className="w-full py-3 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold transition shadow-sm cursor-pointer"
+          >
+            Go to Test Series
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   const handleStartExam = () => {
     if (!acknowledged) return;

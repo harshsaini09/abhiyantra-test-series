@@ -3,6 +3,7 @@ import { prisma, isDbConfigured } from './db.js';
 import { requireAuth, requireTeacherOrAdmin, AuthenticatedRequest, verifyUserToken, resolveLiveAuthUser } from './auth.js';
 import { ingestQuestions } from './ingest.js';
 import { inferSubjectFromContext } from './syllabusNormalizer.js';
+import { computeContentHash } from './contentHash.js';
 
 const router = Router();
 
@@ -33,6 +34,17 @@ function inferGatePaperFromTitle(title?: string): string | null {
     lower.includes('(ae)') ||
     lower.includes('ae:')
   ) return 'AE';
+  if (
+    lower.includes('civil engineering') ||
+    lower.includes('geotechnical') ||
+    lower.includes('structural engineering') ||
+    lower.includes('water resources') ||
+    lower.includes('transportation engineering') ||
+    lower.includes('geomatics') ||
+    lower.includes('gate ce') ||
+    lower.includes('(ce)') ||
+    lower.includes('ce:')
+  ) return 'CE';
   if (
     lower.includes('data science') ||
     lower.includes('machine learning') ||
@@ -241,7 +253,7 @@ router.get('/official/:id', async (req: Request, res: Response): Promise<void> =
     const isTeacherOrAdmin = user && (user.role === 'ADMIN' || user.role === 'TEACHER' || ['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(user.email.toLowerCase()));
     if (user && user.role === 'STUDENT' && !isTeacherOrAdmin) {
       // 'OTHER' category exams can be accessed by all students, or if tracks match
-      if (test.examCategory !== 'OTHER' && user.targetExam !== 'OTHER' && test.examCategory !== user.targetExam) {
+      if (user.targetExam && test.examCategory !== 'OTHER' && user.targetExam !== 'OTHER' && test.examCategory !== user.targetExam) {
         res.status(403).json({
           error: `Access restricted. Your account is enrolled in the ${user.targetExam === 'JEE_MAINS' ? 'JEE Mains' : 'GATE'} track. You cannot access ${test.examCategory === 'JEE_MAINS' ? 'JEE Mains' : 'GATE'} test papers.`,
         });
@@ -272,14 +284,33 @@ router.get('/official/:id', async (req: Request, res: Response): Promise<void> =
       return;
     }
 
+    // Tier enforcement: Full Mock papers require the ₹59 Pro Pass (not a ₹29 Booster Pass)
+    const BOOSTER_TIERS = new Set(['gate-booster-pass', 'jee-booster-pass', 'subject-booster-pass']);
+    if (
+      !test.isFree &&
+      !isOtherExam &&
+      !isTeacherOrAdmin &&
+      test.category === 'FULL_MOCK' &&
+      user?.subscriptionTier &&
+      BOOSTER_TIERS.has(user.subscriptionTier)
+    ) {
+      res.status(403).json({
+        error: 'Full-length Mock papers require the ₹59 Complete Pro Pass. Upgrade from your ₹29 Booster Pass to unlock Full Mocks.',
+        requiresSubscription: true,
+      });
+      return;
+    }
+
     const rawQuestions = JSON.parse(test.questionsJson);
     const parsedQuestions = Array.isArray(rawQuestions)
       ? rawQuestions.map((q: any, idx: number) => {
           const sol = (q.solution || q.explanation || q.detailedSolution || q.solutionText || q.rationale || '').toString().trim();
           const qText = (q.question || q.questionText || q.text || q.statement || '').toString().trim();
+          const qType = q.type || 'MCQ';
           return {
             ...q,
             id: q.id !== undefined ? q.id : idx + 1,
+            contentHash: q.contentHash || computeContentHash(qText || q.question || '', qType, q.options),
             question: qText || q.question,
             solution: sol || q.solution || '',
             explanation: sol || q.explanation || '',
@@ -376,6 +407,8 @@ router.post('/upload', requireTeacherOrAdmin, async (req: AuthenticatedRequest, 
         defaultSubject: subject || (sanitized.questions[0]?.subject || undefined),
         questions: sanitized.questions,
       });
+      const { invalidateQuestionBankCache } = await import('./app.js');
+      invalidateQuestionBankCache();
     } catch (ingestErr) {
       console.warn('Non-critical: failed to sync questions to Question Bank during test series upload:', ingestErr);
     }
@@ -528,7 +561,8 @@ router.post('/save-personal', requireAuth, async (req: AuthenticatedRequest, res
 
     // Must have ₹59 Pro Pass or be Teacher/Admin
     const isTeacherOrAdmin = user.role === 'ADMIN' || user.role === 'TEACHER' || ['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(user.email.toLowerCase());
-    const isProPassHolder = user.isSubscribed && user.subscriptionTier !== 'gate-booster-pass';
+    const BOOSTER_TIERS = new Set(['gate-booster-pass', 'jee-booster-pass', 'subject-booster-pass']);
+    const isProPassHolder = Boolean(user.isSubscribed) && !BOOSTER_TIERS.has(user.subscriptionTier || '');
 
     if (!isTeacherOrAdmin && !isProPassHolder) {
       res.status(403).json({

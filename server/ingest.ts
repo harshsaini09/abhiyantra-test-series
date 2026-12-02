@@ -44,25 +44,6 @@ export interface IngestResult {
   insertedIds: number[];
 }
 
-function inferSubjectFromTitle(title?: string, examCategory?: string): string {
-  if (!title) return examCategory === 'JEE_MAINS' ? 'Mathematics' : 'Core Engineering';
-  const lower = title.toLowerCase();
-  if (lower.includes('mathematics') || lower.includes('maths') || lower.includes('math')) return 'Mathematics';
-  if (lower.includes('physics')) return 'Physics';
-  if (lower.includes('chemistry')) return 'Chemistry';
-  if (lower.includes('artificial intelligence') || lower.includes('ai mock') || lower.includes('search —') || lower.includes('da:')) return 'Artificial Intelligence (AI)';
-  if (lower.includes('data structures') || lower.includes('algorithms')) return 'Data Structures & Algorithms';
-  if (lower.includes('database') || lower.includes('dbms')) return 'Database Management Systems (DBMS)';
-  if (lower.includes('operating system') || lower.includes('os ')) return 'Operating Systems';
-  if (lower.includes('computer network') || lower.includes('cn ')) return 'Computer Networks';
-  if (lower.includes('theory of computation') || lower.includes('toc')) return 'Theory of Computation';
-  if (lower.includes('compiler')) return 'Compiler Design';
-  if (lower.includes('digital logic')) return 'Digital Logic';
-  if (lower.includes('general aptitude') || lower.includes('aptitude')) return 'General Aptitude';
-  if (lower.includes('machine learning') || lower.includes('ml ')) return 'Machine Learning';
-  return examCategory === 'JEE_MAINS' ? 'Mathematics' : 'Technical Subject';
-}
-
 function inferTopicFromQuestion(qText: string, defaultTopic: string = 'General'): string {
   const text = (qText || '').toLowerCase();
   if (
@@ -227,7 +208,7 @@ export async function ingestQuestions(data: IngestTestInput): Promise<IngestResu
     const subj = await prisma.subject.upsert({
       where: { name },
       create: { name, examCategory: examCat, gatePaper: subGatePaper },
-      update: { examCategory: examCat, ...(subGatePaper ? { gatePaper: subGatePaper } : {}) },
+      update: {},
       select: { id: true },
     });
     subjectCache.set(name, subj.id);
@@ -261,8 +242,8 @@ export async function ingestQuestions(data: IngestTestInput): Promise<IngestResu
     rawQuestionText: string;
     subjectName: string;
     topicName: string;
-    qType: 'MCQ' | 'MSQ' | 'NAT';
-    qMarks: 1 | 2;
+    qType: 'MCQ' | 'MSQ' | 'NAT' | 'DESCRIPTIVE';
+    qMarks: number;
     solutionText: string;
     contentHash: string;
     optionsJson: string | null;
@@ -293,8 +274,9 @@ export async function ingestQuestions(data: IngestTestInput): Promise<IngestResu
       `${testTitle} ${topicName}`
     );
     const rawType = (q.type || 'MCQ').toString().trim().toUpperCase();
-    const qType = (['MCQ', 'MSQ', 'NAT'].includes(rawType) ? rawType : 'MCQ') as 'MCQ' | 'MSQ' | 'NAT';
-    const qMarks = (q.marks === 2 ? 2 : 1) as 1 | 2;
+    const qType = (['MCQ', 'MSQ', 'NAT', 'DESCRIPTIVE'].includes(rawType) ? rawType : 'MCQ') as 'MCQ' | 'MSQ' | 'NAT' | 'DESCRIPTIVE';
+    const parsedMarks = Number(q.marks);
+    const qMarks = Number.isInteger(parsedMarks) && parsedMarks > 0 ? parsedMarks : 1;
     const solutionText = (q.solution || q.explanation || '').trim();
     const contentHash = computeContentHash(rawQuestionText, qType, q.options);
 

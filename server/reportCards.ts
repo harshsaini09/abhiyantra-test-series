@@ -10,6 +10,10 @@ router.use(requireAuth);
 
 // ─── 1. Save Completed Report Card (POST /api/report-cards) ───
 router.post('/', async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  if (!isDbConfigured || !prisma) {
+    res.status(503).json({ error: 'Database not connected.' });
+    return;
+  }
   try {
     const user = req.user!;
     const {
@@ -38,25 +42,21 @@ router.post('/', async (req: AuthenticatedRequest, res: Response): Promise<void>
 
     // Ensure User exists in DB before linking ReportCard
     let dbUserId = user.id;
-    try {
-      const existingUser = await prisma.user.findUnique({
-        where: { email: user.email },
+    const existingUser = await prisma.user.findUnique({
+      where: { email: user.email },
+    });
+    if (!existingUser) {
+      const createdUser = await prisma.user.create({
+        data: {
+          googleId: user.id,
+          email: user.email,
+          name: user.name,
+          avatarUrl: user.avatarUrl,
+        },
       });
-      if (!existingUser) {
-        const createdUser = await prisma.user.create({
-          data: {
-            googleId: user.id,
-            email: user.email,
-            name: user.name,
-            avatarUrl: user.avatarUrl,
-          },
-        });
-        dbUserId = createdUser.id;
-      } else {
-        dbUserId = existingUser.id;
-      }
-    } catch (userErr) {
-      console.warn('Could not ensure user in DB:', userErr);
+      dbUserId = createdUser.id;
+    } else {
+      dbUserId = existingUser.id;
     }
 
     const reviewsArray = typeof detailedReviewJson === 'string' ? JSON.parse(detailedReviewJson) : (detailedReviewJson || []);
@@ -86,7 +86,7 @@ router.post('/', async (req: AuthenticatedRequest, res: Response): Promise<void>
       data: {
         userId: dbUserId,
         testTitle: String(testTitle).trim(),
-        examCategory: examCategory === 'JEE_MAINS' ? 'JEE_MAINS' : 'GATE',
+        examCategory: examCategory === 'JEE_MAINS' ? 'JEE_MAINS' : examCategory === 'OTHER' ? 'OTHER' : 'GATE',
         mode: String(mode || 'EXAM').toUpperCase(),
         totalQuestions: Number(totalQuestions),
         maxMarks: Number(maxMarks || 0),
@@ -217,20 +217,23 @@ router.post('/sync', async (req: AuthenticatedRequest, res: Response): Promise<v
       const cardScore = Number(card.score || 0);
       const cardTime = new Date(card.submittedAt || Date.now()).getTime();
 
+      const cardMode = String(card.mode || 'EXAM').toUpperCase();
       const isDupe = existing.some((e) => {
         if (e.testTitle !== cardTitle) return false;
+        if (e.mode !== cardMode) return false;
         if (Math.abs(e.score - cardScore) > 0.01) return false;
         const eTime = new Date(e.submittedAt).getTime();
         return Math.abs(eTime - cardTime) < 180000; // within 3 minutes
       });
       if (isDupe) continue;
 
+      const submittedDate = card.submittedAt ? new Date(card.submittedAt) : new Date();
       await prisma.reportCard.create({
         data: {
           userId: dbUserId,
           testTitle: String(card.testTitle || 'GATE Mock Test').trim(),
-          examCategory: card.examCategory === 'JEE_MAINS' ? 'JEE_MAINS' : 'GATE',
-          mode: String(card.mode || 'EXAM').toUpperCase(),
+          examCategory: card.examCategory === 'JEE_MAINS' ? 'JEE_MAINS' : card.examCategory === 'OTHER' ? 'OTHER' : 'GATE',
+          mode: cardMode,
           totalQuestions: Number(card.totalQuestions || 0),
           maxMarks: Number(card.maxMarks || 0),
           score: Number(card.score || 0),
@@ -244,10 +247,15 @@ router.post('/sync', async (req: AuthenticatedRequest, res: Response): Promise<v
           allocatedSeconds: Number(card.allocatedSeconds || 0),
           breakdownJson: card.breakdownJson || {},
           detailedReviewJson: card.detailedReviewJson || [],
-          submittedAt: card.submittedAt ? new Date(card.submittedAt) : new Date(),
+          submittedAt: submittedDate,
         },
       });
-      existingKeys.add(key);
+      existing.push({
+        testTitle: cardTitle,
+        mode: cardMode,
+        score: cardScore,
+        submittedAt: submittedDate,
+      });
       synced++;
     }
 
@@ -277,7 +285,7 @@ router.get('/', async (req: AuthenticatedRequest, res: Response): Promise<void> 
         email: user.email,
       },
     };
-    if (examCategory && (examCategory === 'GATE' || examCategory === 'JEE_MAINS')) {
+    if (examCategory && (examCategory === 'GATE' || examCategory === 'JEE_MAINS' || examCategory === 'OTHER')) {
       whereClause.examCategory = examCategory;
     }
 
@@ -331,6 +339,10 @@ router.get('/', async (req: AuthenticatedRequest, res: Response): Promise<void> 
 
 // ─── 3. Get Single Report Card with Full Detail (GET /api/report-cards/:id) ───
 router.get('/:id', async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  if (!isDbConfigured || !prisma) {
+    res.status(503).json({ error: 'Database not connected.' });
+    return;
+  }
   try {
     const user = req.user!;
     const id = req.params.id;

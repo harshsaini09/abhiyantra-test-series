@@ -222,6 +222,15 @@ export default function BloomscrollPage() {
           limit: 15,
         });
         safe = filterStrictlyForTrack(res.questions || []);
+        if (safe.length > 0) {
+          setAnswerStates((prev) => {
+            const next = { ...prev };
+            safe.forEach((q) => {
+              delete next[q.id];
+            });
+            return next;
+          });
+        }
       }
 
       if (safe.length > 0) {
@@ -376,6 +385,7 @@ export default function BloomscrollPage() {
     try {
       await toggleBookmarkApi({
         id: q.id,
+        contentHash: q.contentHash,
         type: q.type,
         marks: q.marks,
         subject: q.subject.name,

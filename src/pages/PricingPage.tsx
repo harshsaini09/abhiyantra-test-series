@@ -135,8 +135,8 @@ export const PricingPage: React.FC = () => {
               </div>
             </div>
             <button
-              onClick={() => navigate('/report-cards')}
-              className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg shadow-sm transition-all"
+              onClick={() => navigate('/test-series')}
+              className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg shadow-sm transition-all cursor-pointer"
             >
               View Tests &rarr;
             </button>
@@ -182,7 +182,9 @@ export const PricingPage: React.FC = () => {
                   <div className="mt-5 mb-6 flex items-baseline gap-2">
                     <span className="text-4xl sm:text-5xl font-black text-slate-900">₹{p.price}</span>
                     <span className="text-base text-slate-400 line-through">₹{p.originalPrice}</span>
-                    <span className="text-xs font-bold text-emerald-600 ml-1">Save 75%</span>
+                    <span className="text-xs font-bold text-emerald-600 ml-1">
+                      Save {p.originalPrice > 0 ? Math.round(((p.originalPrice - p.price) / p.originalPrice) * 100) : 75}%
+                    </span>
                   </div>
 
                   <div className="border-t border-slate-100 pt-6 space-y-3.5 mb-8">

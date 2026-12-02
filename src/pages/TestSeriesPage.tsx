@@ -389,10 +389,10 @@ export const TestSeriesPage: React.FC = () => {
   }, [examFilter, user?.id, user?.targetExam, user?.gateSubject]);
 
   useEffect(() => {
-    fetchPricingPlansApi()
+    fetchPricingPlansApi(user?.targetExam || targetExam)
       .then((data) => {
         const plan29 = (data.plans || []).find(
-          (p: any) => p.id === 'gate-booster-pass' || p.price === 29
+          (p: any) => p.id === 'gate-booster-pass' || p.id === 'jee-booster-pass' || p.price === 29
         );
         if (plan29) {
           setBoosterPlan(plan29);
@@ -401,7 +401,7 @@ export const TestSeriesPage: React.FC = () => {
         }
       })
       .catch(() => {});
-  }, []);
+  }, [user?.targetExam, targetExam]);
 
   // Sync Duration when Per-Question Time is modified
   const handlePerQuestionMinutesChange = (minutesPerQ: number) => {
@@ -489,8 +489,7 @@ export const TestSeriesPage: React.FC = () => {
           parsed.examCategory === 'OTHER' ||
           parsed.targetExam === 'OTHER' ||
           parsed.test?.examCategory === 'OTHER' ||
-          parsed.testData?.examCategory === 'OTHER' ||
-          /other|class|cbse|icse|board|school|btech|semester|university|custom/i.test(textToAnalyze)
+          parsed.testData?.examCategory === 'OTHER'
         ) {
           detectedExam = 'OTHER';
         } else if (
@@ -507,6 +506,8 @@ export const TestSeriesPage: React.FC = () => {
           parsed.testData?.examCategory === 'GATE'
         ) {
           detectedExam = 'GATE';
+        } else if (/\b(class\s*\d+|cbse|icse|isc|ncert|board|school|btech|semester|university)\b/i.test(textToAnalyze)) {
+          detectedExam = 'OTHER';
         } else if (/jee|mains|iit-jee|jee-main|pcm/i.test(textToAnalyze)) {
           detectedExam = 'JEE_MAINS';
         } else if (/gate|gate-cs|gate-da|gate-me|gate-ee|gate-ec/i.test(textToAnalyze)) {
@@ -868,7 +869,7 @@ export const TestSeriesPage: React.FC = () => {
                   ? 'Physics · Chemistry · Maths'
                   : examFilter === 'OTHER'
                   ? 'Board & University Subjects'
-                  : 'CS / IT / Aptitude / Math'}
+                  : 'DA / AE / CE · Aptitude / Math'}
               </span>
             </div>
           </div>
@@ -1314,10 +1315,12 @@ export const TestSeriesPage: React.FC = () => {
           if (examFilter === 'GATE') {
             const engMathTests = filteredTests.filter(isEngMathItem);
             const coreTests = filteredTests.filter((t) => !isEngMathItem(t));
-            const activeGateLabel = user?.gateSubject
+            const activeGateLabel = isTeacherOrAdmin
+              ? gateBranchFilter !== 'ALL'
+                ? `${getGatePaperBadge(gateBranchFilter).emoji} ${getGatePaperBadge(gateBranchFilter).label}`
+                : 'All GATE Branches'
+              : user?.gateSubject
               ? `${getGatePaperBadge(user.gateSubject).emoji} ${getGatePaperBadge(user.gateSubject).label}`
-              : gateBranchFilter !== 'ALL'
-              ? `${getGatePaperBadge(gateBranchFilter).emoji} ${getGatePaperBadge(gateBranchFilter).label}`
               : 'All GATE Branches';
 
             return (

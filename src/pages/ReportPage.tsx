@@ -280,7 +280,7 @@ export default function ReportPage() {
               <button
                 type="button"
                 onClick={() => {
-                  const navBtn = document.querySelector('header div[role="button"], header iframe') as HTMLElement;
+                  const navBtn = document.querySelector('nav div[role="button"], nav iframe') as HTMLElement;
                   if (navBtn) {
                     navBtn.click();
                   } else {
@@ -485,7 +485,7 @@ export default function ReportPage() {
               <tbody>
                 {breakdownRows.map((row, idx) => (
                   <tr
-                    key={row.label}
+                    key={`${row.category}-${row.label}`}
                     className={idx % 2 === 0 ? 'bg-white' : 'bg-slate-50'}
                   >
                     <td className="px-2.5 sm:px-4 py-2 sm:py-3 font-medium text-slate-700">
@@ -831,8 +831,8 @@ export default function ReportPage() {
           )}
 
           <button
-            onClick={() => navigate('/')}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 sm:px-6 py-2.5 sm:py-3 bg-white text-slate-700 border border-slate-300 rounded-xl hover:bg-slate-50 transition-colors font-medium shadow-xs text-xs sm:text-sm"
+            onClick={() => navigate('/my-personal-tests')}
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 sm:px-6 py-2.5 sm:py-3 bg-white text-slate-700 border border-slate-300 rounded-xl hover:bg-slate-50 transition-colors font-medium shadow-xs text-xs sm:text-sm cursor-pointer"
           >
             <PlusCircle className="w-4 h-4 sm:w-5 sm:h-5" />
             Upload Another Test

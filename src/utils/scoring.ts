@@ -49,12 +49,16 @@ function checkNAT(question: Question, response: UserResponse): { isCorrect: bool
     // Exact match (with floating point tolerance)
     const isCorrect = Math.abs(userValue - answer) < 0.01;
     return { isCorrect, isAttempted: true };
-  } else {
+  } else if (typeof answer === 'string' && answer.trim() !== '' && !isNaN(Number(answer))) {
+    const isCorrect = Math.abs(userValue - Number(answer)) < 0.01;
+    return { isCorrect, isAttempted: true };
+  } else if (answer && typeof answer === 'object' && 'min' in answer && 'max' in answer) {
     // Range
     const range = answer as NATAnswer;
-    const isCorrect = userValue >= range.min && userValue <= range.max;
+    const isCorrect = userValue >= Number(range.min) && userValue <= Number(range.max);
     return { isCorrect, isAttempted: true };
   }
+  return { isCorrect: false, isAttempted: true };
 }
 
 /** Check if a descriptive / long answer response is attempted */
@@ -110,11 +114,21 @@ export function gradeQuestion(
   // Format correct answer string
   let correctAnswer: string;
   if (question.type === 'MCQ') {
-    const idx = question.answer as number;
-    correctAnswer = question.options ? `${String.fromCharCode(65 + idx)}) ${question.options[idx]}` : String(idx);
+    if (question.options && question.options.length > 0 && typeof question.answer === 'number') {
+      const idx = question.answer;
+      correctAnswer = `${String.fromCharCode(65 + idx)}) ${question.options[idx] ?? ''}`;
+    } else {
+      correctAnswer = typeof question.answer === 'string' ? question.answer : String(question.answer ?? '');
+    }
   } else if (question.type === 'MSQ') {
-    const indices = (question.answer as number[]) || [];
-    correctAnswer = indices.map(i => question.options ? `${String.fromCharCode(65 + i)}) ${question.options[i]}` : String(i)).join(', ');
+    const indices = Array.isArray(question.answer) ? (question.answer as number[]) : [];
+    correctAnswer = indices
+      .map((i) =>
+        question.options && question.options.length > 0
+          ? `${String.fromCharCode(65 + i)}) ${question.options[i] ?? ''}`
+          : String(i)
+      )
+      .join(', ');
   } else if (question.type === 'NAT') {
     const ans = question.answer as NATAnswer | number;
     if (typeof ans === 'number') {
@@ -175,7 +189,10 @@ export function gradeTest(
   });
 
   const totalScore = questionResults.reduce((sum, r) => sum + r.marksAwarded, 0);
-  const maxMarks = testData.questions.reduce((sum, q) => sum + (testData.examCategory === 'JEE_MAINS' ? 4 : q.marks), 0);
+  const maxMarks = testData.questions.reduce(
+    (sum, q) => sum + (testData.examCategory === 'JEE_MAINS' ? 4 : (q.marks || 1)),
+    0
+  );
   const totalCorrect = questionResults.filter(r => r.isCorrect).length;
   const totalIncorrect = questionResults.filter(r => r.isAttempted && !r.isCorrect).length;
   const totalUnattempted = questionResults.filter(r => !r.isAttempted).length;
@@ -187,17 +204,17 @@ export function gradeTest(
 
   // Breakdown by type
   const byType: Record<QuestionType, TypeBreakdown> = {
-    MCQ: createBreakdown(questionResults.filter(r => r.question.type === 'MCQ')),
-    MSQ: createBreakdown(questionResults.filter(r => r.question.type === 'MSQ')),
-    NAT: createBreakdown(questionResults.filter(r => r.question.type === 'NAT')),
-    DESCRIPTIVE: createBreakdown(questionResults.filter(r => r.question.type === 'DESCRIPTIVE')),
+    MCQ: createBreakdown(questionResults.filter(r => r.question.type === 'MCQ'), testData.examCategory),
+    MSQ: createBreakdown(questionResults.filter(r => r.question.type === 'MSQ'), testData.examCategory),
+    NAT: createBreakdown(questionResults.filter(r => r.question.type === 'NAT'), testData.examCategory),
+    DESCRIPTIVE: createBreakdown(questionResults.filter(r => r.question.type === 'DESCRIPTIVE'), testData.examCategory),
   };
 
   // Breakdown by marks (dynamic: auto-detects 1-Mark, 2-Mark, 3-Mark, 5-Mark, etc.)
   const byMarks: Record<string, TypeBreakdown> = {};
   const markValues = Array.from(new Set(questionResults.map(r => r.question.marks || 1))).sort((a, b) => a - b);
   markValues.forEach(m => {
-    byMarks[`${m}-Mark`] = createBreakdown(questionResults.filter(r => (r.question.marks || 1) === m));
+    byMarks[`${m}-Mark`] = createBreakdown(questionResults.filter(r => (r.question.marks || 1) === m), testData.examCategory);
   });
 
   // Breakdown by subject (if any question has a subject specified)
@@ -212,12 +229,13 @@ export function gradeTest(
       subjectMap.get(subj)!.push(r);
     });
     subjectMap.forEach((qList, subj) => {
-      bySubject![subj] = createBreakdown(qList);
+      bySubject![subj] = createBreakdown(qList, testData.examCategory);
     });
   }
 
   return {
     testData,
+    examCategory: testData.examCategory,
     mode,
     questionResults,
     totalScore: Math.round(totalScore * 100) / 100,
@@ -236,14 +254,14 @@ export function gradeTest(
   };
 }
 
-function createBreakdown(results: QuestionResult[]): TypeBreakdown {
+function createBreakdown(results: QuestionResult[], examCategory?: string): TypeBreakdown {
   return {
     total: results.length,
     correct: results.filter(r => r.isCorrect).length,
     incorrect: results.filter(r => r.isAttempted && !r.isCorrect).length,
     unattempted: results.filter(r => !r.isAttempted).length,
     marksObtained: Math.round(results.reduce((s, r) => s + r.marksAwarded, 0) * 100) / 100,
-    maxMarks: results.reduce((s, r) => s + (r.question.marks || 1), 0),
+    maxMarks: results.reduce((s, r) => s + (examCategory === 'JEE_MAINS' ? 4 : (r.question.marks || 1)), 0),
   };
 }
 

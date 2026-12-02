@@ -89,81 +89,43 @@ export default function TestPage() {
       }),
     };
   }, [rawTestData]);
-  const mode = stateData.mode || (savedOnMount && !savedOnMount.isSubmitted ? savedOnMount.mode : 'exam');
-
-  // ─── guard: no data ───
-  if (!testData) {
-    return (
-      <div className="flex h-screen items-center justify-center">
-        <p className="text-lg text-slate-500">
-          No test data found.{' '}
-          <button
-            className="text-indigo-600 underline font-semibold hover:text-indigo-800"
-            onClick={() => navigate('/')}
-          >
-            Go Home
-          </button>
-        </p>
-      </div>
-    );
-  }
-
-  // ─── guard: enrolled track isolation for students ───
-  if (
+  const rawMode = stateData.mode || (savedOnMount && !savedOnMount.isSubmitted ? savedOnMount.mode : 'exam');
+  const mode: TestMode = String(rawMode).toLowerCase() === 'practice' ? 'practice' : 'exam';
+  const trackRestricted = Boolean(
     user?.role === 'STUDENT' &&
-    testData?.examCategory &&
-    testData.examCategory !== 'OTHER' &&
-    targetExam &&
-    targetExam !== 'OTHER' &&
-    testData.examCategory !== targetExam
-  ) {
-    return (
-      <div className="flex min-h-screen items-center justify-center p-4 bg-slate-900 text-white text-center">
-        <div className="max-w-md w-full bg-slate-800 p-8 rounded-3xl border border-slate-700 space-y-5 shadow-2xl">
-          <div className="w-14 h-14 rounded-2xl bg-red-500/20 text-red-400 mx-auto flex items-center justify-center">
-            <Ban className="w-7 h-7" />
-          </div>
-          <div className="space-y-2">
-            <h2 className="text-xl font-bold">Track Access Restricted</h2>
-            <p className="text-xs text-slate-300 leading-relaxed">
-              Your student account is enrolled in the{' '}
-              <strong className="text-white font-bold">{targetExam === 'JEE_MAINS' ? 'JEE Mains' : 'GATE'}</strong> track.
-              You cannot access or attempt {testData.examCategory === 'JEE_MAINS' ? 'JEE Mains' : 'GATE'} mock papers.
-            </p>
-          </div>
-          <button
-            onClick={() => navigate('/test-series')}
-            className="w-full py-3 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold transition shadow-sm cursor-pointer"
-          >
-            Return to My {targetExam === 'JEE_MAINS' ? 'JEE Mains' : 'GATE'} Test Series
-          </button>
-        </div>
-      </div>
-    );
-  }
+      testData?.examCategory &&
+      testData.examCategory !== 'OTHER' &&
+      targetExam &&
+      targetExam !== 'OTHER' &&
+      testData.examCategory !== targetExam
+  );
+  const safeTitle = testData?.title || '';
+  const safeQuestions = testData?.questions || [];
 
   // ─── state initialisation ───
-  const configuredDurationMinutes = Number(testData.duration || (testData as any).durationMinutes);
+  const configuredDurationMinutes = Number(testData?.duration || (testData as any)?.durationMinutes);
   const totalDuration = configuredDurationMinutes > 0
     ? Math.round(configuredDurationMinutes * 60)
-    : calculateDuration(testData.questions.length);
+    : calculateDuration(safeQuestions.length || 1);
 
   const [responses, setResponses] = useState<UserResponse[]>(() => {
     if (
       savedOnMount &&
       !savedOnMount.isSubmitted &&
-      savedOnMount.testData.title === testData.title
+      safeTitle &&
+      savedOnMount.testData.title === safeTitle
     ) {
       return savedOnMount.responses;
     }
-    return initResponses(testData.questions);
+    return initResponses(safeQuestions);
   });
 
   const [currentIdx, setCurrentIdx] = useState(() => {
     if (
       savedOnMount &&
       !savedOnMount.isSubmitted &&
-      savedOnMount.testData.title === testData.title
+      safeTitle &&
+      savedOnMount.testData.title === safeTitle
     ) {
       return savedOnMount.currentQuestionIndex;
     }
@@ -174,7 +136,8 @@ export default function TestPage() {
     if (
       savedOnMount &&
       !savedOnMount.isSubmitted &&
-      savedOnMount.testData.title === testData.title
+      safeTitle &&
+      savedOnMount.testData.title === safeTitle
     ) {
       return savedOnMount.remainingSeconds;
     }
@@ -185,7 +148,8 @@ export default function TestPage() {
     if (
       savedOnMount &&
       !savedOnMount.isSubmitted &&
-      savedOnMount.testData.title === testData.title
+      safeTitle &&
+      savedOnMount.testData.title === safeTitle
     ) {
       return savedOnMount.startTime;
     }
@@ -199,19 +163,21 @@ export default function TestPage() {
 
   // ─── persistent session & proctoring security state ───
   const [sessionId] = useState<string>(() => {
-    if (savedOnMount && !savedOnMount.isSubmitted && savedOnMount.testData.title === testData.title && savedOnMount.sessionId) {
+    if (savedOnMount && !savedOnMount.isSubmitted && safeTitle && savedOnMount.testData.title === safeTitle && savedOnMount.sessionId) {
       return savedOnMount.sessionId;
     }
-    const sessionKey = `cbt_sess_${encodeURIComponent(testData.title)}`;
+    const sessionKey = `cbt_sess_${encodeURIComponent(safeTitle)}`;
     let existingSession = null;
     try {
-      existingSession = sessionStorage.getItem(sessionKey) || localStorage.getItem(sessionKey);
+      existingSession = safeTitle ? (sessionStorage.getItem(sessionKey) || localStorage.getItem(sessionKey)) : null;
     } catch {}
     if (existingSession) return existingSession;
     const newId = 'cbt_sess_' + Date.now() + '_' + Math.random().toString(36).substring(2, 9);
     try {
-      sessionStorage.setItem(sessionKey, newId);
-      localStorage.setItem(sessionKey, newId);
+      if (safeTitle) {
+        sessionStorage.setItem(sessionKey, newId);
+        localStorage.setItem(sessionKey, newId);
+      }
     } catch {}
     return newId;
   });
@@ -223,14 +189,15 @@ export default function TestPage() {
   const [showFullscreenModal, setShowFullscreenModal] = useState(mode === 'exam');
 
   const [strikeCount, setStrikeCount] = useState<number>(() => {
-    const key = `cbt_strikes_${encodeURIComponent(testData.title)}`;
+    if (!safeTitle) return 0;
+    const key = `cbt_strikes_${encodeURIComponent(safeTitle)}`;
     let fromLocal = 0;
     let fromSession = 0;
     try {
       fromLocal = parseInt(localStorage.getItem(key) || '0', 10) || 0;
       fromSession = parseInt(sessionStorage.getItem(key) || '0', 10) || 0;
     } catch {}
-    const fromSaved = (savedOnMount && !savedOnMount.isSubmitted && savedOnMount.testData.title === testData.title)
+    const fromSaved = (savedOnMount && !savedOnMount.isSubmitted && savedOnMount.testData.title === safeTitle)
       ? (savedOnMount.strikeCount || 0)
       : 0;
     return Math.max(fromSaved, fromLocal, fromSession, 0);
@@ -278,6 +245,7 @@ export default function TestPage() {
 
   // Section groups (Dynamic: supports custom sections from JSON or GATE GA vs Core Subject)
   const sections = useMemo(() => {
+    if (!testData) return [];
     // If explicit sections array is provided on testData
     if (testData.sections && testData.sections.length > 0) {
       return testData.sections.map((sec, secIdx) => {
@@ -321,12 +289,11 @@ export default function TestPage() {
     return Array.from(map.values());
   }, [testData]);
 
-  // ─── per-question time tracking state ───
-  // Map of questionId -> accumulated seconds spent
-  const [timeSpentMap, setTimeSpentMap] = useState<Record<number, number>>({});
+  // ─── per-question time tracking ref (avoids re-subscribing proctoring listeners every 1s) ───
+  const timeSpentRef = useRef<Record<number, number>>({});
   const lastActiveTimestampRef = useRef<number>(Date.now());
-  const activeQuestionIdRef = useRef<number>(testData.questions[currentIdx]?.id);
-  activeQuestionIdRef.current = testData.questions[currentIdx]?.id;
+  const activeQuestionIdRef = useRef<number | undefined>(safeQuestions[currentIdx]?.id);
+  activeQuestionIdRef.current = safeQuestions[currentIdx]?.id;
 
   // Flush active seconds on question change or interval
   const flushCurrentQuestionTime = useCallback(() => {
@@ -336,10 +303,7 @@ export default function TestPage() {
     const elapsedSec = Math.max(0, Math.round((now - lastActiveTimestampRef.current) / 1000));
     lastActiveTimestampRef.current = now;
     if (elapsedSec > 0) {
-      setTimeSpentMap((prev) => ({
-        ...prev,
-        [qId]: (prev[qId] || 0) + elapsedSec,
-      }));
+      timeSpentRef.current[qId] = (timeSpentRef.current[qId] || 0) + elapsedSec;
     }
   }, []);
 
@@ -351,12 +315,12 @@ export default function TestPage() {
 
   // Periodic heartbeat timer (every 1s) to record active seconds smoothly
   useEffect(() => {
-    if (isSubmitted) return;
+    if (isSubmitted || !testData || trackRestricted) return;
     const interval = setInterval(() => {
       flushCurrentQuestionTime();
     }, 1000);
     return () => clearInterval(interval);
-  }, [isSubmitted, flushCurrentQuestionTime]);
+  }, [isSubmitted, testData, trackRestricted, flushCurrentQuestionTime]);
 
   // Practice-mode feedback
   const [practiceResult, setPracticeResult] = useState<{
@@ -373,7 +337,7 @@ export default function TestPage() {
 
   // ─── submit function ───
   const submitTest = useCallback((autoReason?: string) => {
-    if (isSubmittedRef.current) return;
+    if (isSubmittedRef.current || !testData) return;
     flushCurrentQuestionTime();
     setIsSubmitted(true);
     isSubmittedRef.current = true;
@@ -387,14 +351,7 @@ export default function TestPage() {
       sessionStorage.removeItem(sessionKey);
     } catch {}
     const timeTaken = totalDuration - remainingSecondsRef.current;
-    
-    // Compute current accumulated times
-    const currentQId = activeQuestionIdRef.current;
-    const finalElapsed = Math.max(0, Math.round((Date.now() - lastActiveTimestampRef.current) / 1000));
-    const finalMap = { ...timeSpentMap };
-    if (currentQId && finalElapsed > 0) {
-      finalMap[currentQId] = (finalMap[currentQId] || 0) + finalElapsed;
-    }
+    const finalMap = { ...timeSpentRef.current };
 
     const results = gradeTest(testData, responsesRef.current, mode, timeTaken, finalMap);
     (results as any).allocatedSeconds = totalDuration;
@@ -405,7 +362,7 @@ export default function TestPage() {
     // Guarantee instant background save so the report card exists immediately
     saveReportCardApi(results).catch(() => {});
     navigate('/report', { state: { results } });
-  }, [totalDuration, testData, mode, navigate, flushCurrentQuestionTime, timeSpentMap]);
+  }, [totalDuration, testData, mode, navigate, flushCurrentQuestionTime]);
 
   // ─── timer ───
   const handleExpire = useCallback(() => {
@@ -437,7 +394,7 @@ export default function TestPage() {
 
   // ─── strict app-switch / tab-switch strike engine ───
   useEffect(() => {
-    if (mode !== 'exam' || isSubmitted) return;
+    if (mode !== 'exam' || isSubmitted || !testData || trackRestricted) return;
     let lastViolationTime = 0;
 
     const handleViolation = () => {
@@ -448,7 +405,7 @@ export default function TestPage() {
       lastViolationTime = now;
 
       const currentStrikes = strikeCountRef.current;
-      const strikeKey = `cbt_strikes_${encodeURIComponent(testData.title)}`;
+      const strikeKey = `cbt_strikes_${encodeURIComponent(safeTitle)}`;
       if (currentStrikes === 0) {
         strikeCountRef.current = 1;
         setStrikeCount(1);
@@ -484,15 +441,11 @@ export default function TestPage() {
   const { remainingSeconds, isWarning } = useTimer(
     initialRemaining,
     handleExpire,
-    !isSubmitted
+    !isSubmitted && Boolean(testData) && !trackRestricted
   );
 
   const remainingSecondsRef = useRef(remainingSeconds);
   remainingSecondsRef.current = remainingSeconds;
-
-  // ─── derived ───
-  const question = testData.questions[currentIdx];
-  const response = responses[currentIdx];
 
   const statusCounts = useMemo(() => {
     const counts: Record<QuestionStatus, number> = {
@@ -508,7 +461,7 @@ export default function TestPage() {
 
   // ─── persistence ───
   useEffect(() => {
-    if (isSubmitted) return;
+    if (isSubmitted || !testData || trackRestricted) return;
     const state: TestState = {
       testData,
       mode,
@@ -522,26 +475,74 @@ export default function TestPage() {
       sessionId,
     };
     saveTestState(state);
-  }, [responses, currentIdx, remainingSeconds, isSubmitted, strikeCount, sessionId]);
+  }, [testData, trackRestricted, mode, responses, currentIdx, startTime, totalDuration, remainingSeconds, isSubmitted, strikeCount, sessionId]);
 
   // Guard: If resumed or refreshed with 2 or more strikes, auto-submit immediately (prevents escape via reload)
   useEffect(() => {
-    if (mode === 'exam' && strikeCount >= 2 && !isSubmittedRef.current) {
+    if (mode === 'exam' && strikeCount >= 2 && !isSubmittedRef.current && testData && !trackRestricted) {
       submitTest('SECURITY_STRIKE_LIMIT_EXCEEDED');
     }
-  }, [mode, strikeCount, submitTest]);
+  }, [mode, strikeCount, testData, trackRestricted, submitTest]);
 
   // Mark current question as visited on mount or navigation
   useEffect(() => {
+    if (!testData || trackRestricted) return;
     setResponses((prev) => {
+      if (!prev[currentIdx] || prev[currentIdx].status !== 'not-visited') return prev;
       const copy = [...prev];
-      if (copy[currentIdx].status === 'not-visited') {
-        copy[currentIdx] = { ...copy[currentIdx], status: 'not-answered' };
-      }
+      copy[currentIdx] = { ...copy[currentIdx], status: 'not-answered' };
       return copy;
     });
     setPracticeResult(null);
-  }, [currentIdx]);
+  }, [currentIdx, testData, trackRestricted]);
+
+  // ─── guard: no data (all hooks called unconditionally above) ───
+  if (!testData) {
+    return (
+      <div className="flex h-screen items-center justify-center">
+        <p className="text-lg text-slate-500">
+          No test data found.{' '}
+          <button
+            className="text-indigo-600 underline font-semibold hover:text-indigo-800"
+            onClick={() => navigate('/')}
+          >
+            Go Home
+          </button>
+        </p>
+      </div>
+    );
+  }
+
+  // ─── guard: enrolled track isolation for students ───
+  if (trackRestricted) {
+    return (
+      <div className="flex min-h-screen items-center justify-center p-4 bg-slate-900 text-white text-center">
+        <div className="max-w-md w-full bg-slate-800 p-8 rounded-3xl border border-slate-700 space-y-5 shadow-2xl">
+          <div className="w-14 h-14 rounded-2xl bg-red-500/20 text-red-400 mx-auto flex items-center justify-center">
+            <Ban className="w-7 h-7" />
+          </div>
+          <div className="space-y-2">
+            <h2 className="text-xl font-bold">Track Access Restricted</h2>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              Your student account is enrolled in the{' '}
+              <strong className="text-white font-bold">{targetExam === 'JEE_MAINS' ? 'JEE Mains' : 'GATE'}</strong> track.
+              You cannot access or attempt {testData.examCategory === 'JEE_MAINS' ? 'JEE Mains' : 'GATE'} mock papers.
+            </p>
+          </div>
+          <button
+            onClick={() => navigate('/test-series')}
+            className="w-full py-3 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold transition shadow-sm cursor-pointer"
+          >
+            Return to My {targetExam === 'JEE_MAINS' ? 'JEE Mains' : 'GATE'} Test Series
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // ─── derived ───
+  const question = testData.questions[currentIdx];
+  const response = responses[currentIdx];
 
   // ─── actions ───
 
@@ -601,6 +602,7 @@ export default function TestPage() {
     updateResponse({
       selectedOptions: undefined,
       natInput: undefined,
+      textResponse: undefined,
       status: 'not-answered',
       practiceChecked: false,
       practiceResult: null,
@@ -611,7 +613,8 @@ export default function TestPage() {
   function markForReview() {
     const hasAnswer =
       (response.selectedOptions && response.selectedOptions.length > 0) ||
-      (response.natInput && response.natInput.trim() !== '');
+      (response.natInput && response.natInput.trim() !== '') ||
+      (response.textResponse && response.textResponse.trim() !== '');
     updateResponse({
       status: hasAnswer ? 'answered-and-marked' : 'marked-for-review',
     });
@@ -621,7 +624,8 @@ export default function TestPage() {
   function saveAndNext() {
     const hasAnswer =
       (response.selectedOptions && response.selectedOptions.length > 0) ||
-      (response.natInput && response.natInput.trim() !== '');
+      (response.natInput && response.natInput.trim() !== '') ||
+      (response.textResponse && response.textResponse.trim() !== '');
     if (hasAnswer && response.status !== 'answered-and-marked') {
       updateResponse({ status: 'answered' });
     }
@@ -642,7 +646,7 @@ export default function TestPage() {
   }
 
   function checkAnswer() {
-    const result = gradeQuestion(question, response);
+    const result = gradeQuestion(question, response, 0, testData?.examCategory);
     setPracticeResult({
       isCorrect: result.isCorrect,
       marks: result.marksAwarded,

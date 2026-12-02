@@ -3,7 +3,7 @@
 // ============================================================
 import type { TestData, Question, ValidationError, QuestionType, MarkValue } from '../types';
 
-const VALID_TYPES: QuestionType[] = ['MCQ', 'MSQ', 'NAT'];
+const VALID_TYPES: QuestionType[] = ['MCQ', 'MSQ', 'NAT', 'DESCRIPTIVE'];
 const VALID_MARKS: MarkValue[] = [1, 2];
 
 export function validateTestJSON(data: unknown): { valid: boolean; errors: ValidationError[]; testData?: TestData } {
@@ -87,11 +87,12 @@ export function validateTestJSON(data: unknown): { valid: boolean; errors: Valid
       });
     }
 
-    // marks
-    if (question.marks === undefined || !VALID_MARKS.includes(question.marks as MarkValue)) {
+    // marks (allow any positive integer mark value for GATE 1/2, JEE 4, or OTHER custom marks)
+    const parsedMarks = Number(question.marks);
+    if (question.marks === undefined || isNaN(parsedMarks) || parsedMarks <= 0 || (!VALID_MARKS.includes(parsedMarks as MarkValue) && parsedMarks > 20)) {
       errors.push({
         field: `${prefix}.marks`,
-        message: `Question ${idx + 1}: "marks" must be 1 or 2.`,
+        message: `Question ${idx + 1}: "marks" must be a positive number (e.g. 1, 2, 4).`,
         questionIndex: idx,
       });
     }
@@ -248,6 +249,12 @@ export function validateTestJSON(data: unknown): { valid: boolean; errors: Valid
       topic: obj.topic ? (obj.topic as string).trim() : undefined,
       defaultSubject: obj.defaultSubject ? (obj.defaultSubject as string).trim() : undefined,
       defaultTopic: obj.defaultTopic ? (obj.defaultTopic as string).trim() : undefined,
+      examCategory:
+        obj.examCategory === 'JEE_MAINS' || obj.examCategory === 'OTHER' || obj.examCategory === 'GATE'
+          ? obj.examCategory
+          : undefined,
+      gatePaper: typeof obj.gatePaper === 'string' ? obj.gatePaper : undefined,
+      duration: typeof obj.duration === 'number' ? obj.duration : typeof obj.durationMinutes === 'number' ? obj.durationMinutes : undefined,
       sections: Array.isArray(obj.sections) ? (obj.sections as any) : undefined,
       questions: obj.questions as Question[],
     },

@@ -209,9 +209,7 @@ export default function QuestionBankPage() {
   // Load initial data with background revalidation
   const loadData = useCallback(async () => {
     try {
-      if (questions.length === 0) {
-        setLoading(true);
-      }
+      setLoading((prev) => prev || true);
       const activeGatePaper = selectedExamTab === 'GATE'
         ? (isTeacherOrAdmin ? (selectedGateBranch === 'ALL' ? undefined : selectedGateBranch) : (user?.gateSubject || undefined))
         : undefined;
@@ -241,7 +239,7 @@ export default function QuestionBankPage() {
     } finally {
       setLoading(false);
     }
-  }, [selectedSubjectId, selectedTopicId, selectedType, selectedMarks, searchQuery, includeArchived, selectedExamTab, selectedGateBranch, isTeacherOrAdmin, user?.gateSubject, questions.length]);
+  }, [selectedSubjectId, selectedTopicId, selectedType, selectedMarks, searchQuery, includeArchived, selectedExamTab, selectedGateBranch, isTeacherOrAdmin, user?.gateSubject]);
 
   useEffect(() => {
     loadData();

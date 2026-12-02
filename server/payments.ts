@@ -135,6 +135,7 @@ export const COMPREHENSIVE_PLANS: PlanDefinition[] = [
 ];
 
 export const PLANS: PlanDefinition[] = COMPREHENSIVE_PLANS;
+export const ALL_KNOWN_PLANS: PlanDefinition[] = [...GATE_PLANS, ...JEE_PLANS, ...COMPREHENSIVE_PLANS];
 
 // Helper: generate unique Order ID
 function generateOrderId(planId: string): string {
@@ -234,7 +235,7 @@ router.post('/submit-utr', requireAuth, async (req: AuthenticatedRequest, res: R
       return;
     }
 
-    const plan = PLANS.find((p) => p.id === planId) || PLANS[0];
+    const plan = ALL_KNOWN_PLANS.find((p) => p.id === planId) || PLANS[0];
     const durationDays = plan.durationDays;
     const expiryDate = new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000);
 
@@ -248,6 +249,12 @@ router.post('/submit-utr', requireAuth, async (req: AuthenticatedRequest, res: R
         if (existingPayment.userId !== user.id) {
           res.status(400).json({
             error: 'This UTR number has already been claimed by another account. If you believe this is a mistake, contact admin support.',
+          });
+          return;
+        }
+        if (existingPayment.status === 'REJECTED') {
+          res.status(400).json({
+            error: 'This UTR submission was rejected by admin. Please submit a valid transaction reference number.',
           });
           return;
         }
@@ -329,7 +336,7 @@ router.get('/status', requireAuth, async (req: AuthenticatedRequest, res: Respon
 
     if (isDbConfigured && prisma) {
       const dbUser = await prisma.user.findUnique({
-        where: { id: user.id },
+        where: { email: user.email },
         include: {
           payments: {
             orderBy: { createdAt: 'desc' },
@@ -480,7 +487,7 @@ router.post('/admin/verify', requireAuth, async (req: AuthenticatedRequest, res:
       }
     } else if (status === 'VERIFIED') {
       // Ensure user subscription is active
-      const plan = PLANS.find((p) => p.id === payment.planId) || PLANS[0];
+      const plan = ALL_KNOWN_PLANS.find((p) => p.id === payment.planId) || PLANS[0];
       const expiry = new Date(Date.now() + plan.durationDays * 24 * 60 * 60 * 1000);
       await prisma.user.update({
         where: { id: payment.userId },

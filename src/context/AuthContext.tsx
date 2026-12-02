@@ -30,7 +30,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return null;
     }
   });
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [pendingResults, setPendingResults] = useState<TestResults | null>(() => {
     try {
       const saved = sessionStorage.getItem(PENDING_RESULTS_KEY);
@@ -83,6 +83,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setGateSubjectState(cleanSubject);
       try {
         localStorage.setItem('abhiyantra_active_gate_subject', cleanSubject);
+      } catch {}
+    } else if (exam !== 'GATE') {
+      setGateSubjectState(null);
+      try {
+        localStorage.removeItem('abhiyantra_active_gate_subject');
       } catch {}
     }
     try {
@@ -155,16 +160,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = async (credential: string): Promise<boolean> => {
     const loggedInUser = await loginWithGoogleApi(credential);
     if (loggedInUser) {
-      setUser(loggedInUser);
-      // Auto-save pending test if present
+      // Auto-save pending test first (before setUser triggers effect) to prevent duplicate saves
       if (pendingResults) {
+        const snapshot = pendingResults;
+        clearPendingResults();
         try {
-          await saveReportCardApi(pendingResults);
-          clearPendingResults();
+          await saveReportCardApi(snapshot);
         } catch (e) {
           console.error('Auto-save error during login:', e);
         }
       }
+      setUser(loggedInUser);
       return true;
     }
     return false;
@@ -183,6 +189,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = async () => {
     await logoutUserApi();
     setUser(null);
+    setGateSubjectState(null);
+    try {
+      localStorage.removeItem('abhiyantra_active_exam');
+      localStorage.removeItem('abhiyantra_active_gate_subject');
+    } catch {}
   };
 
   return (

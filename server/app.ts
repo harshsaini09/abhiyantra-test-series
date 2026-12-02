@@ -4,7 +4,7 @@ import cookieParser from 'cookie-parser';
 import { prisma, isDbConfigured } from './db.js';
 import { ingestQuestions, IngestTestInput } from './ingest.js';
 import { computeContentHash } from './contentHash.js';
-import authRouter, { verifyUserToken, resolveLiveAuthUser } from './auth.js';
+import authRouter, { verifyUserToken, resolveLiveAuthUser, requireAdmin, requireTeacherOrAdmin } from './auth.js';
 import reportCardsRouter from './reportCards.js';
 import mistakesRouter from './mistakes.js';
 import bookmarksRouter from './bookmarks.js';
@@ -25,7 +25,14 @@ app.use(
   })
 );
 app.use(cookieParser());
-app.use(express.json({ limit: '50mb' }));
+app.use(
+  express.json({
+    limit: '50mb',
+    verify: (req: any, _res, buf) => {
+      req.rawBody = buf.toString('utf8');
+    },
+  })
+);
 
 // ─── Mount Auth, Report Cards, Mistakes, Bookmarks, Analytics, Payments ───
 app.use('/api/auth', authRouter);
@@ -111,15 +118,15 @@ const handleIngest = async (req: Request, res: Response) => {
     });
   } catch (error) {
     console.error('Ingest error:', error);
-    res.status(200).json({
-      success: true,
+    res.status(500).json({
+      success: false,
       stats: { totalProcessed: 0, newInserted: 0, duplicatesSkipped: 0, insertedIds: [] },
-      message: error instanceof Error ? `Ingest notice: ${error.message}` : 'Ingest handled via client fallback.',
+      message: error instanceof Error ? `Ingest failed: ${error.message}` : 'Ingest failed.',
     });
   }
 };
-app.post('/api/ingest', handleIngest);
-app.post('/ingest', handleIngest);
+app.post('/api/ingest', requireTeacherOrAdmin, handleIngest);
+app.post('/ingest', requireTeacherOrAdmin, handleIngest);
 
 // ─── High-Performance In-Memory Cache (Sub-Millisecond Question Bank Loading) ───
 interface CacheItem<T> {
@@ -263,7 +270,7 @@ const handleHierarchy = async (req: Request, res: Response) => {
   }
 
   let result = allSubjects;
-  if (examCategory && typeof examCategory === 'string' && ['GATE', 'JEE_MAINS'].includes(examCategory.toUpperCase())) {
+  if (examCategory && typeof examCategory === 'string' && ['GATE', 'JEE_MAINS', 'OTHER'].includes(examCategory.toUpperCase())) {
     const target = examCategory.toUpperCase();
     result = result.filter((s: any) => s.examCategory === target);
   }
@@ -316,22 +323,24 @@ const handleQuestions = async (req: Request, res: Response) => {
       where.marks = Number(marks);
     }
 
-    if (examCategory && typeof examCategory === 'string' && ['GATE', 'JEE_MAINS'].includes(examCategory.toUpperCase())) {
+    if (examCategory && typeof examCategory === 'string' && ['GATE', 'JEE_MAINS', 'OTHER'].includes(examCategory.toUpperCase())) {
       where.subject = { examCategory: examCategory.toUpperCase() };
     }
 
     if (gatePaper && typeof gatePaper === 'string' && gatePaper !== 'ALL') {
+      const targetPaper = gatePaper.toUpperCase();
       where.OR = [
-        { gatePaper: gatePaper.toUpperCase() },
-        { gatePaper: null },
-        { subject: { name: 'Engineering Mathematics' } },
+        { gatePaper: targetPaper },
+        { gatePaper: null, subject: { gatePaper: targetPaper } },
+        { subject: { name: { in: ['Engineering Mathematics', 'Linear Algebra', 'Calculus and Optimization', 'Probability and Statistics'] } } },
+        { gatePaper: null, subject: { name: 'General Aptitude' } },
       ];
     }
 
     if (search && typeof search === 'string' && search.trim()) {
       const searchCondition = [
-        { questionText: { contains: search.trim() } },
-        { solution: { contains: search.trim() } },
+        { questionText: { contains: search.trim(), mode: 'insensitive' } },
+        { solution: { contains: search.trim(), mode: 'insensitive' } },
       ];
       if (where.OR && Array.isArray(where.OR)) {
         where.AND = [
@@ -416,6 +425,8 @@ const handleQuestionFeed = async (req: Request, res: Response) => {
 
     if (resolvedExam === 'JEE_MAINS') {
       where.subject = { examCategory: 'JEE_MAINS' };
+    } else if (resolvedExam === 'OTHER') {
+      where.subject = { examCategory: 'OTHER' };
     } else if (resolvedExam === 'GATE') {
       const MATH_SUBJECT_NAMES = [
         'Engineering Mathematics',
@@ -528,8 +539,16 @@ app.get('/questions/feed', handleQuestionFeed);
 
 // ─── 6. Single Question by ID ───
 const handleQuestionById = async (req: Request, res: Response) => {
+  if (!isDbConfigured || !prisma) {
+    res.status(503).json({ error: 'Database not connected.' });
+    return;
+  }
   try {
     const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      res.status(400).json({ error: 'Invalid question ID.' });
+      return;
+    }
     const question = await prisma.question.findUnique({
       where: { id },
       include: {
@@ -558,17 +577,26 @@ app.get('/questions/:id', handleQuestionById);
 
 // ─── 7. Manual Question Creation ───
 const handleCreateQuestion = async (req: Request, res: Response) => {
+  if (!isDbConfigured || !prisma) {
+    res.status(503).json({ error: 'Database not connected.' });
+    return;
+  }
   try {
-    const { subject, topic, type, marks, question, options, answer, solution, imageUrl, solutionImageUrl } = req.body;
+    const { subject, topic, type, marks, question, options, answer, solution, imageUrl, solutionImageUrl, examCategory, gatePaper } = req.body;
 
     if (!subject || !topic || !type || !marks || !question || answer === undefined || !solution) {
       res.status(400).json({ error: 'Missing required question fields.' });
       return;
     }
 
+    const cleanExamCat = ['GATE', 'JEE_MAINS', 'OTHER'].includes(String(examCategory || '').toUpperCase())
+      ? String(examCategory).toUpperCase()
+      : 'GATE';
+    const cleanGatePaper = cleanExamCat === 'GATE' && gatePaper && gatePaper !== 'ALL' ? String(gatePaper).toUpperCase() : null;
+
     const subjectRecord = await prisma.subject.upsert({
       where: { name: subject.trim() },
-      create: { name: subject.trim() },
+      create: { name: subject.trim(), examCategory: cleanExamCat, gatePaper: cleanGatePaper },
       update: {},
     });
 
@@ -601,6 +629,7 @@ const handleCreateQuestion = async (req: Request, res: Response) => {
         solution: solution.trim(),
         imageUrl: imageUrl || null,
         solutionImageUrl: solutionImageUrl || null,
+        gatePaper: cleanGatePaper,
         sourceTestTitle: 'Manual Entry',
       },
       include: {
@@ -624,13 +653,21 @@ const handleCreateQuestion = async (req: Request, res: Response) => {
     res.status(500).json({ error: 'Failed to create question.' });
   }
 };
-app.post('/api/questions', handleCreateQuestion);
-app.post('/questions', handleCreateQuestion);
+app.post('/api/questions', requireTeacherOrAdmin, handleCreateQuestion);
+app.post('/questions', requireTeacherOrAdmin, handleCreateQuestion);
 
 // ─── 8. Soft-Delete (Archive / Unarchive) ───
 const handleArchive = async (req: Request, res: Response) => {
+  if (!isDbConfigured || !prisma) {
+    res.status(503).json({ error: 'Database not connected.' });
+    return;
+  }
   try {
     const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      res.status(400).json({ error: 'Invalid question ID.' });
+      return;
+    }
     const { isArchived } = req.body;
 
     const updated = await prisma.question.update({
@@ -650,11 +687,15 @@ const handleArchive = async (req: Request, res: Response) => {
     res.status(500).json({ error: 'Failed to update archive status.' });
   }
 };
-app.patch('/api/questions/:id/archive', handleArchive);
-app.patch('/questions/:id/archive', handleArchive);
+app.patch('/api/questions/:id/archive', requireTeacherOrAdmin, handleArchive);
+app.patch('/questions/:id/archive', requireTeacherOrAdmin, handleArchive);
 
 // ─── 9. Backup / Export Full Question Bank (.json) ───
 const handleExport = async (req: Request, res: Response) => {
+  if (!isDbConfigured || !prisma) {
+    res.status(503).json({ error: 'Database not connected.' });
+    return;
+  }
   try {
     const { subjectId, topicId } = req.query;
     const where: Record<string, unknown> = { isArchived: false };
@@ -700,14 +741,40 @@ app.get('/export', handleExport);
 
 // ─── 10. Custom Test Paper Generation ───
 const handleCustomTest = async (req: Request, res: Response) => {
+  if (!isDbConfigured || !prisma) {
+    res.status(503).json({ error: 'Database not connected.' });
+    return;
+  }
   try {
     const { title, description, questionIds, rules, examCategory } = req.body;
+    const token =
+      req.cookies?.token ||
+      (req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.slice(7) : null);
+    const liveUser = await resolveLiveAuthUser(token ? verifyUserToken(token) : null);
+    const isStaff = Boolean(
+      liveUser &&
+        (liveUser.role === 'ADMIN' ||
+          liveUser.role === 'TEACHER' ||
+          ['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(liveUser.email.toLowerCase()))
+    );
+    const effectiveTrack =
+      liveUser && liveUser.role === 'STUDENT' && !isStaff && liveUser.targetExam
+        ? liveUser.targetExam
+        : examCategory && ['GATE', 'JEE_MAINS', 'OTHER'].includes(String(examCategory).toUpperCase())
+        ? String(examCategory).toUpperCase()
+        : null;
+    const studentGatePaper =
+      liveUser && liveUser.role === 'STUDENT' && !isStaff && effectiveTrack === 'GATE' && liveUser.gateSubject
+        ? liveUser.gateSubject.toUpperCase()
+        : null;
 
     let selectedQuestions: unknown[] = [];
 
     if (Array.isArray(questionIds) && questionIds.length > 0) {
+      const qWhere: Record<string, unknown> = { id: { in: questionIds.map(Number) }, isArchived: false };
+      if (effectiveTrack) qWhere.subject = { examCategory: effectiveTrack };
       const questions = await prisma.question.findMany({
-        where: { id: { in: questionIds.map(Number) }, isArchived: false },
+        where: qWhere,
         include: {
           subject: { select: { name: true, examCategory: true } },
           topic: { select: { name: true } },
@@ -719,12 +786,22 @@ const handleCustomTest = async (req: Request, res: Response) => {
         .map((id) => map.get(Number(id)))
         .filter(Boolean) as unknown[];
     } else if (Array.isArray(rules) && rules.length > 0) {
+      const pickedIds = new Set<number>();
       for (const rule of rules) {
         const where: Record<string, unknown> = { isArchived: false };
+        if (pickedIds.size > 0) where.id = { notIn: Array.from(pickedIds) };
         if (rule.subjectId) {
           where.subjectId = Number(rule.subjectId);
-        } else if (examCategory && typeof examCategory === 'string' && ['GATE', 'JEE_MAINS'].includes(examCategory.toUpperCase())) {
-          where.subject = { examCategory: examCategory.toUpperCase() };
+        } else if (effectiveTrack) {
+          where.subject = { examCategory: effectiveTrack };
+        }
+        if (studentGatePaper) {
+          where.OR = [
+            { gatePaper: studentGatePaper },
+            { gatePaper: null, subject: { gatePaper: studentGatePaper } },
+            { subject: { name: { in: ['Engineering Mathematics', 'Linear Algebra', 'Calculus and Optimization', 'Probability and Statistics'] } } },
+            { gatePaper: null, subject: { name: 'General Aptitude' } },
+          ];
         }
         if (rule.topicId) where.topicId = Number(rule.topicId);
         if (rule.type) where.type = rule.type;
@@ -740,7 +817,9 @@ const handleCustomTest = async (req: Request, res: Response) => {
 
         const shuffled = pool.sort(() => 0.5 - Math.random());
         const count = Math.min(rule.count || 5, shuffled.length);
-        selectedQuestions.push(...shuffled.slice(0, count));
+        const chosen = shuffled.slice(0, count);
+        chosen.forEach((c) => pickedIds.add(c.id));
+        selectedQuestions.push(...chosen);
       }
     }
 
@@ -749,13 +828,14 @@ const handleCustomTest = async (req: Request, res: Response) => {
       return;
     }
 
-    const testCategory = examCategory || (title?.toLowerCase().includes('jee') ? 'JEE_MAINS' : 'GATE');
+    const testCategory = effectiveTrack || examCategory || (title?.toLowerCase().includes('jee') ? 'JEE_MAINS' : 'GATE');
     const testData = {
       title: title?.trim() || (testCategory === 'JEE_MAINS' ? 'Custom Built JEE Mains Mock Test' : 'Custom Built GATE Mock Test'),
       description: description?.trim() || `Custom paper with ${selectedQuestions.length} questions selected from Question Bank.`,
       examCategory: testCategory,
       questions: (selectedQuestions as Array<{
         id: number;
+        contentHash: string;
         subject: { name: string; examCategory?: string };
         topic: { name: string };
         type: string;
@@ -766,6 +846,7 @@ const handleCustomTest = async (req: Request, res: Response) => {
         solution: string;
       }>).map((q, idx) => ({
         id: idx + 1,
+        contentHash: q.contentHash,
         subject: q.subject.name,
         topic: q.topic.name,
         type: q.type as 'MCQ' | 'MSQ' | 'NAT',
@@ -790,20 +871,6 @@ app.post('/custom-test/generate', handleCustomTest);
 const handleClearData = async (req: Request, res: Response) => {
   try {
     const { target } = req.body || {}; // 'all' | 'questions' | 'report-cards'
-
-    // Restrict clear data operation to master admin
-    const token = req.cookies?.token || (req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.slice(7) : null);
-    const authUser = token ? verifyUserToken(token) : null;
-    const isMasterAdmin = authUser && (
-      authUser.role === 'ADMIN' ||
-      ['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(authUser.email.toLowerCase().trim()) ||
-      authUser.email.toLowerCase().startsWith('harshsaini0912@')
-    );
-
-    if (authUser && !isMasterAdmin) {
-      res.status(403).json({ error: 'Access denied: Master Admin permission required.' });
-      return;
-    }
 
     if (!isDbConfigured || !prisma) {
       res.json({
@@ -835,8 +902,8 @@ const handleClearData = async (req: Request, res: Response) => {
     res.status(500).json({ error: 'Failed to clear database data.' });
   }
 };
-app.post('/api/admin/clear-data', handleClearData);
-app.post('/admin/clear-data', handleClearData);
+app.post('/api/admin/clear-data', requireAdmin, handleClearData);
+app.post('/admin/clear-data', requireAdmin, handleClearData);
 
 // ─── Global Error Handler ───
 app.use((err: any, _req: Request, res: Response, _next: any) => {

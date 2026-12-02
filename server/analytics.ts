@@ -97,7 +97,7 @@ router.get('/summary', async (req: AuthenticatedRequest, res: Response): Promise
         sumScorePct += (rc.score / rc.maxMarks) * 100;
       }
 
-      const reviews = (rc.detailedReviewJson as any[]) || [];
+      const reviews = Array.isArray(rc.detailedReviewJson) ? (rc.detailedReviewJson as any[]) : [];
       reviews.forEach((qr) => {
         const subName = qr.question?.subject || 'General / Unassigned';
         const topName = qr.question?.topic || 'General';

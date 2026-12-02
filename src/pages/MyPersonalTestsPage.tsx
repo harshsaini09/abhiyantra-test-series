@@ -45,7 +45,7 @@ type InputTab = 'paste' | 'upload';
 
 export default function MyPersonalTestsPage() {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
 
   const isMasterAdmin =
     user?.role === 'ADMIN' ||
@@ -321,8 +321,14 @@ export default function MyPersonalTestsPage() {
               >
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
-                      {t.examCategory === 'JEE_MAINS' ? 'JEE Mains' : 'GATE'}
+                    <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${
+                      t.examCategory === 'JEE_MAINS'
+                        ? 'bg-amber-50 text-amber-800 border-amber-200'
+                        : t.examCategory === 'OTHER'
+                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                        : 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                    }`}>
+                      {t.examCategory === 'JEE_MAINS' ? 'JEE Mains' : t.examCategory === 'OTHER' ? 'Other / Board' : 'GATE'}
                     </span>
                     <button
                       type="button"
@@ -901,9 +907,9 @@ export default function MyPersonalTestsPage() {
           <PaymentModal
             isOpen={showPaymentModal}
             onClose={() => setShowPaymentModal(false)}
-            onSuccess={() => {
+            onSuccess={async () => {
               setShowPaymentModal(false);
-              window.location.reload();
+              await refreshUser();
             }}
           />
         </Suspense>

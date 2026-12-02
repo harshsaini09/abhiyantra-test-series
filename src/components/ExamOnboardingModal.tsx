@@ -271,7 +271,7 @@ export const ExamOnboardingModal: React.FC = () => {
               <div className="flex items-center gap-2 text-slate-600">
                 <span className="text-sm">📌</span>
                 <span className="text-[11px] font-medium">
-                  Looking for other branches? Computer Science (CS), Mechanical (ME), Electronics (EC), Civil (CE) and other 28 official papers will be added soon.
+                  Looking for other branches? Computer Science (CS), Mechanical (ME), Electronics (EC) and other 27 official papers will be added soon.
                 </span>
               </div>
             </div>

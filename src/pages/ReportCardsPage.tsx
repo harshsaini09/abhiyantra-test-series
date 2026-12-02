@@ -73,6 +73,13 @@ export default function ReportCardsPage() {
   // Navigation State
   const [activeTab, setActiveTab] = useState<TabView>(initialTab);
 
+  useEffect(() => {
+    const paramTab = searchParams.get('tab') as TabView | null;
+    if (paramTab && ['history', 'analytics', 'mistakes', 'bookmarks', 'personal-series'].includes(paramTab)) {
+      setActiveTab(paramTab);
+    }
+  }, [searchParams]);
+
   // Personal Test Series State
   const [personalTests, setPersonalTests] = useState<any[]>([]);
   const [loadingPersonal, setLoadingPersonal] = useState(false);
@@ -280,11 +287,11 @@ export default function ReportCardsPage() {
       title: `Mistake Retest (${questions.length} Questions)`,
       subject: mistakesToTest[0]?.subject || 'Mistake Retest',
       topic: 'Adaptive Revision',
-      duration: Math.max(600, questions.length * 162), // ~2.7 min per question proportional GATE timing
+      duration: Math.max(10, Math.round((questions.length * 162) / 60)), // ~2.7 min per question in minutes
       questions,
     };
 
-    navigate('/test', { state: { testData, mode: 'EXAM' } });
+    navigate('/test', { state: { testData, mode: 'exam' } });
   };
 
   // Retest Full Test from Report Card
@@ -339,13 +346,14 @@ export default function ReportCardsPage() {
 
     const testData: TestData = {
       title: rc.testTitle,
+      examCategory: rc.examCategory as any,
       subject: questions[0]?.subject || (targetExam === 'JEE_MAINS' ? 'JEE Mains Test' : 'GATE Test'),
       topic: questions[0]?.topic || 'Retest',
-      duration: rc.allocatedSeconds || Math.max(600, questions.length * 162),
+      duration: rc.allocatedSeconds ? Math.max(1, Math.round(rc.allocatedSeconds / 60)) : Math.max(10, Math.round((questions.length * 162) / 60)),
       questions,
     };
 
-    navigate('/test', { state: { testData, mode: rc.mode || 'EXAM' } });
+    navigate('/test', { state: { testData, mode: String(rc.mode || 'exam').toLowerCase() === 'practice' ? 'practice' : 'exam' } });
   };
 
   // Practice Bookmarks
@@ -360,11 +368,11 @@ export default function ReportCardsPage() {
       title: `Bookmarked Questions Practice (${questions.length} Qs)`,
       subject: bookmarksToTest[0]?.subject || 'Bookmarks',
       topic: 'Saved Review',
-      duration: Math.max(600, questions.length * 162),
+      duration: Math.max(10, Math.round((questions.length * 162) / 60)),
       questions,
     };
 
-    navigate('/test', { state: { testData, mode: 'PRACTICE' } });
+    navigate('/test', { state: { testData, mode: 'practice' } });
   };
 
   // Practice a specific topic
@@ -395,11 +403,11 @@ export default function ReportCardsPage() {
       title: `Targeted Practice: ${topicName}`,
       subject: subjectName,
       topic: topicName,
-      duration: Math.max(600, matchingQuestions.length * 162),
+      duration: Math.max(10, Math.round((matchingQuestions.length * 162) / 60)),
       questions: matchingQuestions,
     };
 
-    navigate('/test', { state: { testData, mode: 'PRACTICE' } });
+    navigate('/test', { state: { testData, mode: 'practice' } });
   };
 
   // Deduplicate identical submissions within 2 minutes
@@ -448,18 +456,18 @@ export default function ReportCardsPage() {
     });
 
     return list;
-  }, [reportCards, searchQuery, selectedMode, sortBy]);
+  }, [uniqueReportCards, searchQuery, selectedMode, sortBy]);
 
-  // Overall Performance Statistics
+  // Overall Performance Statistics (calculated on deduplicated list)
   const overallStats = useMemo(() => {
-    if (reportCards.length === 0) return null;
-    const totalTests = reportCards.length;
+    if (uniqueReportCards.length === 0) return null;
+    const totalTests = uniqueReportCards.length;
     const avgScorePercent =
-      reportCards.reduce((acc, curr) => acc + (curr.maxMarks > 0 ? (curr.score / curr.maxMarks) * 100 : 0), 0) /
+      uniqueReportCards.reduce((acc, curr) => acc + (curr.maxMarks > 0 ? (curr.score / curr.maxMarks) * 100 : 0), 0) /
       totalTests;
-    const avgAccuracy = reportCards.reduce((acc, curr) => acc + curr.accuracy, 0) / totalTests;
-    const highestScore = Math.max(...reportCards.map((r) => r.score));
-    const totalTimeSeconds = reportCards.reduce((acc, curr) => acc + (curr.timeTakenSeconds || 0), 0);
+    const avgAccuracy = uniqueReportCards.reduce((acc, curr) => acc + curr.accuracy, 0) / totalTests;
+    const highestScore = Math.max(...uniqueReportCards.map((r) => r.score));
+    const totalTimeSeconds = uniqueReportCards.reduce((acc, curr) => acc + (curr.timeTakenSeconds || 0), 0);
 
     return {
       totalTests,
@@ -468,7 +476,7 @@ export default function ReportCardsPage() {
       highestScore: highestScore.toFixed(2),
       totalTimeSeconds,
     };
-  }, [reportCards]);
+  }, [uniqueReportCards]);
 
   // Filtered Mistakes
   const filteredMistakes = useMemo(() => {
@@ -562,7 +570,7 @@ export default function ReportCardsPage() {
               <button
                 type="button"
                 onClick={() => {
-                  const navBtn = document.querySelector('header div[role="button"], header iframe') as HTMLElement;
+                  const navBtn = document.querySelector('nav div[role="button"], nav iframe') as HTMLElement;
                   if (navBtn) {
                     navBtn.click();
                   } else {
@@ -869,10 +877,12 @@ export default function ReportCardsPage() {
                                 className={`px-2 py-0.5 rounded text-[10px] font-extrabold tracking-wide border ${
                                   rc.examCategory === 'JEE_MAINS'
                                     ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                    : rc.examCategory === 'OTHER'
+                                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
                                     : 'bg-indigo-50 text-indigo-700 border-indigo-200'
                                 }`}
                               >
-                                {rc.examCategory === 'JEE_MAINS' ? '⚛️ JEE Mains' : '🎓 GATE'}
+                                {rc.examCategory === 'JEE_MAINS' ? '⚛️ JEE Mains' : rc.examCategory === 'OTHER' ? '📚 Other' : '🎓 GATE'}
                               </span>
                               <span
                                 className={`px-2 py-0.5 rounded text-[10px] font-extrabold uppercase tracking-wide ${
@@ -1580,9 +1590,11 @@ export default function ReportCardsPage() {
                             <span className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border ${
                               t.examCategory === 'JEE_MAINS'
                                 ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                : t.examCategory === 'OTHER'
+                                ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
                                 : 'bg-indigo-50 text-indigo-700 border-indigo-200'
                             }`}>
-                              {t.examCategory === 'JEE_MAINS' ? '⚛️ JEE Mains' : '🎓 GATE'}
+                              {t.examCategory === 'JEE_MAINS' ? '⚛️ JEE Mains' : t.examCategory === 'OTHER' ? '📚 Other' : '🎓 GATE'}
                             </span>
                             <span className="px-2 py-0.5 rounded-lg text-[10px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">
                               {t.category || 'CUSTOM'}

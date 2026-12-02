@@ -298,6 +298,22 @@ export function inferGatePaperFromText(text?: string | null): string | null {
     return 'AE';
   }
 
+  // Civil Engineering keywords
+  if (
+    lower.includes('civil engineering') ||
+    lower.includes('geotechnical') ||
+    lower.includes('structural engineering') ||
+    lower.includes('water resources') ||
+    lower.includes('transportation engineering') ||
+    lower.includes('geomatics') ||
+    lower.includes('gate ce') ||
+    lower.includes('(ce)') ||
+    lower.includes(' ce:') ||
+    lower.includes('gate-ce')
+  ) {
+    return 'CE';
+  }
+
   // Data Science and AI keywords
   if (
     lower.includes('data science') ||

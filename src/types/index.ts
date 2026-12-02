@@ -42,6 +42,7 @@ export interface TestData {
   promptingTip?: string;
   subject?: string;
   examCategory?: 'GATE' | 'JEE_MAINS' | 'OTHER' | string;
+  gatePaper?: string | null;
   category?: string;
   topic?: string;
   defaultSubject?: string;

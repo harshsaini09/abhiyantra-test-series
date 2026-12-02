@@ -498,6 +498,37 @@ export default function ReportCardTestReview({
               </div>
             )}
 
+            {/* ─── DESCRIPTIVE / SUBJECTIVE 0-OPTION QUESTION ─── */}
+            {(q.type === 'DESCRIPTIVE' || (q.type === 'MCQ' && (!q.options || q.options.length === 0))) && (
+              <div className="space-y-3 max-w-2xl">
+                {currentQr.userResponse?.textResponse ? (
+                  <div className="p-4 rounded-xl border border-indigo-200 bg-indigo-50/60 space-y-1.5">
+                    <span className="text-xs font-bold uppercase tracking-wider text-indigo-700 block">
+                      Your Written Response
+                    </span>
+                    <div className="text-sm text-slate-800 whitespace-pre-wrap leading-relaxed">
+                      {currentQr.userResponse.textResponse}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="p-3.5 rounded-xl border border-amber-200 bg-amber-50/70 text-xs text-amber-900 font-medium">
+                    Subjective / Written Question — Compare with the model answer below.
+                  </div>
+                )}
+
+                {typeof q.answer === 'string' && q.answer.trim() && (
+                  <div className="p-4 rounded-xl border border-emerald-200 bg-emerald-50/60 space-y-1.5">
+                    <span className="text-xs font-bold uppercase tracking-wider text-emerald-700 block">
+                      Official Model Answer
+                    </span>
+                    <div className="text-sm text-slate-800 leading-relaxed">
+                      <RichContent content={q.answer} />
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* ─── NAT (NUMERICAL ANSWER TYPE) ─── */}
             {q.type === 'NAT' && (
               <div className="space-y-4 max-w-xl">

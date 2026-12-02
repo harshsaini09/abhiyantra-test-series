@@ -102,6 +102,7 @@ export default function CustomTestBuilderPage() {
     if (!isTeacherOrAdmin) return; // Strict lock for students
     setSelectedExam(exam);
     setMockSubjectId(''); // Reset specific subject filter on exam change
+    setRules([{ id: String(Date.now()), count: 5 }]);
     if (builderMode === 'full-mock') {
       if (exam === 'JEE_MAINS') {
         setTestTitle('Official JEE Mains Full Mock Test (75 Qs / 300 Marks / 180 Min)');
@@ -120,19 +121,37 @@ export default function CustomTestBuilderPage() {
   const [mockSubjectId, setMockSubjectId] = useState<number | ''>('');
 
   // ─── GATE Full Mock Bucket Calculations (65 Qs / 100 Marks) ───
+  const gateEligibleQuestions = useMemo(() => {
+    return allQuestions.filter((q) => {
+      if (q.subject?.examCategory && q.subject.examCategory !== 'GATE') return false;
+      if (!isTeacherOrAdmin && user?.gateSubject) {
+        const paper = q.gatePaper || q.subject?.gatePaper;
+        const subLower = (q.subject?.name || '').toLowerCase();
+        const isCommon =
+          subLower.includes('general aptitude') ||
+          subLower.includes('engineering mathematics') ||
+          subLower.includes('linear algebra') ||
+          subLower.includes('calculus and optimization') ||
+          subLower.includes('probability and statistics');
+        if (!isCommon && paper && paper !== user.gateSubject) return false;
+      }
+      return true;
+    });
+  }, [allQuestions, isTeacherOrAdmin, user?.gateSubject]);
+
   const gaQuestions = useMemo(() => {
-    return allQuestions.filter(
+    return gateEligibleQuestions.filter(
       (q) => q.section === 'GA' || q.subject.name.toLowerCase().includes('general aptitude')
     );
-  }, [allQuestions]);
+  }, [gateEligibleQuestions]);
 
   const coreQuestions = useMemo(() => {
-    const nonGA = allQuestions.filter(
+    const nonGA = gateEligibleQuestions.filter(
       (q) => !(q.section === 'GA' || q.subject.name.toLowerCase().includes('general aptitude'))
     );
     if (!mockSubjectId) return nonGA;
     return nonGA.filter((q) => q.subjectId === mockSubjectId);
-  }, [allQuestions, mockSubjectId]);
+  }, [gateEligibleQuestions, mockSubjectId]);
 
   const ga1m = useMemo(() => gaQuestions.filter((q) => q.marks === 1), [gaQuestions]);
   const ga2m = useMemo(() => gaQuestions.filter((q) => q.marks === 2), [gaQuestions]);
@@ -193,8 +212,8 @@ export default function CustomTestBuilderPage() {
     jeeChemistryQuestions.length >= 25 &&
     jeeMathQuestions.length >= 25;
 
-  const totalMockAvailable = selectedExam === 'JEE_MAINS' ? totalJeeAvailable : totalGateAvailable;
-  const isFullAvailable = selectedExam === 'JEE_MAINS' ? isFull75Available : isFull65Available;
+  const totalMockAvailable = effectiveExam === 'JEE_MAINS' ? totalJeeAvailable : totalGateAvailable;
+  const isFullAvailable = effectiveExam === 'JEE_MAINS' ? isFull75Available : isFull65Available;
 
   // Rules Mode State
   const [rules, setRules] = useState<MixRule[]>([
@@ -250,7 +269,7 @@ export default function CustomTestBuilderPage() {
     if (builderMode === 'full-mock') {
       const shuffle = <T,>(arr: T[]): T[] => [...arr].sort(() => 0.5 - Math.random());
 
-      if (selectedExam === 'JEE_MAINS') {
+      if (effectiveExam === 'JEE_MAINS') {
         // NTA Pattern: 25 Physics, 25 Chemistry, 25 Mathematics (4 marks each)
         const pickSubjectQs = (qs: typeof allQuestions, maxCount = 25) => {
           const mcqs = qs.filter((q) => q.type !== 'NAT');
@@ -416,8 +435,8 @@ export default function CustomTestBuilderPage() {
       const testData = await buildTestData();
       testData.examCategory = effectiveExam;
 
-      // Freemium Gatekeeper: tests with > 15 questions or full mock tests require active pass
-      if ((builderMode === 'full-mock' || testData.questions.length > 15) && !user?.isSubscribed) {
+      // Freemium Gatekeeper: tests with > 15 questions or full mock tests require active pass (unless staff)
+      if ((builderMode === 'full-mock' || testData.questions.length > 15) && !user?.isSubscribed && !isTeacherOrAdmin) {
         setShowPaymentModal(true);
         setGenerating(false);
         return;
@@ -626,7 +645,7 @@ export default function CustomTestBuilderPage() {
                 type="button"
                 onClick={() => {
                   setBuilderMode('full-mock');
-                  if (selectedExam === 'JEE_MAINS') {
+                  if (effectiveExam === 'JEE_MAINS') {
                     setTestTitle('Official JEE Mains Full Mock Test (75 Qs / 300 Marks / 180 Min)');
                     setTestDesc('Official 75-question JEE Mains NTA CBT pattern: Physics, Chemistry & Mathematics (+4 / -1 marking).');
                   } else {

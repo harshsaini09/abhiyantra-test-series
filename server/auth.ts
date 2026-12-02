@@ -52,17 +52,30 @@ export async function resolveLiveAuthUser(tokenUser: AuthUser | null): Promise<A
     try {
       const dbUser = await prisma.user.findUnique({
         where: { email: tokenUser.email },
-        select: { id: true, role: true, targetExam: true, gateSubject: true, isSubscribed: true, subscriptionTier: true },
+        select: {
+          id: true,
+          role: true,
+          targetExam: true,
+          gateSubject: true,
+          isSubscribed: true,
+          subscriptionTier: true,
+          subscriptionUntil: true,
+        },
       });
       if (dbUser) {
+        const isSubActive = Boolean(
+          dbUser.isSubscribed &&
+            (!dbUser.subscriptionUntil || new Date(dbUser.subscriptionUntil) > new Date())
+        );
         return {
           ...tokenUser,
           id: dbUser.id,
           role: (dbUser.role as any) || tokenUser.role,
           targetExam: (dbUser.targetExam as any) || null,
           gateSubject: dbUser.gateSubject || null,
-          isSubscribed: dbUser.isSubscribed,
+          isSubscribed: isSubActive,
           subscriptionTier: dbUser.subscriptionTier,
+          subscriptionUntil: dbUser.subscriptionUntil?.toISOString() || null,
         };
       }
     } catch {
@@ -86,74 +99,17 @@ export async function requireAuth(req: AuthenticatedRequest, res: Response, next
   const token = req.cookies?.token || (req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.slice(7) : null);
 
   if (token) {
-    const user = verifyUserToken(token);
-    if (user) {
-      if (['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(user.email.toLowerCase())) {
-        user.role = 'ADMIN';
+    const tokenUser = verifyUserToken(token);
+    if (tokenUser) {
+      const liveUser = await resolveLiveAuthUser(tokenUser);
+      if (liveUser) {
+        if (['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(liveUser.email.toLowerCase())) {
+          liveUser.role = 'ADMIN';
+        }
+        req.user = liveUser;
+        next();
+        return;
       }
-      req.user = user;
-      next();
-      return;
-    }
-  }
-
-  // Fallback: If no valid token is present, check for verified user email header or body (for legacy client sessions)
-  const userEmail = (req.headers['x-user-email'] as string) || req.body?.userEmail || (req.query?.userEmail as string);
-  if (userEmail && typeof userEmail === 'string' && userEmail.includes('@')) {
-    const email = userEmail.toLowerCase().trim();
-    const userName = (req.headers['x-user-name'] as string) || req.body?.userName || email.split('@')[0];
-    const isAdminUser = ['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(email);
-
-    try {
-      if (isDbConfigured && prisma) {
-        const dbUser = await prisma.user.upsert({
-          where: { email },
-          update: isAdminUser ? { role: 'ADMIN' } : {},
-          create: {
-            googleId: `user_${email.replace(/[^a-zA-Z0-9]/g, '_')}`,
-            email,
-            name: userName,
-            role: isAdminUser ? 'ADMIN' : 'STUDENT',
-          },
-        });
-        const isSubActive = Boolean(
-          dbUser.isSubscribed &&
-          (!dbUser.subscriptionUntil || new Date(dbUser.subscriptionUntil) > new Date())
-        );
-        req.user = {
-          id: dbUser.id,
-          email: dbUser.email,
-          name: dbUser.name,
-          avatarUrl: dbUser.avatarUrl,
-          role: dbUser.role || (isAdminUser ? 'ADMIN' : 'STUDENT'),
-          isSubscribed: isSubActive,
-          subscriptionTier: dbUser.subscriptionTier,
-          subscriptionUntil: dbUser.subscriptionUntil?.toISOString() || null,
-        };
-      } else {
-        req.user = {
-          id: `usr_${email.split('@')[0]}`,
-          email,
-          name: userName,
-          role: isAdminUser ? 'ADMIN' : 'STUDENT',
-        };
-      }
-
-      // Automatically issue a fresh signed JWT so subsequent requests have a token
-      const freshToken = signUserToken(req.user);
-      res.setHeader('x-auth-token', freshToken);
-      res.cookie('token', freshToken, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'lax',
-        path: '/',
-        maxAge: 30 * 24 * 60 * 60 * 1000,
-      });
-
-      next();
-      return;
-    } catch (e) {
-      console.warn('Fallback email auth error:', e);
     }
   }
 
@@ -207,15 +163,9 @@ router.post('/google', async (req: Request, res: Response): Promise<void> => {
         });
         payload = ticket.getPayload();
       } catch (verifyErr) {
-        console.warn('verifyIdToken with audience failed, attempting decode fallback:', verifyErr);
-        // Fallback decode for development/testing environments
-        const decoded = jwt.decode(credential) as any;
-        if (decoded && decoded.sub && decoded.email) {
-          payload = decoded;
-        } else {
-          res.status(401).json({ error: 'Invalid Google token.' });
-          return;
-        }
+        console.warn('verifyIdToken failed:', verifyErr);
+        res.status(401).json({ error: 'Invalid or expired Google token.' });
+        return;
       }
     } else {
       // Decode directly if GOOGLE_CLIENT_ID not yet set in environment
@@ -402,12 +352,12 @@ router.post('/target-exam', requireAuth, async (req: AuthenticatedRequest, res: 
       return;
     }
 
-    const cleanGateSubject = targetExam === 'GATE' && gateSubject ? String(gateSubject).trim().toUpperCase() : null;
+    let resolvedGateSubject = targetExam === 'GATE' && gateSubject ? String(gateSubject).trim().toUpperCase() : null;
 
     if (isDbConfigured && prisma) {
       const existingUser = await prisma.user.findUnique({ where: { email: user.email } });
       if (existingUser) {
-        // Enforce 1-time selection: Students cannot switch once an exam is set
+        // Enforce 1-time selection: Students cannot switch track or branch once set
         const isStaff = existingUser.role === 'ADMIN' || existingUser.role === 'TEACHER' || ['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(user.email.toLowerCase());
         if (!isStaff && existingUser.targetExam && existingUser.targetExam !== targetExam) {
           res.status(403).json({
@@ -417,10 +367,24 @@ router.post('/target-exam', requireAuth, async (req: AuthenticatedRequest, res: 
           });
           return;
         }
+        const existingBranch = (existingUser as any).gateSubject || null;
+        if (!isStaff && targetExam === 'GATE' && existingBranch && resolvedGateSubject && existingBranch !== resolvedGateSubject) {
+          res.status(403).json({
+            error: `Your GATE paper is locked to ${existingBranch}. Students cannot switch GATE branches.`,
+            targetExam: existingUser.targetExam,
+            gateSubject: existingBranch,
+          });
+          return;
+        }
+        if (targetExam === 'GATE' && !resolvedGateSubject && existingBranch) {
+          resolvedGateSubject = existingBranch;
+        }
 
         const updateData: any = { targetExam };
-        if (cleanGateSubject) {
-          updateData.gateSubject = cleanGateSubject;
+        if (targetExam === 'GATE' && resolvedGateSubject) {
+          updateData.gateSubject = resolvedGateSubject;
+        } else if (targetExam !== 'GATE') {
+          updateData.gateSubject = null;
         }
 
         await prisma.user.update({
@@ -433,12 +397,13 @@ router.post('/target-exam', requireAuth, async (req: AuthenticatedRequest, res: 
     const updatedToken = signUserToken({
       ...user,
       targetExam,
-      gateSubject: cleanGateSubject,
+      gateSubject: resolvedGateSubject,
     });
     res.cookie('token', updatedToken, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
+      path: '/',
       maxAge: 30 * 24 * 60 * 60 * 1000,
     });
     res.setHeader('x-auth-token', updatedToken);
@@ -447,7 +412,7 @@ router.post('/target-exam', requireAuth, async (req: AuthenticatedRequest, res: 
       success: true,
       message: `Target exam set to ${targetExam}`,
       targetExam,
-      gateSubject: cleanGateSubject,
+      gateSubject: resolvedGateSubject,
       token: updatedToken,
     });
   } catch (err: any) {

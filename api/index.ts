@@ -33,6 +33,10 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       );
       return;
     }
+    if (url.includes('/questions/feed')) {
+      res.end(JSON.stringify({ questions: [], totalAvailable: 0 }));
+      return;
+    }
     if (url.includes('/questions') || url.includes('/hierarchy') || url.includes('/report-cards') || url.includes('/mistakes') || url.includes('/bookmarks') || url.includes('/payment')) {
       res.end(JSON.stringify([]));
       return;

@@ -569,9 +569,9 @@ function renderFormattedInlineText(text: string) {
 }
 
 export default function RichContent({ content, className = '', inline = false }: RichContentProps) {
-  if (!content) return null;
+  const segments = useMemo(() => tokenize(content || ''), [content]);
 
-  const segments = useMemo(() => tokenize(content), [content]);
+  if (!content) return null;
 
   if (inline) {
     return (

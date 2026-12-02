@@ -2,6 +2,7 @@ import { Router, Request, Response } from 'express';
 import fs from 'fs';
 import path from 'path';
 import { prisma, isDbConfigured } from './db.js';
+import { requireTeacherOrAdmin } from './auth.js';
 
 const router = Router();
 
@@ -33,7 +34,7 @@ interface UploadDiagramRequest {
  * 3. Returns lightning-fast jsDelivr CDN URL or local URL (with base64 data-URL fallback on serverless)
  * 4. Updates Question.imageUrl or Question.solutionImageUrl in database if questionId is provided
  */
-router.post('/upload', async (req: Request, res: Response): Promise<void> => {
+router.post('/upload', requireTeacherOrAdmin, async (req: Request, res: Response): Promise<void> => {
   try {
     const { imageBase64, filename: customFilename, questionId, isSolution } = req.body as UploadDiagramRequest;
 
@@ -47,7 +48,7 @@ router.post('/upload', async (req: Request, res: Response): Promise<void> => {
     let rawBase64 = imageBase64;
     let ext = 'png';
 
-    const match = imageBase64.match(/^data:image\/([a-zA-Z0-9\+\-]+);base64,(.+)$/);
+    const match = imageBase64.match(/^data:image\/([a-zA-Z0-9+-]+);base64,(.+)$/);
     if (match) {
       ext = match[1].toLowerCase().replace('jpeg', 'jpg');
       mimeType = `image/${match[1]}`;
@@ -147,7 +148,9 @@ router.post('/upload', async (req: Request, res: Response): Promise<void> => {
             });
           }
         } catch (dbErr) {
-          console.warn('[Prisma Question Update Warning]:', dbErr);
+          console.error('[Prisma Question Update Error]:', dbErr);
+          res.status(500).json({ error: 'Diagram uploaded, but failed to update question record in database.' });
+          return;
         }
       }
     }
@@ -172,7 +175,7 @@ router.post('/upload', async (req: Request, res: Response): Promise<void> => {
  * Remove diagram endpoint
  * Clears imageUrl or solutionImageUrl in DB if questionId is provided
  */
-router.post('/remove', async (req: Request, res: Response): Promise<void> => {
+router.post('/remove', requireTeacherOrAdmin, async (req: Request, res: Response): Promise<void> => {
   try {
     const { questionId, isSolution } = req.body;
     if (questionId && isDbConfigured && prisma) {

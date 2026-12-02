@@ -1,6 +1,7 @@
 import { Router, Response } from 'express';
 import { prisma, isDbConfigured } from './db.js';
 import { requireAuth, AuthenticatedRequest } from './auth.js';
+import { computeContentHash } from './contentHash.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -40,12 +41,23 @@ router.get('/', async (req: AuthenticatedRequest, res: Response): Promise<void> 
 router.post('/toggle', async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     const user = req.user!;
-    const { questionHash, questionSnapshot, subject, topic, note } = req.body;
+    const { questionHash: bodyHash, questionSnapshot: bodySnapshot, question: bodyQuestion, subject, topic, note } = req.body;
 
-    if (!questionHash || !questionSnapshot) {
+    const resolvedSnapshot = bodySnapshot || bodyQuestion;
+    const resolvedHash =
+      bodyHash ||
+      (bodyQuestion
+        ? bodyQuestion.contentHash || computeContentHash(bodyQuestion.question || bodyQuestion.questionText || '', bodyQuestion.type || 'MCQ', bodyQuestion.options)
+        : '');
+
+    if (!resolvedHash || !resolvedSnapshot) {
       res.status(400).json({ error: 'Missing questionHash or questionSnapshot.' });
       return;
     }
+    const questionHash = resolvedHash;
+    const questionSnapshot = resolvedSnapshot;
+    const resolvedSubject = subject || resolvedSnapshot.subject?.name || resolvedSnapshot.subject || 'General / Unassigned';
+    const resolvedTopic = topic || resolvedSnapshot.topic?.name || resolvedSnapshot.topic || 'General';
 
     if (!isDbConfigured || !prisma) {
       res.json({ success: true, bookmarked: true });
@@ -93,8 +105,8 @@ router.post('/toggle', async (req: AuthenticatedRequest, res: Response): Promise
         userId: dbUserId,
         questionHash,
         questionSnapshotJson: typeof questionSnapshot === 'string' ? JSON.parse(questionSnapshot) : questionSnapshot,
-        subject: subject || 'General / Unassigned',
-        topic: topic || 'General',
+        subject: resolvedSubject,
+        topic: resolvedTopic,
         note: note || null,
       },
     });
