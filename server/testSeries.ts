@@ -133,6 +133,7 @@ router.get('/official', async (req: Request, res: Response): Promise<void> => {
               { gatePaper: user.gateSubject },
               { gatePaper: null },
               { gatePaper: 'ALL' },
+              { gatePaper: 'ENG_MATH' },
               { subject: { contains: 'Engineering Mathematics', mode: 'insensitive' } },
               { title: { contains: 'Engineering Mathematics', mode: 'insensitive' } },
             ];
@@ -248,6 +249,7 @@ router.get('/official/:id', async (req: Request, res: Response): Promise<void> =
       }
       // Branch-level isolation for GATE students (Engineering Mathematics is open to all GATE branches)
       const isEngMathTest =
+        test.gatePaper === 'ENG_MATH' ||
         (test.subject || '').toLowerCase().includes('engineering mathematics') ||
         (test.title || '').toLowerCase().includes('engineering mathematics');
       if (user.targetExam === 'GATE' && test.examCategory === 'GATE' && user.gateSubject && !isEngMathTest) {
@@ -331,8 +333,13 @@ router.post('/upload', requireTeacherOrAdmin, async (req: AuthenticatedRequest, 
     }
 
     const effectiveExamCategory = (examCategory === 'JEE_MAINS' || examCategory === 'OTHER') ? examCategory : 'GATE';
+    const rawPaper = gatePaper ? String(gatePaper).trim().toUpperCase() : null;
     const effectiveGatePaper = effectiveExamCategory === 'GATE'
-      ? (gatePaper && gatePaper !== 'ALL' ? gatePaper.toUpperCase() : inferGatePaperFromTitle(title || sanitized.title) || null)
+      ? (rawPaper === 'ENG_MATH'
+          ? 'ENG_MATH'
+          : rawPaper && rawPaper !== 'ALL'
+          ? rawPaper
+          : inferGatePaperFromTitle(title || sanitized.title) || null)
       : null;
 
     const created = await prisma.publishedTest.create({
@@ -361,8 +368,11 @@ router.post('/upload', requireTeacherOrAdmin, async (req: AuthenticatedRequest, 
       qbResult = await ingestQuestions({
         title: title || sanitized.title,
         examCategory: effectiveExamCategory,
-        gatePaper: effectiveGatePaper,
-        subject: subject || (sanitized.questions[0]?.subject || undefined),
+        gatePaper: effectiveGatePaper === 'ENG_MATH' ? null : effectiveGatePaper,
+        subject:
+          effectiveGatePaper === 'ENG_MATH'
+            ? 'Engineering Mathematics'
+            : subject || (sanitized.questions[0]?.subject || undefined),
         defaultSubject: subject || (sanitized.questions[0]?.subject || undefined),
         questions: sanitized.questions,
       });
@@ -668,7 +678,8 @@ router.put('/:id', requireTeacherOrAdmin, async (req: AuthenticatedRequest, res:
       updateData.examCategory = (examCategory === 'JEE_MAINS' || examCategory === 'OTHER') ? examCategory : 'GATE';
     }
     if (gatePaper !== undefined) {
-      updateData.gatePaper = gatePaper && gatePaper !== 'ALL' ? gatePaper.toUpperCase() : null;
+      const upper = gatePaper ? String(gatePaper).trim().toUpperCase() : '';
+      updateData.gatePaper = upper && upper !== 'ALL' ? upper : null;
     }
     if (subject !== undefined) updateData.subject = String(subject).trim() || null;
 

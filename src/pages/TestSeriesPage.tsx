@@ -272,7 +272,11 @@ export const TestSeriesPage: React.FC = () => {
     setEditTitle(test.title || '');
     setEditDescription(test.description || '');
     setEditExamCategory(test.examCategory === 'JEE_MAINS' ? 'JEE_MAINS' : test.examCategory === 'OTHER' ? 'OTHER' : 'GATE');
-    setEditGatePaper(test.gatePaper || 'DA');
+    setEditGatePaper(
+      test.gatePaper === 'ENG_MATH' || test.gatePaper === 'ALL' || !test.gatePaper
+        ? 'ENG_MATH'
+        : test.gatePaper
+    );
     setEditCategory((test.category as any) || 'FULL_MOCK');
     setEditSubject(test.subject || '');
     const qCount = Number(test.totalQuestions) || 1;
@@ -775,6 +779,7 @@ export const TestSeriesPage: React.FC = () => {
     if (!isAllowedExam) return false;
 
     const isEngineeringMath = (item: OfficialTestItem) =>
+      item.gatePaper === 'ENG_MATH' ||
       (item.subject || '').toLowerCase().includes('engineering mathematics') ||
       (item.title || '').toLowerCase().includes('engineering mathematics');
 
@@ -785,7 +790,7 @@ export const TestSeriesPage: React.FC = () => {
         const isBranchMatch = isEngineeringMath(t) || !t.gatePaper || t.gatePaper === 'ALL' || t.gatePaper === user.gateSubject;
         if (!isBranchMatch) return false;
       } else if (isTeacherOrAdmin && examFilter === 'GATE' && gateBranchFilter !== 'ALL') {
-        const isBranchMatch = isEngineeringMath(t) || t.gatePaper === gateBranchFilter;
+        const isBranchMatch = isEngineeringMath(t) || !t.gatePaper || t.gatePaper === 'ALL' || t.gatePaper === gateBranchFilter;
         if (!isBranchMatch) return false;
       }
     }
@@ -1108,6 +1113,7 @@ export const TestSeriesPage: React.FC = () => {
           </div>
         ) : (() => {
           const isEngMathItem = (item: OfficialTestItem) =>
+            item.gatePaper === 'ENG_MATH' ||
             (item.subject || '').toLowerCase().includes('engineering mathematics') ||
             (item.title || '').toLowerCase().includes('engineering mathematics');
 
@@ -1664,7 +1670,7 @@ export const TestSeriesPage: React.FC = () => {
                       <option value="DA">🤖 Data Science &amp; Artificial Intelligence (DA)</option>
                       <option value="AE">🚀 Aerospace Engineering (AE)</option>
                       <option value="CE">🏗️ Civil Engineering (CE)</option>
-                      <option value="ALL">🎓 Common to All GATE Papers (Aptitude, Math, etc.)</option>
+                      <option value="ENG_MATH">📐 Engineering Mathematics (Common for DA, AE &amp; CE)</option>
                     </select>
                   </div>
                 )}
@@ -1983,7 +1989,7 @@ export const TestSeriesPage: React.FC = () => {
                       <option value="DA">🤖 Data Science &amp; Artificial Intelligence (DA)</option>
                       <option value="AE">🚀 Aerospace Engineering (AE)</option>
                       <option value="CE">🏗️ Civil Engineering (CE)</option>
-                      <option value="ALL">🎓 Common to All GATE Papers (Aptitude, Math, etc.)</option>
+                      <option value="ENG_MATH">📐 Engineering Mathematics (Common for DA, AE &amp; CE)</option>
                     </select>
                   </div>
                 )}

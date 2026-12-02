@@ -350,6 +350,13 @@ export function getGatePaperBadge(code?: string | null): {
   emoji: string;
   badgeClass: string;
 } {
+  if (code?.toUpperCase() === 'ENG_MATH') {
+    return {
+      label: 'Eng. Maths · Common',
+      emoji: '📐',
+      badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    };
+  }
   const paper = getGatePaperByCode(code);
   if (paper?.code === 'DA') {
     return {
