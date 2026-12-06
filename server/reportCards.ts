@@ -41,6 +41,8 @@ router.post('/', async (req: AuthenticatedRequest, res: Response): Promise<void>
       allocatedSeconds,
       breakdownJson,
       detailedReviewJson,
+      publishedTestId,
+      attemptStartedAt,
     } = req.body;
 
     if (!testTitle || score === undefined || totalQuestions === undefined) {
@@ -82,17 +84,44 @@ router.post('/', async (req: AuthenticatedRequest, res: Response): Promise<void>
     });
 
     if (existingDuplicate && Math.abs(existingDuplicate.score - Number(score)) < 0.01) {
+      const existingSub = await prisma.answerSheetSubmission.findUnique({
+        where: { reportCardId: existingDuplicate.id },
+        select: {
+          id: true,
+          status: true,
+          captureMethod: true,
+          uploadDeadlineAt: true,
+          finalizedAt: true,
+          uploadDelaySeconds: true,
+          teacherScore: true,
+          teacherRemarks: true,
+        },
+      });
       res.status(200).json({
         success: true,
         reportCard: existingDuplicate,
+        answerSheetSubmission: existingSub,
+        serverNow: new Date().toISOString(),
         message: 'Duplicate submission suppressed; existing report card preserved.',
       });
       return;
     }
 
+    // Resolve Official PublishedTest if available so answer sheet requirement & window apply strictly server-side
+    const linkedTest = publishedTestId
+      ? await prisma.publishedTest.findUnique({
+          where: { id: String(publishedTestId) },
+          select: { id: true, requiresAnswerSheet: true, uploadWindowMinutes: true },
+        })
+      : await prisma.publishedTest.findFirst({
+          where: { title: String(testTitle).trim(), isOfficial: true },
+          select: { id: true, requiresAnswerSheet: true, uploadWindowMinutes: true },
+        });
+
     const reportCard = await prisma.reportCard.create({
       data: {
         userId: dbUserId,
+        publishedTestId: linkedTest?.id || null,
         testTitle: String(testTitle).trim(),
         examCategory: examCategory === 'JEE_MAINS' ? 'JEE_MAINS' : examCategory === 'OTHER' ? 'OTHER' : 'GATE',
         mode: String(mode || 'EXAM').toUpperCase(),
@@ -111,6 +140,37 @@ router.post('/', async (req: AuthenticatedRequest, res: Response): Promise<void>
         detailedReviewJson: reviewsArray,
       },
     });
+
+    let answerSheetSubmission: any = null;
+    if (linkedTest?.requiresAnswerSheet) {
+      const windowMins = Math.max(1, Math.min(120, linkedTest.uploadWindowMinutes || 10));
+      const uploadDeadlineAt = new Date(reportCard.submittedAt.getTime() + windowMins * 60_000);
+      const createdSub = await prisma.answerSheetSubmission.create({
+        data: {
+          reportCardId: reportCard.id,
+          userId: dbUserId,
+          publishedTestId: linkedTest.id,
+          testTitle: reportCard.testTitle,
+          status: 'PENDING',
+          uploadDeadlineAt,
+          attemptStartedAt: attemptStartedAt
+            ? new Date(attemptStartedAt)
+            : new Date(reportCard.submittedAt.getTime() - reportCard.timeTakenSeconds * 1000),
+        },
+        select: {
+          id: true,
+          reportCardId: true,
+          status: true,
+          captureMethod: true,
+          uploadDeadlineAt: true,
+          finalizedAt: true,
+          uploadDelaySeconds: true,
+          teacherScore: true,
+          teacherRemarks: true,
+        },
+      });
+      answerSheetSubmission = createdSub;
+    }
 
     // ─── Automatic Mistake Notebook Capture & Mastery Update ───
     try {
@@ -174,6 +234,8 @@ router.post('/', async (req: AuthenticatedRequest, res: Response): Promise<void>
     res.status(201).json({
       success: true,
       reportCard,
+      answerSheetSubmission,
+      serverNow: new Date().toISOString(),
       message: 'Report card saved successfully to your account.',
     });
   } catch (error) {
@@ -397,6 +459,7 @@ router.get('/', async (req: AuthenticatedRequest, res: Response): Promise<void> 
       },
       select: {
         id: true,
+        publishedTestId: true,
         testTitle: true,
         examCategory: true,
         mode: true,
@@ -412,6 +475,22 @@ router.get('/', async (req: AuthenticatedRequest, res: Response): Promise<void> 
         timeTakenSeconds: true,
         allocatedSeconds: true,
         submittedAt: true,
+        answerSheetSubmission: {
+          select: {
+            id: true,
+            status: true,
+            captureMethod: true,
+            uploadDeadlineAt: true,
+            finalizedAt: true,
+            uploadDelaySeconds: true,
+            isSuspectTimestamp: true,
+            suspectReason: true,
+            teacherScore: true,
+            teacherRemarks: true,
+            reviewedAt: true,
+            filesJson: isTeacherOrAdminUser(user),
+          },
+        },
       },
     });
 
@@ -452,6 +531,22 @@ router.get('/:id', async (req: AuthenticatedRequest, res: Response): Promise<voi
       include: {
         user: {
           select: { email: true, name: true },
+        },
+        answerSheetSubmission: {
+          select: {
+            id: true,
+            status: true,
+            captureMethod: true,
+            uploadDeadlineAt: true,
+            finalizedAt: true,
+            uploadDelaySeconds: true,
+            isSuspectTimestamp: true,
+            suspectReason: true,
+            teacherScore: true,
+            teacherRemarks: true,
+            reviewedAt: true,
+            filesJson: isTeacherOrAdminUser(user),
+          },
         },
       },
     });

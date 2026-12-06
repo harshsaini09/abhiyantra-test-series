@@ -336,7 +336,7 @@ export default function TestPage() {
   isSubmittedRef.current = isSubmitted;
 
   // ─── submit function ───
-  const submitTest = useCallback((autoReason?: string) => {
+  const submitTest = useCallback(async (autoReason?: string) => {
     if (isSubmittedRef.current || !testData) return;
     flushCurrentQuestionTime();
     setIsSubmitted(true);
@@ -359,9 +359,9 @@ export default function TestPage() {
       (results as any).autoSubmittedReason = autoReason;
       (results as any).strikes = autoReason === 'SECURITY_STRIKE_LIMIT_EXCEEDED' ? 2 : 0;
     }
-    // Guarantee instant background save so the report card exists immediately
-    saveReportCardApi(results).catch(() => {});
-    navigate('/report', { state: { results } });
+    // Persist report card and obtain server upload deadline if written answer sheet is enabled
+    const savedReportCard = await saveReportCardApi(results).catch(() => null);
+    navigate('/report', { state: { results, savedReportCard } });
   }, [totalDuration, testData, mode, navigate, flushCurrentQuestionTime]);
 
   // ─── timer ───

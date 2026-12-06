@@ -13,6 +13,7 @@ import paymentsRouter from './payments.js';
 import razorpayRouter from './razorpay.js';
 import testSeriesRouter from './testSeries.js';
 import diagramsRouter from './diagrams.js';
+import answerSheetsRouter from './answerSheets.js';
 import path from 'path';
 
 const app = express();
@@ -55,6 +56,10 @@ app.use('/', razorpayRouter);
 // ─── Test Series Routes (Official Teacher Series & Personal Series) ───
 app.use('/api/test-series', testSeriesRouter);
 app.use('/test-series', testSeriesRouter);
+
+// ─── Written Answer Sheet Upload & Faculty Evaluation Routes ───
+app.use('/api/answer-sheets', answerSheetsRouter);
+app.use('/answer-sheets', answerSheetsRouter);
 
 // ─── Diagram Upload & Management Routes ───
 app.use('/api/diagrams', diagramsRouter);

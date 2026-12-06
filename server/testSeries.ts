@@ -200,7 +200,12 @@ router.get('/official', async (req: Request, res: Response): Promise<void> => {
         creatorRole: true,
         isOfficial: true,
         isFree: true,
+        requiresAnswerSheet: true,
+        uploadWindowMinutes: true,
         createdAt: true,
+        _count: {
+          select: { answerSheetSubmissions: true },
+        },
         creator: {
           select: {
             name: true,
@@ -330,6 +335,8 @@ router.get('/official/:id', async (req: Request, res: Response): Promise<void> =
         gatePaper: test.gatePaper,
         subject: test.subject || inferSubjectFromTitle(test.title, test.examCategory),
         isFree: test.isFree,
+        requiresAnswerSheet: test.requiresAnswerSheet,
+        uploadWindowMinutes: test.uploadWindowMinutes,
         questions: parsedQuestions,
         creator: test.creator,
       },
@@ -349,7 +356,18 @@ router.post('/upload', requireTeacherOrAdmin, async (req: AuthenticatedRequest, 
       return;
     }
 
-    const { title, description, category = 'FULL_MOCK', examCategory = 'GATE', gatePaper, subject, isFree, testData } = req.body;
+    const {
+      title,
+      description,
+      category = 'FULL_MOCK',
+      examCategory = 'GATE',
+      gatePaper,
+      subject,
+      isFree,
+      requiresAnswerSheet,
+      uploadWindowMinutes,
+      testData,
+    } = req.body;
     const rawData = testData || req.body;
     const sanitized = sanitizeTestData(rawData, title || 'Official GATE Test Series');
 
@@ -373,6 +391,11 @@ router.post('/upload', requireTeacherOrAdmin, async (req: AuthenticatedRequest, 
           : inferGatePaperFromTitle(title || sanitized.title) || null)
       : null;
 
+    const effectiveRequiresAnswerSheet =
+      requiresAnswerSheet !== undefined ? Boolean(requiresAnswerSheet) : effectiveExamCategory === 'OTHER';
+    const parsedWindow = Number(uploadWindowMinutes);
+    const effectiveWindowMinutes = !isNaN(parsedWindow) && parsedWindow >= 1 ? Math.min(120, Math.round(parsedWindow)) : 10;
+
     const created = await prisma.publishedTest.create({
       data: {
         title: title || sanitized.title,
@@ -389,6 +412,8 @@ router.post('/upload', requireTeacherOrAdmin, async (req: AuthenticatedRequest, 
         creatorRole: user.role || 'TEACHER',
         isOfficial: true,
         isFree: examCategory === 'OTHER' ? true : Boolean(isFree),
+        requiresAnswerSheet: effectiveRequiresAnswerSheet,
+        uploadWindowMinutes: effectiveWindowMinutes,
       },
     });
     clearOfficialTestsCache();
@@ -679,6 +704,8 @@ router.put('/:id', requireTeacherOrAdmin, async (req: AuthenticatedRequest, res:
       durationMinutes,
       totalMarks,
       isFree,
+      requiresAnswerSheet,
+      uploadWindowMinutes,
       questions,
     } = req.body;
 
@@ -730,6 +757,16 @@ router.put('/:id', requireTeacherOrAdmin, async (req: AuthenticatedRequest, res:
       updateData.isFree = true;
     } else if (isFree !== undefined) {
       updateData.isFree = Boolean(isFree);
+    }
+
+    if (requiresAnswerSheet !== undefined) {
+      updateData.requiresAnswerSheet = Boolean(requiresAnswerSheet);
+    }
+    if (uploadWindowMinutes !== undefined) {
+      const w = Number(uploadWindowMinutes);
+      if (!isNaN(w) && w >= 1) {
+        updateData.uploadWindowMinutes = Math.min(120, Math.round(w));
+      }
     }
 
     if (Array.isArray(questions)) {

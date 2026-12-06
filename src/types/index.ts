@@ -37,6 +37,7 @@ export interface Question {
 
 /** The root test JSON schema */
 export interface TestData {
+  id?: string;
   title: string;
   description?: string;
   promptingTip?: string;
@@ -48,6 +49,8 @@ export interface TestData {
   defaultSubject?: string;
   defaultTopic?: string;
   duration?: number;
+  requiresAnswerSheet?: boolean;
+  uploadWindowMinutes?: number;
   sections?: Array<{
     id: string;
     name: string;
@@ -285,9 +288,38 @@ export interface PricingPlan {
   features: string[];
 }
 
+export interface AnswerSheetFileMeta {
+  fileKey: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  pageOrder: number;
+  capturedAt?: string;
+}
+
+export interface AnswerSheetSubmissionSummary {
+  id: string;
+  reportCardId?: string;
+  status: 'PENDING' | 'FINALIZED' | 'EXPIRED' | string;
+  captureMethod?: 'LIVE_CAMERA' | 'PDF_UPLOAD' | null;
+  testTitle?: string;
+  uploadDeadlineAt: string;
+  finalizedAt?: string | null;
+  uploadDelaySeconds?: number | null;
+  isSuspectTimestamp?: boolean;
+  suspectReason?: string | null;
+  fileCount?: number;
+  filesJson?: AnswerSheetFileMeta[];
+  files?: AnswerSheetFileMeta[];
+  teacherScore?: number | null;
+  teacherRemarks?: string | null;
+  reviewedAt?: string | null;
+}
+
 export interface SavedReportCard {
   id: string;
   userId?: string;
+  publishedTestId?: string | null;
   testTitle: string;
   examCategory?: 'GATE' | 'JEE_MAINS' | 'OTHER' | string;
   mode: 'EXAM' | 'PRACTICE';
@@ -305,6 +337,8 @@ export interface SavedReportCard {
   breakdownJson?: Record<string, unknown>;
   detailedReviewJson?: QuestionResult[];
   submittedAt: string;
+  answerSheetSubmission?: AnswerSheetSubmissionSummary | null;
+  serverNow?: string;
 }
 
 // ─── Mistake Notebook Types ───

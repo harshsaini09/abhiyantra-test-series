@@ -25,22 +25,58 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { formatDurationHuman } from '../utils/scoring';
-import type { TestResults, QuestionResult, Question } from '../types';
-import { toggleBookmarkApi, fetchBookmarksApi, computeQuestionHash } from '../utils/api';
+import type {
+  TestResults,
+  QuestionResult,
+  Question,
+  SavedReportCard,
+  AnswerSheetSubmissionSummary,
+} from '../types';
+import {
+  toggleBookmarkApi,
+  fetchBookmarksApi,
+  computeQuestionHash,
+  initAnswerSheetApi,
+} from '../utils/api';
 import RichContent from '../components/RichContent';
 import { QuestionImage } from '../components/ImageLightbox';
 import Navbar from '../components/Navbar';
+import AnswerSheetUploader from '../components/AnswerSheetUploader';
 
 type FilterTab = 'all' | 'correct' | 'incorrect' | 'unattempted';
 
 export default function ReportPage() {
   const location = useLocation();
   const navigate = useNavigate();
-  const results = (location.state as { results?: TestResults } | null)?.results;
+  const navState = (location.state as { results?: TestResults; savedReportCard?: SavedReportCard | null } | null) || {};
+  const results = navState.results;
+  const savedReportCard = navState.savedReportCard;
 
   const { user, stagePendingResults } = useAuth();
   const isTeacherOrAdmin = user?.role === 'TEACHER' || user?.role === 'ADMIN' || ['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(user?.email?.toLowerCase() || '');
   const [saveStatus, setSaveStatus] = useState<'saving' | 'saved' | 'idle'>('idle');
+  const [answerSheetSub, setAnswerSheetSub] = useState<AnswerSheetSubmissionSummary | null>(
+    () => savedReportCard?.answerSheetSubmission || null
+  );
+  const [sheetServerNow, setSheetServerNow] = useState<string | undefined>(savedReportCard?.serverNow);
+
+  useEffect(() => {
+    if (
+      !isTeacherOrAdmin &&
+      user &&
+      results?.testData?.requiresAnswerSheet &&
+      savedReportCard?.id &&
+      !savedReportCard.id.startsWith('local_rc_') &&
+      !answerSheetSub
+    ) {
+      initAnswerSheetApi(savedReportCard.id)
+        .then((res) => {
+          setAnswerSheetSub(res.submission);
+          setSheetServerNow(res.serverNow);
+        })
+        .catch(() => {});
+    }
+  }, [isTeacherOrAdmin, user, results?.testData?.requiresAnswerSheet, savedReportCard?.id, answerSheetSub]);
 
   const [activeFilter, setActiveFilter] = useState<FilterTab>('all');
   const [expandedQuestions, setExpandedQuestions] = useState<Set<number>>(new Set());
@@ -217,6 +253,23 @@ export default function ReportPage() {
       </header>
 
       <main className="max-w-6xl mx-auto px-3 sm:px-4 py-6 sm:py-8 space-y-6 sm:space-y-10 w-full max-w-full overflow-hidden min-w-0">
+        {/* ================================================================
+            Timed Answer Sheet Upload Panel (Live Camera & Phone PDF Upload)
+            ================================================================ */}
+        {!isTeacherOrAdmin && user && answerSheetSub && (
+          <div className="print:hidden">
+            <AnswerSheetUploader
+              submissionId={answerSheetSub.id}
+              testTitle={results.testData.title}
+              initialDeadlineAt={answerSheetSub.uploadDeadlineAt}
+              initialServerNow={sheetServerNow}
+              initialStatus={answerSheetSub.status}
+              allowQrHandoff={true}
+              onFinalized={(updated) => setAnswerSheetSub(updated)}
+            />
+          </div>
+        )}
+
         {/* ================================================================
             Security Strike Auto-Submit Termination Banner
             ================================================================ */}

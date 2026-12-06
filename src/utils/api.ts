@@ -15,6 +15,8 @@ import type {
   AnalyticsSummary,
   SubjectMastery,
   TopicMastery,
+  AnswerSheetSubmissionSummary,
+  AnswerSheetFileMeta,
 } from '../types';
 
 const API_BASE = '/api';
@@ -702,6 +704,7 @@ function saveLocalReportCard(rc: SavedReportCard, replaceLocalId?: string): void
 
 export async function saveReportCardApi(results: TestResults): Promise<SavedReportCard | null> {
   const payload = {
+    publishedTestId: results.testData.id || undefined,
     testTitle: results.testData.title || 'Mock Test',
     examCategory: results.testData.examCategory || results.examCategory || 'GATE',
     mode: (results.mode || 'EXAM').toUpperCase(),
@@ -715,6 +718,7 @@ export async function saveReportCardApi(results: TestResults): Promise<SavedRepo
     positiveMarks: results.positiveMarks,
     negativeMarks: results.negativeMarks,
     timeTakenSeconds: results.timeTaken,
+    attemptStartedAt: new Date(Date.now() - Math.max(0, results.timeTaken) * 1000).toISOString(),
     allocatedSeconds: (results as any).allocatedSeconds || (
       Number(results.testData.duration || (results.testData as any).durationMinutes) > 0
         ? Math.round(Number(results.testData.duration || (results.testData as any).durationMinutes) * 60)
@@ -767,9 +771,14 @@ export async function saveReportCardApi(results: TestResults): Promise<SavedRepo
 
       const data = await res.json();
       if (data && data.reportCard) {
+        const hydrated: SavedReportCard = {
+          ...data.reportCard,
+          answerSheetSubmission: data.answerSheetSubmission || data.reportCard.answerSheetSubmission || null,
+          serverNow: data.serverNow,
+        };
         // Replace temporary local ID with remote reportCard ID
-        saveLocalReportCard(data.reportCard, localId);
-        return data.reportCard;
+        saveLocalReportCard(hydrated, localId);
+        return hydrated;
       }
     }
   } catch {
@@ -1826,6 +1835,8 @@ export async function uploadOfficialTestSeriesApi(payload: {
   gatePaper?: string | null;
   subject?: string;
   isFree?: boolean;
+  requiresAnswerSheet?: boolean;
+  uploadWindowMinutes?: number;
   testData: any;
 }): Promise<{ success: boolean; message: string; test: any; qbResult?: any }> {
   const res = await fetch(`${API_BASE}/test-series/upload`, {
@@ -2006,6 +2017,8 @@ export async function updateTestSeriesApi(
     durationMinutes?: number;
     totalMarks?: number;
     isFree?: boolean;
+    requiresAnswerSheet?: boolean;
+    uploadWindowMinutes?: number;
     questions?: any[];
   }
 ): Promise<{ success: boolean; message: string; test?: any }> {
@@ -2022,6 +2035,178 @@ export async function updateTestSeriesApi(
   if (!res.ok) {
     throw new Error(data.error || 'Failed to update test series.');
   }
+  return data;
+}
+
+// ─── Written Answer Sheet Upload & Faculty Inspection APIs ───
+
+export interface TestAnswerSheetQueueItem {
+  reportCardId: string;
+  testTitle: string;
+  mode: string;
+  score: number;
+  maxMarks: number;
+  accuracy: number;
+  submittedAt: string;
+  student: {
+    id: string;
+    name: string;
+    email: string;
+    avatarUrl?: string | null;
+    targetExam?: string | null;
+    gateSubject?: string | null;
+  };
+  submission: (AnswerSheetSubmissionSummary & { files: AnswerSheetFileMeta[] }) | null;
+}
+
+export async function initAnswerSheetApi(
+  reportCardId: string,
+  attemptStartedAt?: string
+): Promise<{ submission: AnswerSheetSubmissionSummary; serverNow: string }> {
+  const res = await fetch(`${API_BASE}/answer-sheets/init`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    credentials: 'include',
+    body: JSON.stringify({ reportCardId, attemptStartedAt }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Failed to initialize answer sheet upload window.');
+  return data;
+}
+
+export async function createAnswerSheetQrTokenApi(
+  submissionId: string
+): Promise<{ token: string; uploadDeadlineAt: string; serverNow: string }> {
+  const res = await fetch(`${API_BASE}/answer-sheets/${submissionId}/qr-token`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    credentials: 'include',
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Failed to generate QR upload link.');
+  return data;
+}
+
+export async function fetchAnswerSheetStatusApi(
+  submissionId: string,
+  handoffToken?: string
+): Promise<{ submission: AnswerSheetSubmissionSummary & { stagedKeys?: string[] }; serverNow: string }> {
+  const headers = handoffToken
+    ? { 'Content-Type': 'application/json', 'x-sheet-token': handoffToken }
+    : getAuthHeaders();
+  const res = await fetch(`${API_BASE}/answer-sheets/${submissionId}/status`, {
+    method: 'GET',
+    headers,
+    credentials: 'include',
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Failed to load submission status.');
+  return data;
+}
+
+export async function uploadAnswerSheetPartApi(
+  submissionId: string,
+  payload: {
+    fileKey: string;
+    fileName: string;
+    mimeType: string;
+    pageOrder: number;
+    chunkIndex: number;
+    totalChunks: number;
+    chunkBase64: string;
+    captureMethod: 'LIVE_CAMERA' | 'PDF_UPLOAD';
+  },
+  handoffToken?: string
+): Promise<{ success: boolean; serverNow: string }> {
+  const headers = handoffToken
+    ? { 'Content-Type': 'application/json', 'x-sheet-token': handoffToken }
+    : getAuthHeaders();
+  const res = await fetch(`${API_BASE}/answer-sheets/${submissionId}/upload-part`, {
+    method: 'POST',
+    headers,
+    credentials: 'include',
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Upload failed.');
+  return data;
+}
+
+export async function finalizeAnswerSheetApi(
+  submissionId: string,
+  captureMethod: 'LIVE_CAMERA' | 'PDF_UPLOAD',
+  handoffToken?: string
+): Promise<{ success: boolean; submission: AnswerSheetSubmissionSummary }> {
+  const headers = handoffToken
+    ? { 'Content-Type': 'application/json', 'x-sheet-token': handoffToken }
+    : getAuthHeaders();
+  const res = await fetch(`${API_BASE}/answer-sheets/${submissionId}/finalize`, {
+    method: 'POST',
+    headers,
+    credentials: 'include',
+    body: JSON.stringify({ captureMethod }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Failed to finalize answer sheet.');
+  return data;
+}
+
+export async function fetchTestAnswerSheetsQueueApi(
+  publishedTestId: string
+): Promise<{
+  test: {
+    id: string;
+    title: string;
+    examCategory: string;
+    totalMarks: number;
+    totalQuestions: number;
+    requiresAnswerSheet: boolean;
+    uploadWindowMinutes: number;
+  };
+  items: TestAnswerSheetQueueItem[];
+}> {
+  const res = await fetch(`${API_BASE}/answer-sheets/test/${publishedTestId}`, {
+    method: 'GET',
+    headers: getAuthHeaders(),
+    credentials: 'include',
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Failed to load answer sheet submissions.');
+  return data;
+}
+
+export async function fetchAnswerSheetBlobUrlApi(
+  submissionId: string,
+  fileKey: string
+): Promise<{ blobUrl: string; mimeType: string }> {
+  const res = await fetch(`${API_BASE}/answer-sheets/${submissionId}/file/${encodeURIComponent(fileKey)}`, {
+    method: 'GET',
+    headers: getAuthHeaders(),
+    credentials: 'include',
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || 'Failed to fetch answer sheet file.');
+  }
+  const blob = await res.blob();
+  return {
+    blobUrl: URL.createObjectURL(blob),
+    mimeType: blob.type || res.headers.get('Content-Type') || 'application/octet-stream',
+  };
+}
+
+export async function saveAnswerSheetReviewApi(
+  submissionId: string,
+  payload: { teacherScore: number | null; teacherRemarks: string }
+): Promise<{ success: boolean; submission: Partial<AnswerSheetSubmissionSummary> }> {
+  const res = await fetch(`${API_BASE}/answer-sheets/${submissionId}/review`, {
+    method: 'PATCH',
+    headers: getAuthHeaders(),
+    credentials: 'include',
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Failed to save faculty review.');
   return data;
 }
 

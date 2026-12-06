@@ -31,6 +31,7 @@ model User {
   mistakes    MistakeEntry[]
   bookmarks   Bookmark[]
   publishedTests PublishedTest[]
+  answerSheetSubmissions AnswerSheetSubmission[]
 }
 
 model PaymentRecord {
@@ -73,10 +74,14 @@ model ReportCard {
   breakdownJson      Json
   detailedReviewJson Json
   submittedAt        DateTime @default(now())
+  publishedTestId    String?
+  publishedTest      PublishedTest? @relation(fields: [publishedTestId], references: [id], onDelete: SetNull)
+  answerSheetSubmission AnswerSheetSubmission?
 
   @@index([userId])
   @@index([submittedAt])
   @@index([examCategory])
+  @@index([publishedTestId])
 }
 
 model MistakeEntry {
@@ -182,10 +187,14 @@ model PublishedTest {
   creatorId       String
   creator         User     @relation(fields: [creatorId], references: [id], onDelete: Cascade)
   creatorRole     String   @default("STUDENT") // "STUDENT" | "TEACHER" | "ADMIN"
-  isOfficial      Boolean  @default(false)     // true = Teacher/Admin Test Series; false = Student Personal Test
-  isFree          Boolean  @default(false)     // true = Free for all students; false = Pro Pass / Paid locked
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  isOfficial          Boolean  @default(false) // true = Teacher/Admin Test Series; false = Student Personal Test
+  isFree              Boolean  @default(false) // true = Free for all students; false = Pro Pass / Paid locked
+  requiresAnswerSheet Boolean  @default(false) // true = Student must upload photo/PDF answer sheet within deadline
+  uploadWindowMinutes Int      @default(10)    // Post-submit upload time limit in minutes
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+  reportCards         ReportCard[]
+  answerSheetSubmissions AnswerSheetSubmission[]
 
   @@index([creatorId])
   @@index([isOfficial])
@@ -193,5 +202,53 @@ model PublishedTest {
   @@index([examCategory])
   @@index([gatePaper])
   @@index([isFree])
+}
+
+model AnswerSheetSubmission {
+  id                 String             @id @default(cuid())
+  reportCardId       String             @unique
+  reportCard         ReportCard         @relation(fields: [reportCardId], references: [id], onDelete: Cascade)
+  userId             String
+  user               User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  publishedTestId    String?
+  publishedTest      PublishedTest?     @relation(fields: [publishedTestId], references: [id], onDelete: SetNull)
+  testTitle          String
+  status             String             @default("PENDING") // "PENDING" | "FINALIZED" | "EXPIRED"
+  captureMethod      String?            // "LIVE_CAMERA" | "PDF_UPLOAD"
+  uploadDeadlineAt   DateTime
+  attemptStartedAt   DateTime?
+  finalizedAt        DateTime?
+  uploadDelaySeconds Int?
+  isSuspectTimestamp Boolean            @default(false)
+  suspectReason      String?
+  filesJson          Json               @default("[]")
+  teacherScore       Float?
+  teacherRemarks     String?
+  reviewedById       String?
+  reviewedAt         DateTime?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+  chunks             AnswerSheetChunk[]
+
+  @@index([userId])
+  @@index([publishedTestId])
+  @@index([status])
+}
+
+model AnswerSheetChunk {
+  id           String                @id @default(cuid())
+  submissionId String
+  submission   AnswerSheetSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  fileKey      String
+  fileName     String
+  mimeType     String
+  pageOrder    Int                   @default(0)
+  chunkIndex   Int
+  totalChunks  Int
+  data         Bytes
+  createdAt    DateTime              @default(now())
+
+  @@unique([submissionId, fileKey, chunkIndex])
+  @@index([submissionId])
 }
 

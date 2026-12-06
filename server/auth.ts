@@ -94,6 +94,42 @@ export function verifyUserToken(token: string): AuthUser | null {
   }
 }
 
+export interface AnswerSheetHandoffPayload {
+  purpose: 'ANSWER_SHEET_HANDOFF';
+  submissionId: string;
+  reportCardId: string;
+  userId: string;
+}
+
+export function signAnswerSheetHandoffToken(
+  payload: Omit<AnswerSheetHandoffPayload, 'purpose'>,
+  expiresInSeconds: number
+): string {
+  const ttl = Math.max(60, Math.min(7200, Math.floor(expiresInSeconds)));
+  return jwt.sign(
+    {
+      purpose: 'ANSWER_SHEET_HANDOFF',
+      submissionId: payload.submissionId,
+      reportCardId: payload.reportCardId,
+      userId: payload.userId,
+    },
+    JWT_SECRET,
+    { expiresIn: ttl }
+  );
+}
+
+export function verifyAnswerSheetHandoffToken(token: string): AnswerSheetHandoffPayload | null {
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET) as any;
+    if (decoded && decoded.purpose === 'ANSWER_SHEET_HANDOFF' && decoded.submissionId && decoded.userId) {
+      return decoded as AnswerSheetHandoffPayload;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 // ─── Authentication Middleware ───
 export async function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
   const token = req.cookies?.token || (req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.slice(7) : null);

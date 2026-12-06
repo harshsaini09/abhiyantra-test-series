@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, lazy, Suspense } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Award,
@@ -27,9 +27,11 @@ import {
   Eye,
   ArrowLeft,
   UserCheck,
+  FileText,
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import ReportCardTestReview from '../components/ReportCardTestReview';
+const AnswerSheetReviewModal = lazy(() => import('../components/AnswerSheetReviewModal'));
 import { useAuth } from '../context/AuthContext';
 import {
   fetchReportCardsApi,
@@ -103,6 +105,7 @@ export default function ReportCardsPage() {
   const [selectedStudentId, setSelectedStudentId] = useState<string>('');
   const [studentSearchQuery, setStudentSearchQuery] = useState<string>('');
   const [studentTrackFilter, setStudentTrackFilter] = useState<'ALL' | 'DA' | 'AE' | 'CE' | 'JEE'>('ALL');
+  const [inspectSheetCard, setInspectSheetCard] = useState<SavedReportCard | null>(null);
 
   // Personal Test Series State
   const [personalTests, setPersonalTests] = useState<any[]>([]);
@@ -260,6 +263,7 @@ export default function ReportCardsPage() {
     let mounted = true;
 
     setSelectedCard(null);
+    setInspectSheetCard(null);
     setSearchQuery('');
     setSelectedMode('ALL');
     setMistakeFilter('ALL');
@@ -1298,6 +1302,33 @@ export default function ReportCardsPage() {
                                 {isTeacherOrAdmin ? 'Inspect Full Report & Answers →' : 'View Report & Solutions →'}
                               </button>
 
+                              {isTeacherOrAdmin && rc.answerSheetSubmission && (
+                                <button
+                                  type="button"
+                                  onClick={() => setInspectSheetCard(rc)}
+                                  className={`px-3 py-2 rounded-xl text-xs font-bold transition shadow-xs flex items-center justify-center gap-1.5 cursor-pointer shrink-0 border ${
+                                    rc.answerSheetSubmission.status === 'FINALIZED'
+                                      ? rc.answerSheetSubmission.teacherScore !== null &&
+                                        rc.answerSheetSubmission.teacherScore !== undefined
+                                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
+                                        : 'bg-indigo-600 text-white border-indigo-600 hover:bg-indigo-700'
+                                      : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
+                                  }`}
+                                >
+                                  <FileText className="w-3.5 h-3.5" />
+                                  <span>
+                                    {rc.answerSheetSubmission.status === 'FINALIZED'
+                                      ? rc.answerSheetSubmission.teacherScore !== null &&
+                                        rc.answerSheetSubmission.teacherScore !== undefined
+                                        ? `Sheet Graded (${rc.answerSheetSubmission.teacherScore})`
+                                        : 'View Answer Sheet'
+                                      : rc.answerSheetSubmission.status === 'PENDING'
+                                      ? 'Sheet Uploading...'
+                                      : 'Sheet Missing / Expired'}
+                                  </span>
+                                </button>
+                              )}
+
                               {!isTeacherOrAdmin && (
                                 <button
                                   onClick={() => handleRetestFullTest(rc)}
@@ -2015,6 +2046,52 @@ export default function ReportCardsPage() {
           </>
           )}
         </main>
+      )}
+
+      {/* Faculty & Admin Single Answer Sheet Inspection Modal (Lazy Loaded) */}
+      {isTeacherOrAdmin && inspectSheetCard && inspectSheetCard.answerSheetSubmission && (
+        <Suspense fallback={null}>
+          <AnswerSheetReviewModal
+            isOpen={Boolean(inspectSheetCard)}
+            onClose={() => setInspectSheetCard(null)}
+            testTitle={inspectSheetCard.testTitle}
+            singleSubmission={inspectSheetCard.answerSheetSubmission}
+            singleStudentName={selectedStudent?.name || 'Student'}
+            singleStudentEmail={selectedStudent?.email || ''}
+            singleScore={inspectSheetCard.score}
+            singleMaxMarks={inspectSheetCard.maxMarks}
+            onReviewSaved={(subId, teacherScore, teacherRemarks) => {
+              setReportCards((prev) =>
+                prev.map((item) =>
+                  item.answerSheetSubmission?.id === subId
+                    ? {
+                        ...item,
+                        answerSheetSubmission: {
+                          ...item.answerSheetSubmission,
+                          teacherScore,
+                          teacherRemarks,
+                          reviewedAt: new Date().toISOString(),
+                        },
+                      }
+                    : item
+                )
+              );
+              setInspectSheetCard((prev) =>
+                prev && prev.answerSheetSubmission?.id === subId
+                  ? {
+                      ...prev,
+                      answerSheetSubmission: {
+                        ...prev.answerSheetSubmission,
+                        teacherScore,
+                        teacherRemarks,
+                        reviewedAt: new Date().toISOString(),
+                      },
+                    }
+                  : prev
+              );
+            }}
+          />
+        </Suspense>
       )}
     </div>
   );

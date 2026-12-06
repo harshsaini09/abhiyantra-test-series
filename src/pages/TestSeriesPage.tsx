@@ -17,6 +17,7 @@ import {
 const PaymentModal = lazy(() => import('../components/PaymentModal').then((m) => ({ default: m.PaymentModal })));
 const AttachDiagramsModal = lazy(() => import('../components/AttachDiagramsModal').then((m) => ({ default: m.AttachDiagramsModal })));
 const TestPaperPreviewModal = lazy(() => import('../components/TestPaperPreviewModal').then((m) => ({ default: m.TestPaperPreviewModal })));
+const AnswerSheetReviewModal = lazy(() => import('../components/AnswerSheetReviewModal'));
 import type { PreviewTestPayload } from '../components/TestPaperPreviewModal';
 import type { PricingPlan } from '../types';
 import {
@@ -45,6 +46,8 @@ import {
   Edit3,
   BookOpen,
   Eye,
+  Camera,
+  FileText,
 } from 'lucide-react';
 import { AI_SYSTEM_PROMPT } from '../utils/sampleData';
 import { getGatePaperBadge } from '../utils/gatePapers';
@@ -63,6 +66,11 @@ interface OfficialTestItem {
   creatorRole: string;
   isOfficial?: boolean;
   isFree?: boolean;
+  requiresAnswerSheet?: boolean;
+  uploadWindowMinutes?: number;
+  _count?: {
+    answerSheetSubmissions: number;
+  };
   createdAt: string;
   creator?: {
     name: string;
@@ -153,6 +161,10 @@ export const TestSeriesPage: React.FC = () => {
   const [uploadCategory, setUploadCategory] = useState<'FULL_MOCK' | 'SUBJECT_PACK' | 'TOPIC_TEST'>('FULL_MOCK');
   const [uploadSubject, setUploadSubject] = useState('');
   const [uploadIsFree, setUploadIsFree] = useState<boolean>(false);
+  const [uploadRequiresAnswerSheet, setUploadRequiresAnswerSheet] = useState<boolean>(
+    targetExam === 'OTHER'
+  );
+  const [uploadWindowMinutes, setUploadWindowMinutes] = useState<number>(10);
   const [uploadDuration, setUploadDuration] = useState<number>(180);
   const [perQuestionMinutes, setPerQuestionMinutes] = useState<number>(2.77);
   const [totalMarks, setTotalMarks] = useState<number>(0);
@@ -195,6 +207,9 @@ export const TestSeriesPage: React.FC = () => {
   const [previewTest, setPreviewTest] = useState<PreviewTestPayload | null>(null);
   const [previewModalOpen, setPreviewModalOpen] = useState(false);
   const [loadingPreviewId, setLoadingPreviewId] = useState<string | null>(null);
+
+  // Answer Sheet Batch Evaluation Modal State (Teachers & Admins Only)
+  const [sheetQueueTest, setSheetQueueTest] = useState<{ id: string; title: string } | null>(null);
 
   const handleOpenPreviewModal = async (testMeta: OfficialTestItem) => {
     try {
@@ -262,6 +277,8 @@ export const TestSeriesPage: React.FC = () => {
     setUploadDescription('');
     setUploadSubject('');
     setUploadIsFree(false);
+    setUploadRequiresAnswerSheet(targetExam === 'OTHER');
+    setUploadWindowMinutes(10);
     setUploadDuration(180);
     setPerQuestionMinutes(2.77);
     setTotalMarks(0);
@@ -281,6 +298,8 @@ export const TestSeriesPage: React.FC = () => {
   const [editTotalQuestions, setEditTotalQuestions] = useState(0);
   const [editDiagramCount, setEditDiagramCount] = useState(0);
   const [editIsFree, setEditIsFree] = useState(false);
+  const [editRequiresAnswerSheet, setEditRequiresAnswerSheet] = useState(false);
+  const [editUploadWindowMinutes, setEditUploadWindowMinutes] = useState(10);
   const [editingLoading, setEditingLoading] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
   const [editSuccess, setEditSuccess] = useState<string | null>(null);
@@ -311,6 +330,8 @@ export const TestSeriesPage: React.FC = () => {
     setEditPerQuestionMinutes(Number((dur / qCount).toFixed(2)));
     setEditTotalMarks(Number(test.totalMarks) || 100);
     setEditIsFree(Boolean(test.isFree));
+    setEditRequiresAnswerSheet(Boolean(test.requiresAnswerSheet));
+    setEditUploadWindowMinutes(Number(test.uploadWindowMinutes) || 10);
     setEditDiagramCount(0);
     setEditError(null);
     setEditSuccess(null);
@@ -351,6 +372,9 @@ export const TestSeriesPage: React.FC = () => {
     setEditExamCategory(newExam);
     if (newExam === 'OTHER') {
       setEditIsFree(true);
+      setEditRequiresAnswerSheet(true);
+    } else {
+      setEditRequiresAnswerSheet(false);
     }
   };
 
@@ -373,6 +397,8 @@ export const TestSeriesPage: React.FC = () => {
         durationMinutes: Number(editDuration) || 180,
         totalMarks: Number(editTotalMarks) || 100,
         isFree: editIsFree,
+        requiresAnswerSheet: editRequiresAnswerSheet,
+        uploadWindowMinutes: Math.max(1, Math.min(120, Number(editUploadWindowMinutes) || 10)),
       });
 
       setEditSuccess('Test series updated successfully!');
@@ -454,6 +480,9 @@ export const TestSeriesPage: React.FC = () => {
     setUploadExamCategory(newExam);
     if (newExam === 'OTHER') {
       setUploadIsFree(true);
+      setUploadRequiresAnswerSheet(true);
+    } else {
+      setUploadRequiresAnswerSheet(false);
     }
     if (parsedQuestions && parsedQuestions.length > 0) {
       // Recalculate marks and standard pacing if appropriate
@@ -687,6 +716,9 @@ export const TestSeriesPage: React.FC = () => {
         setUploadExamCategory(detectedExam);
         if (detectedExam === 'OTHER') {
           setUploadIsFree(true);
+          setUploadRequiresAnswerSheet(true);
+        } else {
+          setUploadRequiresAnswerSheet(false);
         }
         setTotalMarks(computedMarks);
         setUploadTitle(cleanTitle);
@@ -726,6 +758,8 @@ export const TestSeriesPage: React.FC = () => {
         gatePaper: uploadExamCategory === 'GATE' ? uploadGatePaper : null,
         subject: uploadSubject.trim() || undefined,
         isFree: uploadIsFree,
+        requiresAnswerSheet: uploadRequiresAnswerSheet,
+        uploadWindowMinutes: Math.max(1, Math.min(120, Number(uploadWindowMinutes) || 10)),
         testData: {
           title: uploadTitle.trim(),
           description: uploadDescription.trim(),
@@ -1288,19 +1322,34 @@ export const TestSeriesPage: React.FC = () => {
                 {/* Card Action Buttons */}
                 <div className="pt-1">
                   {isTeacherOrAdmin ? (
-                    <button
-                      type="button"
-                      disabled={loadingPreviewId === test.id}
-                      onClick={() => handleOpenPreviewModal(test)}
-                      className="w-full py-2.5 sm:py-3 px-4 rounded-2xl bg-slate-900 hover:bg-indigo-700 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md transition cursor-pointer disabled:opacity-50 whitespace-nowrap"
-                    >
-                      {loadingPreviewId === test.id ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
-                      ) : (
-                        <Eye className="w-3.5 h-3.5 shrink-0" />
+                    <div className="space-y-2">
+                      <button
+                        type="button"
+                        disabled={loadingPreviewId === test.id}
+                        onClick={() => handleOpenPreviewModal(test)}
+                        className="w-full py-2.5 sm:py-3 px-4 rounded-2xl bg-slate-900 hover:bg-indigo-700 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md transition cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                      >
+                        {loadingPreviewId === test.id ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                        ) : (
+                          <Eye className="w-3.5 h-3.5 shrink-0" />
+                        )}
+                        <span>Preview Full Test Paper ({test.totalQuestions} Qs)</span>
+                      </button>
+
+                      {(test.requiresAnswerSheet || (test._count?.answerSheetSubmissions || 0) > 0) && (
+                        <button
+                          type="button"
+                          onClick={() => setSheetQueueTest({ id: test.id, title: test.title })}
+                          className="w-full py-2 px-4 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer whitespace-nowrap"
+                        >
+                          <Camera className="w-3.5 h-3.5 shrink-0 text-emerald-700" />
+                          <span>
+                            View Answer Sheets ({test._count?.answerSheetSubmissions || 0})
+                          </span>
+                        </button>
                       )}
-                      <span>Preview Full Test Paper ({test.totalQuestions} Qs)</span>
-                    </button>
+                    </div>
                   ) : canTakeThisTest ? (
                     <div className="space-y-2">
                       {(test.isFree || isOtherTest) && !user?.isSubscribed && !isTeacherOrAdmin && (
@@ -1867,6 +1916,50 @@ export const TestSeriesPage: React.FC = () => {
                   </div>
                 )}
 
+                {/* Answer Sheet Upload Requirement Toggle (Default ON for 'OTHER' subjects) */}
+                <div className="bg-indigo-50/70 p-3.5 rounded-2xl border border-indigo-200 space-y-2.5">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                        <FileText className="w-3.5 h-3.5 text-indigo-600" />
+                        Require Written Answer Sheet Upload (Camera / PDF)
+                      </span>
+                      <p className="text-[11px] text-slate-600 mt-0.5">
+                        {uploadRequiresAnswerSheet
+                          ? `Students get ${uploadWindowMinutes} min after submitting to upload photos or a phone PDF. Only Teachers/Admins can view submitted sheets.`
+                          : 'Off — standard CBT test only (automatically enabled for Other category tests).'}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setUploadRequiresAnswerSheet((v) => !v)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-extrabold transition cursor-pointer shrink-0 ${
+                        uploadRequiresAnswerSheet
+                          ? 'bg-emerald-600 text-white shadow-xs'
+                          : 'bg-white text-slate-600 border border-slate-300'
+                      }`}
+                    >
+                      {uploadRequiresAnswerSheet ? 'ON' : 'OFF'}
+                    </button>
+                  </div>
+
+                  {uploadRequiresAnswerSheet && (
+                    <div className="flex items-center justify-between gap-3 pt-2 border-t border-indigo-200/70">
+                      <label className="text-[11px] font-bold text-slate-700">
+                        Post-Submit Upload Time Limit (Minutes)
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={120}
+                        value={uploadWindowMinutes}
+                        onChange={(e) => setUploadWindowMinutes(Math.max(1, Math.min(120, Number(e.target.value) || 10)))}
+                        className="w-20 px-2.5 py-1 rounded-lg border border-indigo-300 bg-white text-xs font-extrabold text-slate-900 text-center"
+                      />
+                    </div>
+                  )}
+                </div>
+
                 {/* Errors & Success Alerts */}
                 {uploadError && (
                   <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs flex items-center gap-2">
@@ -2257,6 +2350,50 @@ export const TestSeriesPage: React.FC = () => {
                   </div>
                 )}
 
+                {/* Answer Sheet Upload Requirement Toggle (Edit) */}
+                <div className="bg-indigo-50/70 p-3.5 rounded-2xl border border-indigo-200 space-y-2.5">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                        <FileText className="w-3.5 h-3.5 text-indigo-600" />
+                        Require Written Answer Sheet Upload (Camera / PDF)
+                      </span>
+                      <p className="text-[11px] text-slate-600 mt-0.5">
+                        {editRequiresAnswerSheet
+                          ? `Students get ${editUploadWindowMinutes} min after submitting to upload photos or a phone PDF.`
+                          : 'Disabled — standard CBT test only.'}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setEditRequiresAnswerSheet((v) => !v)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-extrabold transition cursor-pointer shrink-0 ${
+                        editRequiresAnswerSheet
+                          ? 'bg-emerald-600 text-white shadow-xs'
+                          : 'bg-white text-slate-600 border border-slate-300'
+                      }`}
+                    >
+                      {editRequiresAnswerSheet ? 'ON' : 'OFF'}
+                    </button>
+                  </div>
+
+                  {editRequiresAnswerSheet && (
+                    <div className="flex items-center justify-between gap-3 pt-2 border-t border-indigo-200/70">
+                      <label className="text-[11px] font-bold text-slate-700">
+                        Post-Submit Upload Time Limit (Minutes)
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={120}
+                        value={editUploadWindowMinutes}
+                        onChange={(e) => setEditUploadWindowMinutes(Math.max(1, Math.min(120, Number(e.target.value) || 10)))}
+                        className="w-20 px-2.5 py-1 rounded-lg border border-indigo-300 bg-white text-xs font-extrabold text-slate-900 text-center"
+                      />
+                    </div>
+                  )}
+                </div>
+
                 {/* Errors & Success Alerts */}
                 {editError && (
                   <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs flex items-center gap-2">
@@ -2360,6 +2497,22 @@ export const TestSeriesPage: React.FC = () => {
               setPreviewModalOpen(false);
               handleOpenDiagramManagerForTest(targetId, targetTitle);
             }}
+          />
+        </Suspense>
+      )}
+
+      {/* Faculty & Admin Test-Wise Answer Sheet Evaluation Modal (Lazy Loaded) */}
+      {isTeacherOrAdmin && sheetQueueTest && (
+        <Suspense fallback={null}>
+          <AnswerSheetReviewModal
+            isOpen={Boolean(sheetQueueTest)}
+            onClose={() => {
+              setSheetQueueTest(null);
+              invalidateOfficialTestSeriesCache();
+              loadOfficialTests(true);
+            }}
+            publishedTestId={sheetQueueTest.id}
+            testTitle={sheetQueueTest.title}
           />
         </Suspense>
       )}

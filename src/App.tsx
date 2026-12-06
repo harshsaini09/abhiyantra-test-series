@@ -14,6 +14,7 @@ const PricingPage = lazy(() => import('./pages/PricingPage'));
 const AdminPaymentsPage = lazy(() => import('./pages/AdminPaymentsPage'));
 const BloomscrollPage = lazy(() => import('./pages/BloomscrollPage'));
 const MyPersonalTestsPage = lazy(() => import('./pages/MyPersonalTestsPage'));
+const MobileUploadSheetPage = lazy(() => import('./pages/MobileUploadSheetPage'));
 
 export function prefetchRouteChunk(path: string) {
   if (path === '/' || path === '') void import('./pages/LandingPage');
@@ -65,6 +66,7 @@ export default function App() {
           <Route path="/admin/payments" element={<AdminPaymentsPage />} />
           <Route path="/bloomscroll" element={<BloomscrollPage />} />
           <Route path="/my-personal-tests" element={<MyPersonalTestsPage />} />
+          <Route path="/upload-sheet" element={<MobileUploadSheetPage />} />
           <Route path="*" element={<LandingPage />} />
         </Routes>
       </Suspense>
