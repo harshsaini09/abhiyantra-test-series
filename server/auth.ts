@@ -127,10 +127,19 @@ export async function requireAdmin(req: AuthenticatedRequest, res: Response, nex
   });
 }
 
+export function isTeacherOrAdminUser(user?: AuthUser | null): boolean {
+  if (!user) return false;
+  return (
+    user.role === 'ADMIN' ||
+    user.role === 'TEACHER' ||
+    ['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(user.email.toLowerCase().trim())
+  );
+}
+
 export async function requireTeacherOrAdmin(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
   await requireAuth(req, res, () => {
     const user = req.user;
-    if (user && (user.role === 'ADMIN' || user.role === 'TEACHER' || ['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(user.email.toLowerCase()))) {
+    if (isTeacherOrAdminUser(user)) {
       next();
     } else {
       res.status(403).json({ error: 'Access denied. Teacher or Admin privileges required.' });

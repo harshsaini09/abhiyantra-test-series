@@ -1,6 +1,6 @@
 import { Router, Response } from 'express';
 import { prisma, isDbConfigured } from './db.js';
-import { requireAuth, AuthenticatedRequest } from './auth.js';
+import { requireAuth, requireTeacherOrAdmin, isTeacherOrAdminUser, AuthenticatedRequest } from './auth.js';
 import { computeContentHash } from './contentHash.js';
 
 const router = Router();
@@ -16,6 +16,14 @@ router.post('/', async (req: AuthenticatedRequest, res: Response): Promise<void>
   }
   try {
     const user = req.user!;
+    if (isTeacherOrAdminUser(user)) {
+      res.status(200).json({
+        success: true,
+        skipped: true,
+        message: 'Admin/Teacher preview attempts are not stored as student report cards.',
+      });
+      return;
+    }
     const {
       testTitle,
       examCategory = 'GATE',
@@ -182,6 +190,14 @@ router.post('/sync', async (req: AuthenticatedRequest, res: Response): Promise<v
   }
   try {
     const user = req.user!;
+    if (isTeacherOrAdminUser(user)) {
+      res.status(200).json({
+        success: true,
+        skipped: true,
+        message: 'Admin/Teacher preview attempts are not stored as student report cards.',
+      });
+      return;
+    }
     const { reportCards } = req.body;
     if (!Array.isArray(reportCards) || reportCards.length === 0) {
       res.json({ success: true, count: 0 });
@@ -270,6 +286,91 @@ router.post('/sync', async (req: AuthenticatedRequest, res: Response): Promise<v
   }
 });
 
+// ─── 1.8 Admin/Teacher: List All Students & Summary Metrics (GET /api/report-cards/admin/students) ───
+router.get('/admin/students', requireTeacherOrAdmin, async (_req: AuthenticatedRequest, res: Response): Promise<void> => {
+  if (!isDbConfigured || !prisma) {
+    res.status(200).json({ students: [] });
+    return;
+  }
+  try {
+    const students = await prisma.user.findMany({
+      where: { role: 'STUDENT' },
+      orderBy: [{ name: 'asc' }, { email: 'asc' }],
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        avatarUrl: true,
+        targetExam: true,
+        gateSubject: true,
+        isSubscribed: true,
+        subscriptionTier: true,
+        reportCards: {
+          orderBy: { submittedAt: 'desc' },
+          select: {
+            id: true,
+            score: true,
+            maxMarks: true,
+            accuracy: true,
+            submittedAt: true,
+          },
+        },
+        _count: {
+          select: { mistakes: true },
+        },
+      },
+    });
+
+    const formatted = students.map((s) => {
+      const cards = s.reportCards || [];
+      const totalTests = cards.length;
+      const avgScorePercent =
+        totalTests > 0
+          ? Number(
+              (
+                cards.reduce((acc, c) => acc + (c.maxMarks > 0 ? (c.score / c.maxMarks) * 100 : 0), 0) /
+                totalTests
+              ).toFixed(1)
+            )
+          : 0;
+      const avgAccuracy =
+        totalTests > 0
+          ? Number((cards.reduce((acc, c) => acc + (c.accuracy || 0), 0) / totalTests).toFixed(1))
+          : 0;
+      const bestScore = totalTests > 0 ? Math.max(...cards.map((c) => c.score)) : 0;
+      const lastAttemptAt = cards[0]?.submittedAt?.toISOString() || null;
+
+      return {
+        id: s.id,
+        name: s.name,
+        email: s.email,
+        avatarUrl: s.avatarUrl,
+        targetExam: s.targetExam,
+        gateSubject: s.gateSubject,
+        isSubscribed: s.isSubscribed,
+        subscriptionTier: s.subscriptionTier,
+        totalTests,
+        avgScorePercent,
+        avgAccuracy,
+        bestScore: Number(bestScore.toFixed(2)),
+        mistakeCount: s._count?.mistakes || 0,
+        lastAttemptAt,
+      };
+    });
+
+    formatted.sort((a, b) => {
+      if (b.totalTests !== a.totalTests) return b.totalTests - a.totalTests;
+      if (a.lastAttemptAt && b.lastAttemptAt) return b.lastAttemptAt.localeCompare(a.lastAttemptAt);
+      return (a.name || a.email).localeCompare(b.name || b.email);
+    });
+
+    res.json({ students: formatted });
+  } catch (error) {
+    console.error('Error listing students for report cards:', error);
+    res.status(500).json({ error: 'Failed to load students list.' });
+  }
+});
+
 // ─── 2. List Past Report Cards (GET /api/report-cards) ───
 router.get('/', async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   if (!isDbConfigured || !prisma) {
@@ -278,13 +379,12 @@ router.get('/', async (req: AuthenticatedRequest, res: Response): Promise<void> 
   }
   try {
     const user = req.user!;
-    const { examCategory } = req.query;
+    const { examCategory, studentId } = req.query;
 
-    const whereClause: any = {
-      user: {
-        email: user.email,
-      },
-    };
+    const whereClause: any =
+      studentId && typeof studentId === 'string' && isTeacherOrAdminUser(user)
+        ? { userId: studentId }
+        : { user: { email: user.email } };
     if (examCategory && (examCategory === 'GATE' || examCategory === 'JEE_MAINS' || examCategory === 'OTHER')) {
       whereClause.examCategory = examCategory;
     }
@@ -361,8 +461,8 @@ router.get('/:id', async (req: AuthenticatedRequest, res: Response): Promise<voi
       return;
     }
 
-    // Verify ownership
-    if (reportCard.user.email !== user.email) {
+    // Verify ownership (Students can only view their own; Teachers/Admins can inspect any student's attempt)
+    if (reportCard.user.email !== user.email && !isTeacherOrAdminUser(user)) {
       res.status(403).json({ error: 'Unauthorized to view this report card.' });
       return;
     }

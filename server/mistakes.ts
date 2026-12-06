@@ -1,6 +1,6 @@
 import { Router, Response } from 'express';
 import { prisma, isDbConfigured } from './db.js';
-import { requireAuth, AuthenticatedRequest } from './auth.js';
+import { requireAuth, isTeacherOrAdminUser, AuthenticatedRequest } from './auth.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -14,9 +14,10 @@ router.get('/', async (req: AuthenticatedRequest, res: Response): Promise<void> 
       return;
     }
 
-    // Find actual dbUserId
+    // Find target user (Teacher/Admin can inspect a student via ?studentId=)
+    const studentId = typeof req.query.studentId === 'string' ? req.query.studentId.trim() : '';
     const dbUser = await prisma.user.findUnique({
-      where: { email: user.email },
+      where: studentId && isTeacherOrAdminUser(user) ? { id: studentId } : { email: user.email },
       select: { id: true },
     });
 

@@ -30,9 +30,10 @@ interface ReportCardTestReviewProps {
   reportCard: SavedReportCard;
   user?: UserProfile | null;
   onBack: () => void;
-  onRetest: (rc: SavedReportCard) => void;
+  onRetest?: (rc: SavedReportCard) => void;
   bookmarks?: BookmarkItem[];
   onToggleBookmark?: (question: Question) => void;
+  inspectedStudentName?: string;
 }
 
 type PaletteFilter = 'ALL' | 'CORRECT' | 'INCORRECT' | 'UNATTEMPTED';
@@ -44,6 +45,7 @@ export default function ReportCardTestReview({
   onRetest,
   bookmarks = [],
   onToggleBookmark,
+  inspectedStudentName,
 }: ReportCardTestReviewProps) {
   const [currentIdx, setCurrentIdx] = useState(0);
   const [paletteFilter, setPaletteFilter] = useState<PaletteFilter>('ALL');
@@ -208,9 +210,9 @@ export default function ReportCardTestReview({
                     year: 'numeric',
                   })}
                 </span>
-                {user?.name && (
+                {(inspectedStudentName || user?.name) && (
                   <span className="text-xs font-semibold text-slate-600 hidden md:inline">
-                    • {user.name}
+                    • {inspectedStudentName ? `Student: ${inspectedStudentName}` : user?.name}
                   </span>
                 )}
               </div>
@@ -239,13 +241,15 @@ export default function ReportCardTestReview({
 
             <div className="h-7 w-px bg-slate-200 hidden sm:block" />
 
-            <button
-              onClick={() => onRetest(reportCard)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold shadow-xs transition cursor-pointer"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Retest</span>
-            </button>
+            {onRetest && (
+              <button
+                onClick={() => onRetest(reportCard)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold shadow-xs transition cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Retest</span>
+              </button>
+            )}
 
             <button
               onClick={() => window.print()}

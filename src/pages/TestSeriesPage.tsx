@@ -16,6 +16,8 @@ import {
 
 const PaymentModal = lazy(() => import('../components/PaymentModal').then((m) => ({ default: m.PaymentModal })));
 const AttachDiagramsModal = lazy(() => import('../components/AttachDiagramsModal').then((m) => ({ default: m.AttachDiagramsModal })));
+const TestPaperPreviewModal = lazy(() => import('../components/TestPaperPreviewModal').then((m) => ({ default: m.TestPaperPreviewModal })));
+import type { PreviewTestPayload } from '../components/TestPaperPreviewModal';
 import type { PricingPlan } from '../types';
 import {
   Layers,
@@ -42,6 +44,7 @@ import {
   Image as ImageIcon,
   Edit3,
   BookOpen,
+  Eye,
 } from 'lucide-react';
 import { AI_SYSTEM_PROMPT } from '../utils/sampleData';
 import { getGatePaperBadge } from '../utils/gatePapers';
@@ -187,6 +190,28 @@ export const TestSeriesPage: React.FC = () => {
   const [diagramModalTitle, setDiagramModalTitle] = useState<string>('');
   const [diagramModalQuestions, setDiagramModalQuestions] = useState<any[]>([]);
   const [loadingDiagramQuestions, setLoadingDiagramQuestions] = useState(false);
+
+  // Full Test Paper Preview Modal State (Teachers & Admins Only)
+  const [previewTest, setPreviewTest] = useState<PreviewTestPayload | null>(null);
+  const [previewModalOpen, setPreviewModalOpen] = useState(false);
+  const [loadingPreviewId, setLoadingPreviewId] = useState<string | null>(null);
+
+  const handleOpenPreviewModal = async (testMeta: OfficialTestItem) => {
+    try {
+      setLoadingPreviewId(testMeta.id);
+      const res = await fetchOfficialTestByIdApi(testMeta.id);
+      if (res && res.test) {
+        setPreviewTest(res.test);
+        setPreviewModalOpen(true);
+      } else {
+        alert('Could not load questions for preview.');
+      }
+    } catch (err: any) {
+      alert(err?.message || 'Failed to load test paper preview.');
+    } finally {
+      setLoadingPreviewId(null);
+    }
+  };
 
   const handleOpenDiagramManagerForTest = async (testId: string, title: string) => {
     try {
@@ -1262,7 +1287,21 @@ export const TestSeriesPage: React.FC = () => {
 
                 {/* Card Action Buttons */}
                 <div className="pt-1">
-                  {canTakeThisTest ? (
+                  {isTeacherOrAdmin ? (
+                    <button
+                      type="button"
+                      disabled={loadingPreviewId === test.id}
+                      onClick={() => handleOpenPreviewModal(test)}
+                      className="w-full py-2.5 sm:py-3 px-4 rounded-2xl bg-slate-900 hover:bg-indigo-700 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md transition cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                    >
+                      {loadingPreviewId === test.id ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                      ) : (
+                        <Eye className="w-3.5 h-3.5 shrink-0" />
+                      )}
+                      <span>Preview Full Test Paper ({test.totalQuestions} Qs)</span>
+                    </button>
+                  ) : canTakeThisTest ? (
                     <div className="space-y-2">
                       {(test.isFree || isOtherTest) && !user?.isSubscribed && !isTeacherOrAdmin && (
                         <div className="flex items-center justify-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 py-1 rounded-lg border border-emerald-200">
@@ -2299,6 +2338,27 @@ export const TestSeriesPage: React.FC = () => {
                 invalidateOfficialTestSeriesCache();
                 loadOfficialTests(true);
               }
+            }}
+          />
+        </Suspense>
+      )}
+      {/* Full Test Paper Preview Modal for Faculty & Admins (Lazy Loaded) */}
+      {previewModalOpen && previewTest && (
+        <Suspense fallback={null}>
+          <TestPaperPreviewModal
+            isOpen={previewModalOpen}
+            onClose={() => setPreviewModalOpen(false)}
+            test={previewTest}
+            onOpenEdit={() => {
+              const match = tests.find((t) => t.id === previewTest.id);
+              setPreviewModalOpen(false);
+              if (match) handleOpenEditModal(match);
+            }}
+            onOpenDiagrams={() => {
+              const targetId = previewTest.id;
+              const targetTitle = previewTest.title;
+              setPreviewModalOpen(false);
+              handleOpenDiagramManagerForTest(targetId, targetTitle);
             }}
           />
         </Suspense>

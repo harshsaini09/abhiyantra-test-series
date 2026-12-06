@@ -23,6 +23,10 @@ import {
   Layers,
   Plus,
   Loader2,
+  Users,
+  Eye,
+  ArrowLeft,
+  UserCheck,
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import ReportCardTestReview from '../components/ReportCardTestReview';
@@ -30,6 +34,7 @@ import { useAuth } from '../context/AuthContext';
 import {
   fetchReportCardsApi,
   fetchReportCardDetailApi,
+  fetchStudentsReportSummaryApi,
   fetchMistakesApi,
   updateMistakeStatusApi,
   fetchBookmarksApi,
@@ -38,7 +43,6 @@ import {
   fetchAnalyticsSummaryApi,
   computeQuestionHash,
   syncLocalReportCardsToCloud,
-  clearPlatformDataApi,
   getLocalReportCards,
   getLocalMistakes,
   getLocalBookmarks,
@@ -46,6 +50,7 @@ import {
   fetchPersonalTestSeriesApi,
   fetchPersonalTestByIdApi,
   deleteTestSeriesApi,
+  type StudentReportSummary,
 } from '../utils/api';
 import type {
   SavedReportCard,
@@ -70,15 +75,34 @@ export default function ReportCardsPage() {
   const [searchParams] = useSearchParams();
   const initialTab = (searchParams.get('tab') as TabView) || 'history';
 
+  // Admin & Faculty Role Flags
+  const isMasterAdmin =
+    user?.role === 'ADMIN' ||
+    (user?.email &&
+      ['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(user.email.toLowerCase().trim()));
+  const isTeacherOrAdmin = Boolean(isMasterAdmin || user?.role === 'TEACHER');
+
   // Navigation State
   const [activeTab, setActiveTab] = useState<TabView>(initialTab);
 
   useEffect(() => {
     const paramTab = searchParams.get('tab') as TabView | null;
-    if (paramTab && ['history', 'analytics', 'mistakes', 'bookmarks', 'personal-series'].includes(paramTab)) {
+    const allowedTabs: TabView[] = isTeacherOrAdmin
+      ? ['history', 'analytics', 'mistakes']
+      : ['history', 'analytics', 'mistakes', 'bookmarks', 'personal-series'];
+    if (paramTab && allowedTabs.includes(paramTab)) {
       setActiveTab(paramTab);
+    } else if (isTeacherOrAdmin && !allowedTabs.includes(activeTab)) {
+      setActiveTab('history');
     }
-  }, [searchParams]);
+  }, [searchParams, isTeacherOrAdmin]);
+
+  // Faculty/Admin Student Inspector State
+  const [studentsList, setStudentsList] = useState<StudentReportSummary[]>([]);
+  const [loadingStudents, setLoadingStudents] = useState<boolean>(false);
+  const [selectedStudentId, setSelectedStudentId] = useState<string>('');
+  const [studentSearchQuery, setStudentSearchQuery] = useState<string>('');
+  const [studentTrackFilter, setStudentTrackFilter] = useState<'ALL' | 'DA' | 'AE' | 'CE' | 'JEE'>('ALL');
 
   // Personal Test Series State
   const [personalTests, setPersonalTests] = useState<any[]>([]);
@@ -130,9 +154,13 @@ export default function ReportCardsPage() {
     }
   };
 
-  // Instant Stale-While-Revalidate initialization (0ms initial render!)
-  const [reportCards, setReportCards] = useState<SavedReportCard[]>(() => getLocalReportCards());
-  const [loading, setLoading] = useState<boolean>(() => getLocalReportCards().length === 0 && getLocalMistakes().length === 0);
+  // Instant Stale-While-Revalidate initialization (only for Students / Guests, never for Admin/Teacher)
+  const [reportCards, setReportCards] = useState<SavedReportCard[]>(() =>
+    isTeacherOrAdmin ? [] : getLocalReportCards()
+  );
+  const [loading, setLoading] = useState<boolean>(() =>
+    isTeacherOrAdmin ? false : getLocalReportCards().length === 0 && getLocalMistakes().length === 0
+  );
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedMode, setSelectedMode] = useState<FilterMode>('ALL');
   const [sortBy, setSortBy] = useState<SortOption>('newest');
@@ -140,65 +168,60 @@ export default function ReportCardsPage() {
   // Detail View State
   const [selectedCard, setSelectedCard] = useState<SavedReportCard | null>(null);
 
-  // Analytics State - immediate local estimate
+  // Analytics State - immediate local estimate for students
   const [analytics, setAnalytics] = useState<AnalyticsSummary | null>(() => {
+    if (isTeacherOrAdmin) return null;
     const local = getLocalReportCards();
     return local.length > 0 ? computeLocalAnalyticsSummary(local) : null;
   });
 
-  // Mistakes State - instant local cache
-  const [mistakes, setMistakes] = useState<MistakeEntry[]>(() => getLocalMistakes());
+  // Mistakes State - instant local cache for students
+  const [mistakes, setMistakes] = useState<MistakeEntry[]>(() =>
+    isTeacherOrAdmin ? [] : getLocalMistakes()
+  );
   const [mistakeFilter, setMistakeFilter] = useState<MistakeFilter>('NEEDS_REVIEW');
   const [selectedMistakeSubject, setSelectedMistakeSubject] = useState<string>('ALL');
   const [expandedMistakes, setExpandedMistakes] = useState<Set<string>>(new Set());
 
-  // Bookmarks State - instant local cache
-  const [bookmarks, setBookmarks] = useState<BookmarkItem[]>(() => getLocalBookmarks());
+  // Bookmarks State - instant local cache for students
+  const [bookmarks, setBookmarks] = useState<BookmarkItem[]>(() =>
+    isTeacherOrAdmin ? [] : getLocalBookmarks()
+  );
   const [selectedBookmarkSubject, setSelectedBookmarkSubject] = useState<string>('ALL');
   const [expandedBookmarks, setExpandedBookmarks] = useState<Set<string>>(new Set());
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
   const [noteDraft, setNoteDraft] = useState<string>('');
 
-  // Admin & Faculty Action State
-  const isMasterAdmin =
-    user?.role === 'ADMIN' ||
-    (user?.email &&
-      ['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(user.email.toLowerCase().trim()));
-  const isTeacherOrAdmin = isMasterAdmin || user?.role === 'TEACHER';
+  // Initial Data Fetch (Branches cleanly between Student Self-View vs Faculty/Admin Inspector)
+  useEffect(() => {
+    let mounted = true;
 
-  const [isClearing, setIsClearing] = useState(false);
-  const handleClearReportCards = async () => {
-    const confirmed = window.confirm(
-      'Are you sure you want to empty all report cards to zero? This will permanently wipe all test history, mistake entries, and analytics across all your devices.'
-    );
-    if (!confirmed) return;
-
-    try {
-      setIsClearing(true);
-      await clearPlatformDataApi('report-cards');
+    if (isTeacherOrAdmin) {
+      // Load Student Directory for Faculty/Admin Inspector
       setReportCards([]);
       setMistakes([]);
       setBookmarks([]);
-      setAnalytics({
-        totalTests: 0,
-        avgAccuracy: 0,
-        avgScorePercent: 0,
-        totalTimeSpentSeconds: 0,
-        trends: [],
-        subjectMastery: [],
-        weakTopics: [],
-      });
-    } catch (err) {
-      console.error('Failed to clear report cards:', err);
-    } finally {
-      setIsClearing(false);
-    }
-  };
+      setAnalytics(null);
+      setLoadingStudents(true);
+      fetchStudentsReportSummaryApi()
+        .then((list) => {
+          if (mounted) {
+            setStudentsList(list);
+          }
+        })
+        .catch((err) => {
+          console.error('Error loading students list:', err);
+        })
+        .finally(() => {
+          if (mounted) setLoadingStudents(false);
+        });
 
-  // Initial Data Fetch
-  useEffect(() => {
-    let mounted = true;
-    // Trigger silent cloud sync in background without blocking initial UI
+      return () => {
+        mounted = false;
+      };
+    }
+
+    // Student / Guest Flow: sync local report cards & load own cloud data
     if (user) {
       syncLocalReportCardsToCloud().catch(() => {});
     }
@@ -229,7 +252,78 @@ export default function ReportCardsPage() {
     return () => {
       mounted = false;
     };
-  }, [user]);
+  }, [user, isTeacherOrAdmin]);
+
+  // Faculty/Admin: Load selected student's report cards, analytics, and mistakes
+  useEffect(() => {
+    if (!isTeacherOrAdmin) return;
+    let mounted = true;
+
+    setSelectedCard(null);
+    setSearchQuery('');
+    setSelectedMode('ALL');
+    setMistakeFilter('ALL');
+    setSelectedMistakeSubject('ALL');
+    setExpandedMistakes(new Set());
+
+    if (!selectedStudentId) {
+      setReportCards([]);
+      setMistakes([]);
+      setAnalytics(null);
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
+    Promise.all([
+      fetchReportCardsApi(selectedStudentId),
+      fetchMistakesApi(selectedStudentId),
+      fetchAnalyticsSummaryApi(selectedStudentId),
+    ])
+      .then(([cards, mList, aSummary]) => {
+        if (mounted) {
+          setReportCards(cards);
+          setMistakes(mList);
+          setAnalytics(aSummary);
+        }
+      })
+      .catch((err) => {
+        console.error('Error loading inspected student report data:', err);
+      })
+      .finally(() => {
+        if (mounted) setLoading(false);
+      });
+
+    return () => {
+      mounted = false;
+    };
+  }, [isTeacherOrAdmin, selectedStudentId]);
+
+  const selectedStudent = useMemo(
+    () => studentsList.find((s) => s.id === selectedStudentId) || null,
+    [studentsList, selectedStudentId]
+  );
+
+  const filteredStudents = useMemo(() => {
+    const q = studentSearchQuery.trim().toLowerCase();
+    return studentsList.filter((s) => {
+      if (q) {
+        const nameMatch = (s.name || '').toLowerCase().includes(q);
+        const emailMatch = (s.email || '').toLowerCase().includes(q);
+        if (!nameMatch && !emailMatch) return false;
+      }
+      if (studentTrackFilter !== 'ALL') {
+        if (studentTrackFilter === 'JEE') {
+          if (s.targetExam !== 'JEE_MAINS') return false;
+        } else {
+          if (s.targetExam === 'JEE_MAINS' || (s.gateSubject || '').toUpperCase() !== studentTrackFilter) {
+            return false;
+          }
+        }
+      }
+      return true;
+    });
+  }, [studentsList, studentSearchQuery, studentTrackFilter]);
 
   // Handle open full report card detail
   const handleOpenDetail = async (rc: SavedReportCard) => {
@@ -518,22 +612,29 @@ export default function ReportCardsPage() {
       <ReportCardTestReview
         reportCard={selectedCard}
         user={user}
+        inspectedStudentName={
+          isTeacherOrAdmin && selectedStudent ? selectedStudent.name || selectedStudent.email : undefined
+        }
         onBack={() => setSelectedCard(null)}
-        onRetest={handleRetestFullTest}
-        bookmarks={bookmarks}
-        onToggleBookmark={async (question) => {
-          try {
-            const res = await toggleBookmarkApi(question);
-            if (res.bookmarked && res.item) {
-              setBookmarks((prev) => [res.item!, ...prev]);
-            } else {
-              const qHash = computeQuestionHash(question);
-              setBookmarks((prev) => prev.filter((b) => b.questionHash !== qHash));
-            }
-          } catch (err) {
-            console.error('Failed to toggle bookmark:', err);
-          }
-        }}
+        onRetest={isTeacherOrAdmin ? undefined : handleRetestFullTest}
+        bookmarks={isTeacherOrAdmin ? [] : bookmarks}
+        onToggleBookmark={
+          isTeacherOrAdmin
+            ? undefined
+            : async (question) => {
+                try {
+                  const res = await toggleBookmarkApi(question);
+                  if (res.bookmarked && res.item) {
+                    setBookmarks((prev) => [res.item!, ...prev]);
+                  } else {
+                    const qHash = computeQuestionHash(question);
+                    setBookmarks((prev) => prev.filter((b) => b.questionHash !== qHash));
+                  }
+                } catch (err) {
+                  console.error('Failed to toggle bookmark:', err);
+                }
+              }
+        }
       />
     );
   }
@@ -618,13 +719,27 @@ export default function ReportCardsPage() {
               <div>
                 <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 text-xs font-bold uppercase tracking-wider mb-2">
                   <Award className="w-3.5 h-3.5 text-indigo-400" />
-                  Official Student Portal
+                  {isTeacherOrAdmin
+                    ? isMasterAdmin
+                      ? 'Master Admin • Student Report Inspector'
+                      : 'Faculty Portal • Student Report Inspector'
+                    : 'Official Student Portal'}
                 </div>
                 <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-                  {user ? `Welcome back, ${user.name}` : 'Student Revision & Analytics'}
+                  {isTeacherOrAdmin
+                    ? selectedStudent
+                      ? `Inspecting: ${selectedStudent.name}`
+                      : 'Student Performance & Report Cards'
+                    : user
+                    ? `Welcome back, ${user.name}`
+                    : 'Student Revision & Analytics'}
                 </h1>
                 <p className="text-slate-300 text-xs sm:text-sm mt-1">
-                  Track your tests, revise past mistakes with one-click retests, and target your weak topics.
+                  {isTeacherOrAdmin
+                    ? selectedStudent
+                      ? `Viewing complete report cards, marks obtained, weak topics, and question-by-question responses for ${selectedStudent.email}.`
+                      : 'Select any student below to inspect their tests taken, marks, accuracy trends, and full answer sheets.'
+                    : 'Track your tests, revise past mistakes with one-click retests, and target your weak topics.'}
                 </p>
               </div>
 
@@ -639,50 +754,270 @@ export default function ReportCardsPage() {
                     <span>Admin Payments</span>
                   </button>
                 )}
-                {user?.isSubscribed ? (
-                  <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/20 text-emerald-300 text-xs font-bold border border-emerald-400/30">
-                    <CheckCircle className="w-3.5 h-3.5" />
-                    <span>PRO PASS ACTIVE</span>
-                  </span>
-                ) : (
-                  <Link
-                    to="/pricing"
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-500 hover:to-amber-600 text-slate-950 text-xs font-black transition-all shadow-xs"
-                  >
-                    <Sparkles className="w-3.5 h-3.5 fill-current text-slate-950" />
-                    <span>Get {targetExam === 'JEE_MAINS' ? 'JEE Pass' : targetExam === 'GATE' ? 'GATE Pass' : 'Exam Pass'}</span>
-                  </Link>
+                {!isTeacherOrAdmin && (
+                  <>
+                    {user?.isSubscribed ? (
+                      <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/20 text-emerald-300 text-xs font-bold border border-emerald-400/30">
+                        <CheckCircle className="w-3.5 h-3.5" />
+                        <span>PRO PASS ACTIVE</span>
+                      </span>
+                    ) : (
+                      <Link
+                        to="/pricing"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-500 hover:to-amber-600 text-slate-950 text-xs font-black transition-all shadow-xs"
+                      >
+                        <Sparkles className="w-3.5 h-3.5 fill-current text-slate-950" />
+                        <span>Get {targetExam === 'JEE_MAINS' ? 'JEE Pass' : targetExam === 'GATE' ? 'GATE Pass' : 'Exam Pass'}</span>
+                      </Link>
+                    )}
+                    <Link
+                      to="/"
+                      className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-md transition"
+                    >
+                      Take Another Test
+                    </Link>
+                  </>
                 )}
-                {isMasterAdmin && (
-                  <button
-                    onClick={handleClearReportCards}
-                    disabled={isClearing || (reportCards.length === 0 && mistakes.length === 0)}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 hover:text-rose-200 text-xs font-semibold border border-rose-500/30 transition-all shadow-xs disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-                    title="Empty all test history and report cards (Master Admin only)"
-                  >
-                    <Trash2 className="w-3.5 h-3.5 text-rose-400" />
-                    <span>{isClearing ? 'Clearing...' : 'Clear History'}</span>
-                  </button>
-                )}
-                <Link
-                  to="/"
-                  className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-md transition"
-                >
-                  Take Another Test
-                </Link>
                 {isTeacherOrAdmin && (
-                  <Link
-                    to="/question-bank"
-                    className="px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white border border-white/20 rounded-xl text-xs font-bold transition"
-                  >
-                    Question Bank
-                  </Link>
+                  <>
+                    <Link
+                      to="/"
+                      className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-md transition"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      <span>Preview Test Series</span>
+                    </Link>
+                    <Link
+                      to="/question-bank"
+                      className="px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white border border-white/20 rounded-xl text-xs font-bold transition"
+                    >
+                      Question Bank
+                    </Link>
+                  </>
                 )}
               </div>
             </div>
           </div>
 
-          {/* Tab Navigation Bar */}
+          {/* ─────────────────────────────────────────────────────────────
+              FACULTY & ADMIN: STUDENT SELECTOR & DIRECTORY BAR
+              ───────────────────────────────────────────────────────────── */}
+          {isTeacherOrAdmin && (
+            <div className="bg-white rounded-2xl sm:rounded-3xl border border-indigo-200/80 shadow-xs p-4 sm:p-6 space-y-4">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-10 h-10 rounded-xl bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center shrink-0">
+                    <Users className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-sm sm:text-base font-extrabold text-slate-900">
+                      {selectedStudent ? 'Switch Student' : 'Select a Student to Inspect'}
+                    </h2>
+                    <p className="text-[11px] sm:text-xs text-slate-500">
+                      {studentsList.length} registered student{studentsList.length === 1 ? '' : 's'} •{' '}
+                      {studentsList.filter((s) => s.totalTests > 0).length} with submitted attempts
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {selectedStudent && (
+                    <button
+                      onClick={() => setSelectedStudentId('')}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer"
+                    >
+                      <ArrowLeft className="w-3.5 h-3.5" />
+                      <span>All Students Overview</span>
+                    </button>
+                  )}
+
+                  <select
+                    value={selectedStudentId}
+                    onChange={(e) => setSelectedStudentId(e.target.value)}
+                    className="min-w-[240px] max-w-full sm:max-w-xs bg-indigo-50/70 border border-indigo-200 text-slate-900 text-xs font-bold rounded-xl px-3 py-2 focus:outline-hidden focus:ring-2 focus:ring-indigo-500 cursor-pointer"
+                  >
+                    <option value="">-- All Students Overview ({studentsList.length}) --</option>
+                    {studentsList.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name} ({s.totalTests} {s.totalTests === 1 ? 'test' : 'tests'}) — {s.email}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {selectedStudent ? (
+                <div className="flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-slate-100 bg-slate-50/70 -mx-4 -mb-4 sm:-mx-6 sm:-mb-6 px-4 py-3.5 sm:px-6 rounded-b-2xl sm:rounded-b-3xl">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-10 h-10 rounded-full bg-indigo-600 text-white font-extrabold text-sm flex items-center justify-center shrink-0">
+                      {(selectedStudent.name || selectedStudent.email || 'S').charAt(0).toUpperCase()}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-sm font-extrabold text-slate-900 truncate">
+                          {selectedStudent.name}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-700">
+                          {selectedStudent.targetExam === 'JEE_MAINS'
+                            ? 'JEE Mains'
+                            : `GATE ${selectedStudent.gateSubject || 'DA'}`}
+                        </span>
+                        {selectedStudent.isSubscribed && (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">
+                            PRO
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-slate-500 truncate">{selectedStudent.email}</p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-4 text-xs font-bold flex-wrap">
+                    <div className="text-slate-600">
+                      Tests: <span className="text-slate-900">{selectedStudent.totalTests}</span>
+                    </div>
+                    <div className="text-slate-600">
+                      Avg Score: <span className="text-indigo-700">{selectedStudent.avgScorePercent}%</span>
+                    </div>
+                    <div className="text-slate-600">
+                      Avg Accuracy: <span className="text-emerald-700">{selectedStudent.avgAccuracy}%</span>
+                    </div>
+                    <div className="text-slate-600">
+                      Mistakes: <span className="text-amber-700">{selectedStudent.mistakeCount}</span>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-4 pt-2 border-t border-slate-100">
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                    <div className="relative flex-1 max-w-md">
+                      <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        placeholder="Search student by name or email..."
+                        value={studentSearchQuery}
+                        onChange={(e) => setStudentSearchQuery(e.target.value)}
+                        className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:outline-hidden focus:ring-2 focus:ring-indigo-500 focus:bg-white transition"
+                      />
+                    </div>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {(['ALL', 'DA', 'AE', 'CE', 'JEE'] as const).map((track) => (
+                        <button
+                          key={track}
+                          onClick={() => setStudentTrackFilter(track)}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                            studentTrackFilter === track
+                              ? 'bg-indigo-600 text-white shadow-xs'
+                              : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                          }`}
+                        >
+                          {track === 'ALL' ? 'All Tracks' : track === 'JEE' ? 'JEE Mains' : `GATE ${track}`}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {loadingStudents ? (
+                    <div className="py-12 text-center space-y-2">
+                      <Loader2 className="w-7 h-7 animate-spin text-indigo-600 mx-auto" />
+                      <p className="text-xs font-semibold text-slate-500">Loading students report summary...</p>
+                    </div>
+                  ) : filteredStudents.length === 0 ? (
+                    <div className="py-10 text-center border-2 border-dashed border-slate-200 rounded-2xl text-xs text-slate-500">
+                      No students match your search filter.
+                    </div>
+                  ) : (
+                    <div className="overflow-x-auto rounded-2xl border border-slate-200">
+                      <table className="w-full text-left border-collapse text-xs">
+                        <thead>
+                          <tr className="bg-slate-50 text-slate-500 uppercase text-[10px] font-extrabold tracking-wider border-b border-slate-200">
+                            <th className="py-3 px-4">Student</th>
+                            <th className="py-3 px-3">Track / Plan</th>
+                            <th className="py-3 px-3 text-center">Tests</th>
+                            <th className="py-3 px-3 text-center">Avg Score</th>
+                            <th className="py-3 px-3 text-center">Avg Acc</th>
+                            <th className="py-3 px-3 text-center">Best Score</th>
+                            <th className="py-3 px-3">Last Active</th>
+                            <th className="py-3 px-4 text-right">Action</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {filteredStudents.map((stu) => (
+                            <tr
+                              key={stu.id}
+                              onClick={() => setSelectedStudentId(stu.id)}
+                              className="hover:bg-indigo-50/50 transition cursor-pointer"
+                            >
+                              <td className="py-3 px-4">
+                                <div className="flex items-center gap-2.5">
+                                  <div className="w-8 h-8 rounded-full bg-indigo-100 text-indigo-700 font-extrabold text-xs flex items-center justify-center shrink-0">
+                                    {(stu.name || stu.email || 'S').charAt(0).toUpperCase()}
+                                  </div>
+                                  <div className="min-w-0">
+                                    <div className="font-bold text-slate-900 truncate max-w-[180px]">{stu.name}</div>
+                                    <div className="text-[11px] text-slate-500 truncate max-w-[200px]">{stu.email}</div>
+                                  </div>
+                                </div>
+                              </td>
+                              <td className="py-3 px-3">
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-bold text-[10px]">
+                                    {stu.targetExam === 'JEE_MAINS' ? 'JEE' : `GATE ${stu.gateSubject || 'DA'}`}
+                                  </span>
+                                  {stu.isSubscribed && (
+                                    <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 font-extrabold text-[10px]">
+                                      PRO
+                                    </span>
+                                  )}
+                                </div>
+                              </td>
+                              <td className="py-3 px-3 text-center font-extrabold text-slate-800">
+                                {stu.totalTests}
+                              </td>
+                              <td className="py-3 px-3 text-center font-bold text-indigo-700">
+                                {stu.totalTests > 0 ? `${stu.avgScorePercent}%` : '—'}
+                              </td>
+                              <td className="py-3 px-3 text-center font-bold text-emerald-700">
+                                {stu.totalTests > 0 ? `${stu.avgAccuracy}%` : '—'}
+                              </td>
+                              <td className="py-3 px-3 text-center font-bold text-amber-700">
+                                {stu.totalTests > 0 ? stu.bestScore.toFixed(2) : '—'}
+                              </td>
+                              <td className="py-3 px-3 text-slate-500 whitespace-nowrap">
+                                {stu.lastAttemptAt
+                                  ? new Date(stu.lastAttemptAt).toLocaleDateString(undefined, {
+                                      month: 'short',
+                                      day: 'numeric',
+                                      year: 'numeric',
+                                    })
+                                  : 'No attempts'}
+                              </td>
+                              <td className="py-3 px-4 text-right">
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setSelectedStudentId(stu.id);
+                                  }}
+                                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[11px] transition cursor-pointer"
+                                >
+                                  <UserCheck className="w-3.5 h-3.5" />
+                                  <span>Inspect</span>
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Tab Navigation Bar & Content (Hidden in Teacher/Admin Overview until a student is selected) */}
+          {(!isTeacherOrAdmin || Boolean(selectedStudentId)) && (
+          <>
           <div className="flex items-center gap-2 border-b border-slate-200 pb-2 overflow-x-auto">
             <button
               onClick={() => setActiveTab('history')}
@@ -720,29 +1055,33 @@ export default function ReportCardsPage() {
               <span>Mistake Notebook ({mistakes.filter((m) => m.status === 'NEEDS_REVIEW').length})</span>
             </button>
 
-            <button
-              onClick={() => setActiveTab('bookmarks')}
-              className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition cursor-pointer whitespace-nowrap ${
-                activeTab === 'bookmarks'
-                  ? 'bg-indigo-600 text-white shadow-sm'
-                  : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200'
-              }`}
-            >
-              <Bookmark className="w-4 h-4" />
-              <span>Bookmarks ({bookmarks.length})</span>
-            </button>
+            {!isTeacherOrAdmin && (
+              <>
+                <button
+                  onClick={() => setActiveTab('bookmarks')}
+                  className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition cursor-pointer whitespace-nowrap ${
+                    activeTab === 'bookmarks'
+                      ? 'bg-indigo-600 text-white shadow-sm'
+                      : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200'
+                  }`}
+                >
+                  <Bookmark className="w-4 h-4" />
+                  <span>Bookmarks ({bookmarks.length})</span>
+                </button>
 
-            <button
-              onClick={() => setActiveTab('personal-series')}
-              className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition cursor-pointer whitespace-nowrap ${
-                activeTab === 'personal-series'
-                  ? 'bg-indigo-600 text-white shadow-sm'
-                  : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200'
-              }`}
-            >
-              <Layers className="w-4 h-4 text-purple-400" />
-              <span>My Personal Test Series {personalTests.length > 0 ? `(${personalTests.length})` : ''}</span>
-            </button>
+                <button
+                  onClick={() => setActiveTab('personal-series')}
+                  className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition cursor-pointer whitespace-nowrap ${
+                    activeTab === 'personal-series'
+                      ? 'bg-indigo-600 text-white shadow-sm'
+                      : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200'
+                  }`}
+                >
+                  <Layers className="w-4 h-4 text-purple-400" />
+                  <span>My Personal Test Series {personalTests.length > 0 ? `(${personalTests.length})` : ''}</span>
+                </button>
+              </>
+            )}
           </div>
 
           {/* ─────────────────────────────────────────────────────────────
@@ -850,14 +1189,18 @@ export default function ReportCardsPage() {
                     <p className="text-xs text-slate-500 max-w-sm mx-auto mt-1 mb-5">
                       {searchQuery || selectedMode !== 'ALL'
                         ? 'No past test attempts match the selected filters.'
+                        : isTeacherOrAdmin
+                        ? `${selectedStudent?.name || 'This student'} has not completed any mock tests yet.`
                         : `You haven’t completed any ${targetExam === 'JEE_MAINS' ? 'JEE Mains' : targetExam === 'GATE' ? 'GATE' : 'mock'} tests yet. Take a sample or custom test to see your report cards here!`}
                     </p>
-                    <Link
-                      to="/"
-                      className="inline-flex items-center gap-2 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition"
-                    >
-                      Take Your First Mock Test
-                    </Link>
+                    {!isTeacherOrAdmin && (
+                      <Link
+                        to="/"
+                        className="inline-flex items-center gap-2 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition"
+                      >
+                        Take Your First Mock Test
+                      </Link>
+                    )}
                   </div>
                 ) : (
                   <div className="divide-y divide-slate-100">
@@ -952,16 +1295,18 @@ export default function ReportCardsPage() {
                                 onClick={() => handleOpenDetail(rc)}
                                 className="flex-1 sm:flex-none px-3 py-2 bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 rounded-xl text-xs font-bold transition shadow-xs cursor-pointer text-center"
                               >
-                                View Report &amp; Solutions &rarr;
+                                {isTeacherOrAdmin ? 'Inspect Full Report & Answers →' : 'View Report & Solutions →'}
                               </button>
 
-                              <button
-                                onClick={() => handleRetestFullTest(rc)}
-                                className="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition shadow-xs flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
-                              >
-                                <RotateCcw className="w-3.5 h-3.5" />
-                                <span>Retest</span>
-                              </button>
+                              {!isTeacherOrAdmin && (
+                                <button
+                                  onClick={() => handleRetestFullTest(rc)}
+                                  className="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition shadow-xs flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+                                >
+                                  <RotateCcw className="w-3.5 h-3.5" />
+                                  <span>Retest</span>
+                                </button>
+                              )}
                             </div>
                           </div>
                         </div>
@@ -1067,13 +1412,15 @@ export default function ReportCardsPage() {
                             {wt.accuracy}% Accuracy ({wt.correct}/{wt.attempted} correct)
                           </span>
                         </div>
-                        <button
-                          onClick={() => handlePracticeTopic(wt.subject, wt.topic)}
-                          className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-bold transition shrink-0 flex items-center gap-1 cursor-pointer"
-                        >
-                          <Play className="w-3 h-3 fill-current" />
-                          Practice
-                        </button>
+                        {!isTeacherOrAdmin && (
+                          <button
+                            onClick={() => handlePracticeTopic(wt.subject, wt.topic)}
+                            className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-bold transition shrink-0 flex items-center gap-1 cursor-pointer"
+                          >
+                            <Play className="w-3 h-3 fill-current" />
+                            Practice
+                          </button>
+                        )}
                       </div>
                     ))}
                   </div>
@@ -1146,13 +1493,15 @@ export default function ReportCardsPage() {
                                 >
                                   {top.accuracy}%
                                 </span>
-                                <button
-                                  onClick={() => handlePracticeTopic(sub.subject, top.topic)}
-                                  className="px-3 py-1 bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer"
-                                >
-                                  <Play className="w-3 h-3 fill-current" />
-                                  Practice
-                                </button>
+                                {!isTeacherOrAdmin && (
+                                  <button
+                                    onClick={() => handlePracticeTopic(sub.subject, top.topic)}
+                                    className="px-3 py-1 bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer"
+                                  >
+                                    <Play className="w-3 h-3 fill-current" />
+                                    Practice
+                                  </button>
+                                )}
                               </div>
                             </div>
                           ))}
@@ -1179,23 +1528,27 @@ export default function ReportCardsPage() {
                 <div>
                   <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
                     <Flame className="w-5 h-5 text-amber-500" />
-                    Automatic Mistake Notebook
+                    {isTeacherOrAdmin ? 'Student Mistake Notebook' : 'Automatic Mistake Notebook'}
                   </h2>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Questions answered incorrectly in tests are captured here. Retest and master them to cement your concepts.
+                    {isTeacherOrAdmin
+                      ? 'Questions answered incorrectly by this student across submitted mock tests.'
+                      : 'Questions answered incorrectly in tests are captured here. Retest and master them to cement your concepts.'}
                   </p>
                 </div>
 
-                <div className="flex items-center gap-3 w-full md:w-auto">
-                  <button
-                    onClick={() => handleRetestMistakes(filteredMistakes.filter((m) => m.status === 'NEEDS_REVIEW'))}
-                    disabled={filteredMistakes.filter((m) => m.status === 'NEEDS_REVIEW').length === 0}
-                    className="w-full md:w-auto px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition shadow-md cursor-pointer"
-                  >
-                    <Play className="w-4 h-4 fill-current" />
-                    <span>Retest My Mistakes ({filteredMistakes.filter((m) => m.status === 'NEEDS_REVIEW').length})</span>
-                  </button>
-                </div>
+                {!isTeacherOrAdmin && (
+                  <div className="flex items-center gap-3 w-full md:w-auto">
+                    <button
+                      onClick={() => handleRetestMistakes(filteredMistakes.filter((m) => m.status === 'NEEDS_REVIEW'))}
+                      disabled={filteredMistakes.filter((m) => m.status === 'NEEDS_REVIEW').length === 0}
+                      className="w-full md:w-auto px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition shadow-md cursor-pointer"
+                    >
+                      <Play className="w-4 h-4 fill-current" />
+                      <span>Retest My Mistakes ({filteredMistakes.filter((m) => m.status === 'NEEDS_REVIEW').length})</span>
+                    </button>
+                  </div>
+                )}
               </div>
 
               {/* Filters row */}
@@ -1291,16 +1644,18 @@ export default function ReportCardsPage() {
                           </div>
 
                           <div className="flex items-center gap-2 shrink-0">
-                            <button
-                              onClick={() => handleToggleMistakeStatus(m)}
-                              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-                                m.status === 'MASTERED'
-                                  ? 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                                  : 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
-                              }`}
-                            >
-                              {m.status === 'MASTERED' ? 'Mark Needs Review' : '✓ Mark Mastered'}
-                            </button>
+                            {!isTeacherOrAdmin && (
+                              <button
+                                onClick={() => handleToggleMistakeStatus(m)}
+                                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                                  m.status === 'MASTERED'
+                                    ? 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                                    : 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
+                                }`}
+                              >
+                                {m.status === 'MASTERED' ? 'Mark Needs Review' : '✓ Mark Mastered'}
+                              </button>
+                            )}
 
                             <button
                               onClick={() => toggleMistakeExpand(m.id)}
@@ -1656,6 +2011,8 @@ export default function ReportCardsPage() {
                 </div>
               )}
             </div>
+          )}
+          </>
           )}
         </main>
       )}

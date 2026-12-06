@@ -828,9 +828,42 @@ export async function syncLocalReportCardsToCloud(): Promise<void> {
   }
 }
 
-export async function fetchReportCardsApi(): Promise<SavedReportCard[]> {
+export interface StudentReportSummary {
+  id: string;
+  name: string;
+  email: string;
+  avatarUrl?: string | null;
+  targetExam?: string | null;
+  gateSubject?: string | null;
+  isSubscribed: boolean;
+  subscriptionTier?: string | null;
+  totalTests: number;
+  avgScorePercent: number;
+  avgAccuracy: number;
+  bestScore: number;
+  mistakeCount: number;
+  lastAttemptAt?: string | null;
+}
+
+export async function fetchStudentsReportSummaryApi(): Promise<StudentReportSummary[]> {
+  const res = await fetch(`${API_BASE}/report-cards/admin/students`, {
+    headers: getAuthHeaders(),
+    credentials: 'include',
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.error || 'Failed to load students summary.');
+  }
+  const data = await res.json();
+  return Array.isArray(data.students) ? data.students : [];
+}
+
+export async function fetchReportCardsApi(studentId?: string): Promise<SavedReportCard[]> {
   try {
-    const res = await fetch(`${API_BASE}/report-cards`, {
+    const url = studentId
+      ? `${API_BASE}/report-cards?studentId=${encodeURIComponent(studentId)}`
+      : `${API_BASE}/report-cards`;
+    const res = await fetch(url, {
       headers: getAuthHeaders(),
       credentials: 'include',
     });
@@ -853,8 +886,10 @@ export async function fetchReportCardsApi(): Promise<SavedReportCard[]> {
           if (!isDupe) deduped.push(item);
         }
 
-        // Cloud is authoritative for authenticated session: sync local cache with cloud state
-        localStorage.setItem(SAVED_REPORTS_KEY, JSON.stringify(deduped));
+        // Only overwrite localStorage when viewing the signed-in student's own reports
+        if (!studentId) {
+          localStorage.setItem(SAVED_REPORTS_KEY, JSON.stringify(deduped));
+        }
         return deduped;
       }
     }
@@ -862,7 +897,7 @@ export async function fetchReportCardsApi(): Promise<SavedReportCard[]> {
     // fallback
   }
 
-  return getLocalReportCards();
+  return studentId ? [] : getLocalReportCards();
 }
 
 export async function fetchReportCardDetailApi(id: string): Promise<SavedReportCard | null> {
@@ -948,23 +983,26 @@ export function syncLocalMistakesFromResults(results: TestResults): void {
   saveLocalMistakes(Array.from(mistakeMap.values()));
 }
 
-export async function fetchMistakesApi(): Promise<MistakeEntry[]> {
+export async function fetchMistakesApi(studentId?: string): Promise<MistakeEntry[]> {
   try {
-    const res = await fetch(`${API_BASE}/mistakes`, {
+    const url = studentId
+      ? `${API_BASE}/mistakes?studentId=${encodeURIComponent(studentId)}`
+      : `${API_BASE}/mistakes`;
+    const res = await fetch(url, {
       headers: getAuthHeaders(),
       credentials: 'include',
     });
     if (res.ok) {
       const data = await res.json();
       if (Array.isArray(data)) {
-        saveLocalMistakes(data);
+        if (!studentId) saveLocalMistakes(data);
         return data;
       }
     }
   } catch {
     // fallback
   }
-  return getLocalMistakes();
+  return studentId ? [] : getLocalMistakes();
 }
 
 export async function updateMistakeStatusApi(
@@ -1248,9 +1286,12 @@ export function computeLocalAnalyticsSummary(reportCards: SavedReportCard[]): An
   };
 }
 
-export async function fetchAnalyticsSummaryApi(): Promise<AnalyticsSummary> {
+export async function fetchAnalyticsSummaryApi(studentId?: string): Promise<AnalyticsSummary> {
   try {
-    const res = await fetch(`${API_BASE}/analytics/summary`, {
+    const url = studentId
+      ? `${API_BASE}/analytics/summary?studentId=${encodeURIComponent(studentId)}`
+      : `${API_BASE}/analytics/summary`;
+    const res = await fetch(url, {
       headers: getAuthHeaders(),
       credentials: 'include',
     });
@@ -1262,6 +1303,17 @@ export async function fetchAnalyticsSummaryApi(): Promise<AnalyticsSummary> {
     }
   } catch {
     // fallback
+  }
+  if (studentId) {
+    return {
+      totalTests: 0,
+      avgAccuracy: 0,
+      avgScorePercent: 0,
+      totalTimeSpentSeconds: 0,
+      trends: [],
+      subjectMastery: [],
+      weakTopics: [],
+    };
   }
   const cards = getLocalReportCards();
   return computeLocalAnalyticsSummary(cards);
