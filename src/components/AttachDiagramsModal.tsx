@@ -336,7 +336,6 @@ export const AttachDiagramsModal: React.FC<AttachDiagramsModalProps> = ({
                     currentUrl={currentQ.imageUrl}
                     onUploadSuccess={(url) => handleUpdateQuestionImage(url, false)}
                     onRemove={() => handleUpdateQuestionImage(null, false)}
-                    questionId={currentQ.id}
                     label="Drop Question Diagram or Ctrl+V Screenshot"
                   />
                 </div>
@@ -359,7 +358,6 @@ export const AttachDiagramsModal: React.FC<AttachDiagramsModalProps> = ({
                     isSolution
                     onUploadSuccess={(url) => handleUpdateQuestionImage(url, true)}
                     onRemove={() => handleUpdateQuestionImage(null, true)}
-                    questionId={currentQ.id}
                     label="Drop Solution Diagram or Ctrl+V Screenshot"
                   />
                 </div>

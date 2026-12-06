@@ -131,26 +131,19 @@ router.post('/upload', requireTeacherOrAdmin, async (req: Request, res: Response
       }
     }
 
-    // 4. Update database question if questionId is provided
+    // 4. Safely sync database question if a matching Question Bank ID exists (non-fatal for JSON test papers)
+    let dbSynced = false;
     if (questionId && isDbConfigured && prisma) {
       const qIdNum = Number(questionId);
       if (!isNaN(qIdNum) && qIdNum > 0) {
         try {
-          if (isSolution) {
-            await prisma.question.update({
-              where: { id: qIdNum },
-              data: { solutionImageUrl: finalUrl },
-            });
-          } else {
-            await prisma.question.update({
-              where: { id: qIdNum },
-              data: { imageUrl: finalUrl },
-            });
-          }
+          const result = await prisma.question.updateMany({
+            where: { id: qIdNum },
+            data: isSolution ? { solutionImageUrl: finalUrl } : { imageUrl: finalUrl },
+          });
+          dbSynced = result.count > 0;
         } catch (dbErr) {
-          console.error('[Prisma Question Update Error]:', dbErr);
-          res.status(500).json({ error: 'Diagram uploaded, but failed to update question record in database.' });
-          return;
+          console.warn('[Prisma Question Update Warning]:', dbErr);
         }
       }
     }
@@ -164,6 +157,7 @@ router.post('/upload', requireTeacherOrAdmin, async (req: Request, res: Response
       filename: cleanFilename,
       storage: uploadMethod,
       sizeBytes: buffer.length,
+      dbSynced,
     });
   } catch (err: any) {
     console.error('[Upload Diagram Error]:', err);
@@ -181,17 +175,10 @@ router.post('/remove', requireTeacherOrAdmin, async (req: Request, res: Response
     if (questionId && isDbConfigured && prisma) {
       const qId = Number(questionId);
       if (!isNaN(qId) && qId > 0) {
-        if (isSolution) {
-          await prisma.question.update({
-            where: { id: qId },
-            data: { solutionImageUrl: null },
-          });
-        } else {
-          await prisma.question.update({
-            where: { id: qId },
-            data: { imageUrl: null },
-          });
-        }
+        await prisma.question.updateMany({
+          where: { id: qId },
+          data: isSolution ? { solutionImageUrl: null } : { imageUrl: null },
+        });
       }
     }
     res.json({ success: true, message: 'Diagram reference cleared successfully.' });
