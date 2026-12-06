@@ -66,14 +66,18 @@ export default function ImageLightbox({ src, alt = 'Question Visual', onClose }:
 
       {/* Image container */}
       <div
-        className="max-w-4xl max-h-[85vh] overflow-auto rounded-2xl flex items-center justify-center p-2"
+        className="max-w-4xl max-h-[85dvh] w-full overflow-auto rounded-2xl grid place-items-center p-2"
         onClick={(e) => e.stopPropagation()}
       >
         <img
           src={src}
           alt={alt}
-          style={{ transform: `scale(${scale})`, transition: 'transform 0.15s ease-out' }}
-          className="max-h-[80vh] w-auto max-w-full object-contain rounded-xl shadow-2xl select-none"
+          style={{
+            width: scale > 1 ? `${scale * 100}%` : undefined,
+            maxWidth: scale > 1 ? 'none' : '100%',
+            transition: 'width 0.15s ease-out',
+          }}
+          className="max-h-[80dvh] h-auto object-contain rounded-xl shadow-2xl select-none m-auto"
         />
       </div>
     </div>

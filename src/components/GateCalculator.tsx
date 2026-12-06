@@ -44,8 +44,17 @@ export default function GateCalculator({ isOpen, onClose }: GateCalculatorProps)
     initY: 0,
   });
 
-  const handleMouseDown = (e: React.MouseEvent) => {
-    // Only drag from header, ignore buttons inside header
+  const [isMobile, setIsMobile] = useState<boolean>(
+    () => typeof window !== 'undefined' && window.innerWidth < 640
+  );
+
+  useEffect(() => {
+    const onResize = () => setIsMobile(window.innerWidth < 640);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  const handlePointerDown = (e: React.PointerEvent) => {
     if ((e.target as HTMLElement).tagName.toLowerCase() === 'button') return;
     isDraggingRef.current = true;
     dragStartRef.current = {
@@ -58,24 +67,24 @@ export default function GateCalculator({ isOpen, onClose }: GateCalculatorProps)
   };
 
   useEffect(() => {
-    const handleMouseMove = (e: MouseEvent) => {
+    const handlePointerMove = (e: PointerEvent) => {
       if (!isDraggingRef.current) return;
       const dx = e.clientX - dragStartRef.current.startX;
       const dy = e.clientY - dragStartRef.current.startY;
-      const newX = Math.max(0, Math.min(window.innerWidth - 420, dragStartRef.current.initX + dx));
+      const newX = Math.max(0, Math.min(window.innerWidth - 505, dragStartRef.current.initX + dx));
       const newY = Math.max(0, Math.min(window.innerHeight - 150, dragStartRef.current.initY + dy));
       setPosition({ x: newX, y: newY });
     };
 
-    const handleMouseUp = () => {
+    const handlePointerUp = () => {
       isDraggingRef.current = false;
     };
 
-    window.addEventListener('mousemove', handleMouseMove);
-    window.addEventListener('mouseup', handleMouseUp);
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointerup', handlePointerUp);
     return () => {
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('mouseup', handleMouseUp);
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerUp);
     };
   }, []);
 
@@ -334,8 +343,6 @@ export default function GateCalculator({ isOpen, onClose }: GateCalculatorProps)
 
   if (!isOpen) return null;
 
-  const isMobile = typeof window !== 'undefined' && window.innerWidth < 640;
-
   return (
     <div
       style={
@@ -346,8 +353,8 @@ export default function GateCalculator({ isOpen, onClose }: GateCalculatorProps)
               top: '50%',
               transform: 'translate(-50%, -50%)',
               zIndex: 9999,
-              width: '95vw',
-              maxWidth: '480px',
+              width: '96vw',
+              maxWidth: '505px',
             }
           : {
               position: 'fixed',
@@ -356,12 +363,12 @@ export default function GateCalculator({ isOpen, onClose }: GateCalculatorProps)
               zIndex: 9999,
             }
       }
-      className="w-full sm:w-[505px] max-w-[98vw] bg-[#e6e6e6] border border-[#7f9db9] shadow-[0_10px_30px_rgba(0,0,0,0.45)] select-none font-sans text-[#222] rounded-lg overflow-hidden"
+      className="w-full sm:w-[505px] max-w-[98vw] max-h-[85dvh] overflow-y-auto bg-[#e6e6e6] border border-[#7f9db9] shadow-[0_10px_30px_rgba(0,0,0,0.45)] select-none font-sans text-[#222] rounded-lg"
     >
       {/* ─── TCS-iON Blue Title Bar ─── */}
       <div
-        onMouseDown={handleMouseDown}
-        className="flex items-center justify-between px-3 py-1.5 bg-[#2196f3] text-white cursor-move"
+        onPointerDown={handlePointerDown}
+        className="flex items-center justify-between px-3 py-1.5 bg-[#2196f3] text-white cursor-move touch-none"
       >
         <span className="text-sm font-semibold tracking-wide">Scientific Calculator</span>
         <div className="flex items-center gap-1.5">
@@ -433,18 +440,19 @@ export default function GateCalculator({ isOpen, onClose }: GateCalculatorProps)
           </div>
 
           {/* ─── Keypad Grid matching Official TCS-iON ─── */}
-          <div className="space-y-1.5 pt-1">
+          <div className="space-y-1.5 pt-1 overflow-x-auto">
+            <div className="min-w-[330px] space-y-1.5">
             {/* ROW 1: mod | (o) Deg ( ) Rad | MC | MR | MS | M+ | M- */}
-            <div className="flex items-center justify-between gap-1 text-xs">
-              <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-1 text-xs">
+              <div className="flex items-center gap-1.5 sm:gap-2">
                 <button
                   type="button"
                   onClick={() => handleOperator('mod')}
-                  className="w-12 h-7 bg-[#f3f3f3] hover:bg-[#e8e8e8] active:bg-[#d0d0d0] border border-[#a9a9a9] rounded-sm font-semibold text-slate-800 shadow-xs"
+                  className="px-2 sm:w-12 h-7 bg-[#f3f3f3] hover:bg-[#e8e8e8] active:bg-[#d0d0d0] border border-[#a9a9a9] rounded-sm font-semibold text-slate-800 shadow-xs"
                 >
                   mod
                 </button>
-                <div className="flex items-center gap-2 pl-1 text-[11px] font-medium text-slate-800">
+                <div className="flex items-center gap-1.5 sm:gap-2 pl-0.5 text-[11px] font-medium text-slate-800">
                   <label className="flex items-center gap-1 cursor-pointer">
                     <input
                       type="radio"
@@ -474,13 +482,13 @@ export default function GateCalculator({ isOpen, onClose }: GateCalculatorProps)
               </div>
 
               {/* Memory Buttons */}
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-1 flex-1 sm:flex-none justify-end">
                 {(['MC', 'MR', 'MS', 'M+', 'M-'] as const).map((mKey) => (
                   <button
                     key={mKey}
                     type="button"
                     onClick={() => handleMemory(mKey)}
-                    className="w-10 h-7 bg-[#f3f3f3] hover:bg-[#e8e8e8] active:bg-[#d0d0d0] border border-[#a9a9a9] rounded-sm font-medium text-slate-800 text-xs shadow-xs"
+                    className="flex-1 sm:flex-none sm:w-10 h-7 px-1 bg-[#f3f3f3] hover:bg-[#e8e8e8] active:bg-[#d0d0d0] border border-[#a9a9a9] rounded-sm font-medium text-slate-800 text-[11px] sm:text-xs shadow-xs"
                   >
                     {mKey}
                   </button>
@@ -876,6 +884,7 @@ export default function GateCalculator({ isOpen, onClose }: GateCalculatorProps)
               >
                 +
               </button>
+            </div>
             </div>
           </div>
         </div>

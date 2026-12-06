@@ -145,6 +145,15 @@ router.post('/', async (req: AuthenticatedRequest, res: Response): Promise<void>
     if (linkedTest?.requiresAnswerSheet) {
       const windowMins = Math.max(1, Math.min(120, linkedTest.uploadWindowMinutes || 10));
       const uploadDeadlineAt = new Date(reportCard.submittedAt.getTime() + windowMins * 60_000);
+      const parsedStart = attemptStartedAt ? new Date(attemptStartedAt) : null;
+      const maxReasonableStart = new Date(
+        reportCard.submittedAt.getTime() - (Math.max(Number(allocatedSeconds) || reportCard.timeTakenSeconds || 0, 0) + 600) * 1000
+      );
+      const safeStart =
+        parsedStart && !isNaN(parsedStart.getTime()) && parsedStart >= maxReasonableStart && parsedStart <= reportCard.submittedAt
+          ? parsedStart
+          : new Date(reportCard.submittedAt.getTime() - reportCard.timeTakenSeconds * 1000);
+
       const createdSub = await prisma.answerSheetSubmission.create({
         data: {
           reportCardId: reportCard.id,
@@ -153,9 +162,7 @@ router.post('/', async (req: AuthenticatedRequest, res: Response): Promise<void>
           testTitle: reportCard.testTitle,
           status: 'PENDING',
           uploadDeadlineAt,
-          attemptStartedAt: attemptStartedAt
-            ? new Date(attemptStartedAt)
-            : new Date(reportCard.submittedAt.getTime() - reportCard.timeTakenSeconds * 1000),
+          attemptStartedAt: safeStart,
         },
         select: {
           id: true,
@@ -177,7 +184,8 @@ router.post('/', async (req: AuthenticatedRequest, res: Response): Promise<void>
       for (const item of reviewsArray) {
         if (!item || !item.question) continue;
         const q = item.question;
-        const qHash = q.contentHash || computeContentHash(q.question, q.type, q.options);
+        const qText = q.question || q.questionText || '';
+        const qHash = q.contentHash || computeContentHash(qText, q.type, q.options);
         const subject = q.subject || 'General / Unassigned';
         const topic = q.topic || 'General';
 

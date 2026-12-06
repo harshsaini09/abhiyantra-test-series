@@ -102,10 +102,14 @@ export const AdminPaymentsPage: React.FC = () => {
     }
   }, [isMasterAdmin]);
 
-  const handleCopyId = (id: string) => {
-    navigator.clipboard.writeText(id);
-    setCopiedId(id);
-    setTimeout(() => setCopiedId(null), 2000);
+  const handleCopyId = async (id: string) => {
+    try {
+      await navigator.clipboard.writeText(id);
+      setCopiedId(id);
+      setTimeout(() => setCopiedId(null), 2000);
+    } catch {
+      // Clipboard blocked in non-HTTPS contexts
+    }
   };
 
   const handleRoleChange = async (userId: string, newRole: 'STUDENT' | 'TEACHER' | 'ADMIN') => {
@@ -199,7 +203,7 @@ export const AdminPaymentsPage: React.FC = () => {
           </div>
 
           {/* Primary Nav Switcher (Payments vs Users) */}
-          <div className="flex items-center gap-2 bg-white p-1 rounded-xl border border-slate-200 shadow-xs">
+          <div className="flex flex-wrap items-center gap-2 bg-white p-1.5 rounded-xl border border-slate-200 shadow-xs w-full sm:w-auto">
             <button
               onClick={() => setActiveTab('PAYMENTS')}
               className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 ${

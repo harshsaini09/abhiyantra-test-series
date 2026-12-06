@@ -320,8 +320,7 @@ export default function LandingPage() {
             isOpen={showPaymentModal}
             onClose={() => setShowPaymentModal(false)}
             onSuccess={() => {
-              setShowPaymentModal(false);
-              window.location.reload();
+              // Keep modal open so student sees Pass Activated celebration & CTA
             }}
           />
         </Suspense>

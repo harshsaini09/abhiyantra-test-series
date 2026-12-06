@@ -186,13 +186,20 @@ export default function AnswerSheetUploader({
     };
     syncStatus();
 
-    if (!showQrPanel || status !== 'PENDING') return;
-    const poll = setInterval(syncStatus, 4000);
+    const poll =
+      showQrPanel && status === 'PENDING' ? setInterval(syncStatus, 4000) : null;
     return () => {
       active = false;
-      clearInterval(poll);
+      if (poll) clearInterval(poll);
     };
   }, [submissionId, handoffToken, showQrPanel, status, stopCamera, onFinalized]);
+
+  useEffect(() => {
+    if (cameraActive && videoRef.current && streamRef.current) {
+      videoRef.current.srcObject = streamRef.current;
+      void videoRef.current.play().catch(() => {});
+    }
+  }, [cameraActive]);
 
   const startLiveCamera = async () => {
     setCameraError(null);
@@ -212,12 +219,6 @@ export default function AnswerSheetUploader({
       });
       streamRef.current = stream;
       setCameraActive(true);
-      setTimeout(() => {
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          void videoRef.current.play().catch(() => {});
-        }
-      }, 50);
     } catch (err: any) {
       setCameraError(
         err?.name === 'NotAllowedError'
@@ -242,16 +243,19 @@ export default function AnswerSheetUploader({
     ctx.drawImage(video, 0, 0, w, h);
     const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
     const base64Len = dataUrl.split(',')[1]?.length || 0;
-    setCapturedPages((prev) => [
-      ...prev,
-      {
-        id: `cam_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        fileName: `answer_page_${prev.length + 1}.jpg`,
-        mimeType: 'image/jpeg',
-        dataUrl,
-        sizeBytes: Math.round((base64Len * 3) / 4),
-      },
-    ]);
+    setCapturedPages((prev) => {
+      if (prev.length >= 25) return prev;
+      return [
+        ...prev,
+        {
+          id: `cam_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          fileName: `answer_page_${Date.now().toString(36)}_${prev.length + 1}.jpg`,
+          mimeType: 'image/jpeg',
+          dataUrl,
+          sizeBytes: Math.round((base64Len * 3) / 4),
+        },
+      ];
+    });
   };
 
   const handleCameraInputFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -260,11 +264,10 @@ export default function AnswerSheetUploader({
     setErrorMsg(null);
     try {
       const processed: CapturedPage[] = [];
-      for (let i = 0; i < files.length; i++) {
-        if (capturedPages.length + processed.length >= 25) break;
+      for (let i = 0; i < files.length && i < 25; i++) {
         processed.push(await compressImageFileToJpeg(files[i]));
       }
-      setCapturedPages((prev) => [...prev, ...processed]);
+      setCapturedPages((prev) => [...prev, ...processed].slice(0, 25));
     } catch {
       setErrorMsg('Failed to process selected image. Please try another photo.');
     } finally {

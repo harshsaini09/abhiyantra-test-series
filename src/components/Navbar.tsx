@@ -97,8 +97,8 @@ export default function Navbar() {
             </Link>
           </div>
 
-          {/* Center Navigation Links (Tablet landscape & Desktop) */}
-          <div className="hidden md:flex items-center gap-1">
+          {/* Center Navigation Links (Desktop >= 1024px) */}
+          <div className="hidden lg:flex items-center gap-1 min-w-0">
             {links.map((link) => {
               const isActive = isLinkActive(link.to);
               return (
@@ -107,7 +107,7 @@ export default function Navbar() {
                   to={link.to}
                   onMouseEnter={() => prefetchRouteChunk(link.to)}
                   onFocus={() => prefetchRouteChunk(link.to)}
-                  className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-semibold transition-all ${
+                  className={`inline-flex items-center gap-1.5 lg:gap-2 px-2 lg:px-3.5 py-2 rounded-lg text-xs lg:text-sm font-semibold transition-all whitespace-nowrap ${
                     isActive
                       ? 'bg-indigo-50 text-indigo-700 shadow-xs'
                       : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
@@ -173,7 +173,7 @@ export default function Navbar() {
 
                 {dropdownOpen && (
                   <div
-                    className="absolute right-0 mt-2 w-72 max-w-[calc(100vw-1.5rem)] bg-white rounded-2xl shadow-2xl border border-slate-200 py-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150"
+                    className="absolute right-0 mt-2 w-72 max-w-[calc(100vw-1rem)] max-h-[calc(100dvh-4.5rem)] overflow-y-auto bg-white rounded-2xl shadow-2xl border border-slate-200 py-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150"
                     style={{ zIndex: 60 }}
                   >
                     <div className="px-4 py-2 border-b border-slate-100">
@@ -482,7 +482,7 @@ export default function Navbar() {
                   )}
                 </div>
 
-                <div className="flex items-center scale-75 sm:scale-90 origin-right shrink-0">
+                <div className="flex items-center scale-75 sm:scale-90 origin-right shrink-0 max-w-[140px] sm:max-w-none overflow-hidden">
                   <GoogleLogin
                     onSuccess={(credentialResponse) => {
                       if (credentialResponse.credential) {
@@ -502,8 +502,8 @@ export default function Navbar() {
           </div>
         </div>
 
-        {/* Mobile & Small Tablet Navigation Bar */}
-        <div className="flex md:hidden items-center justify-around py-1.5 border-t border-slate-100 overflow-x-auto no-scrollbar gap-0.5 px-0.5 w-full max-w-full">
+        {/* Mobile & Tablet Navigation Bar (< 1024px) */}
+        <div className="flex lg:hidden items-center justify-start sm:justify-around py-1.5 border-t border-slate-100 overflow-x-auto no-scrollbar gap-1 px-1 w-full max-w-full">
           {links.map((link) => {
             const isActive = isLinkActive(link.to);
             return (
@@ -511,12 +511,12 @@ export default function Navbar() {
                 key={link.to}
                 to={link.to}
                 onTouchStart={() => prefetchRouteChunk(link.to)}
-                className={`flex flex-col items-center gap-0.5 text-[10px] sm:text-[11px] font-semibold py-1 px-1.5 rounded-lg transition-colors shrink-0 ${
+                className={`flex flex-col items-center gap-0.5 text-[10px] sm:text-[11px] font-semibold py-1 px-2 rounded-lg transition-colors shrink-0 min-w-[54px] ${
                   isActive ? 'text-indigo-700 bg-indigo-50 font-bold' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 {link.icon}
-                <span className="truncate max-w-[48px] sm:max-w-[55px] text-center">{link.shortLabel}</span>
+                <span className="truncate max-w-[64px] text-center">{link.shortLabel}</span>
               </Link>
             );
           })}

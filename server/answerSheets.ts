@@ -550,7 +550,6 @@ router.post('/:id/upload-part', requireStudentOrHandoff, async (req: HandoffRequ
       return;
     }
     if (Date.now() > submission.uploadDeadlineAt.getTime()) {
-      await prisma.answerSheetSubmission.update({ where: { id: submission.id }, data: { status: 'EXPIRED' } });
       res.status(410).json({ error: 'Time limit expired! New uploads are blocked after the deadline.' });
       return;
     }
@@ -590,15 +589,19 @@ router.post('/:id/upload-part', requireStudentOrHandoff, async (req: HandoffRequ
       return;
     }
 
-    // Enforce max distinct files per submission
-    const existingKeys = await prisma.answerSheetChunk.findMany({
+    // Enforce max distinct files & cumulative byte size across staged chunks
+    const existingChunksMeta = await prisma.answerSheetChunk.findMany({
       where: { submissionId: submission.id },
-      distinct: ['fileKey'],
-      select: { fileKey: true },
+      select: { fileKey: true, data: true },
     });
-    const hasKey = existingKeys.some((k) => k.fileKey === String(fileKey));
-    if (!hasKey && existingKeys.length >= MAX_FILES_COUNT) {
+    const distinctKeys = new Set(existingChunksMeta.map((k) => k.fileKey));
+    if (!distinctKeys.has(String(fileKey)) && distinctKeys.size >= MAX_FILES_COUNT) {
       res.status(400).json({ error: `Maximum ${MAX_FILES_COUNT} files allowed per submission.` });
+      return;
+    }
+    const existingTotalBytes = existingChunksMeta.reduce((acc, c) => acc + (c.data?.length || 0), 0);
+    if (existingTotalBytes + buffer.length > MAX_TOTAL_BYTES) {
+      res.status(400).json({ error: 'Total staged upload size exceeds the 25 MB limit.' });
       return;
     }
 
@@ -740,10 +743,6 @@ router.post('/:id/finalize', requireStudentOrHandoff, async (req: HandoffRequest
       const ghUpload = await uploadToGitHubAnswerSheets(submission.id, sorted[0].fileName, fullBuffer);
 
       if (ghUpload.ok && ghUpload.githubPath && ghUpload.githubBranch) {
-        // Free Postgres chunk rows once safely committed to GitHub `answer-sheets` branch
-        await prisma.answerSheetChunk.deleteMany({
-          where: { submissionId: submission.id, fileKey },
-        });
         storedFiles.push({
           fileKey,
           fileName: sorted[0].fileName,
@@ -793,12 +792,21 @@ router.post('/:id/finalize', requireStudentOrHandoff, async (req: HandoffRequest
       },
     });
 
+    // Only delete Postgres chunks AFTER FINALIZED status & filesJson safely commit, keeping any db_chunks fallback
+    const githubKeys = storedFiles.filter((f) => f.storageType === 'github').map((f) => f.fileKey);
+    if (githubKeys.length > 0) {
+      await prisma.answerSheetChunk.deleteMany({
+        where: { submissionId: submission.id, fileKey: { in: githubKeys } },
+      }).catch(() => {});
+    }
+
     res.json({
       success: true,
       submission: {
         id: updated.id,
         status: updated.status,
         captureMethod: updated.captureMethod,
+        uploadDeadlineAt: updated.uploadDeadlineAt.toISOString(),
         finalizedAt: updated.finalizedAt?.toISOString() || null,
         uploadDelaySeconds: updated.uploadDelaySeconds,
         fileCount: storedFiles.length,
@@ -839,14 +847,24 @@ router.get('/test/:publishedTestId', requireTeacherOrAdmin, async (req: Authenti
       return;
     }
 
-    // Fetch all STUDENT report cards matching this test (by publishedTestId or exact title)
+    // Fetch all STUDENT report cards matching this test (omitting bulky detailedReviewJson/breakdownJson)
     const reportCards = await prisma.reportCard.findMany({
       where: {
         user: { role: 'STUDENT' },
-        OR: [{ publishedTestId: test.id }, { testTitle: test.title }],
+        OR: [
+          { publishedTestId: test.id },
+          { publishedTestId: null, testTitle: test.title, examCategory: test.examCategory },
+        ],
       },
       orderBy: { submittedAt: 'desc' },
-      include: {
+      select: {
+        id: true,
+        testTitle: true,
+        mode: true,
+        score: true,
+        maxMarks: true,
+        accuracy: true,
+        submittedAt: true,
         user: {
           select: {
             id: true,
@@ -1030,8 +1048,8 @@ router.patch('/:id/review', requireTeacherOrAdmin, async (req: AuthenticatedRequ
     }
 
     const parsedScore = teacherScore !== undefined && teacherScore !== null && teacherScore !== '' ? Number(teacherScore) : null;
-    if (parsedScore !== null && isNaN(parsedScore)) {
-      res.status(400).json({ error: 'Invalid numeric score.' });
+    if (parsedScore !== null && (!Number.isFinite(parsedScore) || parsedScore < 0)) {
+      res.status(400).json({ error: 'Invalid non-negative numeric score required.' });
       return;
     }
 

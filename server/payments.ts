@@ -259,28 +259,22 @@ router.post('/submit-utr', requireAuth, async (req: AuthenticatedRequest, res: R
           return;
         }
 
-        // Same user re-submitting same UTR: update subscription and return
-        await prisma.user.update({
-          where: { id: user.id },
-          data: {
-            isSubscribed: true,
-            subscriptionTier: plan.id,
-            subscriptionUntil: expiryDate,
-          },
-        });
-
+        // Same user re-submitting same UTR: do NOT grant provisional access or upgrade tier before admin verification
+        const isAlreadyVerified = existingPayment.status === 'VERIFIED';
         res.json({
           success: true,
-          message: 'Payment already registered! Your test series access is active.',
+          pendingVerification: !isAlreadyVerified,
+          message: isAlreadyVerified
+            ? 'This payment is already verified and your pass is active!'
+            : 'UTR already submitted and is pending Master Admin verification.',
           payment: existingPayment,
-          isSubscribed: true,
-          subscriptionUntil: expiryDate.toISOString(),
-          tier: plan.id,
+          isSubscribed: isAlreadyVerified,
+          tier: existingPayment.planId,
         });
         return;
       }
 
-      // Record new payment & activate instant provisional access
+      // Record new payment in PENDING state — Admin verification activates subscription
       const newPayment = await prisma.paymentRecord.create({
         data: {
           userId: user.id,
@@ -294,34 +288,20 @@ router.post('/submit-utr', requireAuth, async (req: AuthenticatedRequest, res: R
         },
       });
 
-      // Grant instant access to the user
-      await prisma.user.update({
-        where: { id: user.id },
-        data: {
-          isSubscribed: true,
-          subscriptionTier: plan.id,
-          subscriptionUntil: expiryDate,
-        },
-      });
-
       res.json({
         success: true,
-        message: 'Payment received! Your GATE Test Series access is now unlocked.',
+        pendingVerification: true,
+        message: 'UTR received! Your pass will be activated as soon as Admin verifies the transaction.',
         payment: newPayment,
-        isSubscribed: true,
-        subscriptionUntil: expiryDate.toISOString(),
+        isSubscribed: false,
         tier: plan.id,
       });
       return;
     }
 
     // Fallback if DB is not active
-    res.json({
-      success: true,
-      message: 'Payment registered in client storage. Access granted.',
-      isSubscribed: true,
-      subscriptionUntil: expiryDate.toISOString(),
-      tier: plan.id,
+    res.status(503).json({
+      error: 'Database unavailable to register payment. Please pay via Razorpay instant checkout or retry.',
     });
   } catch (error) {
     console.error('Error submitting UTR:', error);
@@ -405,7 +385,7 @@ router.get('/admin/all', requireAuth, async (req: AuthenticatedRequest, res: Res
     });
 
     const totalRevenue = payments
-      .filter((p) => p.status === 'VERIFIED' || p.status === 'PENDING')
+      .filter((p) => p.status === 'VERIFIED')
       .reduce((sum, p) => sum + p.amount, 0);
 
     const stats = {
@@ -466,13 +446,13 @@ router.post('/admin/verify', requireAuth, async (req: AuthenticatedRequest, res:
       },
     });
 
-    // If rejected, revoke user subscription unless they have another verified payment
+    // If rejected, revoke user subscription unless they have another VERIFIED payment
     if (status === 'REJECTED') {
       const otherActivePayments = await prisma.paymentRecord.count({
         where: {
           userId: payment.userId,
           id: { not: paymentId },
-          status: { in: ['VERIFIED', 'PENDING'] },
+          status: 'VERIFIED',
         },
       });
 
@@ -481,6 +461,7 @@ router.post('/admin/verify', requireAuth, async (req: AuthenticatedRequest, res:
           where: { id: payment.userId },
           data: {
             isSubscribed: false,
+            subscriptionTier: null,
             subscriptionUntil: null,
           },
         });

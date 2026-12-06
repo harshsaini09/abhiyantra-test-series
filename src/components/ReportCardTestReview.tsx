@@ -253,7 +253,7 @@ export default function ReportCardTestReview({
 
             <button
               onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-semibold transition cursor-pointer hidden sm:inline-flex"
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-semibold transition cursor-pointer"
               title="Print or Save PDF"
             >
               <Printer className="w-3.5 h-3.5" />
@@ -429,7 +429,7 @@ export default function ReportCardTestReview({
                         >
                           {String.fromCharCode(65 + optIdx)}
                         </span>
-                        <div className="text-slate-800 leading-relaxed text-sm sm:text-base flex-1">
+                        <div className="text-slate-800 leading-relaxed text-sm sm:text-base flex-1 min-w-0">
                           <RichContent content={opt} />
                         </div>
                       </div>
@@ -491,7 +491,7 @@ export default function ReportCardTestReview({
                         >
                           {String.fromCharCode(65 + optIdx)}
                         </span>
-                        <div className="text-slate-800 leading-relaxed text-sm sm:text-base flex-1">
+                        <div className="text-slate-800 leading-relaxed text-sm sm:text-base flex-1 min-w-0">
                           <RichContent content={opt} />
                         </div>
                       </div>
@@ -721,7 +721,7 @@ export default function ReportCardTestReview({
       {/* ─── FLOATING TOGGLE BUTTON FOR MOBILE PALETTE ─── */}
       <button
         onClick={() => setShowMobilePalette(true)}
-        className="fixed bottom-16 right-4 z-30 lg:hidden flex items-center gap-2 px-4 py-2.5 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-lg transition cursor-pointer"
+        className="fixed bottom-20 right-4 z-30 lg:hidden flex items-center gap-2 px-4 py-2.5 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-lg transition cursor-pointer"
       >
         <Menu className="w-4 h-4" />
         <span>Palette ({currentIdx + 1}/{totalQuestions})</span>

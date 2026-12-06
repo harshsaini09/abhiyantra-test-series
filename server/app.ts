@@ -18,9 +18,25 @@ import path from 'path';
 
 const app = express();
 
+const allowedOriginPatterns = [
+  /^https?:\/\/localhost(:\d+)?$/,
+  /^https?:\/\/127\.0\.0\.1(:\d+)?$/,
+  /^https:\/\/[a-zA-Z0-9-]+\.vercel\.app$/,
+];
+if (process.env.FRONTEND_URL) {
+  const escaped = process.env.FRONTEND_URL.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  allowedOriginPatterns.push(new RegExp(`^${escaped}$`));
+}
+
 app.use(
   cors({
-    origin: true, // Allow frontend origin dynamically
+    origin: (origin, callback) => {
+      if (!origin || allowedOriginPatterns.some((re) => re.test(origin))) {
+        callback(null, true);
+      } else {
+        callback(new Error('Not allowed by CORS'));
+      }
+    },
     credentials: true, // Support httpOnly cookie sessions
     exposedHeaders: ['x-auth-token'],
   })
@@ -142,6 +158,15 @@ let cachedStats: CacheItem<unknown> | null = null;
 let cachedHierarchy: CacheItem<unknown> | null = null;
 const CACHE_TTL_MS = 60 * 1000; // 60 seconds TTL
 
+function safeJsonParse<T>(raw: string | null | undefined, fallback: T): T {
+  if (!raw) return fallback;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
 export function invalidateQuestionBankCache() {
   cachedStats = null;
   cachedHierarchy = null;
@@ -155,7 +180,7 @@ const handleStats = async (_req: Request, res: Response) => {
       totalQuestions: 0,
       totalSubjects: 0,
       totalTopics: 0,
-      byType: { MCQ: 0, MSQ: 0, NAT: 0 },
+      byType: { MCQ: 0, MSQ: 0, NAT: 0, DESCRIPTIVE: 0 },
       byMarks: { '1-Mark': 0, '2-Mark': 0 },
       archivedCount: 0,
     });
@@ -164,6 +189,7 @@ const handleStats = async (_req: Request, res: Response) => {
 
   // Instant In-Memory Cache Hit (< 2ms response time)
   if (cachedStats && Date.now() - cachedStats.timestamp < CACHE_TTL_MS) {
+    res.setHeader('Cache-Control', 'no-cache');
     res.json(cachedStats.data);
     return;
   }
@@ -193,7 +219,7 @@ const handleStats = async (_req: Request, res: Response) => {
       prisma.question.count({ where: { isArchived: true } }),
     ]);
 
-    const byType: Record<string, number> = { MCQ: 0, MSQ: 0, NAT: 0 };
+    const byType: Record<string, number> = { MCQ: 0, MSQ: 0, NAT: 0, DESCRIPTIVE: 0 };
     for (const item of typeCounts) {
       if (item.type in byType) {
         byType[item.type] = item._count._all;
@@ -216,7 +242,7 @@ const handleStats = async (_req: Request, res: Response) => {
     };
 
     cachedStats = { data: result, timestamp: Date.now() };
-    res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+    res.setHeader('Cache-Control', 'no-cache');
     res.json(result);
   } catch (error) {
     console.warn('Stats fallback:', error);
@@ -225,7 +251,7 @@ const handleStats = async (_req: Request, res: Response) => {
       totalQuestions: 0,
       totalSubjects: 0,
       totalTopics: 0,
-      byType: { MCQ: 0, MSQ: 0, NAT: 0 },
+      byType: { MCQ: 0, MSQ: 0, NAT: 0, DESCRIPTIVE: 0 },
       byMarks: { '1-Mark': 0, '2-Mark': 0 },
       archivedCount: 0,
     });
@@ -291,7 +317,7 @@ const handleHierarchy = async (req: Request, res: Response) => {
     );
   }
 
-  res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+  res.setHeader('Cache-Control', 'no-cache');
   res.json(result);
 };
 app.get('/api/hierarchy', handleHierarchy);
@@ -304,36 +330,64 @@ const handleQuestions = async (req: Request, res: Response) => {
     return;
   }
   try {
+    const token =
+      req.cookies?.token ||
+      (req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.slice(7) : null);
+    const liveUser = await resolveLiveAuthUser(token ? verifyUserToken(token) : null);
+    const isStaff = Boolean(
+      liveUser &&
+        (liveUser.role === 'ADMIN' ||
+          liveUser.role === 'TEACHER' ||
+          ['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(liveUser.email.toLowerCase()))
+    );
+
     const { subjectId, topicId, type, marks, search, includeArchived, examCategory, gatePaper, limit, offset } = req.query;
 
     const where: Record<string, unknown> = {};
 
-    if (includeArchived !== 'true') {
+    if (!(isStaff && includeArchived === 'true')) {
       where.isArchived = false;
     }
 
-    if (subjectId) {
-      where.subjectId = Number(subjectId);
+    const parsedSubjectId = Number(subjectId);
+    if (subjectId && Number.isInteger(parsedSubjectId) && parsedSubjectId > 0) {
+      where.subjectId = parsedSubjectId;
     }
 
-    if (topicId) {
-      where.topicId = Number(topicId);
+    const parsedTopicId = Number(topicId);
+    if (topicId && Number.isInteger(parsedTopicId) && parsedTopicId > 0) {
+      where.topicId = parsedTopicId;
     }
 
     if (type && typeof type === 'string') {
       where.type = type.toUpperCase();
     }
 
-    if (marks) {
-      where.marks = Number(marks);
+    const parsedMarks = Number(marks);
+    if (marks && Number.isFinite(parsedMarks) && parsedMarks > 0) {
+      where.marks = parsedMarks;
     }
 
-    if (examCategory && typeof examCategory === 'string' && ['GATE', 'JEE_MAINS', 'OTHER'].includes(examCategory.toUpperCase())) {
-      where.subject = { examCategory: examCategory.toUpperCase() };
+    const enforcedTrack =
+      liveUser && liveUser.role === 'STUDENT' && !isStaff && liveUser.targetExam
+        ? liveUser.targetExam
+        : examCategory && typeof examCategory === 'string' && ['GATE', 'JEE_MAINS', 'OTHER'].includes(examCategory.toUpperCase())
+        ? examCategory.toUpperCase()
+        : null;
+
+    if (enforcedTrack) {
+      where.subject = { examCategory: enforcedTrack };
     }
 
-    if (gatePaper && typeof gatePaper === 'string' && gatePaper !== 'ALL') {
-      const targetPaper = gatePaper.toUpperCase();
+    const enforcedGatePaper =
+      liveUser && liveUser.role === 'STUDENT' && !isStaff && enforcedTrack === 'GATE' && liveUser.gateSubject
+        ? liveUser.gateSubject.toUpperCase()
+        : gatePaper && typeof gatePaper === 'string' && gatePaper !== 'ALL'
+        ? gatePaper.toUpperCase()
+        : null;
+
+    if (enforcedGatePaper) {
+      const targetPaper = enforcedGatePaper;
       where.OR = [
         { gatePaper: targetPaper },
         { gatePaper: null, subject: { gatePaper: targetPaper } },
@@ -374,8 +428,8 @@ const handleQuestions = async (req: Request, res: Response) => {
 
     const parsed = questions.map((q) => ({
       ...q,
-      options: q.optionsJson ? JSON.parse(q.optionsJson) : undefined,
-      answer: JSON.parse(q.answerJson),
+      options: safeJsonParse<string[] | undefined>(q.optionsJson, undefined),
+      answer: safeJsonParse<unknown>(q.answerJson, 0),
     }));
 
     res.json(parsed);
@@ -687,7 +741,11 @@ const handleArchive = async (req: Request, res: Response) => {
       isArchived: updated.isArchived,
       message: updated.isArchived ? 'Question archived (soft-deleted).' : 'Question restored.',
     });
-  } catch (error) {
+  } catch (error: any) {
+    if (error?.code === 'P2025') {
+      res.status(404).json({ error: 'Question not found.' });
+      return;
+    }
     console.error('Archive error:', error);
     res.status(500).json({ error: 'Failed to update archive status.' });
   }
@@ -695,7 +753,7 @@ const handleArchive = async (req: Request, res: Response) => {
 app.patch('/api/questions/:id/archive', requireTeacherOrAdmin, handleArchive);
 app.patch('/questions/:id/archive', requireTeacherOrAdmin, handleArchive);
 
-// ─── 9. Backup / Export Full Question Bank (.json) ───
+// ─── 9. Backup / Export Full Question Bank (.json) — Staff Only ───
 const handleExport = async (req: Request, res: Response) => {
   if (!isDbConfigured || !prisma) {
     res.status(503).json({ error: 'Database not connected.' });
@@ -704,8 +762,10 @@ const handleExport = async (req: Request, res: Response) => {
   try {
     const { subjectId, topicId } = req.query;
     const where: Record<string, unknown> = { isArchived: false };
-    if (subjectId) where.subjectId = Number(subjectId);
-    if (topicId) where.topicId = Number(topicId);
+    const sId = Number(subjectId);
+    if (subjectId && Number.isInteger(sId) && sId > 0) where.subjectId = sId;
+    const tId = Number(topicId);
+    if (topicId && Number.isInteger(tId) && tId > 0) where.topicId = tId;
 
     const questions = await prisma.question.findMany({
       where,
@@ -727,9 +787,11 @@ const handleExport = async (req: Request, res: Response) => {
         type: q.type,
         marks: q.marks,
         question: q.questionText,
-        options: q.optionsJson ? JSON.parse(q.optionsJson) : undefined,
-        answer: JSON.parse(q.answerJson),
+        options: safeJsonParse<string[] | undefined>(q.optionsJson, undefined),
+        answer: safeJsonParse<unknown>(q.answerJson, 0),
         solution: q.solution,
+        imageUrl: q.imageUrl,
+        solutionImageUrl: q.solutionImageUrl,
       })),
     };
 
@@ -741,8 +803,8 @@ const handleExport = async (req: Request, res: Response) => {
     res.status(500).json({ error: 'Failed to export questions.' });
   }
 };
-app.get('/api/export', handleExport);
-app.get('/export', handleExport);
+app.get('/api/export', requireTeacherOrAdmin, handleExport);
+app.get('/export', requireTeacherOrAdmin, handleExport);
 
 // ─── 10. Custom Test Paper Generation ───
 const handleCustomTest = async (req: Request, res: Response) => {
@@ -776,8 +838,17 @@ const handleCustomTest = async (req: Request, res: Response) => {
     let selectedQuestions: unknown[] = [];
 
     if (Array.isArray(questionIds) && questionIds.length > 0) {
-      const qWhere: Record<string, unknown> = { id: { in: questionIds.map(Number) }, isArchived: false };
+      const cleanIds = questionIds.map(Number).filter((n) => Number.isInteger(n) && n > 0);
+      const qWhere: Record<string, unknown> = { id: { in: cleanIds }, isArchived: false };
       if (effectiveTrack) qWhere.subject = { examCategory: effectiveTrack };
+      if (studentGatePaper) {
+        qWhere.OR = [
+          { gatePaper: studentGatePaper },
+          { gatePaper: null, subject: { gatePaper: studentGatePaper } },
+          { subject: { name: { in: ['Engineering Mathematics', 'Linear Algebra', 'Calculus and Optimization', 'Probability and Statistics'] } } },
+          { gatePaper: null, subject: { name: 'General Aptitude' } },
+        ];
+      }
       const questions = await prisma.question.findMany({
         where: qWhere,
         include: {
@@ -787,8 +858,8 @@ const handleCustomTest = async (req: Request, res: Response) => {
       });
 
       const map = new Map(questions.map((q) => [q.id, q]));
-      selectedQuestions = questionIds
-        .map((id) => map.get(Number(id)))
+      selectedQuestions = cleanIds
+        .map((id) => map.get(id))
         .filter(Boolean) as unknown[];
     } else if (Array.isArray(rules) && rules.length > 0) {
       const pickedIds = new Set<number>();
@@ -797,7 +868,8 @@ const handleCustomTest = async (req: Request, res: Response) => {
         if (pickedIds.size > 0) where.id = { notIn: Array.from(pickedIds) };
         if (rule.subjectId) {
           where.subjectId = Number(rule.subjectId);
-        } else if (effectiveTrack) {
+        }
+        if (effectiveTrack) {
           where.subject = { examCategory: effectiveTrack };
         }
         if (studentGatePaper) {
@@ -849,6 +921,8 @@ const handleCustomTest = async (req: Request, res: Response) => {
         optionsJson: string | null;
         answerJson: string;
         solution: string;
+        imageUrl?: string | null;
+        solutionImageUrl?: string | null;
       }>).map((q, idx) => ({
         id: idx + 1,
         contentHash: q.contentHash,
@@ -857,9 +931,11 @@ const handleCustomTest = async (req: Request, res: Response) => {
         type: q.type as 'MCQ' | 'MSQ' | 'NAT',
         marks: q.marks as 1 | 2,
         question: q.questionText,
-        options: q.optionsJson ? JSON.parse(q.optionsJson) : undefined,
-        answer: JSON.parse(q.answerJson),
+        options: safeJsonParse<string[] | undefined>(q.optionsJson, undefined),
+        answer: safeJsonParse<unknown>(q.answerJson, 0),
         solution: q.solution,
+        imageUrl: q.imageUrl || undefined,
+        solutionImageUrl: q.solutionImageUrl || undefined,
       })),
     };
 

@@ -54,7 +54,9 @@ function preprocessMath(raw: string): string {
   let text = raw;
 
   // 1. Matrix shorthand: [[6, 2], [3, 4]] or [[1, 2, 3], [4, 5, 6]]
-  text = text.replace(/\[\s*\[([^[\]]+)\](?:\s*,\s*\[([^[\]]+)\])+\s*\]/g, (fullMatch, _p, offset) => {
+  text = text.replace(/\[\s*\[([^[\]]+)\](?:\s*,\s*\[([^[\]]+)\])+\s*\]/g, (...args) => {
+    const fullMatch = args[0] as string;
+    const offset = args[args.length - 2] as number;
     const rowRegex = /\[([^[\]]+)\]/g;
     const rows: string[] = [];
     let rMatch: RegExpExecArray | null;
@@ -469,7 +471,7 @@ function KatexMath({ math, displayMode }: { math: string; displayMode: boolean }
 
   return (
     <span
-      className="inline-math px-0.5 max-w-full overflow-x-auto"
+      className="inline-math px-0.5"
       dangerouslySetInnerHTML={{ __html: html }}
     />
   );
@@ -603,7 +605,7 @@ export default function RichContent({ content, className = '', inline = false }:
   }
 
   return (
-    <div className={`space-y-2 ${className}`}>
+    <div className={`space-y-2 min-w-0 max-w-full break-words ${className}`}>
       {segments.map((seg, i) => {
         if (seg.type === 'table' && seg.tableData) {
           return <TableView key={i} tableData={seg.tableData} />;

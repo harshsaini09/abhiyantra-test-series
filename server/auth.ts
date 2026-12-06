@@ -78,8 +78,10 @@ export async function resolveLiveAuthUser(tokenUser: AuthUser | null): Promise<A
           subscriptionUntil: dbUser.subscriptionUntil?.toISOString() || null,
         };
       }
+      // User no longer exists in DB — reject stale JWT
+      return null;
     } catch {
-      // fallback to token claims
+      return null;
     }
   }
   return tokenUser;
@@ -199,28 +201,21 @@ router.post('/google', async (req: Request, res: Response): Promise<void> => {
       picture?: string;
     } | undefined;
 
-    // Verify token using OAuth2Client if GOOGLE_CLIENT_ID is configured
-    if (GOOGLE_CLIENT_ID) {
-      try {
-        const ticket = await oauthClient.verifyIdToken({
-          idToken: credential,
-          audience: GOOGLE_CLIENT_ID,
-        });
-        payload = ticket.getPayload();
-      } catch (verifyErr) {
-        console.warn('verifyIdToken failed:', verifyErr);
-        res.status(401).json({ error: 'Invalid or expired Google token.' });
-        return;
-      }
-    } else {
-      // Decode directly if GOOGLE_CLIENT_ID not yet set in environment
-      const decoded = jwt.decode(credential) as any;
-      if (decoded && decoded.sub && decoded.email) {
-        payload = decoded;
-      } else {
-        res.status(400).json({ error: 'Could not decode Google credential.' });
-        return;
-      }
+    // Verify token strictly using OAuth2Client
+    if (!GOOGLE_CLIENT_ID) {
+      res.status(500).json({ error: 'Server configuration error: GOOGLE_CLIENT_ID is missing.' });
+      return;
+    }
+    try {
+      const ticket = await oauthClient.verifyIdToken({
+        idToken: credential,
+        audience: GOOGLE_CLIENT_ID,
+      });
+      payload = ticket.getPayload();
+    } catch (verifyErr) {
+      console.warn('verifyIdToken failed:', verifyErr);
+      res.status(401).json({ error: 'Invalid or expired Google token.' });
+      return;
     }
 
     if (!payload || !payload.email || !payload.sub) {
@@ -481,6 +476,8 @@ router.get('/admin/users', requireAdmin, async (_req: AuthenticatedRequest, res:
         name: true,
         avatarUrl: true,
         role: true,
+        targetExam: true,
+        gateSubject: true,
         isSubscribed: true,
         subscriptionTier: true,
         subscriptionUntil: true,

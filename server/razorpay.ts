@@ -65,15 +65,23 @@ async function ensureUserAndActivateSub(
 // ─── 1. Create Razorpay Order (POST /api/create-order) ───
 export async function handleCreateOrder(req: Request, res: Response): Promise<void> {
   try {
-    const { amount, currency = 'INR', receipt, notes } = req.body;
+    const { currency = 'INR', receipt, notes } = req.body;
     const requestedPlanId = notes?.planId || req.body?.planId;
-    const knownPlan = requestedPlanId ? ALL_KNOWN_PLANS.find((p) => p.id === requestedPlanId) : undefined;
+    const knownPlan = requestedPlanId
+      ? ALL_KNOWN_PLANS.find((p) => p.id === requestedPlanId)
+      : undefined;
 
-    // Enforce server-side plan amount when planId is known; otherwise validate amount >= 100 paise
-    const parsedAmount = knownPlan ? Math.round(knownPlan.price * 100) : Math.round(Number(amount));
+    if (!knownPlan) {
+      res.status(400).json({
+        error: 'Valid planId is required to create an order.',
+      });
+      return;
+    }
+
+    const parsedAmount = Math.round(knownPlan.price * 100);
     if (isNaN(parsedAmount) || parsedAmount < 100) {
       res.status(400).json({
-        error: 'Invalid amount. Minimum amount must be at least 100 paise (₹1).',
+        error: 'Invalid plan amount. Minimum amount must be at least 100 paise (₹1).',
       });
       return;
     }
@@ -165,28 +173,42 @@ export async function handleVerifyPayment(req: AuthenticatedRequest, res: Respon
     const resolvedPlan = resolvePlanById(planId);
     let verifiedAmountInr = resolvedPlan.price;
 
-    // Fetch Razorpay payment details to verify paid amount & capture email if needed
+    // Fetch Razorpay payment details from Razorpay API — fail closed on error or uncaptured status
     let resolvedEmail = userEmail;
     let resolvedName = userName;
-    if (RAZORPAY_KEY_ID && RAZORPAY_KEY_SECRET) {
-      try {
-        const razorpay = getRazorpayClient();
-        const pDetails: any = await razorpay.payments.fetch(razorpay_payment_id);
-        if (typeof pDetails.amount === 'number') {
-          if (pDetails.amount < Math.round(resolvedPlan.price * 100)) {
-            res.status(400).json({
-              success: false,
-              error: 'Paid amount is less than the selected plan price.',
-            });
-            return;
-          }
-          verifiedAmountInr = pDetails.amount / 100;
-        }
-        resolvedEmail = resolvedEmail || pDetails.email || pDetails.notes?.userEmail;
-        resolvedName = resolvedName || pDetails.notes?.userName || resolvedEmail?.split('@')[0];
-      } catch (fetchErr) {
-        console.warn('Could not fetch payment details from Razorpay:', fetchErr);
+    if (!RAZORPAY_KEY_ID || !RAZORPAY_KEY_SECRET) {
+      res.status(500).json({ error: 'Razorpay credentials not configured.' });
+      return;
+    }
+    try {
+      const razorpay = getRazorpayClient();
+      const pDetails: any = await razorpay.payments.fetch(razorpay_payment_id);
+      if (!pDetails || !['captured', 'authorized'].includes(String(pDetails.status || '').toLowerCase())) {
+        res.status(400).json({
+          success: false,
+          error: `Payment is not captured/authorized (status: ${pDetails?.status || 'unknown'}).`,
+        });
+        return;
       }
+      if (typeof pDetails.amount === 'number') {
+        if (pDetails.amount < Math.round(resolvedPlan.price * 100)) {
+          res.status(400).json({
+            success: false,
+            error: 'Paid amount is less than the selected plan price.',
+          });
+          return;
+        }
+        verifiedAmountInr = pDetails.amount / 100;
+      }
+      resolvedEmail = resolvedEmail || pDetails.email || pDetails.notes?.userEmail;
+      resolvedName = resolvedName || pDetails.notes?.userName || resolvedEmail?.split('@')[0];
+    } catch (fetchErr) {
+      console.error('Could not verify payment details from Razorpay API:', fetchErr);
+      res.status(502).json({
+        success: false,
+        error: 'Unable to verify payment status with Razorpay. Please retry or use Refresh Status.',
+      });
+      return;
     }
 
     // If userId not found from token, resolve/create via userEmail or Razorpay payment details
@@ -195,8 +217,22 @@ export async function handleVerifyPayment(req: AuthenticatedRequest, res: Respon
     }
 
     // Update database records if connected
+    let subscriptionUntilIso: string | undefined = undefined;
     if (isDbConfigured && prisma && userId) {
+      // Replay protection: ensure this razorpay_payment_id isn't already bound to a different user
+      const existingPayment = await prisma.paymentRecord.findUnique({
+        where: { utrNumber: razorpay_payment_id },
+      });
+      if (existingPayment && existingPayment.userId !== userId) {
+        res.status(409).json({
+          success: false,
+          error: 'This payment ID has already been claimed by another account.',
+        });
+        return;
+      }
+
       const expiryDate = new Date(Date.now() + resolvedPlan.durationDays * 24 * 60 * 60 * 1000);
+      subscriptionUntilIso = expiryDate.toISOString();
 
       // Record verified payment
       await prisma.paymentRecord.upsert({
@@ -234,6 +270,8 @@ export async function handleVerifyPayment(req: AuthenticatedRequest, res: Respon
       message: 'Payment verified successfully. Subscription activated.',
       order_id: razorpay_order_id,
       payment_id: razorpay_payment_id,
+      subscriptionTier: resolvedPlan.id,
+      subscriptionUntil: subscriptionUntilIso,
     });
   } catch (error: any) {
     console.error('Razorpay verify-payment error:', error);
@@ -359,7 +397,7 @@ export async function handleRazorpayWebhook(req: Request, res: Response): Promis
     const event = req.body?.event;
     const payment = req.body?.payload?.payment?.entity;
 
-    if (payment && (event === 'payment.captured' || event === 'order.paid' || payment.status === 'captured')) {
+    if (payment && (event === 'payment.captured' || event === 'order.paid')) {
       const paymentId = payment.id;
       const email = (payment.email || payment.notes?.userEmail || '').toLowerCase().trim();
       const name = payment.notes?.userName || (email ? email.split('@')[0] : 'Student');

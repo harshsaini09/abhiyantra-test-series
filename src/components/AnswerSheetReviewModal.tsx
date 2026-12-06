@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import {
   X,
   FileText,
@@ -61,8 +61,10 @@ export default function AnswerSheetReviewModal({
   const [filter, setFilter] = useState<QueueFilter>('ALL');
   const [selectedIdx, setSelectedIdx] = useState<number>(0);
 
-  // Blob URL cache keyed by `${submissionId}:${fileKey}`
+  // Blob URL cache keyed by `${submissionId}:${fileKey}` + ref for guaranteed unmount cleanup
   const [blobCache, setBlobCache] = useState<Record<string, { url: string; mimeType: string }>>({});
+  const blobCacheRef = useRef<Record<string, { url: string; mimeType: string }>>({});
+  blobCacheRef.current = blobCache;
   const [loadingFileKey, setLoadingFileKey] = useState<string | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
 
@@ -100,10 +102,10 @@ export default function AnswerSheetReviewModal({
     };
   }, [isOpen, publishedTestId]);
 
-  // Revoke object URLs on unmount/close
+  // Revoke object URLs on close or unmount
   useEffect(() => {
     if (!isOpen) {
-      Object.values(blobCache).forEach((entry) => {
+      Object.values(blobCacheRef.current).forEach((entry) => {
         try {
           URL.revokeObjectURL(entry.url);
         } catch {}
@@ -111,6 +113,16 @@ export default function AnswerSheetReviewModal({
       setBlobCache({});
     }
   }, [isOpen]);
+
+  useEffect(() => {
+    return () => {
+      Object.values(blobCacheRef.current).forEach((entry) => {
+        try {
+          URL.revokeObjectURL(entry.url);
+        } catch {}
+      });
+    };
+  }, []);
 
   const filteredItems = useMemo(() => {
     return items.filter((it) => {
@@ -244,8 +256,13 @@ export default function AnswerSheetReviewModal({
       onReviewSaved?.(activeSub.id, savedScore, savedRemarks);
       setSaveNotice('Marks & remarks saved!');
 
-      if (goNext && isBatchMode && selectedIdx < filteredItems.length - 1) {
-        setSelectedIdx((i) => i + 1);
+      if (goNext && isBatchMode) {
+        if (filter === 'PENDING_REVIEW') {
+          // Removing from PENDING_REVIEW shifts the next student into current index
+          setSelectedIdx((i) => Math.max(0, Math.min(i, Math.max(0, filteredItems.length - 2))));
+        } else if (selectedIdx < filteredItems.length - 1) {
+          setSelectedIdx((i) => i + 1);
+        }
       }
     } catch (err: any) {
       alert(err?.message || 'Failed to save marks & remarks.');
@@ -256,7 +273,7 @@ export default function AnswerSheetReviewModal({
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4">
-      <div className="bg-white rounded-3xl shadow-2xl w-full max-w-6xl h-[92vh] flex flex-col overflow-hidden border border-slate-200">
+      <div className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl w-full max-w-6xl h-[92dvh] flex flex-col overflow-hidden border border-slate-200">
         {/* Top Modal Header */}
         <div className="px-5 py-4 bg-slate-900 text-white flex items-center justify-between gap-4 shrink-0">
           <div className="min-w-0">
@@ -330,7 +347,7 @@ export default function AnswerSheetReviewModal({
         <div className="flex-1 flex min-h-0 overflow-hidden flex-col md:flex-row">
           {/* Left Queue Sidebar (Test-Wise Mode Only) */}
           {isBatchMode && (
-            <aside className="w-full md:w-72 border-b md:border-b-0 md:border-r border-slate-200 bg-slate-50/70 overflow-y-auto shrink-0 max-h-48 md:max-h-full divide-y divide-slate-200/70">
+            <aside className="w-full md:w-72 border-b md:border-b-0 md:border-r border-slate-200 bg-slate-50/70 overflow-y-auto shrink-0 max-h-32 md:max-h-full divide-y divide-slate-200/70">
               {loadingQueue ? (
                 <div className="p-8 text-center">
                   <Loader2 className="w-6 h-6 animate-spin text-indigo-600 mx-auto" />
@@ -469,8 +486,8 @@ export default function AnswerSheetReviewModal({
 
                         return (
                           <div key={file.fileKey} className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-                            <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-3 text-xs">
-                              <div className="flex items-center gap-2 font-bold text-slate-800 truncate">
+                            <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                              <div className="flex items-center gap-2 font-bold text-slate-800 min-w-0 flex-1 truncate">
                                 {isPdf ? <FileText className="w-4 h-4 text-rose-600" /> : <ImageIcon className="w-4 h-4 text-indigo-600" />}
                                 <span>
                                   {isPdf ? file.fileName : `Page ${fIdx + 1} (${file.fileName})`}
@@ -513,7 +530,7 @@ export default function AnswerSheetReviewModal({
                               <iframe
                                 src={loaded.url}
                                 title={file.fileName}
-                                className="w-full h-[540px] bg-slate-800"
+                                className="w-full h-[50dvh] sm:h-[540px] bg-slate-800"
                               />
                             ) : (
                               <div className="p-3 bg-slate-900 flex justify-center">

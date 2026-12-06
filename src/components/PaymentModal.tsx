@@ -279,7 +279,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
               <button
                 onClick={() => {
                   onClose();
-                  if (plan.id === 'gate-booster-pass' || plan.price === 29) {
+                  if (plan.id === 'gate-booster-pass' || plan.id === 'jee-booster-pass' || plan.price === 29) {
                     navigate('/test-series');
                   } else {
                     navigate('/');
@@ -288,7 +288,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
                 className="w-full py-3.5 px-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold rounded-xl shadow-lg shadow-indigo-600/25 transition-all text-sm flex items-center justify-center gap-2 cursor-pointer"
               >
                 <span>
-                  {plan.id === 'gate-booster-pass' || plan.price === 29
+                  {plan.id === 'gate-booster-pass' || plan.id === 'jee-booster-pass' || plan.price === 29
                     ? 'Go to Dedicated Test Series'
                     : 'Go to Full Mock Tests & Start Practicing'}
                 </span>
@@ -298,9 +298,9 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
           ) : (
             <>
               {/* Selected Plan Summary Card */}
-              <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 flex items-center justify-between">
-                <div>
-                  <div className="flex items-center gap-2">
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-bold text-slate-900 text-sm">{plan.name}</span>
                     <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full">
                       {plan.discountBadge}

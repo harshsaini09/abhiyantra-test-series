@@ -72,6 +72,10 @@ export const DiagramUploader: React.FC<DiagramUploaderProps> = ({
             setUploading(false);
           }
         };
+        reader.onerror = () => {
+          setError('Failed to read image file.');
+          setUploading(false);
+        };
         reader.readAsDataURL(file);
       } catch (err: any) {
         setError(err.message || 'Failed to process file.');

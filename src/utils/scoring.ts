@@ -17,7 +17,8 @@ function getNegativeMarks(marks: number): number {
 function checkMCQ(question: Question, response: UserResponse): { isCorrect: boolean; isAttempted: boolean } {
   const isAttempted = !!response.selectedOptions && response.selectedOptions.length === 1;
   if (!isAttempted) return { isCorrect: false, isAttempted: false };
-  const isCorrect = response.selectedOptions![0] === (question.answer as number);
+  const ansIdx = Number(question.answer);
+  const isCorrect = Number.isInteger(ansIdx) && response.selectedOptions![0] === ansIdx;
   return { isCorrect, isAttempted: true };
 }
 
@@ -26,10 +27,15 @@ function checkMSQ(question: Question, response: UserResponse): { isCorrect: bool
   const isAttempted = !!response.selectedOptions && response.selectedOptions.length > 0;
   if (!isAttempted) return { isCorrect: false, isAttempted: false };
 
-  const correctSet = new Set(question.answer as number[]);
+  const ansArr = Array.isArray(question.answer)
+    ? question.answer.map(Number)
+    : typeof question.answer === 'number'
+    ? [question.answer]
+    : [];
+  const correctSet = new Set(ansArr);
   const userSet = new Set(response.selectedOptions!);
 
-  if (correctSet.size !== userSet.size) return { isCorrect: false, isAttempted: true };
+  if (correctSet.size === 0 || correctSet.size !== userSet.size) return { isCorrect: false, isAttempted: true };
   for (const val of correctSet) {
     if (!userSet.has(val)) return { isCorrect: false, isAttempted: true };
   }
@@ -38,24 +44,26 @@ function checkMSQ(question: Question, response: UserResponse): { isCorrect: bool
 
 /** Check if a NAT answer is correct — exact or within range */
 function checkNAT(question: Question, response: UserResponse): { isCorrect: boolean; isAttempted: boolean } {
-  if (!response.natInput || response.natInput.trim() === '') {
+  const raw = response.natInput ? response.natInput.trim() : '';
+  if (!raw) {
     return { isCorrect: false, isAttempted: false };
   }
-  const userValue = parseFloat(response.natInput);
-  if (isNaN(userValue)) return { isCorrect: false, isAttempted: true };
+  const userValue = Number(raw);
+  if (!Number.isFinite(userValue)) return { isCorrect: false, isAttempted: true };
 
   const answer = question.answer;
   if (typeof answer === 'number') {
-    // Exact match (with floating point tolerance)
     const isCorrect = Math.abs(userValue - answer) < 0.01;
     return { isCorrect, isAttempted: true };
-  } else if (typeof answer === 'string' && answer.trim() !== '' && !isNaN(Number(answer))) {
-    const isCorrect = Math.abs(userValue - Number(answer)) < 0.01;
+  } else if (typeof answer === 'string' && answer.trim() !== '' && Number.isFinite(Number(answer.trim()))) {
+    const isCorrect = Math.abs(userValue - Number(answer.trim())) < 0.01;
     return { isCorrect, isAttempted: true };
   } else if (answer && typeof answer === 'object' && 'min' in answer && 'max' in answer) {
-    // Range
     const range = answer as NATAnswer;
-    const isCorrect = userValue >= Number(range.min) && userValue <= Number(range.max);
+    const min = Number(range.min);
+    const max = Number(range.max);
+    if (!Number.isFinite(min) || !Number.isFinite(max)) return { isCorrect: false, isAttempted: true };
+    const isCorrect = userValue >= min && userValue <= max;
     return { isCorrect, isAttempted: true };
   }
   return { isCorrect: false, isAttempted: true };

@@ -143,9 +143,7 @@ export const AttachDiagramsModal: React.FC<AttachDiagramsModalProps> = ({
         onClose();
       }, 900);
     } catch (err: any) {
-      setSaveStatus(`Save warning: ${err.message || 'Saved locally.'}`);
-      onSave(questions);
-      setTimeout(() => onClose(), 1200);
+      setSaveStatus(`Error saving to server: ${err.message || 'Please retry.'}`);
     } finally {
       setSaving(false);
     }

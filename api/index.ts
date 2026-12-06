@@ -26,7 +26,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
           totalQuestions: 0,
           totalSubjects: 0,
           totalTopics: 0,
-          byType: { MCQ: 0, MSQ: 0, NAT: 0 },
+          byType: { MCQ: 0, MSQ: 0, NAT: 0, DESCRIPTIVE: 0 },
           byMarks: { '1-Mark': 0, '2-Mark': 0 },
           archivedCount: 0,
         })
@@ -35,6 +35,10 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     }
     if (url.includes('/questions/feed')) {
       res.end(JSON.stringify({ questions: [], totalAvailable: 0 }));
+      return;
+    }
+    if (url.includes('/payment/plans')) {
+      res.end(JSON.stringify({ success: true, plans: [], upi: null }));
       return;
     }
     if (url.includes('/questions') || url.includes('/hierarchy') || url.includes('/report-cards') || url.includes('/mistakes') || url.includes('/bookmarks') || url.includes('/payment')) {
@@ -49,9 +53,10 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       res.end(
         JSON.stringify({
           totalTests: 0,
-          averageScorePercent: 0,
-          averageAccuracy: 0,
-          trend: [],
+          avgScorePercent: 0,
+          avgAccuracy: 0,
+          totalTimeSpentSeconds: 0,
+          trends: [],
           subjectMastery: [],
           weakTopics: [],
         })

@@ -176,16 +176,20 @@ export default function MyPersonalTestsPage() {
 
   // Copy sample JSON
   const handleCopy = async () => {
-    await navigator.clipboard.writeText(sampleJSONString);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    try {
+      await navigator.clipboard.writeText(sampleJSONString);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {}
   };
 
   // Copy AI System Prompt
   const handleCopyPrompt = async () => {
-    await navigator.clipboard.writeText(AI_SYSTEM_PROMPT);
-    setCopiedPrompt(true);
-    setTimeout(() => setCopiedPrompt(false), 2000);
+    try {
+      await navigator.clipboard.writeText(AI_SYSTEM_PROMPT);
+      setCopiedPrompt(true);
+      setTimeout(() => setCopiedPrompt(false), 2000);
+    } catch {}
   };
 
   // Download sample JSON
@@ -580,7 +584,7 @@ export default function MyPersonalTestsPage() {
               </button>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-8 gap-2 mb-5 text-[11px]">
+            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 mb-5 text-[11px]">
               <div className="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800">
                 <span className="font-bold text-indigo-300 block mb-1">1. MCQ</span>
                 <span className="text-slate-400">answer: <code className="text-emerald-400 font-mono">0..3</code> (0-idx)</span>

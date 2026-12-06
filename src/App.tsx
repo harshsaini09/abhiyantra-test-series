@@ -45,7 +45,7 @@ function PageLoaderFallback() {
 
 export default function App() {
   return (
-    <div className="min-h-screen bg-slate-50 w-full max-w-full overflow-x-hidden">
+    <div className="min-h-screen bg-slate-50 w-full max-w-full overflow-x-clip">
       <ExamOnboardingModal />
       <Suspense fallback={<PageLoaderFallback />}>
         <Routes>

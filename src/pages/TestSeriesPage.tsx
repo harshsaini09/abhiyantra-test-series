@@ -423,7 +423,8 @@ export const TestSeriesPage: React.FC = () => {
       if (cached && cached.length > 0) {
         setTests(cached);
         setLoading(false);
-      } else if (tests.length === 0) {
+      } else {
+        setTests([]);
         setLoading(true);
       }
       const res = await fetchOfficialTestSeriesApi(examFilter);
@@ -1192,7 +1193,7 @@ export const TestSeriesPage: React.FC = () => {
                 <div className="space-y-3.5">
                   {/* Admin / Faculty Management Toolbar (Dedicated Full-Width Row) */}
                   {isTeacherOrAdmin && (
-                    <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
                       <button
                         onClick={() => handleToggleAccess(test.id, Boolean(test.isFree))}
                         disabled={togglingAccessId === test.id}
@@ -1530,8 +1531,8 @@ export const TestSeriesPage: React.FC = () => {
       {/* Upload JSON Modal for Teachers & Admins */}
       {isUploadModalOpen && (
         <div className="fixed inset-0 z-[100] bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 md:p-6 overflow-y-auto">
-          <div className="bg-white rounded-2xl sm:rounded-3xl max-w-lg w-full max-h-[90vh] sm:max-h-[85vh] my-auto shrink-0 flex flex-col shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-            <form onSubmit={handleUploadSubmit} className="flex flex-col h-full max-h-[90vh] sm:max-h-[85vh] min-h-0">
+          <div className="bg-white rounded-2xl sm:rounded-3xl max-w-lg w-full max-h-[92dvh] sm:max-h-[85dvh] my-auto shrink-0 flex flex-col shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            <form onSubmit={handleUploadSubmit} className="flex flex-col flex-1 min-h-0">
               {/* Fixed Header */}
               <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-100 bg-white shrink-0 z-10">
                 <div className="flex items-center gap-2.5 min-w-0">
@@ -2010,8 +2011,8 @@ export const TestSeriesPage: React.FC = () => {
       {/* ═══ EDIT TEST SERIES MODAL (Teachers & Admins) ═══ */}
       {isEditModalOpen && (
         <div className="fixed inset-0 z-[100] bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 md:p-6 overflow-y-auto">
-          <div className="bg-white rounded-2xl sm:rounded-3xl max-w-lg w-full max-h-[90vh] sm:max-h-[85vh] my-auto shrink-0 flex flex-col shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-            <form onSubmit={handleEditSubmit} className="flex flex-col h-full max-h-[90vh] sm:max-h-[85vh] min-h-0">
+          <div className="bg-white rounded-2xl sm:rounded-3xl max-w-lg w-full max-h-[92dvh] sm:max-h-[85dvh] my-auto shrink-0 flex flex-col shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            <form onSubmit={handleEditSubmit} className="flex flex-col flex-1 min-h-0">
               {/* Fixed Header */}
               <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-100 bg-white shrink-0 z-10">
                 <div className="flex items-center gap-2.5 min-w-0">
@@ -2449,7 +2450,6 @@ export const TestSeriesPage: React.FC = () => {
             onClose={() => setIsPaymentModalOpen(false)}
             selectedPlan={boosterPlan}
             onSuccess={() => {
-              setIsPaymentModalOpen(false);
               invalidateOfficialTestSeriesCache();
               loadOfficialTests(true);
             }}

@@ -440,7 +440,7 @@ export default function BloomscrollPage() {
 
             {/* Locked Track Badge (or Teacher/Admin Preview Switcher) */}
             {isTeacherOrAdmin ? (
-              <div className="flex items-center gap-1 bg-slate-800 p-0.5 rounded-lg border border-slate-700 text-[11px] font-bold">
+              <div className="flex items-center gap-1 bg-slate-800 p-0.5 rounded-lg border border-slate-700 text-[11px] font-bold overflow-x-auto no-scrollbar max-w-full">
                 <button
                   type="button"
                   onClick={() => {
@@ -523,9 +523,9 @@ export default function BloomscrollPage() {
           </div>
         </div>
 
-        {/* Ultra-Compact 1-Line Filter Strip (Core/Math -> Subject -> Topic) */}
+        {/* Ultra-Compact Responsive Filter Strip (Core/Math -> Subject -> Topic) */}
         {(effectiveExam === 'GATE' || subjects.length > 0) && (
-          <div className="max-w-3xl mx-auto px-3 sm:px-6 pb-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          <div className="max-w-3xl mx-auto pb-2 flex flex-wrap sm:flex-nowrap items-center gap-1.5">
             {effectiveExam === 'GATE' && (
               <div className="inline-flex items-center bg-slate-800/90 border border-slate-700 rounded-lg p-0.5 shrink-0 text-[10px] font-bold">
                 {(
@@ -572,7 +572,7 @@ export default function BloomscrollPage() {
                   setSelectedTopicId(undefined);
                 }}
                 aria-label="Filter by subject"
-                className="min-w-0 flex-1 max-w-[180px] bg-slate-800/90 border border-slate-700 text-slate-200 text-[11px] font-semibold rounded-lg px-2 py-1 focus:outline-none focus:ring-1 focus:ring-emerald-500 truncate"
+                className="min-w-[125px] flex-1 sm:max-w-[180px] bg-slate-800/90 border border-slate-700 text-slate-200 text-[11px] font-semibold rounded-lg px-2 py-1 focus:outline-none focus:ring-1 focus:ring-emerald-500 truncate"
               >
                 <option value="">All Subjects</option>
                 {displayedSubjects.map((s) => (
@@ -588,7 +588,7 @@ export default function BloomscrollPage() {
               onChange={(e) => setSelectedTopicId(e.target.value ? Number(e.target.value) : undefined)}
               disabled={!selectedSubjectId || availableTopics.length === 0}
               aria-label="Filter by topic"
-              className="min-w-0 flex-1 max-w-[180px] bg-slate-800/90 border border-slate-700 text-slate-200 text-[11px] font-semibold rounded-lg px-2 py-1 focus:outline-none focus:ring-1 focus:ring-emerald-500 truncate disabled:opacity-45"
+              className="min-w-[125px] flex-1 sm:max-w-[180px] bg-slate-800/90 border border-slate-700 text-slate-200 text-[11px] font-semibold rounded-lg px-2 py-1 focus:outline-none focus:ring-1 focus:ring-emerald-500 truncate disabled:opacity-45"
             >
               <option value="">{selectedSubjectId ? 'All Topics' : 'Topic (pick subject)'}</option>
               {availableTopics.map((t) => (
@@ -664,7 +664,7 @@ export default function BloomscrollPage() {
             return (
               <section
                 key={`${q.id}-${idx}`}
-                className="min-h-full h-full snap-start snap-always flex flex-col justify-between px-3 sm:px-6 py-4 sm:py-6 max-w-3xl mx-auto"
+                className="w-full min-h-full h-full snap-start snap-always flex flex-col justify-between px-3 sm:px-6 py-4 sm:py-6 max-w-3xl mx-auto"
               >
                 {/* Card Body (Scrollable inside slide if question + solution is tall) */}
                 <div className="flex-1 overflow-y-auto no-scrollbar bg-white text-slate-900 rounded-3xl shadow-2xl border border-slate-200/80 p-5 sm:p-7 flex flex-col justify-between gap-4">
@@ -813,7 +813,7 @@ export default function BloomscrollPage() {
                               <span className="w-6 h-6 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-[11px] font-extrabold shrink-0 mt-0.5">
                                 {letter}
                               </span>
-                              <span className="flex-1 leading-relaxed">
+                              <span className="flex-1 min-w-0 leading-relaxed">
                                 <RichContent content={opt} />
                               </span>
                               {st.checked && isRightOpt && (

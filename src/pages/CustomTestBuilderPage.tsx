@@ -1280,9 +1280,7 @@ export default function CustomTestBuilderPage() {
         isOpen={showPaymentModal}
         onClose={() => setShowPaymentModal(false)}
         onSuccess={() => {
-          setShowPaymentModal(false);
-          // auto launch test on successful activation
-          handleLaunchTest();
+          // Stay on confirmation screen so student can inspect Pass status & click CTA
         }}
       />
     </div>

@@ -62,10 +62,10 @@ function inferGatePaperFromTitle(title?: string): string | null {
 }
 
 // Helper to sanitize test data payload
-function sanitizeTestData(input: any, defaultTitle = 'GATE Test Paper') {
+function sanitizeTestData(input: any, defaultTitle = 'GATE Test Paper', examCategory?: string) {
   let questions: any[] = [];
   let title = defaultTitle;
-  let description = 'Official GATE Mock Test Series Paper';
+  let description = 'Official Mock Test Series Paper';
   let duration = 180;
 
   if (Array.isArray(input)) {
@@ -87,6 +87,8 @@ function sanitizeTestData(input: any, defaultTitle = 'GATE Test Paper') {
     duration = input.data.duration || duration;
   }
 
+  const defaultPerQMarks = examCategory === 'JEE_MAINS' ? 4 : 1;
+
   // Normalize questions so solution / explanation / questionText are always populated
   const normalizedQuestions = questions.map((q: any, idx: number) => {
     const sol = (q.solution || q.explanation || q.detailedSolution || q.solutionText || q.rationale || '').toString().trim();
@@ -94,6 +96,7 @@ function sanitizeTestData(input: any, defaultTitle = 'GATE Test Paper') {
     return {
       ...q,
       id: q.id !== undefined ? q.id : idx + 1,
+      marks: Number(q.marks) || defaultPerQMarks,
       question: qText,
       questionText: qText,
       solution: sol,
@@ -102,7 +105,7 @@ function sanitizeTestData(input: any, defaultTitle = 'GATE Test Paper') {
   });
 
   // Calculate total marks
-  const totalMarks = normalizedQuestions.reduce((sum: number, q: any) => sum + (Number(q.marks) || 1), 0);
+  const totalMarks = normalizedQuestions.reduce((sum: number, q: any) => sum + (Number(q.marks) || defaultPerQMarks), 0);
   const totalQuestions = normalizedQuestions.length;
 
   return {
@@ -138,20 +141,16 @@ router.get('/official', async (req: Request, res: Response): Promise<void> => {
       if (examCategory === 'OTHER') {
         whereClause.examCategory = 'OTHER';
       } else if (user.targetExam === 'GATE') {
-        if (examCategory === 'GATE' || !examCategory || examCategory === 'ALL') {
-          whereClause.examCategory = 'GATE';
-          if (user.gateSubject) {
-            whereClause.OR = [
-              { gatePaper: user.gateSubject },
-              { gatePaper: null },
-              { gatePaper: 'ALL' },
-              { gatePaper: 'ENG_MATH' },
-              { subject: { contains: 'Engineering Mathematics', mode: 'insensitive' } },
-              { title: { contains: 'Engineering Mathematics', mode: 'insensitive' } },
-            ];
-          }
-        } else {
-          whereClause.examCategory = user.targetExam;
+        whereClause.examCategory = 'GATE';
+        if (user.gateSubject) {
+          whereClause.OR = [
+            { gatePaper: user.gateSubject },
+            { gatePaper: null },
+            { gatePaper: 'ALL' },
+            { gatePaper: 'ENG_MATH' },
+            { subject: { contains: 'Engineering Mathematics', mode: 'insensitive' } },
+            { title: { contains: 'Engineering Mathematics', mode: 'insensitive' } },
+          ];
         }
       } else if (user.targetExam === 'JEE_MAINS') {
         whereClause.examCategory = 'JEE_MAINS';
@@ -359,7 +358,7 @@ router.post('/upload', requireTeacherOrAdmin, async (req: AuthenticatedRequest, 
     const {
       title,
       description,
-      category = 'FULL_MOCK',
+      category,
       examCategory = 'GATE',
       gatePaper,
       subject,
@@ -369,7 +368,7 @@ router.post('/upload', requireTeacherOrAdmin, async (req: AuthenticatedRequest, 
       testData,
     } = req.body;
     const rawData = testData || req.body;
-    const sanitized = sanitizeTestData(rawData, title || 'Official GATE Test Series');
+    const sanitized = sanitizeTestData(rawData, title || 'Official GATE Test Series', examCategory);
 
     if (!sanitized.questions || sanitized.questions.length === 0) {
       res.status(400).json({ error: 'Test file must contain at least 1 valid question in a "questions" array.' });
@@ -545,9 +544,11 @@ router.get('/my-personal/:id', requireAuth, async (req: AuthenticatedRequest, re
       ? rawQuestions.map((q: any, idx: number) => {
           const sol = (q.solution || q.explanation || q.detailedSolution || q.solutionText || q.rationale || '').toString().trim();
           const qText = (q.question || q.questionText || q.text || q.statement || '').toString().trim();
+          const qType = q.type || 'MCQ';
           return {
             ...q,
             id: q.id !== undefined ? q.id : idx + 1,
+            contentHash: q.contentHash || computeContentHash(qText || q.question || '', qType, q.options),
             question: qText || q.question,
             solution: sol || q.solution || '',
             explanation: sol || q.explanation || '',
@@ -726,8 +727,8 @@ router.put('/:id', requireTeacherOrAdmin, async (req: AuthenticatedRequest, res:
     }
 
     const isMasterAdmin = user.role === 'ADMIN' || ['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(user.email.toLowerCase());
-    if (test.creatorId !== user.id && !isMasterAdmin && user.role !== 'TEACHER') {
-      res.status(403).json({ error: 'Access denied.' });
+    if (!test.isOfficial || (test.creatorId !== user.id && !isMasterAdmin)) {
+      res.status(403).json({ error: 'Access denied. Only the test creator or Master Admin can edit this paper.' });
       return;
     }
 
@@ -810,6 +811,11 @@ router.patch('/:id/access', requireTeacherOrAdmin, async (req: AuthenticatedRequ
     const test = await prisma.publishedTest.findUnique({ where: { id } });
     if (!test) {
       res.status(404).json({ error: 'Test not found.' });
+      return;
+    }
+    const isMasterAdmin = user.role === 'ADMIN' || ['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(user.email.toLowerCase());
+    if (!test.isOfficial || (test.creatorId !== user.id && !isMasterAdmin)) {
+      res.status(403).json({ error: 'Access denied.' });
       return;
     }
 

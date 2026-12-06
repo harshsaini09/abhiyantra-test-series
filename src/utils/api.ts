@@ -332,12 +332,19 @@ export async function ingestTestData(testData: TestData): Promise<IngestResponse
   try {
     const res = await fetch(`${API_BASE}/ingest`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAuthHeaders(),
+      credentials: 'include',
       body: JSON.stringify(testData),
     });
     if (res.ok) return await res.json();
-  } catch {
-    // fallback
+    if (res.status === 401 || res.status === 403) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData.error || 'Teacher/Admin authentication required to ingest questions.');
+    }
+  } catch (err: any) {
+    if (err?.message?.includes('Teacher/Admin') || err?.message?.includes('Access denied') || err?.message?.includes('Authentication')) {
+      throw err;
+    }
   }
 
   // Local ingest
@@ -397,12 +404,19 @@ export async function archiveQuestion(id: number, isArchived: boolean): Promise<
   try {
     const res = await fetch(`${API_BASE}/questions/${id}/archive`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAuthHeaders(),
+      credentials: 'include',
       body: JSON.stringify({ isArchived }),
     });
     if (res.ok) return await res.json();
-  } catch {
-    // fallback
+    if (res.status === 401 || res.status === 403) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData.error || 'Teacher/Admin permission required.');
+    }
+  } catch (err: any) {
+    if (err?.message?.includes('permission') || err?.message?.includes('Access denied') || err?.message?.includes('Authentication')) {
+      throw err;
+    }
   }
 
   const existing = getLocalQuestions();
@@ -425,18 +439,21 @@ export interface CreateQuestionPayload {
   solution: string;
   imageUrl?: string | null;
   solutionImageUrl?: string | null;
+  examCategory?: 'GATE' | 'JEE_MAINS' | 'OTHER' | string;
+  gatePaper?: string | null;
 }
 
 export async function createQuestion(payload: CreateQuestionPayload): Promise<QuestionBankItem> {
-  try {
-    const res = await fetch(`${API_BASE}/questions`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-    if (res.ok) return await res.json();
-  } catch {
-    // fallback
+  const res = await fetch(`${API_BASE}/questions`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    credentials: 'include',
+    body: JSON.stringify(payload),
+  });
+  if (res.ok) return await res.json();
+  if (res.status >= 400 && res.status < 500) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData.error || 'Failed to create question.');
   }
 
   const existing = getLocalQuestions();
@@ -480,7 +497,8 @@ export async function generateCustomTest(payload: CustomTestPayload): Promise<Te
   try {
     const res = await fetch(`${API_BASE}/custom-test/generate`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAuthHeaders(),
+      credentials: 'include',
       body: JSON.stringify(payload),
     });
     if (res.ok) return await res.json();
@@ -555,6 +573,10 @@ export async function fetchCurrentUser(): Promise<UserProfile | null> {
         localStorage.setItem('abhiyantra_user_profile', JSON.stringify(data.user));
         return data.user;
       }
+      // Server explicitly confirmed signed out — clear stale cached session
+      localStorage.removeItem('abhiyantra_user_profile');
+      setStoredAuthToken(null);
+      return null;
     }
   } catch {
     // fallback
@@ -1684,7 +1706,8 @@ export async function verifyRazorpayPaymentApi(payload: {
     if (raw) {
       const u = JSON.parse(raw);
       u.isSubscribed = true;
-      u.subscriptionTier = payload.planId || 'gate-complete-pass';
+      u.subscriptionTier = data.subscriptionTier || payload.planId || 'complete-pro-pass';
+      if (data.subscriptionUntil) u.subscriptionUntil = data.subscriptionUntil;
       localStorage.setItem('abhiyantra_user_profile', JSON.stringify(u));
     }
   } catch {
@@ -1741,6 +1764,15 @@ export async function updateTargetExamApi(
       localStorage.setItem('abhiyantra_auth_token', data.token);
     } catch {}
   }
+  try {
+    const raw = localStorage.getItem('abhiyantra_user_profile');
+    if (raw) {
+      const u = JSON.parse(raw);
+      u.targetExam = data.targetExam || targetExam;
+      u.gateSubject = data.gateSubject !== undefined ? data.gateSubject : gateSubject || null;
+      localStorage.setItem('abhiyantra_user_profile', JSON.stringify(u));
+    }
+  } catch {}
   invalidateOfficialTestSeriesCache();
   return data;
 }
@@ -1789,6 +1821,9 @@ export async function fetchOfficialTestSeriesApi(examCategory?: string, gatePape
     creatorRole: string;
     isOfficial?: boolean;
     isFree?: boolean;
+    requiresAnswerSheet?: boolean;
+    uploadWindowMinutes?: number;
+    _count?: { answerSheetSubmissions: number };
     createdAt: string;
     creator?: { name: string; email: string };
   }>;
@@ -1966,8 +2001,9 @@ export interface UploadDiagramResponse {
   localUrl: string;
   githubUrl?: string | null;
   filename: string;
-  storage: 'github_cdn' | 'local_public';
+  storage: 'github_cdn' | 'local_public' | 'data_url';
   sizeBytes: number;
+  dbSynced?: boolean;
 }
 
 export async function uploadDiagramApi(payload: UploadDiagramPayload): Promise<UploadDiagramResponse> {

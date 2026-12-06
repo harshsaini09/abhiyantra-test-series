@@ -14,6 +14,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { fetchPricingPlansApi } from '../utils/api';
 import { PaymentModal } from '../components/PaymentModal';
+import Navbar from '../components/Navbar';
 import type { PricingPlan } from '../types';
 
 export const PricingPage: React.FC = () => {
@@ -90,7 +91,9 @@ export const PricingPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 py-10 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-slate-50 flex flex-col">
+      <Navbar />
+      <div className="py-8 sm:py-10 px-4 sm:px-6 lg:px-8 flex-1">
       {/* Top Hero Section */}
       <div className="max-w-4xl mx-auto text-center space-y-4 mb-12">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-indigo-100 text-indigo-700 border border-indigo-200">
@@ -116,7 +119,7 @@ export const PricingPage: React.FC = () => {
 
         {/* User Active Subscription Banner */}
         {user?.isSubscribed && (
-          <div className="mt-6 p-4 bg-emerald-50 border border-emerald-200 rounded-2xl max-w-xl mx-auto text-left flex items-center justify-between shadow-sm">
+          <div className="mt-6 p-4 bg-emerald-50 border border-emerald-200 rounded-2xl max-w-xl mx-auto text-left flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
                 <CheckCircle2 className="w-6 h-6" />
@@ -147,7 +150,7 @@ export const PricingPage: React.FC = () => {
       {/* Pricing Cards Grid */}
       <div className="max-w-5xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-8 items-stretch mb-16">
         {loading ? (
-          <div className="col-span-2 text-center py-16 text-slate-400">Loading plans...</div>
+          <div className="col-span-1 md:col-span-2 text-center py-16 text-slate-400">Loading plans...</div>
         ) : (
           plans.map((p) => {
             const isPopular = p.popular;
@@ -161,7 +164,7 @@ export const PricingPage: React.FC = () => {
                 }`}
               >
                 {isPopular && (
-                  <div className="absolute -top-4 left-1/2 -translate-x-1/2 px-4 py-1 bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-xs font-black uppercase tracking-wider rounded-full shadow-md">
+                  <div className="absolute -top-4 left-1/2 -translate-x-1/2 px-4 py-1 bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-xs font-black uppercase tracking-wider rounded-full shadow-md whitespace-nowrap">
                     Most Popular Choice
                   </div>
                 )}
@@ -317,6 +320,7 @@ export const PricingPage: React.FC = () => {
           // Success callback
         }}
       />
+      </div>
     </div>
   );
 };

@@ -19,6 +19,7 @@ export const ExamOnboardingModal: React.FC = () => {
   const [step, setStep] = useState<'EXAM_SELECT' | 'GATE_BRANCH_SELECT'>('EXAM_SELECT');
   const [selectedGateSubject, setSelectedGateSubject] = useState<string>('DA');
   const [savingExam, setSavingExam] = useState<'GATE' | 'JEE_MAINS' | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   // Show modal ONLY if user is logged in and has not set their target exam yet
   const shouldShow = Boolean(user && (user.targetExam === null || user.targetExam === undefined));
@@ -26,6 +27,7 @@ export const ExamOnboardingModal: React.FC = () => {
   if (!shouldShow) return null;
 
   const handleSelectExam = (exam: 'GATE' | 'JEE_MAINS') => {
+    setSaveError(null);
     if (exam === 'GATE') {
       setStep('GATE_BRANCH_SELECT');
     } else {
@@ -36,17 +38,23 @@ export const ExamOnboardingModal: React.FC = () => {
   const handleFinalSubmit = async (exam: 'GATE' | 'JEE_MAINS', gateSubject?: string) => {
     try {
       setSavingExam(exam);
+      setSaveError(null);
       await setTargetExam(exam, exam === 'GATE' ? gateSubject || selectedGateSubject : null);
-    } catch (err) {
-      console.error('Failed to set target exam:', err);
+    } catch (err: any) {
+      setSaveError(err?.message || 'Could not save your exam preference. Please try again.');
     } finally {
       setSavingExam(null);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-[100] bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto animate-in fade-in duration-200">
-      <div className="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-10 shadow-2xl border border-slate-200 text-center space-y-6 relative overflow-hidden my-auto">
+    <div className="fixed inset-0 z-[100] bg-slate-950/80 backdrop-blur-md flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-200">
+      <div className="bg-white rounded-3xl max-w-2xl w-full p-5 sm:p-10 shadow-2xl border border-slate-200 text-center space-y-6 relative overflow-y-auto max-h-[92dvh] my-auto">
+        {saveError && (
+          <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-700">
+            {saveError}
+          </div>
+        )}
         {/* Background glow decorative */}
         <div className="absolute -top-24 -left-24 w-48 h-48 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute -bottom-24 -right-24 w-48 h-48 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />

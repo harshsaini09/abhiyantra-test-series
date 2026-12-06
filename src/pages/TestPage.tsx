@@ -182,11 +182,19 @@ export default function TestPage() {
     return newId;
   });
 
+  const canUseFullscreen =
+    typeof document !== 'undefined' &&
+    Boolean(
+      (document as any).fullscreenEnabled ||
+        (document as any).webkitFullscreenEnabled ||
+        (document as any).mozFullScreenEnabled
+    );
+
   const [isFullscreen, setIsFullscreen] = useState(() => {
     const doc = typeof document !== 'undefined' ? (document as any) : null;
     return !!(doc?.fullscreenElement || doc?.webkitFullscreenElement || doc?.mozFullScreenElement || doc?.msFullscreenElement);
   });
-  const [showFullscreenModal, setShowFullscreenModal] = useState(mode === 'exam');
+  const [showFullscreenModal, setShowFullscreenModal] = useState(mode === 'exam' && canUseFullscreen);
 
   const [strikeCount, setStrikeCount] = useState<number>(() => {
     if (!safeTitle) return 0;
@@ -436,7 +444,7 @@ export default function TestPage() {
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [mode, isSubmitted, submitTest]);
+  }, [mode, isSubmitted, submitTest, testData, trackRestricted, safeTitle]);
 
   const { remainingSeconds, isWarning } = useTimer(
     initialRemaining,
@@ -669,16 +677,16 @@ export default function TestPage() {
 
   return (
     <div
-      className="flex h-screen max-h-screen w-full max-w-full flex-col bg-slate-50 overflow-hidden select-none"
+      className="flex h-[100dvh] max-h-[100dvh] w-full max-w-full flex-col bg-slate-50 overflow-hidden select-none"
       onContextMenu={(e) => {
         if (mode === 'exam') e.preventDefault();
       }}
     >
       {/* ═══ TOP BAR ═══ */}
       <header className="w-full max-w-full overflow-hidden border-b border-slate-200 bg-white px-2 sm:px-4 py-2 sm:py-2.5 shadow-sm shrink-0">
-        <div className="flex items-center justify-between gap-1.5 sm:gap-4 w-full max-w-full">
+        <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-4 w-full max-w-full">
           {/* Left: Brand logo & Title */}
-          <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-1">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-1 basis-[180px]">
             <img
               src="/logo.avif"
               alt="Abhiyantra"
@@ -729,18 +737,20 @@ export default function TestPage() {
             )}
 
             {/* Full Screen Toggle Button */}
-            <button
-              onClick={requestFullscreen}
-              className={`p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg border text-xs font-semibold flex items-center gap-1 transition ${
-                isFullscreen
-                  ? 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
-                  : 'border-indigo-300 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 animate-pulse'
-              }`}
-              title={isFullscreen ? 'Full Screen Active' : 'Enter Full Screen'}
-            >
-              <Maximize2 className="w-3.5 h-3.5" />
-              <span className="hidden lg:inline">{isFullscreen ? 'Full Screen' : 'Full Screen'}</span>
-            </button>
+            {canUseFullscreen && (
+              <button
+                onClick={requestFullscreen}
+                className={`p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg border text-xs font-semibold flex items-center gap-1 transition ${
+                  isFullscreen
+                    ? 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+                    : 'border-indigo-300 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 animate-pulse'
+                }`}
+                title={isFullscreen ? 'Full Screen Active' : 'Enter Full Screen'}
+              >
+                <Maximize2 className="w-3.5 h-3.5" />
+                <span className="hidden lg:inline">{isFullscreen ? 'Full Screen' : 'Full Screen'}</span>
+              </button>
+            )}
 
             {testData.examCategory !== 'JEE_MAINS' && (
               <button
@@ -900,7 +910,7 @@ export default function TestPage() {
                   <span className="font-bold text-slate-500 shrink-0">
                     {String.fromCharCode(65 + i)}.
                   </span>
-                  <div className="text-slate-800 flex-1 leading-relaxed">
+                  <div className="text-slate-800 flex-1 min-w-0 leading-relaxed">
                     <RichContent content={opt} />
                   </div>
                 </label>
@@ -929,7 +939,7 @@ export default function TestPage() {
                   <span className="font-bold text-slate-500 shrink-0">
                     {String.fromCharCode(65 + i)}.
                   </span>
-                  <div className="text-slate-800 flex-1 leading-relaxed">
+                  <div className="text-slate-800 flex-1 min-w-0 leading-relaxed">
                     <RichContent content={opt} />
                   </div>
                 </label>
@@ -1136,7 +1146,7 @@ export default function TestPage() {
 
       {/* ═══ SUBMIT MODAL ═══ */}
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+        <div className="fixed inset-0 z-[10010] flex items-center justify-center bg-black/50 p-3">
           <div className="mx-4 w-full max-w-md rounded-xl bg-white p-6 shadow-2xl">
             <h2 className="text-xl font-bold text-slate-800">Submit Test?</h2>
             <p className="mt-2 text-sm text-slate-500">
@@ -1193,7 +1203,7 @@ export default function TestPage() {
 
       {/* ═══ Strike 1 Warning Modal ═══ */}
       {showStrike1Modal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+        <div className="fixed inset-0 z-[10010] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
           <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border-2 border-red-500 animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center gap-3 text-red-600 mb-4">
               <div className="w-12 h-12 rounded-xl bg-red-100 flex items-center justify-center shrink-0">

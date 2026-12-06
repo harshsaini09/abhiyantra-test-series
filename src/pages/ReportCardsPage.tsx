@@ -33,6 +33,7 @@ import Navbar from '../components/Navbar';
 import ReportCardTestReview from '../components/ReportCardTestReview';
 const AnswerSheetReviewModal = lazy(() => import('../components/AnswerSheetReviewModal'));
 import { useAuth } from '../context/AuthContext';
+import { GoogleLogin } from '@react-oauth/google';
 import {
   fetchReportCardsApi,
   fetchReportCardDetailApi,
@@ -72,7 +73,7 @@ type SortOption = 'newest' | 'oldest' | 'highest_score' | 'highest_accuracy';
 type MistakeFilter = 'ALL' | 'NEEDS_REVIEW' | 'MASTERED' | 'MOST_MISSED';
 
 export default function ReportCardsPage() {
-  const { user, targetExam } = useAuth();
+  const { user, login, targetExam } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const initialTab = (searchParams.get('tab') as TabView) || 'history';
@@ -370,7 +371,13 @@ export default function ReportCardsPage() {
     setMistakes((prev) =>
       prev.map((item) => (item.id === m.id ? { ...item, status: newStatus } : item))
     );
-    await updateMistakeStatusApi(m.id, newStatus);
+    try {
+      await updateMistakeStatusApi(m.id, newStatus);
+    } catch {
+      setMistakes((prev) =>
+        prev.map((item) => (item.id === m.id ? { ...item, status: m.status } : item))
+      );
+    }
   };
 
   // Retest Mistakes
@@ -644,7 +651,7 @@ export default function ReportCardsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col w-full max-w-full overflow-x-hidden">
+    <div className="min-h-screen bg-slate-50 flex flex-col w-full max-w-full overflow-x-clip">
       <Navbar />
 
       {/* ─────────────────────────────────────────────────────────────
@@ -672,26 +679,15 @@ export default function ReportCardsPage() {
             </p>
 
             <div className="flex justify-center mb-8">
-              <button
-                type="button"
-                onClick={() => {
-                  const navBtn = document.querySelector('nav div[role="button"], nav iframe') as HTMLElement;
-                  if (navBtn) {
-                    navBtn.click();
-                  } else {
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }
+              <GoogleLogin
+                onSuccess={(res) => {
+                  if (res.credential) login(res.credential);
                 }}
-                className="inline-flex items-center gap-3 px-6 py-2.5 rounded-full border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold shadow-xs transition hover:shadow cursor-pointer"
-              >
-                <svg className="w-5 h-5" viewBox="0 0 24 24">
-                  <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-                  <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-                  <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
-                  <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
-                </svg>
-                Continue with Google
-              </button>
+                onError={() => console.error('Google Sign In failed')}
+                shape="pill"
+                size="large"
+                text="continue_with"
+              />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-left border-t border-slate-100 pt-8">
@@ -716,7 +712,7 @@ export default function ReportCardsPage() {
         /* ─────────────────────────────────────────────────────────────
             SIGNED IN MAIN VIEW: 4 Tabs Suite
             ───────────────────────────────────────────────────────────── */
-        <main className="flex-1 max-w-6xl mx-auto px-3 sm:px-4 py-6 sm:py-8 w-full max-w-full overflow-hidden space-y-6 sm:space-y-8 min-w-0">
+        <main className="flex-1 max-w-6xl mx-auto px-3 sm:px-4 py-6 sm:py-8 w-full max-w-full overflow-x-clip space-y-6 sm:space-y-8 min-w-0">
           {/* Welcome Header */}
           <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl relative overflow-hidden">
             <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
@@ -1377,13 +1373,13 @@ export default function ReportCardsPage() {
                 </div>
 
                 {analytics && analytics.trends.length > 0 ? (
-                  <div className="mt-4">
-                    <div className="h-48 w-full relative flex items-end gap-3 pt-6 pb-2 border-b border-slate-200">
+                  <div className="mt-4 overflow-x-auto pb-2">
+                    <div className="h-48 min-w-full w-max relative flex items-end gap-3 pt-10 pb-2 border-b border-slate-200 px-1">
                       {analytics.trends.map((pt, idx) => {
                         const scoreHeight = Math.max(8, Math.min(100, pt.scorePercent));
                         const accHeight = Math.max(8, Math.min(100, pt.accuracy));
                         return (
-                          <div key={idx} className="flex-1 flex flex-col items-center h-full justify-end group relative">
+                          <div key={idx} className="flex-1 min-w-[42px] flex flex-col items-center h-full justify-end group relative">
                             {/* Hover Tooltip */}
                             <div className="absolute -top-12 bg-slate-900 text-white text-[10px] rounded-lg p-2 whitespace-nowrap opacity-0 group-hover:opacity-100 transition pointer-events-none z-20 shadow-lg">
                               <p className="font-bold">{pt.testTitle}</p>
@@ -1497,7 +1493,7 @@ export default function ReportCardsPage() {
                             >
                               <div className="min-w-0 flex-1">
                                 <h4 className="text-xs font-bold text-slate-800">{top.topic}</h4>
-                                <div className="flex items-center gap-3 text-[11px] text-slate-500 mt-0.5">
+                                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500 mt-0.5">
                                   <span>{top.attempted} attempted</span>
                                   <span>•</span>
                                   <span className="text-emerald-700 font-semibold">{top.correct} correct</span>
@@ -1642,7 +1638,7 @@ export default function ReportCardsPage() {
                         key={m.id}
                         className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden"
                       >
-                        <div className="p-4 sm:p-5 flex items-start justify-between gap-4">
+                        <div className="p-4 sm:p-5 flex flex-col sm:flex-row items-stretch sm:items-start justify-between gap-3 sm:gap-4">
                           <div className="space-y-2 flex-1 min-w-0">
                             <div className="flex items-center gap-2 flex-wrap">
                               <span
@@ -1715,8 +1711,10 @@ export default function ReportCardsPage() {
                                     key={idx}
                                     className="p-2 rounded-lg bg-white border border-slate-200 text-xs flex items-start gap-2"
                                   >
-                                    <span className="font-bold">{String.fromCharCode(65 + idx)}.</span>
-                                    <RichContent content={opt} />
+                                    <span className="font-bold shrink-0">{String.fromCharCode(65 + idx)}.</span>
+                                    <div className="flex-1 min-w-0">
+                                      <RichContent content={opt} />
+                                    </div>
                                   </div>
                                 ))}
                               </div>
@@ -1805,7 +1803,7 @@ export default function ReportCardsPage() {
                         key={b.id}
                         className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden"
                       >
-                        <div className="p-4 sm:p-5 flex items-start justify-between gap-4">
+                        <div className="p-4 sm:p-5 flex flex-col sm:flex-row items-stretch sm:items-start justify-between gap-3 sm:gap-4">
                           <div className="space-y-2 flex-1 min-w-0">
                             <div className="flex items-center gap-2 flex-wrap">
                               <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">
@@ -1825,23 +1823,27 @@ export default function ReportCardsPage() {
 
                             {/* Note snippet or editor */}
                             {editingNoteId === b.id ? (
-                              <div className="flex items-center gap-2 mt-2">
+                              <div className="flex flex-wrap items-center gap-2 mt-2">
                                 <input
                                   type="text"
                                   value={noteDraft}
                                   onChange={(e) => setNoteDraft(e.target.value)}
                                   placeholder="Add a short personal note..."
-                                  className="text-xs px-3 py-1.5 border border-slate-300 rounded-lg flex-1"
+                                  className="text-xs px-3 py-1.5 border border-slate-300 rounded-lg flex-1 min-w-[160px]"
                                 />
                                 <button
                                   onClick={async () => {
-                                    await updateBookmarkNoteApi(b.id, noteDraft);
-                                    setBookmarks((prev) =>
-                                      prev.map((item) => (item.id === b.id ? { ...item, note: noteDraft } : item))
-                                    );
-                                    setEditingNoteId(null);
+                                    try {
+                                      await updateBookmarkNoteApi(b.id, noteDraft);
+                                      setBookmarks((prev) =>
+                                        prev.map((item) => (item.id === b.id ? { ...item, note: noteDraft } : item))
+                                      );
+                                      setEditingNoteId(null);
+                                    } catch {
+                                      alert('Failed to save note.');
+                                    }
                                   }}
-                                  className="px-3 py-1.5 bg-indigo-600 text-white text-xs font-bold rounded-lg cursor-pointer"
+                                  className="px-3 py-1.5 bg-indigo-600 text-white text-xs font-bold rounded-lg cursor-pointer shrink-0"
                                 >
                                   Save Note
                                 </button>

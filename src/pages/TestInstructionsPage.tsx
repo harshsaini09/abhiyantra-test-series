@@ -230,19 +230,19 @@ export const TestInstructionsPage: React.FC = () => {
     <div className="min-h-screen bg-slate-100 flex flex-col text-slate-800">
       {/* Top Official CBT Banner Header */}
       <header className="bg-slate-900 text-white border-b border-indigo-950 px-4 sm:px-8 py-3.5 shadow-md sticky top-0 z-30">
-        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0 flex-1 w-full sm:w-auto">
             <div className="w-10 h-10 rounded-xl bg-indigo-600/30 border border-indigo-500/40 flex items-center justify-center text-indigo-400 shrink-0">
               {isJEE ? <Atom className="w-5 h-5 text-cyan-400" /> : <GraduationCap className="w-5 h-5 text-indigo-400" />}
             </div>
-            <div>
-              <div className="flex items-center gap-2">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2 flex-wrap">
                 <span className="text-[10px] font-extrabold uppercase tracking-widest px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">
                   {isJEE ? 'NTA CBT Interface' : 'TCS-iON CBT Interface'}
                 </span>
                 <span className="text-xs text-slate-400">· Computer Based Test</span>
               </div>
-              <h1 className="text-sm sm:text-base font-bold text-white tracking-tight truncate max-w-xl">
+              <h1 className="text-sm sm:text-base font-bold text-white tracking-tight truncate max-w-full sm:max-w-xl">
                 {testData.title}
               </h1>
             </div>
@@ -288,7 +288,7 @@ export const TestInstructionsPage: React.FC = () => {
             </div>
 
             {/* Metrics Grid */}
-            <div className="grid grid-cols-3 gap-2 sm:gap-3 bg-slate-50 p-3 rounded-2xl border border-slate-200/70 shrink-0 text-center min-w-[280px]">
+            <div className="grid grid-cols-3 gap-2 sm:gap-3 bg-slate-50 p-3 rounded-2xl border border-slate-200/70 shrink-0 text-center w-full sm:w-auto sm:min-w-[280px]">
               <div>
                 <span className="block text-[10px] font-bold uppercase text-slate-400">Total Questions</span>
                 <span className="font-extrabold text-sm sm:text-base text-slate-900">{analysis.totalQuestions} Qs</span>
@@ -305,7 +305,7 @@ export const TestInstructionsPage: React.FC = () => {
           </div>
 
           {/* Navigation Sub-Tabs */}
-          <div className="flex items-center gap-2 pt-1">
+          <div className="flex flex-wrap items-center gap-2 pt-1">
             <button
               onClick={() => setActiveTab('instructions')}
               className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer ${

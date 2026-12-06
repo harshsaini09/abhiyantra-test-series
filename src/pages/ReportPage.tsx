@@ -24,6 +24,7 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { GoogleLogin } from '@react-oauth/google';
 import { formatDurationHuman } from '../utils/scoring';
 import type {
   TestResults,
@@ -52,7 +53,7 @@ export default function ReportPage() {
   const results = navState.results;
   const savedReportCard = navState.savedReportCard;
 
-  const { user, stagePendingResults } = useAuth();
+  const { user, login, stagePendingResults } = useAuth();
   const isTeacherOrAdmin = user?.role === 'TEACHER' || user?.role === 'ADMIN' || ['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(user?.email?.toLowerCase() || '');
   const [saveStatus, setSaveStatus] = useState<'saving' | 'saved' | 'idle'>('idle');
   const [answerSheetSub, setAnswerSheetSub] = useState<AnswerSheetSubmissionSummary | null>(
@@ -93,14 +94,19 @@ export default function ReportPage() {
 
   const handleToggleBookmark = async (q: Question) => {
     const qHash = computeQuestionHash(q);
-    const newSet = new Set(bookmarkedHashes);
+    const prevSet = new Set(bookmarkedHashes);
+    const newSet = new Set(prevSet);
     if (newSet.has(qHash)) {
       newSet.delete(qHash);
     } else {
       newSet.add(qHash);
     }
     setBookmarkedHashes(newSet);
-    await toggleBookmarkApi(q).catch(() => {});
+    try {
+      await toggleBookmarkApi(q);
+    } catch {
+      setBookmarkedHashes(prevSet);
+    }
   };
 
   // Check save status from initial submission
@@ -210,7 +216,7 @@ export default function ReportPage() {
   // Render
   // ================================================================
   return (
-    <div className="min-h-screen bg-slate-50 print:bg-white flex flex-col w-full max-w-full overflow-x-hidden">
+    <div className="min-h-screen bg-slate-50 print:bg-white flex flex-col w-full max-w-full overflow-x-clip">
       <div className="print:hidden">
         <Navbar />
       </div>
@@ -252,7 +258,7 @@ export default function ReportPage() {
         </div>
       </header>
 
-      <main className="max-w-6xl mx-auto px-3 sm:px-4 py-6 sm:py-8 space-y-6 sm:space-y-10 w-full max-w-full overflow-hidden min-w-0">
+      <main className="max-w-6xl mx-auto px-3 sm:px-4 py-6 sm:py-8 space-y-6 sm:space-y-10 w-full max-w-full overflow-x-clip min-w-0">
         {/* ================================================================
             Timed Answer Sheet Upload Panel (Live Camera & Phone PDF Upload)
             ================================================================ */}
@@ -329,27 +335,16 @@ export default function ReportPage() {
                 </p>
               </div>
             </div>
-            <div className="shrink-0 w-full sm:w-auto">
-              <button
-                type="button"
-                onClick={() => {
-                  const navBtn = document.querySelector('nav div[role="button"], nav iframe') as HTMLElement;
-                  if (navBtn) {
-                    navBtn.click();
-                  } else {
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }
+            <div className="shrink-0 flex justify-center sm:justify-end w-full sm:w-auto">
+              <GoogleLogin
+                onSuccess={(res) => {
+                  if (res.credential) login(res.credential);
                 }}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-4 sm:px-5 py-2 rounded-full border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold shadow-xs transition hover:shadow cursor-pointer"
-              >
-                <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
-                  <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-                  <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-                  <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
-                  <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
-                </svg>
-                Sign in with Google
-              </button>
+                onError={() => console.error('Google Sign In failed')}
+                shape="pill"
+                size="medium"
+                text="signin_with"
+              />
             </div>
           </div>
         )}
@@ -754,7 +749,7 @@ export default function ReportPage() {
                                 className={`flex items-start gap-2.5 px-3.5 py-2.5 rounded-xl border ${optClass}`}
                               >
                                 <span className="font-bold shrink-0">{letter})</span>
-                                <div className="flex-1">
+                                <div className="flex-1 min-w-0">
                                   <RichContent content={opt} />
                                 </div>
                                 {isCorrectOption && (

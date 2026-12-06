@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import { useAuth } from '../context/AuthContext';
@@ -145,7 +145,12 @@ export default function QuestionBankPage() {
       newSet.add(qHash);
     }
     setBookmarkedHashes(newSet);
-    await toggleBookmarkApi(qObj).catch(() => {});
+    try {
+      await toggleBookmarkApi(qObj);
+    } catch {
+      const reverted = new Set(bookmarkedHashes);
+      setBookmarkedHashes(reverted);
+    }
   };
 
   // Add Question Modal state
@@ -206,10 +211,15 @@ export default function QuestionBankPage() {
     }
   };
 
-  // Load initial data with background revalidation
-  const loadData = useCallback(async () => {
+  const loadSeqRef = useRef(0);
+  const searchQueryRef = useRef(searchQuery);
+  searchQueryRef.current = searchQuery;
+
+  // Load initial data with background revalidation & sequence cancellation
+  const loadData = useCallback(async (queryText: string = searchQueryRef.current) => {
+    const reqId = ++loadSeqRef.current;
     try {
-      setLoading((prev) => prev || true);
+      setLoading((prev) => prev || questions.length === 0);
       const activeGatePaper = selectedExamTab === 'GATE'
         ? (isTeacherOrAdmin ? (selectedGateBranch === 'ALL' ? undefined : selectedGateBranch) : (user?.gateSubject || undefined))
         : undefined;
@@ -222,28 +232,31 @@ export default function QuestionBankPage() {
           topicId: selectedTopicId,
           type: selectedType ? selectedType : undefined,
           marks: selectedMarks ? (Number(selectedMarks) as MarkValue) : undefined,
-          search: searchQuery,
+          search: queryText,
           includeArchived,
           examCategory: selectedExamTab === 'ALL' ? undefined : selectedExamTab,
           gatePaper: activeGatePaper,
         }),
       ]);
+      if (reqId !== loadSeqRef.current) return;
       setStats(statsData);
       setHierarchy(hierarchyData);
       setQuestions(questionsData);
       setVisibleCount(25);
-      // Auto-expand all subjects on first load
       setExpandedSubjects(new Set(hierarchyData.map((s) => s.id)));
     } catch (err) {
       console.error('Failed to load Question Bank data:', err);
     } finally {
-      setLoading(false);
+      if (reqId === loadSeqRef.current) setLoading(false);
     }
-  }, [selectedSubjectId, selectedTopicId, selectedType, selectedMarks, searchQuery, includeArchived, selectedExamTab, selectedGateBranch, isTeacherOrAdmin, user?.gateSubject]);
+  }, [selectedSubjectId, selectedTopicId, selectedType, selectedMarks, includeArchived, selectedExamTab, selectedGateBranch, isTeacherOrAdmin, user?.gateSubject]);
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    const timer = setTimeout(() => {
+      loadData(searchQuery);
+    }, searchQuery ? 250 : 0);
+    return () => clearTimeout(timer);
+  }, [loadData, searchQuery]);
 
   // Toggle subject accordion in hierarchy tree
   const toggleSubject = (id: number) => {
@@ -659,7 +672,7 @@ export default function QuestionBankPage() {
           <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-4 space-y-3">
             {/* Exam Track Switcher Toggle */}
             <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-xl">
+              <div className="flex flex-wrap items-center gap-1.5 p-1 bg-slate-100 rounded-xl max-w-full">
                 {isTeacherOrAdmin && (
                   <button
                     type="button"
@@ -705,7 +718,7 @@ export default function QuestionBankPage() {
                 {/* GATE Branch Selector for Teachers or Student Enrolled Badge */}
                 {selectedExamTab === 'GATE' && (
                   isTeacherOrAdmin ? (
-                    <div className="flex items-center gap-1 pl-2 border-l border-slate-200">
+                    <div className="flex flex-wrap items-center gap-1 pl-0 sm:pl-2 sm:border-l border-slate-200">
                       <button
                         type="button"
                         onClick={() => setSelectedGateBranch('ALL')}
@@ -1052,7 +1065,7 @@ export default function QuestionBankPage() {
                                 }`}
                               >
                                 <span className="font-bold shrink-0">{letter})</span>
-                                <div className="flex-1">
+                                <div className="flex-1 min-w-0">
                                   <RichContent content={opt} />
                                 </div>
                                 {isCorrect && <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />}
@@ -1135,9 +1148,9 @@ export default function QuestionBankPage() {
 
       {/* ─── ADD QUESTION MODAL ─── */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs overflow-y-auto">
-          <div className="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-200 overflow-hidden my-8">
-            <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 bg-black/50 backdrop-blur-xs overflow-y-auto">
+          <div className="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-200 overflow-hidden my-4 sm:my-8 max-h-[92dvh] flex flex-col">
+            <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50 shrink-0">
               <h3 className="text-lg font-bold text-slate-800 flex items-center gap-2">
                 <Plus className="w-5 h-5 text-indigo-600" />
                 Add Question to Question Bank
