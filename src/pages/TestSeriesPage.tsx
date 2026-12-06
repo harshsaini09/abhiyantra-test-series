@@ -2472,6 +2472,9 @@ export const TestSeriesPage: React.FC = () => {
                 setParsedQuestions(updatedQuestions);
               } else {
                 // Updated already-published test in DB
+                setEditDiagramCount(
+                  updatedQuestions.filter((q) => Boolean(q.imageUrl || q.solutionImageUrl)).length
+                );
                 invalidateOfficialTestSeriesCache();
                 loadOfficialTests(true);
               }
