@@ -357,9 +357,25 @@ router.get('/:slug', async (req: Request, res: Response): Promise<void> => {
       }
     }
 
+    const safeCourse = !user
+      ? {
+          ...course,
+          modules: course.modules.map((m) => ({
+            ...m,
+            lessons: m.lessons.map((l) => ({
+              ...l,
+              youtubeUrl: null,
+              starterCodeJson: null,
+              quizJson: null,
+            })),
+          })),
+        }
+      : course;
+
     res.json({
       success: true,
-      course,
+      requiresAuth: !user,
+      course: safeCourse,
       enrollment,
       progressByLesson,
     });

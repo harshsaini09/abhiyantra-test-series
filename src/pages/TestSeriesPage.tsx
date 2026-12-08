@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import Navbar from '../components/Navbar';
+import { AuthGateModal } from '../components/AuthGate';
 import { useAuth } from '../context/AuthContext';
 import {
   fetchOfficialTestSeriesApi,
@@ -815,8 +816,14 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
     }
   };
 
+  const [pendingAuthLaunch, setPendingAuthLaunch] = useState<{ testId: string; mode: 'exam' | 'practice' } | null>(null);
+
   // Launch official test paper in CBT Exam
   const handleLaunchOfficialTest = async (testId: string, mode: 'exam' | 'practice') => {
+    if (!user) {
+      setPendingAuthLaunch({ testId, mode });
+      return;
+    }
     try {
       setLaunchingId(testId);
       const res = await fetchOfficialTestByIdApi(testId);
@@ -2556,6 +2563,20 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
           />
         </Suspense>
       )}
+
+      <AuthGateModal
+        open={Boolean(pendingAuthLaunch)}
+        title="Sign in to Attempt This Test"
+        description="Browsing the test series is free for everyone, but you must sign in with your Google email ID before starting any test (including free & School/College tests)."
+        onClose={() => setPendingAuthLaunch(null)}
+        onAuthenticated={() => {
+          const target = pendingAuthLaunch;
+          setPendingAuthLaunch(null);
+          if (target) {
+            void handleLaunchOfficialTest(target.testId, target.mode);
+          }
+        }}
+      />
     </div>
   );
 };

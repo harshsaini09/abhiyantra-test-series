@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { GoogleLogin } from '@react-oauth/google';
 import {
   ArrowLeft,
   BookOpen,
   CheckCircle2,
   FolderPlus,
   Loader2,
+  Lock,
   PlayCircle,
   StickyNote,
 } from 'lucide-react';
@@ -41,7 +43,7 @@ export default function CourseWorkspacePage() {
   const { slug, projectId } = useParams<{ slug?: string; projectId?: string }>();
   const navigate = useNavigate();
   const location = useLocation();
-  const { user } = useAuth();
+  const { user, login } = useAuth();
   const isAcademicsCourse = location.pathname.startsWith('/academics');
 
   const isCourseMode = Boolean(slug);
@@ -329,29 +331,65 @@ export default function CourseWorkspacePage() {
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
             {/* Left/Top: Course Syllabus + Video Wrapper + Notes */}
             <div className="xl:col-span-6 space-y-4">
-              <VideoLessonPlayer
-                title={activeLesson.title}
-                description={activeLesson.description}
-                youtubeUrl={activeLesson.youtubeUrl}
-                durationLabel={activeLesson.durationLabel}
-                isCompleted={Boolean(progressByLesson[activeLesson.id]?.completed)}
-                onToggleComplete={handleToggleComplete}
-                savingProgress={savingLesson}
-                canMarkComplete={Boolean(user)}
-                hasPrev={activeLessonIndex > 0}
-                hasNext={activeLessonIndex >= 0 && activeLessonIndex < flatLessons.length - 1}
-                onPrev={() => {
-                  if (activeLessonIndex > 0) selectLesson(flatLessons[activeLessonIndex - 1]);
-                }}
-                onNext={() => {
-                  if (activeLessonIndex < flatLessons.length - 1) {
-                    selectLesson(flatLessons[activeLessonIndex + 1]);
-                  }
-                }}
-              />
+              {!user ? (
+                <div className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 text-center space-y-4 shadow-xs">
+                  <div className="w-12 h-12 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center mx-auto">
+                    <Lock className="w-6 h-6" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <span className="inline-block px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-extrabold uppercase tracking-wider">
+                      Free Course &bull; Login Required
+                    </span>
+                    <h2 className="text-lg font-black text-slate-900">
+                      Sign in with Google to Watch &amp; Practice
+                    </h2>
+                    <p className="text-xs sm:text-sm text-slate-600 max-w-md mx-auto">
+                      You can browse the full syllabus below, and signing in with your email ID (free) unlocks all video lectures, lesson quizzes, and the Python IDE.
+                    </p>
+                  </div>
+                  <div className="flex justify-center pt-1">
+                    <GoogleLogin
+                      onSuccess={async (credentialResponse) => {
+                        if (credentialResponse.credential) {
+                          await login(credentialResponse.credential);
+                        }
+                      }}
+                      onError={() => {
+                        console.error('Google Sign In failed');
+                      }}
+                      shape="pill"
+                      size="large"
+                      text="continue_with"
+                    />
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <VideoLessonPlayer
+                    title={activeLesson.title}
+                    description={activeLesson.description}
+                    youtubeUrl={activeLesson.youtubeUrl}
+                    durationLabel={activeLesson.durationLabel}
+                    isCompleted={Boolean(progressByLesson[activeLesson.id]?.completed)}
+                    onToggleComplete={handleToggleComplete}
+                    savingProgress={savingLesson}
+                    canMarkComplete={Boolean(user)}
+                    hasPrev={activeLessonIndex > 0}
+                    hasNext={activeLessonIndex >= 0 && activeLessonIndex < flatLessons.length - 1}
+                    onPrev={() => {
+                      if (activeLessonIndex > 0) selectLesson(flatLessons[activeLessonIndex - 1]);
+                    }}
+                    onNext={() => {
+                      if (activeLessonIndex < flatLessons.length - 1) {
+                        selectLesson(flatLessons[activeLessonIndex + 1]);
+                      }
+                    }}
+                  />
 
-              {Array.isArray(activeLesson.quizJson) && activeLesson.quizJson.length > 0 && (
-                <LessonQuizCard lessonId={activeLesson.id} questions={activeLesson.quizJson} />
+                  {Array.isArray(activeLesson.quizJson) && activeLesson.quizJson.length > 0 && (
+                    <LessonQuizCard lessonId={activeLesson.id} questions={activeLesson.quizJson} />
+                  )}
+                </>
               )}
 
               {/* Personal Lecture Notes */}
@@ -438,34 +476,48 @@ export default function CourseWorkspacePage() {
 
             {/* Right: In-Browser Python Compiler IDE */}
             <div className="xl:col-span-6">
-              <PythonWorkspaceIDE
-                title={activeLesson.title}
-                files={files}
-                onFilesChange={(next) => {
-                  setFiles(next);
-                  setDirty(true);
-                }}
-                onSaveCloud={handleSaveCloud}
-                savingCloud={savingCloud}
-                hasUnsavedChanges={dirty}
-                canSaveCloud={Boolean(user)}
-                colabUrl={activeLesson.colabUrl}
-                onResetStarter={() => {
-                  setFiles(activeLesson.starterCodeJson || DEFAULT_PLAYGROUND_FILES);
-                  setDirty(true);
-                }}
-                extraActionButton={
-                  <button
-                    type="button"
-                    onClick={() => void handleSaveLessonAsProject()}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-900/60 hover:bg-emerald-800 border border-emerald-700/60 text-emerald-200 text-xs font-bold cursor-pointer"
-                    title="Save this code as a standalone GitHub-syncable project in My Projects"
-                  >
-                    <FolderPlus className="w-3.5 h-3.5" />
-                    <span className="hidden sm:inline">Save as Project</span>
-                  </button>
-                }
-              />
+              {!user ? (
+                <div className="bg-slate-900 rounded-2xl border border-slate-800 p-8 text-center space-y-4 text-white">
+                  <div className="w-12 h-12 rounded-2xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 flex items-center justify-center mx-auto">
+                    <Lock className="w-6 h-6" />
+                  </div>
+                  <h3 className="text-base sm:text-lg font-black">
+                    In-Browser Python IDE Locked
+                  </h3>
+                  <p className="text-xs sm:text-sm text-slate-300 max-w-sm mx-auto">
+                    Sign in with your Google email ID to unlock starter code files, run Python in your browser, and save your work to the cloud.
+                  </p>
+                </div>
+              ) : (
+                <PythonWorkspaceIDE
+                  title={activeLesson.title}
+                  files={files}
+                  onFilesChange={(next) => {
+                    setFiles(next);
+                    setDirty(true);
+                  }}
+                  onSaveCloud={handleSaveCloud}
+                  savingCloud={savingCloud}
+                  hasUnsavedChanges={dirty}
+                  canSaveCloud={Boolean(user)}
+                  colabUrl={activeLesson.colabUrl}
+                  onResetStarter={() => {
+                    setFiles(activeLesson.starterCodeJson || DEFAULT_PLAYGROUND_FILES);
+                    setDirty(true);
+                  }}
+                  extraActionButton={
+                    <button
+                      type="button"
+                      onClick={() => void handleSaveLessonAsProject()}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-900/60 hover:bg-emerald-800 border border-emerald-700/60 text-emerald-200 text-xs font-bold cursor-pointer"
+                      title="Save this code as a standalone GitHub-syncable project in My Projects"
+                    >
+                      <FolderPlus className="w-3.5 h-3.5" />
+                      <span className="hidden sm:inline">Save as Project</span>
+                    </button>
+                  }
+                />
+              )}
             </div>
           </div>
         ) : (

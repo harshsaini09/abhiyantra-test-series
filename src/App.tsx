@@ -1,6 +1,7 @@
 import { Suspense, lazy } from 'react';
 import { Routes, Route } from 'react-router-dom';
 import ExamOnboardingModal from './components/ExamOnboardingModal';
+import { RequireAuthView } from './components/AuthGate';
 
 const HomeHubPage = lazy(() => import('./pages/HomeHubPage'));
 const LandingPage = lazy(() => import('./pages/LandingPage'));
@@ -73,32 +74,158 @@ export default function App() {
           <Route path="/academics" element={<AcademicsHubPage />} />
           <Route path="/academics/announcements" element={<AcademicAnnouncementsPage />} />
           <Route path="/academics/test-series" element={<TestSeriesPage portalMode="ACADEMICS" />} />
-          <Route path="/academics/report-cards" element={<ReportCardsPage portalMode="ACADEMICS" />} />
-          <Route path="/academics/my-tests" element={<MyPersonalTestsPage portalMode="ACADEMICS" />} />
+          <Route
+            path="/academics/report-cards"
+            element={
+              <RequireAuthView title="Sign in to View Report Cards" backTo="/academics" backLabel="Back to Academics Hub">
+                <ReportCardsPage portalMode="ACADEMICS" />
+              </RequireAuthView>
+            }
+          />
+          <Route
+            path="/academics/my-tests"
+            element={
+              <RequireAuthView title="Sign in to Access My Academic Tests" backTo="/academics" backLabel="Back to Academics Hub">
+                <MyPersonalTestsPage portalMode="ACADEMICS" />
+              </RequireAuthView>
+            }
+          />
           <Route path="/academics/course/:slug" element={<CourseWorkspacePage />} />
           <Route path="/school-college" element={<AcademicsHubPage />} />
           <Route path="/skills" element={<SkillCoursesPage />} />
-          <Route path="/skills/dashboard" element={<SkillDashboardPage />} />
+          <Route
+            path="/skills/dashboard"
+            element={
+              <RequireAuthView title="Sign in to Open Coding Dashboard" backTo="/skills" backLabel="Back to Skill Courses">
+                <SkillDashboardPage />
+              </RequireAuthView>
+            }
+          />
           <Route path="/skills/course/:slug" element={<CourseWorkspacePage />} />
-          <Route path="/skills/playground" element={<CourseWorkspacePage />} />
-          <Route path="/skills/playground/:projectId" element={<CourseWorkspacePage />} />
+          <Route
+            path="/skills/playground"
+            element={
+              <RequireAuthView title="Sign in to Use the Python IDE" backTo="/skills" backLabel="Back to Skill Courses">
+                <CourseWorkspacePage />
+              </RequireAuthView>
+            }
+          />
+          <Route
+            path="/skills/playground/:projectId"
+            element={
+              <RequireAuthView title="Sign in to Open Your Python Project" backTo="/skills" backLabel="Back to Skill Courses">
+                <CourseWorkspacePage />
+              </RequireAuthView>
+            }
+          />
           <Route path="/test-series" element={<TestSeriesPage portalMode="COMPETITIVE" />} />
           <Route path="/series" element={<TestSeriesPage portalMode="COMPETITIVE" />} />
-          <Route path="/test-instructions" element={<TestInstructionsPage />} />
-          <Route path="/instructions" element={<TestInstructionsPage />} />
-          <Route path="/test" element={<TestPage />} />
-          <Route path="/report" element={<ReportPage />} />
-          <Route path="/report-cards" element={<ReportCardsPage portalMode="COMPETITIVE" />} />
-          <Route path="/question-bank" element={<QuestionBankPage />} />
-          <Route path="/qbank" element={<QuestionBankPage />} />
-          <Route path="/custom-builder" element={<CustomTestBuilderPage />} />
-          <Route path="/test-builder" element={<CustomTestBuilderPage />} />
-          <Route path="/builder" element={<CustomTestBuilderPage />} />
+          <Route
+            path="/test-instructions"
+            element={
+              <RequireAuthView title="Sign in to Start Test" backTo="/test-series" backLabel="Back to Test Series">
+                <TestInstructionsPage />
+              </RequireAuthView>
+            }
+          />
+          <Route
+            path="/instructions"
+            element={
+              <RequireAuthView title="Sign in to Start Test" backTo="/test-series" backLabel="Back to Test Series">
+                <TestInstructionsPage />
+              </RequireAuthView>
+            }
+          />
+          <Route
+            path="/test"
+            element={
+              <RequireAuthView title="Sign in to Attempt Test" backTo="/test-series" backLabel="Back to Test Series">
+                <TestPage />
+              </RequireAuthView>
+            }
+          />
+          <Route
+            path="/report"
+            element={
+              <RequireAuthView title="Sign in to View Test Report" backTo="/test-series" backLabel="Back to Test Series">
+                <ReportPage />
+              </RequireAuthView>
+            }
+          />
+          <Route
+            path="/report-cards"
+            element={
+              <RequireAuthView title="Sign in to View Saved Report Cards" backTo="/competitive" backLabel="Back to Competitive Hub">
+                <ReportCardsPage portalMode="COMPETITIVE" />
+              </RequireAuthView>
+            }
+          />
+          <Route
+            path="/question-bank"
+            element={
+              <RequireAuthView title="Sign in to Access Question Bank" backTo="/competitive" backLabel="Back to Competitive Hub">
+                <QuestionBankPage />
+              </RequireAuthView>
+            }
+          />
+          <Route
+            path="/qbank"
+            element={
+              <RequireAuthView title="Sign in to Access Question Bank" backTo="/competitive" backLabel="Back to Competitive Hub">
+                <QuestionBankPage />
+              </RequireAuthView>
+            }
+          />
+          <Route
+            path="/custom-builder"
+            element={
+              <RequireAuthView title="Sign in to Use Custom Test Builder" backTo="/competitive" backLabel="Back to Competitive Hub">
+                <CustomTestBuilderPage />
+              </RequireAuthView>
+            }
+          />
+          <Route
+            path="/test-builder"
+            element={
+              <RequireAuthView title="Sign in to Use Custom Test Builder" backTo="/competitive" backLabel="Back to Competitive Hub">
+                <CustomTestBuilderPage />
+              </RequireAuthView>
+            }
+          />
+          <Route
+            path="/builder"
+            element={
+              <RequireAuthView title="Sign in to Use Custom Test Builder" backTo="/competitive" backLabel="Back to Competitive Hub">
+                <CustomTestBuilderPage />
+              </RequireAuthView>
+            }
+          />
           <Route path="/pricing" element={<PricingPage />} />
           <Route path="/admin/payments" element={<AdminPaymentsPage />} />
-          <Route path="/bloomscroll" element={<BloomscrollPage />} />
-          <Route path="/my-personal-tests" element={<MyPersonalTestsPage portalMode="COMPETITIVE" />} />
-          <Route path="/upload-sheet" element={<MobileUploadSheetPage />} />
+          <Route
+            path="/bloomscroll"
+            element={
+              <RequireAuthView title="Sign in to Start Bloomscroll" backTo="/competitive" backLabel="Back to Competitive Hub">
+                <BloomscrollPage />
+              </RequireAuthView>
+            }
+          />
+          <Route
+            path="/my-personal-tests"
+            element={
+              <RequireAuthView title="Sign in to Access My Personal Tests" backTo="/competitive" backLabel="Back to Competitive Hub">
+                <MyPersonalTestsPage portalMode="COMPETITIVE" />
+              </RequireAuthView>
+            }
+          />
+          <Route
+            path="/upload-sheet"
+            element={
+              <RequireAuthView title="Sign in to Upload Answer Sheet" backTo="/academics" backLabel="Back to Academics Hub">
+                <MobileUploadSheetPage />
+              </RequireAuthView>
+            }
+          />
           <Route path="*" element={<HomeHubPage />} />
         </Routes>
       </Suspense>

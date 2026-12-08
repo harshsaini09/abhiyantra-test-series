@@ -230,8 +230,8 @@ router.get('/official', async (req: Request, res: Response): Promise<void> => {
   }
 });
 
-// ─── 2. Get Single Official Test Details (With full questions for CBT) ───
-router.get('/official/:id', async (req: Request, res: Response): Promise<void> => {
+// ─── 2. Get Single Official Test Details (With full questions for CBT — requires login) ───
+router.get('/official/:id', requireAuth, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     const { id } = req.params;
     if (!isDbConfigured || !prisma) {
@@ -254,8 +254,7 @@ router.get('/official/:id', async (req: Request, res: Response): Promise<void> =
     }
 
     // Enforce track isolation for student accounts
-    const token = req.cookies?.token || (req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.slice(7) : null);
-    const user = await resolveLiveAuthUser(token ? verifyUserToken(token) : null);
+    const user = req.user;
     const isTeacherOrAdmin = user && (user.role === 'ADMIN' || user.role === 'TEACHER' || ['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(user.email.toLowerCase()));
     if (user && user.role === 'STUDENT' && !isTeacherOrAdmin) {
       // 'OTHER' category exams can be accessed by all students, or if tracks match

@@ -4,7 +4,7 @@ import cookieParser from 'cookie-parser';
 import { prisma, isDbConfigured } from './db.js';
 import { ingestQuestions, IngestTestInput } from './ingest.js';
 import { computeContentHash } from './contentHash.js';
-import authRouter, { verifyUserToken, resolveLiveAuthUser, requireAdmin, requireTeacherOrAdmin } from './auth.js';
+import authRouter, { verifyUserToken, resolveLiveAuthUser, requireAuth, requireAdmin, requireTeacherOrAdmin } from './auth.js';
 import reportCardsRouter from './reportCards.js';
 import mistakesRouter from './mistakes.js';
 import bookmarksRouter from './bookmarks.js';
@@ -451,8 +451,8 @@ const handleQuestions = async (req: Request, res: Response) => {
     res.status(200).json([]);
   }
 };
-app.get('/api/questions', handleQuestions);
-app.get('/questions', handleQuestions);
+app.get('/api/questions', requireAuth, handleQuestions);
+app.get('/questions', requireAuth, handleQuestions);
 
 // ─── 5b. Bloomscroll Infinite Question Feed (Strictly Track & Branch Isolated) ───
 const handleQuestionFeed = async (req: Request, res: Response) => {
@@ -606,8 +606,8 @@ const handleQuestionFeed = async (req: Request, res: Response) => {
     res.status(200).json({ questions: [], totalAvailable: 0 });
   }
 };
-app.get('/api/questions/feed', handleQuestionFeed);
-app.get('/questions/feed', handleQuestionFeed);
+app.get('/api/questions/feed', requireAuth, handleQuestionFeed);
+app.get('/questions/feed', requireAuth, handleQuestionFeed);
 
 // ─── 6. Single Question by ID ───
 const handleQuestionById = async (req: Request, res: Response) => {
@@ -644,8 +644,8 @@ const handleQuestionById = async (req: Request, res: Response) => {
     res.status(500).json({ error: 'Failed to retrieve question.' });
   }
 };
-app.get('/api/questions/:id', handleQuestionById);
-app.get('/questions/:id', handleQuestionById);
+app.get('/api/questions/:id', requireAuth, handleQuestionById);
+app.get('/questions/:id', requireAuth, handleQuestionById);
 
 // ─── 7. Manual Question Creation ───
 const handleCreateQuestion = async (req: Request, res: Response) => {
@@ -958,8 +958,8 @@ const handleCustomTest = async (req: Request, res: Response) => {
     res.status(500).json({ error: 'Failed to generate custom test.' });
   }
 };
-app.post('/api/custom-test/generate', handleCustomTest);
-app.post('/custom-test/generate', handleCustomTest);
+app.post('/api/custom-test/generate', requireAuth, handleCustomTest);
+app.post('/custom-test/generate', requireAuth, handleCustomTest);
 
 // ─── 11. Clear Data (Admin/Reset endpoint: Clears questions and report cards, keeps Users) ───
 const handleClearData = async (req: Request, res: Response) => {

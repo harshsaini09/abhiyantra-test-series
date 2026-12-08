@@ -11,6 +11,7 @@ import {
   Users,
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
+import { AuthGateModal } from '../components/AuthGate';
 import { sampleTestData } from '../utils/sampleData';
 import { hasInProgressTest } from '../utils/storage';
 import { useAuth } from '../context/AuthContext';
@@ -24,6 +25,7 @@ export default function LandingPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [showAuthModal, setShowAuthModal] = useState(false);
   const [showResumeBanner, setShowResumeBanner] = useState(false);
   const swipeStartXRef = useRef<number | null>(null);
 
@@ -32,6 +34,10 @@ export default function LandingPage() {
   }, []);
 
   const handleTrySample = () => {
+    if (!user) {
+      setShowAuthModal(true);
+      return;
+    }
     navigate('/test-instructions', { state: { testData: sampleTestData, mode: 'exam' } });
   };
 
@@ -305,6 +311,16 @@ export default function LandingPage() {
           />
         </Suspense>
       )}
+
+      <AuthGateModal
+        open={showAuthModal}
+        title="Sign in to Try Free Sample Test"
+        description="Please sign in with your Google email ID to attempt the free sample test."
+        onClose={() => setShowAuthModal(false)}
+        onAuthenticated={() =>
+          navigate('/test-instructions', { state: { testData: sampleTestData, mode: 'exam' } })
+        }
+      />
     </div>
   );
 }
