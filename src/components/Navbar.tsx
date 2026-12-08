@@ -86,17 +86,17 @@ export default function Navbar({ portalOverride }: NavbarProps) {
           },
         ]
       : []),
-    { to: '/report-cards', label: 'Report Cards', shortLabel: 'Reports', icon: <Award className="w-4 h-4" /> },
+    { to: '/report-cards', label: 'Reports', shortLabel: 'Reports', icon: <Award className="w-4 h-4" /> },
   ];
 
   const facultyCompetitiveLinks = [
-    { to: '/question-bank', label: 'Question Bank', shortLabel: 'Q-Bank', icon: <Database className="w-4 h-4" /> },
-    { to: '/custom-builder', label: 'Custom Builder', shortLabel: 'Builder', icon: <Wrench className="w-4 h-4" /> },
+    { to: '/question-bank', label: 'Q-Bank', shortLabel: 'Q-Bank', icon: <Database className="w-4 h-4" /> },
+    { to: '/custom-builder', label: 'Builder', shortLabel: 'Builder', icon: <Wrench className="w-4 h-4" /> },
   ];
 
   const customBuilderLink = {
     to: '/custom-builder',
-    label: 'Custom Builder',
+    label: 'Builder',
     shortLabel: 'Builder',
     icon: <Wrench className="w-4 h-4" />,
   };
@@ -104,14 +104,14 @@ export default function Navbar({ portalOverride }: NavbarProps) {
   const skillsLinks = [
     { to: '/', label: 'Home', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
     { to: '/skills', label: 'Skill Courses', shortLabel: 'Courses', icon: <Code2 className="w-4 h-4" /> },
-    { to: '/skills/dashboard', label: 'My Coding Hub', shortLabel: 'Dashboard', icon: <FolderGit2 className="w-4 h-4" /> },
+    { to: '/skills/dashboard', label: 'Coding Hub', shortLabel: 'Dashboard', icon: <FolderGit2 className="w-4 h-4" /> },
     { to: '/skills/playground', label: 'Python IDE', shortLabel: 'Python IDE', icon: <Terminal className="w-4 h-4" /> },
   ];
 
   const academicsLinks = [
     { to: '/', label: 'Home', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
-    { to: '/academics', label: 'Academics Hub', shortLabel: 'Academics', icon: <School className="w-4 h-4" /> },
-    { to: '/academics/test-series', label: 'Board & College Tests', shortLabel: 'Tests', icon: <Layers className="w-4 h-4" /> },
+    { to: '/academics', label: 'Academics', shortLabel: 'Academics', icon: <School className="w-4 h-4" /> },
+    { to: '/academics/test-series', label: 'Board Tests', shortLabel: 'Tests', icon: <Layers className="w-4 h-4" /> },
     { to: '/academics/my-tests', label: 'My Tests', shortLabel: 'My Tests', icon: <BookOpen className="w-4 h-4" /> },
     { to: '/academics/report-cards', label: 'Report Cards', shortLabel: 'Reports', icon: <Award className="w-4 h-4" /> },
   ];
@@ -156,40 +156,62 @@ export default function Navbar({ portalOverride }: NavbarProps) {
 
   const subtitleLabel =
     portal === 'HUB'
-      ? 'Learning Ecosystem'
+      ? 'Learning Hub'
       : portal === 'SKILLS'
-      ? 'Skill Courses Lab'
+      ? 'Skills Lab'
       : portal === 'ACADEMICS'
-      ? 'School & College Portal'
+      ? 'School & College'
       : competitiveExam === 'JEE_MAINS'
-      ? 'JEE Mains Portal'
+      ? 'JEE Mains'
       : user?.gateSubject
-      ? `GATE ${user.gateSubject} Portal`
-      : 'Competitive Exam Portal';
+      ? `GATE ${user.gateSubject}`
+      : 'GATE & JEE';
 
   const canSwitchCompetitiveTrack =
     portal === 'COMPETITIVE' && (isTeacherOrAdmin || !user);
 
+  const activePillClass =
+    portal === 'SKILLS'
+      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/80 shadow-2xs'
+      : portal === 'ACADEMICS'
+      ? 'bg-amber-50 text-amber-800 border border-amber-200/80 shadow-2xs'
+      : 'bg-indigo-50 text-indigo-700 border border-indigo-200/80 shadow-2xs';
+
+  const subtitleBadgeClass =
+    portal === 'SKILLS'
+      ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+      : portal === 'ACADEMICS'
+      ? 'bg-amber-50 border-amber-200 text-amber-800'
+      : portal === 'COMPETITIVE'
+      ? 'bg-indigo-50 border-indigo-200 text-indigo-800'
+      : 'bg-teal-50 border-teal-200 text-teal-800';
+
   return (
     <nav
-      className="bg-white border-b border-slate-200 sticky top-0 z-50 shadow-xs w-full max-w-full overflow-visible min-w-0"
+      className="bg-white/95 backdrop-blur-sm border-b border-slate-200 sticky top-0 z-50 shadow-xs w-full max-w-full overflow-visible min-w-0"
       style={{ zIndex: 50, overflow: 'visible' }}
     >
-      <div className="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8 w-full max-w-full min-w-0 overflow-visible">
-        <div className="flex items-center justify-between h-14 sm:h-16 gap-1.5 sm:gap-4 w-full max-w-full min-w-0">
+      <div className="max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-8 w-full max-w-full min-w-0 overflow-visible">
+        <div className="flex items-center justify-between h-16 sm:h-[68px] gap-2 sm:gap-4 w-full max-w-full min-w-0">
           {/* Logo & Brand */}
-          <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 shrink">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0 shrink-0">
             <Link
               to="/"
-              className="flex items-center gap-1.5 sm:gap-2 text-slate-900 hover:text-teal-700 transition-colors group shrink-0"
+              className="flex items-center gap-2 sm:gap-2.5 text-slate-900 hover:text-teal-700 transition-colors group shrink-0"
             >
               <img
                 src="/abhiyantra-logo.png"
                 alt="Abhiyantra Logo"
-                className="h-6 sm:h-9 md:h-10 w-auto object-contain group-hover:scale-105 transition-transform shrink-0"
+                className="h-7 sm:h-9 w-auto object-contain group-hover:scale-105 transition-transform shrink-0"
               />
-              <div className="hidden sm:block border-l border-slate-200 pl-2.5">
-                <span className="block text-[10px] uppercase font-bold tracking-wider text-teal-700">
+              <div
+                className={`${
+                  portal === 'HUB' ? 'hidden sm:flex' : 'hidden xl:flex'
+                } items-center border-l border-slate-200 pl-2.5`}
+              >
+                <span
+                  className={`inline-flex items-center px-2.5 py-1 rounded-full border text-[11px] uppercase font-bold tracking-wider whitespace-nowrap ${subtitleBadgeClass}`}
+                >
                   {subtitleLabel}
                 </span>
               </div>
@@ -198,7 +220,7 @@ export default function Navbar({ portalOverride }: NavbarProps) {
 
           {/* Center Navigation Links (Desktop >= 1024px) */}
           {links.length > 0 && (
-            <div className="hidden lg:flex flex-1 items-center justify-center gap-0.5 xl:gap-1 min-w-0 overflow-x-auto no-scrollbar px-1">
+            <div className="hidden lg:flex flex-1 items-center justify-center gap-1 xl:gap-1.5 min-w-0 px-2">
               {links.map((link) => {
                 const isActive = isLinkActive(link.to);
                 return (
@@ -207,15 +229,19 @@ export default function Navbar({ portalOverride }: NavbarProps) {
                     to={link.to}
                     onMouseEnter={() => prefetchRouteChunk(link.to)}
                     onFocus={() => prefetchRouteChunk(link.to)}
-                    className={`inline-flex items-center gap-1 xl:gap-1.5 px-2 xl:px-2.5 py-1.5 rounded-lg text-xs xl:text-[13px] font-semibold transition-all whitespace-nowrap shrink-0 ${
+                    className={`inline-flex items-center gap-1.5 px-2.5 xl:px-3.5 py-2 rounded-xl text-[13px] xl:text-sm font-semibold transition-all whitespace-nowrap shrink-0 border ${
                       isActive
-                        ? 'bg-indigo-50 text-indigo-700 shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                        ? activePillClass
+                        : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'
                     }`}
                   >
                     {link.icon}
-                    <span className="xl:hidden">{link.shortLabel}</span>
-                    <span className="hidden xl:inline">{link.label}</span>
+                    <span className={links.length > 6 ? 'xl:hidden' : 'hidden'}>
+                      {link.shortLabel}
+                    </span>
+                    <span className={links.length > 6 ? 'hidden xl:inline' : 'inline'}>
+                      {link.label}
+                    </span>
                   </Link>
                 );
               })}
@@ -628,7 +654,7 @@ export default function Navbar({ portalOverride }: NavbarProps) {
                   </div>
                 )}
 
-                <div className="flex items-center scale-75 sm:scale-90 origin-right shrink-0 max-w-[140px] sm:max-w-none overflow-hidden">
+                <div className="flex items-center scale-90 sm:scale-100 origin-right shrink-0 max-w-[170px] sm:max-w-none overflow-hidden">
                   <GoogleLogin
                     onSuccess={(credentialResponse) => {
                       if (credentialResponse.credential) {
@@ -650,7 +676,7 @@ export default function Navbar({ portalOverride }: NavbarProps) {
 
         {/* Mobile & Tablet Navigation Bar (< 1024px) */}
         {links.length > 0 && (
-          <div className="flex lg:hidden items-center justify-start sm:justify-around py-1.5 border-t border-slate-100 overflow-x-auto no-scrollbar gap-1 px-1 w-full max-w-full">
+          <div className="flex lg:hidden items-center justify-start sm:justify-around py-2 border-t border-slate-100 overflow-x-auto no-scrollbar gap-1.5 px-1 w-full max-w-full">
             {links.map((link) => {
               const isActive = isLinkActive(link.to);
               return (
@@ -658,12 +684,14 @@ export default function Navbar({ portalOverride }: NavbarProps) {
                   key={link.to}
                   to={link.to}
                   onTouchStart={() => prefetchRouteChunk(link.to)}
-                  className={`flex flex-col items-center gap-0.5 text-[10px] sm:text-[11px] font-semibold py-1 px-2 rounded-lg transition-colors shrink-0 min-w-[54px] ${
-                    isActive ? 'text-indigo-700 bg-indigo-50 font-bold' : 'text-slate-600 hover:text-slate-900'
+                  className={`flex flex-col items-center gap-1 text-[11px] sm:text-xs font-semibold py-1.5 px-2.5 rounded-xl transition-colors shrink-0 min-w-[60px] ${
+                    isActive
+                      ? activePillClass
+                      : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
                   {link.icon}
-                  <span className="truncate max-w-[64px] text-center">{link.shortLabel}</span>
+                  <span className="truncate max-w-[74px] text-center">{link.shortLabel}</span>
                 </Link>
               );
             })}

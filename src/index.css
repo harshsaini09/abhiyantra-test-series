@@ -38,6 +38,16 @@ img, video, canvas {
   max-width: 100%;
 }
 
+/* Hide scrollbars cleanly on horizontal mobile tab strips */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 /* Timer pulse animation */
 @keyframes timer-pulse {
   0%, 100% { opacity: 1; }
