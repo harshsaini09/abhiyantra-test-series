@@ -7,6 +7,7 @@ import {
   Clock,
   Loader2,
   Megaphone,
+  Pencil,
   Pin,
   Plus,
   ShieldAlert,
@@ -71,6 +72,7 @@ export default function AcademicAnnouncementsPage() {
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
   const [classFilter, setClassFilter] = useState<string>('All');
   const [showCreateForm, setShowCreateForm] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -109,33 +111,64 @@ export default function AcademicAnnouncementsPage() {
     });
   }, [announcements, categoryFilter, classFilter]);
 
-  const handleCreate = async (e: FormEvent) => {
+  const resetForm = () => {
+    setEditingId(null);
+    setTitle('');
+    setDescription('');
+    setCategory('PROCTORED_TEST');
+    setTargetClass('Class 11–12');
+    setScheduledDate('');
+    setTimeSlot('10:00 AM – 11:30 AM');
+    setActionUrl('/academics/test-series');
+    setIsPinned(false);
+    setErrorMsg(null);
+  };
+
+  const startEditing = (item: AcademicAnnouncementItem) => {
+    setEditingId(item.id);
+    setTitle(item.title);
+    setDescription(item.description);
+    setCategory((item.category as AnnouncementCategory) || 'MOCK_TEST');
+    setTargetClass(item.targetClass || 'All');
+    setScheduledDate(item.scheduledDate ? item.scheduledDate.slice(0, 10) : '');
+    setTimeSlot(item.timeSlot || '');
+    setActionUrl(item.actionUrl || '/academics/test-series');
+    setIsPinned(Boolean(item.isPinned));
+    setErrorMsg(null);
+    setShowCreateForm(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleSave = async (e: FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
     if (!title.trim() || !description.trim()) {
       setErrorMsg('Please enter both a title and announcement details.');
       return;
     }
+    const payload = {
+      title: title.trim(),
+      description: description.trim(),
+      category,
+      targetClass,
+      scheduledDate: scheduledDate || null,
+      timeSlot: timeSlot.trim() || null,
+      actionUrl: actionUrl.trim() || null,
+      isPinned,
+    };
     try {
       setSaving(true);
-      const created = await createAnnouncementApi({
-        title: title.trim(),
-        description: description.trim(),
-        category,
-        targetClass,
-        scheduledDate: scheduledDate || null,
-        timeSlot: timeSlot.trim() || null,
-        actionUrl: actionUrl.trim() || null,
-        isPinned,
-      });
-      setAnnouncements((prev) => [created, ...prev]);
-      setTitle('');
-      setDescription('');
-      setScheduledDate('');
-      setIsPinned(false);
+      if (editingId) {
+        const updated = await updateAnnouncementApi(editingId, payload);
+        setAnnouncements((prev) => prev.map((a) => (a.id === editingId ? updated : a)));
+      } else {
+        const created = await createAnnouncementApi(payload);
+        setAnnouncements((prev) => [created, ...prev]);
+      }
+      resetForm();
       setShowCreateForm(false);
     } catch (err: any) {
-      setErrorMsg(err?.message || 'Failed to publish announcement.');
+      setErrorMsg(err?.message || 'Failed to save announcement.');
     } finally {
       setSaving(false);
     }
@@ -178,11 +211,19 @@ export default function AcademicAnnouncementsPage() {
             {isTeacherOrAdmin && (
               <button
                 type="button"
-                onClick={() => setShowCreateForm((v) => !v)}
+                onClick={() => {
+                  if (showCreateForm) {
+                    resetForm();
+                    setShowCreateForm(false);
+                  } else {
+                    resetForm();
+                    setShowCreateForm(true);
+                  }
+                }}
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white text-amber-950 text-xs font-extrabold hover:bg-amber-50 transition-colors cursor-pointer shadow-sm"
               >
                 {showCreateForm ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
-                <span>{showCreateForm ? 'Close Form' : 'Schedule Test / Notice'}</span>
+                <span>{showCreateForm ? 'Close Manager' : 'Schedule Test / Notice'}</span>
               </button>
             )}
           </div>
@@ -201,16 +242,20 @@ export default function AcademicAnnouncementsPage() {
       </section>
 
       <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-8 space-y-6">
-        {/* Admin/Teacher Create Announcement Form */}
+        {/* Admin/Teacher Create or Edit Announcement Form */}
         {isTeacherOrAdmin && showCreateForm && (
           <form
-            onSubmit={handleCreate}
+            onSubmit={handleSave}
             className="bg-white rounded-2xl border-2 border-amber-300 shadow-sm p-5 space-y-4"
           >
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-sm sm:text-base font-extrabold text-slate-900 flex items-center gap-2">
                 <Calendar className="w-4 h-4 text-amber-600" />
-                <span>Publish Scheduled Test or Academic Announcement</span>
+                <span>
+                  {editingId
+                    ? 'Edit Scheduled Test or Announcement'
+                    : 'Publish Scheduled Test or Academic Announcement'}
+                </span>
               </h2>
             </div>
 
@@ -339,7 +384,13 @@ export default function AcademicAnnouncementsPage() {
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-amber-600 text-white text-xs sm:text-sm font-extrabold hover:bg-amber-700 disabled:opacity-60 transition-colors cursor-pointer"
               >
                 {saving && <Loader2 className="w-4 h-4 animate-spin" />}
-                <span>{saving ? 'Publishing...' : 'Publish Announcement'}</span>
+                <span>
+                  {saving
+                    ? 'Saving...'
+                    : editingId
+                    ? 'Save Changes'
+                    : 'Publish Announcement'}
+                </span>
               </button>
             </div>
           </form>
@@ -477,6 +528,14 @@ export default function AcademicAnnouncementsPage() {
 
                     {isTeacherOrAdmin && (
                       <>
+                        <button
+                          type="button"
+                          onClick={() => startEditing(item)}
+                          title="Edit announcement"
+                          className="p-2 rounded-xl border border-slate-200 text-slate-500 hover:text-amber-700 hover:border-amber-300 transition-colors cursor-pointer"
+                        >
+                          <Pencil className="w-4 h-4" />
+                        </button>
                         <button
                           type="button"
                           onClick={() => handleTogglePin(item)}

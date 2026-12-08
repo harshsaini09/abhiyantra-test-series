@@ -18,6 +18,7 @@ import {
   School,
   FolderGit2,
   Terminal,
+  Megaphone,
 } from 'lucide-react';
 import { GoogleLogin } from '@react-oauth/google';
 import { useAuth } from '../context/AuthContext';
@@ -435,6 +436,17 @@ export default function Navbar({ portalOverride }: NavbarProps) {
                         </Link>
                       )}
 
+                      {isTeacherOrAdmin && (
+                        <Link
+                          to="/academics/announcements"
+                          onClick={() => setDropdownOpen(false)}
+                          className="flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-amber-800 bg-amber-50/70 hover:bg-amber-100 transition-colors"
+                        >
+                          <Megaphone className="w-4 h-4 text-amber-600" />
+                          Manage Announcement Schedule
+                        </Link>
+                      )}
+
                       {portal === 'COMPETITIVE' && (
                         <>
                           <Link
@@ -548,6 +560,14 @@ export default function Navbar({ portalOverride }: NavbarProps) {
                           >
                             <BookOpen className="w-4 h-4 text-amber-600" />
                             My Academic Tests
+                          </Link>
+                          <Link
+                            to="/academics/announcements"
+                            onClick={() => setDropdownOpen(false)}
+                            className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-amber-50 hover:text-amber-700 transition-colors"
+                          >
+                            <Megaphone className="w-4 h-4 text-amber-600" />
+                            Test Schedule &amp; Announcements
                           </Link>
                         </>
                       )}
