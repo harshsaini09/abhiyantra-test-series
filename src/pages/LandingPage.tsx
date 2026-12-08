@@ -11,7 +11,6 @@ import {
   Users,
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
-import StudentCarousel from '../components/StudentCarousel';
 import { sampleTestData } from '../utils/sampleData';
 import { hasInProgressTest } from '../utils/storage';
 import { useAuth } from '../context/AuthContext';
@@ -61,29 +60,10 @@ export default function LandingPage() {
         </div>
       )}
 
-      {/* ═══════════ Official Abhiyantra Brand & Student Carousel Strip ═══════════ */}
-      <section className="bg-white border-b border-slate-200/80 pt-6 pb-4 sm:pt-8 sm:pb-6">
+      {/* ═══════════ Bloomscroll Quick-Launch Aurora Reels CTA ═══════════ */}
+      <section className="bg-white border-b border-slate-200/80 py-4 sm:py-5">
         <div className="max-w-6xl mx-auto px-4 flex flex-col items-center text-center">
-          {/* Centered Large Abhiyantra Brand Logo */}
-          <div className="hover:scale-102 transition-transform duration-300 py-1 mb-2">
-            <img
-              src="/abhiyantra-logo.png"
-              alt="Abhiyantra Logo"
-              className="h-16 sm:h-24 md:h-32 w-auto object-contain drop-shadow-xs"
-            />
-          </div>
-
-          <p className="text-xs sm:text-sm font-semibold text-emerald-800 tracking-wide max-w-lg mb-1">
-            Empowering Aspirants Across India for GATE &amp; JEE Mains
-          </p>
-
-          {/* Student Avatar Carousel with Teal Rings and Navigation Arrows */}
-          <div className="w-full mt-2">
-            <StudentCarousel />
-          </div>
-
-          {/* Bloomscroll Quick-Launch Aurora Reels CTA */}
-          <div className="w-full max-w-md sm:max-w-lg mx-auto mt-5">
+          <div className="w-full max-w-md sm:max-w-lg mx-auto">
             <button
               type="button"
               onClick={() => navigate('/bloomscroll')}
