@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -104,6 +104,8 @@ interface TestSeriesPageProps {
 
 export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'COMPETITIVE' }) => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const highlightedTestId = searchParams.get('testId');
   const { user, targetExam } = useAuth();
   const isAcademics = portalMode === 'ACADEMICS';
 
@@ -111,6 +113,17 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
   const isTeacher = user?.role === 'TEACHER';
   const isTeacherOrAdmin = isMasterAdmin || isTeacher;
   const hasAccess = isTeacherOrAdmin || !!(user && user.isSubscribed);
+
+  useEffect(() => {
+    if (!highlightedTestId) return;
+    const timer = window.setTimeout(() => {
+      const el = document.getElementById(`test-card-${highlightedTestId}`);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [highlightedTestId]);
 
   // Strict portal isolation: Academics only ever uses 'OTHER'; Competitive only uses 'GATE' | 'JEE_MAINS' | 'ALL'
   const [examFilter, setExamFilter] = useState<'GATE' | 'JEE_MAINS' | 'OTHER' | 'ALL'>(
@@ -1189,11 +1202,15 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
           const renderTestCard = (test: OfficialTestItem) => {
             const isOtherTest = test.examCategory === 'OTHER';
             const canTakeThisTest = isTeacherOrAdmin || isOtherTest || Boolean(test.isFree) || Boolean(user?.isSubscribed);
+            const isHighlighted = Boolean(highlightedTestId && test.id === highlightedTestId);
             return (
               <div
+                id={`test-card-${test.id}`}
                 key={test.id}
                 className={`bg-white rounded-3xl border p-5 sm:p-6 shadow-xs hover:shadow-xl hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between gap-4 relative overflow-hidden ${
-                  canTakeThisTest
+                  isHighlighted
+                    ? 'border-emerald-500 ring-2 ring-emerald-500/70 shadow-lg'
+                    : canTakeThisTest
                     ? 'border-slate-200/90 hover:border-indigo-300'
                     : 'border-slate-200 bg-slate-50/40'
                 }`}

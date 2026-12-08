@@ -50,6 +50,16 @@ router.get('/', async (req: Request, res: Response) => {
         createdBy: {
           select: { name: true, role: true },
         },
+        linkedTest: {
+          select: {
+            id: true,
+            title: true,
+            durationMinutes: true,
+            totalMarks: true,
+            isFree: true,
+            examCategory: true,
+          },
+        },
       },
     });
 
@@ -76,6 +86,7 @@ router.post('/', requireAuth, async (req: AuthenticatedRequest, res: Response) =
     const scheduledDate = parseScheduledDate(req.body?.scheduledDate);
     const timeSlot = req.body?.timeSlot ? String(req.body.timeSlot).trim() : null;
     const actionUrl = req.body?.actionUrl ? String(req.body.actionUrl).trim() : null;
+    const linkedTestId = req.body?.linkedTestId ? String(req.body.linkedTestId).trim() : null;
     const isPinned = isTeacherOrAdminUser(req.user) ? Boolean(req.body?.isPinned) : false;
 
     const created = await prisma.academicAnnouncement.create({
@@ -87,11 +98,22 @@ router.post('/', requireAuth, async (req: AuthenticatedRequest, res: Response) =
         scheduledDate,
         timeSlot,
         actionUrl,
+        linkedTestId,
         isPinned,
         createdById: req.user!.id,
       },
       include: {
         createdBy: { select: { name: true, role: true } },
+        linkedTest: {
+          select: {
+            id: true,
+            title: true,
+            durationMinutes: true,
+            totalMarks: true,
+            isFree: true,
+            examCategory: true,
+          },
+        },
       },
     });
 
@@ -129,6 +151,7 @@ router.patch('/:id', requireAuth, async (req: AuthenticatedRequest, res: Respons
     if (req.body?.scheduledDate !== undefined) data.scheduledDate = parseScheduledDate(req.body.scheduledDate);
     if (req.body?.timeSlot !== undefined) data.timeSlot = req.body.timeSlot ? String(req.body.timeSlot).trim() : null;
     if (req.body?.actionUrl !== undefined) data.actionUrl = req.body.actionUrl ? String(req.body.actionUrl).trim() : null;
+    if (req.body?.linkedTestId !== undefined) data.linkedTestId = req.body.linkedTestId ? String(req.body.linkedTestId).trim() : null;
     if (isPrivileged && req.body?.isPinned !== undefined) data.isPinned = Boolean(req.body.isPinned);
 
     const updated = await prisma.academicAnnouncement.update({
@@ -136,6 +159,16 @@ router.patch('/:id', requireAuth, async (req: AuthenticatedRequest, res: Respons
       data,
       include: {
         createdBy: { select: { name: true, role: true } },
+        linkedTest: {
+          select: {
+            id: true,
+            title: true,
+            durationMinutes: true,
+            totalMarks: true,
+            isFree: true,
+            examCategory: true,
+          },
+        },
       },
     });
 

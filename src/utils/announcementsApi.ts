@@ -2,6 +2,15 @@ import { getAuthHeaders } from './api';
 
 export type AnnouncementCategory = 'PROCTORED_TEST' | 'MOCK_TEST' | 'PLAN' | 'NOTICE';
 
+export interface LinkedAnnouncementTest {
+  id: string;
+  title: string;
+  durationMinutes: number;
+  totalMarks: number;
+  isFree: boolean;
+  examCategory: string;
+}
+
 export interface AcademicAnnouncementItem {
   id: string;
   title: string;
@@ -11,6 +20,8 @@ export interface AcademicAnnouncementItem {
   scheduledDate?: string | null;
   timeSlot?: string | null;
   actionUrl?: string | null;
+  linkedTestId?: string | null;
+  linkedTest?: LinkedAnnouncementTest | null;
   isPinned: boolean;
   createdById: string;
   createdAt: string;
@@ -29,6 +40,7 @@ export interface CreateAnnouncementPayload {
   scheduledDate?: string | null;
   timeSlot?: string | null;
   actionUrl?: string | null;
+  linkedTestId?: string | null;
   isPinned?: boolean;
 }
 

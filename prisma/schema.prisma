@@ -200,6 +200,7 @@ model PublishedTest {
   updatedAt           DateTime @updatedAt
   reportCards         ReportCard[]
   answerSheetSubmissions AnswerSheetSubmission[]
+  academicAnnouncements AcademicAnnouncement[]
 
   @@index([creatorId])
   @@index([isOfficial])
@@ -381,6 +382,8 @@ model AcademicAnnouncement {
   scheduledDate DateTime?
   timeSlot      String?
   actionUrl     String?
+  linkedTestId  String?
+  linkedTest    PublishedTest? @relation(fields: [linkedTestId], references: [id], onDelete: SetNull)
   isPinned      Boolean   @default(false)
   createdById   String
   createdBy     User      @relation(fields: [createdById], references: [id], onDelete: Cascade)
