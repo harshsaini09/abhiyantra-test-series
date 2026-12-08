@@ -12,6 +12,7 @@ import {
 import Navbar from '../components/Navbar';
 import { VideoLessonPlayer } from '../components/VideoLessonPlayer';
 import { PythonWorkspaceIDE } from '../components/PythonWorkspaceIDE';
+import { LessonQuizCard } from '../components/LessonQuizCard';
 import { useAuth } from '../context/AuthContext';
 import {
   createProjectApi,
@@ -348,6 +349,10 @@ export default function CourseWorkspacePage() {
                   }
                 }}
               />
+
+              {Array.isArray(activeLesson.quizJson) && activeLesson.quizJson.length > 0 && (
+                <LessonQuizCard lessonId={activeLesson.id} questions={activeLesson.quizJson} />
+              )}
 
               {/* Personal Lecture Notes */}
               <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-2 shadow-xs">

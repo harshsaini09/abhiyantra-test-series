@@ -303,6 +303,7 @@ model CourseLesson {
   orderIndex      Int              @default(0)
   hasCompiler     Boolean          @default(true)
   starterCodeJson Json?            // [{ path: "main.py", content: "..." }]
+  quizJson        Json?            // [{ question: string, options: string[], answerIndex: number }]
   colabUrl        String?
   createdAt       DateTime         @default(now())
   progresses      LessonProgress[]

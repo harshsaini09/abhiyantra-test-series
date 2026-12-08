@@ -5,6 +5,12 @@ export interface StarterCodeFile {
   content: string;
 }
 
+export interface LessonQuizQuestion {
+  question: string;
+  options: string[];
+  answerIndex: number;
+}
+
 export interface CourseSummary {
   id: string;
   slug: string;
@@ -34,6 +40,7 @@ export interface CourseLessonItem {
   orderIndex: number;
   hasCompiler: boolean;
   starterCodeJson?: StarterCodeFile[] | null;
+  quizJson?: LessonQuizQuestion[] | null;
   colabUrl?: string | null;
 }
 
