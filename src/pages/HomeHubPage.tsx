@@ -102,13 +102,13 @@ export default function HomeHubPage() {
     {
       title: 'Board & Semester Mock Tests',
       subtitle: 'Chapter & full-syllabus tests with instant or sheet grading',
-      to: '/test-series',
+      to: '/academics/test-series',
       icon: <Layers className="w-4 h-4 text-amber-600" />,
     },
     {
       title: 'Written Answer Evaluation',
       subtitle: 'Live camera / PDF answer sheet upload & teacher review',
-      to: '/report-cards',
+      to: '/academics/report-cards',
       icon: <FileCheck2 className="w-4 h-4 text-amber-600" />,
     },
   ];

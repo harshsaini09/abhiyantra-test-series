@@ -43,9 +43,10 @@ const PaymentModal = lazy(() =>
 
 type InputTab = 'paste' | 'upload';
 
-export default function MyPersonalTestsPage() {
+export default function MyPersonalTestsPage({ portalMode = 'COMPETITIVE' }: { portalMode?: 'COMPETITIVE' | 'ACADEMICS' }) {
   const navigate = useNavigate();
   const { user, refreshUser } = useAuth();
+  const isAcademics = portalMode === 'ACADEMICS';
 
   const isMasterAdmin =
     user?.role === 'ADMIN' ||
@@ -108,7 +109,7 @@ export default function MyPersonalTestsPage() {
       const res = await fetchPersonalTestByIdApi(testId);
       if (res?.test) {
         navigate('/test-instructions', {
-          state: { testData: res.test, mode: launchMode },
+          state: { testData: res.test, mode: launchMode, portalMode },
         });
       }
     } catch (err: any) {
@@ -250,9 +251,13 @@ export default function MyPersonalTestsPage() {
 
   const hasErrors = syntaxError || validationErrors.length > 0;
 
+  const visiblePersonalTests = personalTests.filter((t) =>
+    isAcademics ? t.examCategory === 'OTHER' : t.examCategory !== 'OTHER'
+  );
+
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-50 to-slate-100 flex flex-col">
-      <Navbar />
+      <Navbar portalOverride={portalMode} />
 
       {/* ═══════════ Header Banner ═══════════ */}
       <section className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white py-10 sm:py-14 px-4 border-b border-indigo-900/50">
@@ -260,22 +265,28 @@ export default function MyPersonalTestsPage() {
           <div className="space-y-2.5 text-center md:text-left">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">
               <Layers className="w-3.5 h-3.5 text-indigo-300" />
-              <span>Private Practice Workspace</span>
+              <span>{isAcademics ? 'Academic Practice Workspace' : 'Private Practice Workspace'}</span>
             </div>
-            <h1 className="text-2xl sm:text-4xl font-black tracking-tight">My Personal Tests</h1>
+            <h1 className="text-2xl sm:text-4xl font-black tracking-tight">
+              {isAcademics ? 'My Academic Tests' : 'My Personal Tests'}
+            </h1>
             <p className="text-xs sm:text-sm text-slate-300 max-w-xl leading-relaxed">
-              Practice your saved Custom Builder test series or generate and run your own AI-powered JSON papers privately in CBT Exam or Practice mode.
+              {isAcademics
+                ? 'Run your custom Board or B.Tech JSON papers privately in Exam or Practice mode.'
+                : 'Practice your saved Custom Builder test series or generate and run your own AI-powered JSON papers privately in CBT Exam or Practice mode.'}
             </p>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-3 shrink-0">
-            <button
-              type="button"
-              onClick={() => navigate('/custom-builder')}
-              className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-md transition flex items-center gap-2 cursor-pointer"
-            >
-              <Wrench className="w-4 h-4" />
-              <span>Open Custom Builder</span>
-            </button>
+            {!isAcademics && (
+              <button
+                type="button"
+                onClick={() => navigate('/custom-builder')}
+                className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-md transition flex items-center gap-2 cursor-pointer"
+              >
+                <Wrench className="w-4 h-4" />
+                <span>Open Custom Builder</span>
+              </button>
+            )}
             <a
               href="#loader"
               className="px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs sm:text-sm font-bold transition flex items-center gap-2"
@@ -310,15 +321,17 @@ export default function MyPersonalTestsPage() {
             <Loader2 className="w-4 h-4 animate-spin text-indigo-600" />
             <span>Loading your personal tests...</span>
           </div>
-        ) : personalTests.length === 0 ? (
+        ) : visiblePersonalTests.length === 0 ? (
           <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-6 text-center space-y-3">
             <p className="text-xs sm:text-sm text-slate-500">
-              You haven&rsquo;t saved any personal test series yet. Build one in Custom Builder or load a JSON test below.
+              {isAcademics
+                ? 'No saved academic papers yet. Load a Board or B.Tech JSON test below to practice anytime.'
+                : "You haven\u2019t saved any personal test series yet. Build one in Custom Builder or load a JSON test below."}
             </p>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {personalTests.map((t) => (
+            {visiblePersonalTests.map((t) => (
               <div
                 key={t.id}
                 className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs hover:shadow-md transition flex flex-col justify-between gap-4"

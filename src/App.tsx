@@ -23,14 +23,19 @@ const MobileUploadSheetPage = lazy(() => import('./pages/MobileUploadSheetPage')
 
 export function prefetchRouteChunk(path: string) {
   if (path === '/' || path === '') void import('./pages/HomeHubPage');
-  else if (path.startsWith('/competitive')) void import('./pages/LandingPage');
-  else if (path.startsWith('/academics')) void import('./pages/AcademicsHubPage');
+  else if (path === '/competitive' || path === '/exams') void import('./pages/LandingPage');
+  else if (path === '/academics' || path === '/school-college') void import('./pages/AcademicsHubPage');
+  else if (path.startsWith('/academics/test-series')) void import('./pages/TestSeriesPage');
+  else if (path.startsWith('/academics/report-cards')) void import('./pages/ReportCardsPage');
+  else if (path.startsWith('/academics/my-tests')) void import('./pages/MyPersonalTestsPage');
+  else if (path.startsWith('/academics/course/')) void import('./pages/CourseWorkspacePage');
   else if (path === '/skills') void import('./pages/SkillCoursesPage');
   else if (path.startsWith('/skills/dashboard')) void import('./pages/SkillDashboardPage');
   else if (path.startsWith('/skills/')) void import('./pages/CourseWorkspacePage');
   else if (path.startsWith('/bloomscroll')) void import('./pages/BloomscrollPage');
   else if (path.startsWith('/my-personal-tests')) void import('./pages/MyPersonalTestsPage');
-  else if (path.startsWith('/test-series') || path === '/series') void import('./pages/TestSeriesPage');
+  else if (path.startsWith('/test-series') || path.startsWith('/competitive/test-series') || path === '/series')
+    void import('./pages/TestSeriesPage');
   else if (path.startsWith('/question-bank') || path === '/qbank') void import('./pages/QuestionBankPage');
   else if (path.startsWith('/custom-builder') || path === '/builder') void import('./pages/CustomTestBuilderPage');
   else if (path.startsWith('/report-cards')) void import('./pages/ReportCardsPage');
@@ -61,21 +66,26 @@ export default function App() {
         <Routes>
           <Route path="/" element={<HomeHubPage />} />
           <Route path="/competitive" element={<LandingPage />} />
+          <Route path="/competitive/test-series" element={<TestSeriesPage portalMode="COMPETITIVE" />} />
           <Route path="/exams" element={<LandingPage />} />
           <Route path="/academics" element={<AcademicsHubPage />} />
+          <Route path="/academics/test-series" element={<TestSeriesPage portalMode="ACADEMICS" />} />
+          <Route path="/academics/report-cards" element={<ReportCardsPage portalMode="ACADEMICS" />} />
+          <Route path="/academics/my-tests" element={<MyPersonalTestsPage portalMode="ACADEMICS" />} />
+          <Route path="/academics/course/:slug" element={<CourseWorkspacePage />} />
           <Route path="/school-college" element={<AcademicsHubPage />} />
           <Route path="/skills" element={<SkillCoursesPage />} />
           <Route path="/skills/dashboard" element={<SkillDashboardPage />} />
           <Route path="/skills/course/:slug" element={<CourseWorkspacePage />} />
           <Route path="/skills/playground" element={<CourseWorkspacePage />} />
           <Route path="/skills/playground/:projectId" element={<CourseWorkspacePage />} />
-          <Route path="/test-series" element={<TestSeriesPage />} />
-          <Route path="/series" element={<TestSeriesPage />} />
+          <Route path="/test-series" element={<TestSeriesPage portalMode="COMPETITIVE" />} />
+          <Route path="/series" element={<TestSeriesPage portalMode="COMPETITIVE" />} />
           <Route path="/test-instructions" element={<TestInstructionsPage />} />
           <Route path="/instructions" element={<TestInstructionsPage />} />
           <Route path="/test" element={<TestPage />} />
           <Route path="/report" element={<ReportPage />} />
-          <Route path="/report-cards" element={<ReportCardsPage />} />
+          <Route path="/report-cards" element={<ReportCardsPage portalMode="COMPETITIVE" />} />
           <Route path="/question-bank" element={<QuestionBankPage />} />
           <Route path="/qbank" element={<QuestionBankPage />} />
           <Route path="/custom-builder" element={<CustomTestBuilderPage />} />
@@ -84,7 +94,7 @@ export default function App() {
           <Route path="/pricing" element={<PricingPage />} />
           <Route path="/admin/payments" element={<AdminPaymentsPage />} />
           <Route path="/bloomscroll" element={<BloomscrollPage />} />
-          <Route path="/my-personal-tests" element={<MyPersonalTestsPage />} />
+          <Route path="/my-personal-tests" element={<MyPersonalTestsPage portalMode="COMPETITIVE" />} />
           <Route path="/upload-sheet" element={<MobileUploadSheetPage />} />
           <Route path="*" element={<HomeHubPage />} />
         </Routes>

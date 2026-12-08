@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
-  BookOpen,
   CheckCircle2,
   Code2,
   FolderGit2,
@@ -40,7 +39,7 @@ export default function SkillCoursesPage() {
   // Admin Course Builder State
   const [newTitle, setNewTitle] = useState('');
   const [newSubtitle, setNewSubtitle] = useState('');
-  const [newTrack, setNewTrack] = useState<'SKILL' | 'SCHOOL_COLLEGE'>('SKILL');
+  const newTrack = 'SKILL' as const;
   const [newCategory, setNewCategory] = useState('Python & Programming');
   const [newLevel, setNewLevel] = useState('Beginner');
   const [creatingCourse, setCreatingCourse] = useState(false);
@@ -58,7 +57,7 @@ export default function SkillCoursesPage() {
   const loadCourses = async () => {
     try {
       setLoading(true);
-      const list = await fetchCoursesApi(undefined, isTeacherOrAdmin);
+      const list = await fetchCoursesApi('SKILL', isTeacherOrAdmin);
       setCourses(list);
     } catch {
       setCourses([]);
@@ -167,7 +166,6 @@ export default function SkillCoursesPage() {
   };
 
   const skillCourses = courses.filter((c) => c.track === 'SKILL');
-  const academicCourses = courses.filter((c) => c.track === 'SCHOOL_COLLEGE');
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-emerald-50/40 via-white to-slate-100 flex flex-col">
@@ -264,14 +262,9 @@ export default function SkillCoursesPage() {
               </div>
               <div>
                 <label className="block text-[11px] font-bold text-slate-600 mb-1">Track</label>
-                <select
-                  value={newTrack}
-                  onChange={(e) => setNewTrack(e.target.value as any)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white"
-                >
-                  <option value="SKILL">Skill Courses</option>
-                  <option value="SCHOOL_COLLEGE">School &amp; College</option>
-                </select>
+                <div className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold bg-slate-100 text-slate-700">
+                  Skill Courses
+                </div>
               </div>
               <div>
                 <label className="block text-[11px] font-bold text-slate-600 mb-1">Category</label>
@@ -534,37 +527,6 @@ export default function SkillCoursesPage() {
           )}
         </section>
 
-        {/* Quick View of Academic Coding Courses if Staff Wants to Edit Videos Here */}
-        {isTeacherOrAdmin && academicCourses.length > 0 && (
-          <section className="space-y-3 pt-2 border-t border-slate-200">
-            <h3 className="text-sm font-extrabold text-slate-700 flex items-center gap-2">
-              <BookOpen className="w-4 h-4 text-amber-600" />
-              <span>School &amp; College Courses (Quick Faculty Edit)</span>
-            </h3>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {academicCourses.map((c) => (
-                <div
-                  key={c.id}
-                  className="bg-white rounded-2xl border border-amber-200 p-4 flex items-center justify-between gap-3"
-                >
-                  <div className="min-w-0">
-                    <p className="text-xs font-extrabold text-slate-900 truncate">{c.title}</p>
-                    <p className="text-[11px] text-slate-500">
-                      {c.moduleCount} Modules &bull; {c.lessonCount} Lessons
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => void openManageCourse(c.slug)}
-                    className="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-xs font-bold shrink-0 cursor-pointer"
-                  >
-                    Edit Videos
-                  </button>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
       </main>
     </div>
   );

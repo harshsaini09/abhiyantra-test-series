@@ -1,26 +1,62 @@
 import { useState, useRef, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Database, Wrench, Home, Award, LogOut, ChevronDown, Sparkles, ShieldCheck, Layers, Atom, GraduationCap, Check, BookOpen, Code2, School, FolderGit2 } from 'lucide-react';
+import {
+  Database,
+  Wrench,
+  Home,
+  Award,
+  LogOut,
+  ChevronDown,
+  Sparkles,
+  ShieldCheck,
+  Layers,
+  Atom,
+  GraduationCap,
+  Check,
+  BookOpen,
+  Code2,
+  School,
+  FolderGit2,
+  Terminal,
+} from 'lucide-react';
 import { GoogleLogin } from '@react-oauth/google';
 import { useAuth } from '../context/AuthContext';
 import { formatGatePaperLabel } from '../utils/gatePapers';
 import { prefetchRouteChunk } from '../App';
+import { resolvePortalFromRoute, type PortalMode } from '../utils/portalContext';
 
-export default function Navbar() {
+interface NavbarProps {
+  portalOverride?: PortalMode;
+}
+
+export default function Navbar({ portalOverride }: NavbarProps) {
   const location = useLocation();
+  const routeState = (location.state as any) || {};
+  const portal: PortalMode =
+    portalOverride ||
+    resolvePortalFromRoute(
+      location.pathname,
+      routeState.portalMode,
+      routeState.testData?.examCategory || routeState.results?.examCategory
+    );
+
   const { user, login, logout, loading, targetExam, setTargetExam } = useAuth();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [examDropdownOpen, setExamDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const examDropdownRef = useRef<HTMLDivElement>(null);
 
-  const isMasterAdmin = user?.role === 'ADMIN' || ['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(user?.email?.toLowerCase() || '');
+  const isMasterAdmin =
+    user?.role === 'ADMIN' ||
+    ['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(user?.email?.toLowerCase() || '');
   const isTeacher = user?.role === 'TEACHER';
   const isTeacherOrAdmin = isMasterAdmin || isTeacher;
   const isProPassHolder = Boolean(user?.isSubscribed);
   const isPassUnlocked = isTeacherOrAdmin || isProPassHolder;
 
-  // Close dropdown on outside click
+  // Competitive track state strictly excludes 'OTHER'
+  const competitiveExam: 'GATE' | 'JEE_MAINS' = targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : 'GATE';
+
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
@@ -34,32 +70,26 @@ export default function Navbar() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const isHubOrNonExamRoute =
-    location.pathname === '/' ||
-    location.pathname.startsWith('/skills') ||
-    location.pathname.startsWith('/academics');
-
-  const hubLinks = [
+  // Build strictly segregated portal links
+  const competitiveBaseLinks = [
     { to: '/', label: 'Home', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
-    { to: '/competitive', label: 'Competitive', shortLabel: 'Exams', icon: <GraduationCap className="w-4 h-4" /> },
-    { to: '/skills', label: 'Skill Courses', shortLabel: 'Skills', icon: <Code2 className="w-4 h-4" /> },
-    { to: '/skills/dashboard', label: 'Coding Hub', shortLabel: 'Workspace', icon: <FolderGit2 className="w-4 h-4" /> },
-    { to: '/academics', label: 'School & College', shortLabel: 'Academics', icon: <School className="w-4 h-4" /> },
-  ];
-
-  const baseLinks = [
-    { to: '/', label: 'Home', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
-    { to: '/competitive', label: 'Competitive', shortLabel: 'Hub', icon: <GraduationCap className="w-4 h-4" /> },
+    { to: '/competitive', label: 'Overview', shortLabel: 'Hub', icon: <GraduationCap className="w-4 h-4" /> },
     { to: '/test-series', label: 'Test Series', shortLabel: 'Series', icon: <Layers className="w-4 h-4" /> },
     { to: '/my-personal-tests', label: 'My Tests', shortLabel: 'My Tests', icon: <BookOpen className="w-4 h-4" /> },
     ...(!isPassUnlocked
-      ? [{ to: '/pricing', label: user?.targetExam === 'JEE_MAINS' ? 'JEE Pass' : user?.targetExam === 'GATE' ? 'GATE Pass' : 'Exam Pass', shortLabel: 'Pass', icon: <Sparkles className="w-4 h-4 text-amber-500" /> }]
+      ? [
+          {
+            to: '/pricing',
+            label: competitiveExam === 'JEE_MAINS' ? 'JEE Pass' : 'GATE Pass',
+            shortLabel: 'Pass',
+            icon: <Sparkles className="w-4 h-4 text-amber-500" />,
+          },
+        ]
       : []),
     { to: '/report-cards', label: 'Report Cards', shortLabel: 'Reports', icon: <Award className="w-4 h-4" /> },
-    { to: '/skills', label: 'Skills', shortLabel: 'Skills', icon: <Code2 className="w-4 h-4 text-emerald-600" /> },
   ];
 
-  const facultyLinks = [
+  const facultyCompetitiveLinks = [
     { to: '/question-bank', label: 'Question Bank', shortLabel: 'Q-Bank', icon: <Database className="w-4 h-4" /> },
     { to: '/custom-builder', label: 'Custom Builder', shortLabel: 'Builder', icon: <Wrench className="w-4 h-4" /> },
   ];
@@ -71,21 +101,74 @@ export default function Navbar() {
     icon: <Wrench className="w-4 h-4" />,
   };
 
-  const links = isHubOrNonExamRoute
-    ? hubLinks
-    : isTeacherOrAdmin
-    ? [baseLinks[0], baseLinks[1], baseLinks[2], ...facultyLinks, ...baseLinks.slice(3)]
-    : isProPassHolder
-    ? [baseLinks[0], baseLinks[1], baseLinks[2], customBuilderLink, ...baseLinks.slice(3)]
-    : baseLinks;
+  const skillsLinks = [
+    { to: '/', label: 'Home', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
+    { to: '/skills', label: 'Skill Courses', shortLabel: 'Courses', icon: <Code2 className="w-4 h-4" /> },
+    { to: '/skills/dashboard', label: 'My Coding Hub', shortLabel: 'Dashboard', icon: <FolderGit2 className="w-4 h-4" /> },
+    { to: '/skills/playground', label: 'Python IDE', shortLabel: 'Python IDE', icon: <Terminal className="w-4 h-4" /> },
+  ];
+
+  const academicsLinks = [
+    { to: '/', label: 'Home', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
+    { to: '/academics', label: 'Academics Hub', shortLabel: 'Academics', icon: <School className="w-4 h-4" /> },
+    { to: '/academics/test-series', label: 'Board & College Tests', shortLabel: 'Tests', icon: <Layers className="w-4 h-4" /> },
+    { to: '/academics/my-tests', label: 'My Tests', shortLabel: 'My Tests', icon: <BookOpen className="w-4 h-4" /> },
+    { to: '/academics/report-cards', label: 'Report Cards', shortLabel: 'Reports', icon: <Award className="w-4 h-4" /> },
+  ];
+
+  const links =
+    portal === 'HUB'
+      ? []
+      : portal === 'SKILLS'
+      ? skillsLinks
+      : portal === 'ACADEMICS'
+      ? academicsLinks
+      : isTeacherOrAdmin
+      ? [
+          competitiveBaseLinks[0],
+          competitiveBaseLinks[1],
+          competitiveBaseLinks[2],
+          ...facultyCompetitiveLinks,
+          ...competitiveBaseLinks.slice(3),
+        ]
+      : isProPassHolder
+      ? [
+          competitiveBaseLinks[0],
+          competitiveBaseLinks[1],
+          competitiveBaseLinks[2],
+          customBuilderLink,
+          ...competitiveBaseLinks.slice(3),
+        ]
+      : competitiveBaseLinks;
 
   const isLinkActive = (to: string) => {
     if (to === '/skills' && location.pathname === '/skills') return true;
     if (to === '/skills/dashboard' && location.pathname.startsWith('/skills/dashboard')) return true;
+    if (to === '/skills/playground' && location.pathname.startsWith('/skills/playground')) return true;
+    if (to === '/academics' && location.pathname === '/academics') return true;
+    if (to === '/academics/test-series' && location.pathname === '/academics/test-series') return true;
+    if (to === '/academics/report-cards' && location.pathname === '/academics/report-cards') return true;
+    if (to === '/academics/my-tests' && location.pathname === '/academics/my-tests') return true;
     if (location.pathname === to) return true;
-    if (to === '/report-cards' && location.pathname === '/report') return true;
+    if (to === '/report-cards' && location.pathname === '/report' && portal === 'COMPETITIVE') return true;
     return false;
   };
+
+  const subtitleLabel =
+    portal === 'HUB'
+      ? 'Learning Ecosystem'
+      : portal === 'SKILLS'
+      ? 'Skill Courses Lab'
+      : portal === 'ACADEMICS'
+      ? 'School & College Portal'
+      : competitiveExam === 'JEE_MAINS'
+      ? 'JEE Mains Portal'
+      : user?.gateSubject
+      ? `GATE ${user.gateSubject} Portal`
+      : 'Competitive Exam Portal';
+
+  const canSwitchCompetitiveTrack =
+    portal === 'COMPETITIVE' && (isTeacherOrAdmin || !user);
 
   return (
     <nav
@@ -96,7 +179,10 @@ export default function Navbar() {
         <div className="flex items-center justify-between h-14 sm:h-16 gap-1.5 sm:gap-4 w-full max-w-full min-w-0">
           {/* Logo & Brand */}
           <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 shrink">
-            <Link to="/" className="flex items-center gap-1.5 sm:gap-2 text-slate-900 hover:text-teal-700 transition-colors group shrink-0">
+            <Link
+              to="/"
+              className="flex items-center gap-1.5 sm:gap-2 text-slate-900 hover:text-teal-700 transition-colors group shrink-0"
+            >
               <img
                 src="/abhiyantra-logo.png"
                 alt="Abhiyantra Logo"
@@ -104,54 +190,43 @@ export default function Navbar() {
               />
               <div className="hidden sm:block border-l border-slate-200 pl-2.5">
                 <span className="block text-[10px] uppercase font-bold tracking-wider text-teal-700">
-                  {location.pathname.startsWith('/skills')
-                    ? 'Skill Courses Lab'
-                    : location.pathname.startsWith('/academics')
-                    ? 'School & College Hub'
-                    : location.pathname === '/'
-                    ? 'Learning Hub'
-                    : user?.targetExam === 'JEE_MAINS'
-                    ? 'JEE Mains Portal'
-                    : user?.targetExam === 'OTHER'
-                    ? 'School & College Portal'
-                    : user?.targetExam === 'GATE'
-                    ? (user?.gateSubject ? `GATE ${user.gateSubject} Portal` : 'GATE CBT Portal')
-                    : 'Examination Portal'}
+                  {subtitleLabel}
                 </span>
               </div>
             </Link>
           </div>
 
           {/* Center Navigation Links (Desktop >= 1024px) */}
-          <div className="hidden lg:flex flex-1 items-center justify-center gap-0.5 xl:gap-1 min-w-0 overflow-x-auto no-scrollbar px-1">
-            {links.map((link) => {
-              const isActive = isLinkActive(link.to);
-              return (
-                <Link
-                  key={link.to}
-                  to={link.to}
-                  onMouseEnter={() => prefetchRouteChunk(link.to)}
-                  onFocus={() => prefetchRouteChunk(link.to)}
-                  className={`inline-flex items-center gap-1 xl:gap-1.5 px-2 xl:px-2.5 py-1.5 rounded-lg text-xs xl:text-[13px] font-semibold transition-all whitespace-nowrap shrink-0 ${
-                    isActive
-                      ? 'bg-indigo-50 text-indigo-700 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-                  }`}
-                >
-                  {link.icon}
-                  <span className="xl:hidden">{link.shortLabel}</span>
-                  <span className="hidden xl:inline">{link.label}</span>
-                </Link>
-              );
-            })}
-          </div>
+          {links.length > 0 && (
+            <div className="hidden lg:flex flex-1 items-center justify-center gap-0.5 xl:gap-1 min-w-0 overflow-x-auto no-scrollbar px-1">
+              {links.map((link) => {
+                const isActive = isLinkActive(link.to);
+                return (
+                  <Link
+                    key={link.to}
+                    to={link.to}
+                    onMouseEnter={() => prefetchRouteChunk(link.to)}
+                    onFocus={() => prefetchRouteChunk(link.to)}
+                    className={`inline-flex items-center gap-1 xl:gap-1.5 px-2 xl:px-2.5 py-1.5 rounded-lg text-xs xl:text-[13px] font-semibold transition-all whitespace-nowrap shrink-0 ${
+                      isActive
+                        ? 'bg-indigo-50 text-indigo-700 shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                    }`}
+                  >
+                    {link.icon}
+                    <span className="xl:hidden">{link.shortLabel}</span>
+                    <span className="hidden xl:inline">{link.label}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          )}
 
-          {/* Right: Auth State (Google Sign In or User Profile) */}
+          {/* Right: Auth State */}
           <div className="flex items-center gap-2 shrink-0">
             {loading ? (
               <div className="w-8 h-8 rounded-full bg-slate-100 animate-pulse" />
             ) : user ? (
-              /* Signed In Profile Dropdown */
               <div className="relative z-50" ref={dropdownRef} style={{ zIndex: 50 }}>
                 <button
                   type="button"
@@ -217,7 +292,7 @@ export default function Navbar() {
                           <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
                             PRO PASS
                           </span>
-                        ) : (
+                        ) : portal === 'COMPETITIVE' ? (
                           <Link
                             to="/pricing"
                             onClick={() => setDropdownOpen(false)}
@@ -225,7 +300,7 @@ export default function Navbar() {
                           >
                             Upgrade &rarr;
                           </Link>
-                        )}
+                        ) : null}
                       </div>
                       <p className="text-xs text-slate-500 truncate">{user.email}</p>
                       <div className="mt-1 flex items-center gap-1.5">
@@ -242,103 +317,85 @@ export default function Navbar() {
                       </div>
                     </div>
 
-                    {/* Target Examination Switcher inside User Dropdown */}
-                    <div className="px-3 py-2.5 border-b border-slate-100 bg-slate-50/70">
-                      <div className="flex items-center justify-between mb-1.5 px-0.5">
-                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                          {isTeacherOrAdmin ? 'Target Examination' : 'Enrolled Track'}
-                        </span>
-                        <span
-                          className={`text-[10px] font-bold px-1.5 py-0.2 rounded-full border ${
-                            targetExam === 'JEE_MAINS'
-                              ? 'bg-cyan-100/70 border-cyan-200 text-cyan-800'
-                              : targetExam === 'OTHER'
-                              ? 'bg-amber-100/70 border-amber-200 text-amber-800'
-                              : 'bg-indigo-100/70 border-indigo-200 text-indigo-800'
-                          }`}
-                        >
-                          {targetExam === 'JEE_MAINS'
-                            ? isTeacherOrAdmin ? 'JEE Mains Active' : 'JEE Mains (Locked)'
-                            : targetExam === 'OTHER'
-                            ? isTeacherOrAdmin ? 'Other Exams Active' : 'Other Exams'
-                            : isTeacherOrAdmin
-                            ? 'GATE Active'
-                            : user?.gateSubject
-                            ? `GATE ${user.gateSubject} (Locked)`
-                            : 'GATE (Locked)'}
-                        </span>
+                    {/* Competitive Target Exam Switcher ONLY inside Competitive Portal */}
+                    {portal === 'COMPETITIVE' && (
+                      <div className="px-3 py-2.5 border-b border-slate-100 bg-slate-50/70">
+                        <div className="flex items-center justify-between mb-1.5 px-0.5">
+                          <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                            {isTeacherOrAdmin ? 'Target Examination' : 'Enrolled Track'}
+                          </span>
+                          <span
+                            className={`text-[10px] font-bold px-1.5 py-0.2 rounded-full border ${
+                              competitiveExam === 'JEE_MAINS'
+                                ? 'bg-cyan-100/70 border-cyan-200 text-cyan-800'
+                                : 'bg-indigo-100/70 border-indigo-200 text-indigo-800'
+                            }`}
+                          >
+                            {competitiveExam === 'JEE_MAINS'
+                              ? isTeacherOrAdmin
+                                ? 'JEE Mains Active'
+                                : 'JEE Mains (Locked)'
+                              : isTeacherOrAdmin
+                              ? 'GATE Active'
+                              : user?.gateSubject
+                              ? `GATE ${user.gateSubject} (Locked)`
+                              : 'GATE (Locked)'}
+                          </span>
+                        </div>
+                        {isTeacherOrAdmin ? (
+                          <div className="grid grid-cols-2 gap-1.5 p-1 bg-white border border-slate-200 rounded-xl shadow-2xs">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setTargetExam('GATE');
+                              }}
+                              className={`flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                                competitiveExam === 'GATE'
+                                  ? 'bg-indigo-600 text-white shadow-xs'
+                                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                              }`}
+                            >
+                              <GraduationCap className="w-3.5 h-3.5" />
+                              <span>GATE</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setTargetExam('JEE_MAINS');
+                              }}
+                              className={`flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                                competitiveExam === 'JEE_MAINS'
+                                  ? 'bg-cyan-600 text-white shadow-xs'
+                                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                              }`}
+                            >
+                              <Atom className="w-3.5 h-3.5" />
+                              <span>JEE Mains</span>
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-2 p-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-700">
+                            {user?.targetExam === 'JEE_MAINS' ? (
+                              <>
+                                <Atom className="w-4 h-4 text-cyan-600 shrink-0" />
+                                <span>JEE Mains Examination</span>
+                              </>
+                            ) : (
+                              <>
+                                <GraduationCap className="w-4 h-4 text-indigo-600 shrink-0" />
+                                <span>
+                                  {user?.gateSubject
+                                    ? formatGatePaperLabel(user.gateSubject)
+                                    : 'GATE Examination'}
+                                </span>
+                              </>
+                            )}
+                          </div>
+                        )}
                       </div>
-                      {isTeacherOrAdmin ? (
-                        <div className="grid grid-cols-3 gap-1 p-1 bg-white border border-slate-200 rounded-xl shadow-2xs">
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setTargetExam('GATE');
-                            }}
-                            className={`flex items-center justify-center gap-1 py-1.5 px-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                              targetExam === 'GATE'
-                                ? 'bg-indigo-600 text-white shadow-xs'
-                                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                            }`}
-                          >
-                            <GraduationCap className="w-3 h-3" />
-                            <span>GATE</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setTargetExam('JEE_MAINS');
-                            }}
-                            className={`flex items-center justify-center gap-1 py-1.5 px-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                              targetExam === 'JEE_MAINS'
-                                ? 'bg-cyan-600 text-white shadow-xs'
-                                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                            }`}
-                          >
-                            <Atom className="w-3 h-3" />
-                            <span>JEE</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setTargetExam('OTHER');
-                            }}
-                            className={`flex items-center justify-center gap-1 py-1.5 px-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                              targetExam === 'OTHER'
-                                ? 'bg-amber-600 text-white shadow-xs'
-                                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                            }`}
-                          >
-                            <BookOpen className="w-3 h-3" />
-                            <span>Other</span>
-                          </button>
-                        </div>
-                      ) : (
-                        <div className="flex items-center gap-2 p-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-700">
-                          {targetExam === 'JEE_MAINS' ? (
-                            <>
-                              <Atom className="w-4 h-4 text-cyan-600 shrink-0" />
-                              <span className="truncate">JEE Mains Track</span>
-                            </>
-                          ) : targetExam === 'OTHER' ? (
-                            <>
-                              <BookOpen className="w-4 h-4 text-amber-600 shrink-0" />
-                              <span className="truncate">Other Exams Track</span>
-                            </>
-                          ) : (
-                            <>
-                              <GraduationCap className="w-4 h-4 text-indigo-600 shrink-0" />
-                              <span className="truncate">
-                                {user?.gateSubject ? `GATE · ${formatGatePaperLabel(user.gateSubject)}` : 'GATE Track'}
-                              </span>
-                            </>
-                          )}
-                        </div>
-                      )}
-                    </div>
+                    )}
 
                     <div className="py-1">
                       {isMasterAdmin && (
@@ -348,67 +405,135 @@ export default function Navbar() {
                           className="flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-indigo-700 bg-indigo-50/70 hover:bg-indigo-100 transition-colors"
                         >
                           <ShieldCheck className="w-4 h-4 text-indigo-600" />
-                          Admin Console (Payments & Users)
+                          Admin Console (Payments &amp; Users)
                         </Link>
                       )}
-                      <Link
-                        to="/test-series"
-                        onClick={() => setDropdownOpen(false)}
-                        className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition-colors"
-                      >
-                        <Layers className="w-4 h-4 text-indigo-600" />
-                        {user?.targetExam === 'JEE_MAINS' ? 'JEE Mains Test Series' : user?.targetExam === 'GATE' ? 'GATE Test Series' : 'Official Test Series'}
-                      </Link>
-                      {!isPassUnlocked && (
-                        <Link
-                          to="/pricing"
-                          onClick={() => setDropdownOpen(false)}
-                          className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition-colors"
-                        >
-                          <Sparkles className="w-4 h-4 text-amber-500" />
-                          {user?.targetExam === 'JEE_MAINS' ? 'JEE Mains Passes' : user?.targetExam === 'GATE' ? 'GATE Test Series Passes' : 'Complete Exam Passes'}
-                        </Link>
+
+                      {portal === 'COMPETITIVE' && (
+                        <>
+                          <Link
+                            to="/test-series"
+                            onClick={() => setDropdownOpen(false)}
+                            className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition-colors"
+                          >
+                            <Layers className="w-4 h-4 text-indigo-600" />
+                            {competitiveExam === 'JEE_MAINS'
+                              ? 'JEE Mains Test Series'
+                              : 'GATE Test Series'}
+                          </Link>
+                          {!isPassUnlocked && (
+                            <Link
+                              to="/pricing"
+                              onClick={() => setDropdownOpen(false)}
+                              className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition-colors"
+                            >
+                              <Sparkles className="w-4 h-4 text-amber-500" />
+                              {competitiveExam === 'JEE_MAINS' ? 'JEE Mains Passes' : 'GATE Test Series Passes'}
+                            </Link>
+                          )}
+                          <Link
+                            to="/report-cards"
+                            onClick={() => setDropdownOpen(false)}
+                            className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition-colors"
+                          >
+                            <Award className="w-4 h-4 text-indigo-600" />
+                            My Saved Report Cards
+                          </Link>
+                          <Link
+                            to="/my-personal-tests"
+                            onClick={() => setDropdownOpen(false)}
+                            className="flex items-center gap-2.5 px-4 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-50 transition-colors"
+                          >
+                            <Layers className="w-4 h-4 text-indigo-600" />
+                            My Personal Tests
+                          </Link>
+                          {(isTeacherOrAdmin || isProPassHolder) && (
+                            <Link
+                              to="/custom-builder"
+                              onClick={() => setDropdownOpen(false)}
+                              className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition-colors"
+                            >
+                              <Wrench className="w-4 h-4 text-slate-500" />
+                              Custom Test Builder
+                            </Link>
+                          )}
+                        </>
                       )}
-                      <Link
-                        to="/report-cards"
-                        onClick={() => setDropdownOpen(false)}
-                        className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition-colors"
-                      >
-                        <Award className="w-4 h-4 text-indigo-600" />
-                        My Saved Report Cards
-                      </Link>
-                      <Link
-                        to="/my-personal-tests"
-                        onClick={() => setDropdownOpen(false)}
-                        className="flex items-center gap-2.5 px-4 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-50 transition-colors"
-                      >
-                        <Layers className="w-4 h-4 text-indigo-600" />
-                        My Personal Tests
-                      </Link>
-                      <Link
-                        to="/skills/dashboard"
-                        onClick={() => setDropdownOpen(false)}
-                        className="flex items-center gap-2.5 px-4 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 transition-colors"
-                      >
-                        <FolderGit2 className="w-4 h-4 text-emerald-600" />
-                        Skill Coding Dashboard
-                      </Link>
-                      <Link
-                        to="/academics"
-                        onClick={() => setDropdownOpen(false)}
-                        className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-amber-700 hover:bg-amber-50 transition-colors"
-                      >
-                        <School className="w-4 h-4 text-amber-600" />
-                        School &amp; College Hub
-                      </Link>
-                      {(isTeacherOrAdmin || isProPassHolder) && (
+
+                      {portal === 'SKILLS' && (
+                        <>
+                          <Link
+                            to="/skills/dashboard"
+                            onClick={() => setDropdownOpen(false)}
+                            className="flex items-center gap-2.5 px-4 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 transition-colors"
+                          >
+                            <FolderGit2 className="w-4 h-4 text-emerald-600" />
+                            My Coding Dashboard
+                          </Link>
+                          <Link
+                            to="/skills"
+                            onClick={() => setDropdownOpen(false)}
+                            className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 transition-colors"
+                          >
+                            <Code2 className="w-4 h-4 text-emerald-600" />
+                            Browse Skill Courses
+                          </Link>
+                          <Link
+                            to="/skills/playground"
+                            onClick={() => setDropdownOpen(false)}
+                            className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 transition-colors"
+                          >
+                            <Terminal className="w-4 h-4 text-emerald-600" />
+                            Python Playground
+                          </Link>
+                        </>
+                      )}
+
+                      {portal === 'ACADEMICS' && (
+                        <>
+                          <Link
+                            to="/academics"
+                            onClick={() => setDropdownOpen(false)}
+                            className="flex items-center gap-2.5 px-4 py-2 text-xs font-semibold text-amber-700 hover:bg-amber-50 transition-colors"
+                          >
+                            <School className="w-4 h-4 text-amber-600" />
+                            School &amp; College Hub
+                          </Link>
+                          <Link
+                            to="/academics/test-series"
+                            onClick={() => setDropdownOpen(false)}
+                            className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-amber-50 hover:text-amber-700 transition-colors"
+                          >
+                            <Layers className="w-4 h-4 text-amber-600" />
+                            Board &amp; B.Tech Test Series
+                          </Link>
+                          <Link
+                            to="/academics/report-cards"
+                            onClick={() => setDropdownOpen(false)}
+                            className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-amber-50 hover:text-amber-700 transition-colors"
+                          >
+                            <Award className="w-4 h-4 text-amber-600" />
+                            Academic Report Cards
+                          </Link>
+                          <Link
+                            to="/academics/my-tests"
+                            onClick={() => setDropdownOpen(false)}
+                            className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-amber-50 hover:text-amber-700 transition-colors"
+                          >
+                            <BookOpen className="w-4 h-4 text-amber-600" />
+                            My Academic Tests
+                          </Link>
+                        </>
+                      )}
+
+                      {portal !== 'HUB' && (
                         <Link
-                          to="/custom-builder"
+                          to="/"
                           onClick={() => setDropdownOpen(false)}
-                          className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition-colors"
+                          className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 transition-colors border-t border-slate-100 mt-1 pt-2"
                         >
-                          <Wrench className="w-4 h-4 text-slate-500" />
-                          Custom Test Builder
+                          <Home className="w-4 h-4 text-slate-500" />
+                          Main Learning Hub
                         </Link>
                       )}
                     </div>
@@ -430,99 +555,78 @@ export default function Navbar() {
                 )}
               </div>
             ) : (
-              /* Signed Out: Exam Target Switcher + Google Sign In Button */
+              /* Signed Out: Show Exam Target Switcher ONLY in Competitive Portal */
               <div className="flex items-center gap-2 shrink-0">
-                <div className="relative shrink-0 z-50" ref={examDropdownRef} style={{ zIndex: 50 }}>
-                  <button
-                    type="button"
-                    onClick={() => setExamDropdownOpen(!examDropdownOpen)}
-                    className={`flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-full border text-[11px] sm:text-xs font-bold transition-all cursor-pointer ${
-                      targetExam === 'JEE_MAINS'
-                        ? 'bg-cyan-50 border-cyan-200 text-cyan-800 hover:bg-cyan-100/80'
-                        : targetExam === 'OTHER'
-                        ? 'bg-amber-50 border-amber-200 text-amber-800 hover:bg-amber-100/80'
-                        : 'bg-indigo-50 border-indigo-200 text-indigo-800 hover:bg-indigo-100/80'
-                    }`}
-                    title="Switch Target Examination"
-                  >
-                    {targetExam === 'JEE_MAINS' ? (
-                      <>
-                        <Atom className="w-3.5 h-3.5 text-cyan-600 shrink-0" />
-                        <span>JEE</span>
-                      </>
-                    ) : targetExam === 'OTHER' ? (
-                      <>
-                        <BookOpen className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                        <span>Other</span>
-                      </>
-                    ) : (
-                      <>
-                        <GraduationCap className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-                        <span>GATE</span>
-                      </>
-                    )}
-                    <ChevronDown className="w-3 h-3 text-slate-400" />
-                  </button>
-
-                  {examDropdownOpen && (
-                    <div
-                      className="absolute right-0 mt-2 w-48 bg-white rounded-2xl shadow-xl border border-slate-200 py-1.5 z-50 animate-in fade-in zoom-in-95 duration-100"
-                      style={{ zIndex: 60 }}
+                {canSwitchCompetitiveTrack && (
+                  <div className="relative shrink-0 z-50" ref={examDropdownRef} style={{ zIndex: 50 }}>
+                    <button
+                      type="button"
+                      onClick={() => setExamDropdownOpen(!examDropdownOpen)}
+                      className={`flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-full border text-[11px] sm:text-xs font-bold transition-all cursor-pointer ${
+                        competitiveExam === 'JEE_MAINS'
+                          ? 'bg-cyan-50 border-cyan-200 text-cyan-800 hover:bg-cyan-100/80'
+                          : 'bg-indigo-50 border-indigo-200 text-indigo-800 hover:bg-indigo-100/80'
+                      }`}
+                      title="Switch Competitive Exam"
                     >
-                      <div className="px-3 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                        Target Examination
+                      {competitiveExam === 'JEE_MAINS' ? (
+                        <>
+                          <Atom className="w-3.5 h-3.5 text-cyan-600 shrink-0" />
+                          <span>JEE</span>
+                        </>
+                      ) : (
+                        <>
+                          <GraduationCap className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                          <span>GATE</span>
+                        </>
+                      )}
+                      <ChevronDown className="w-3 h-3 text-slate-400" />
+                    </button>
+
+                    {examDropdownOpen && (
+                      <div
+                        className="absolute right-0 mt-2 w-48 bg-white rounded-2xl shadow-xl border border-slate-200 py-1.5 z-50 animate-in fade-in zoom-in-95 duration-100"
+                        style={{ zIndex: 60 }}
+                      >
+                        <div className="px-3 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                          Competitive Exam
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setTargetExam('GATE');
+                            setExamDropdownOpen(false);
+                          }}
+                          className={`w-full flex items-center justify-between px-3 py-2 text-xs font-semibold hover:bg-slate-50 transition cursor-pointer ${
+                            competitiveExam === 'GATE' ? 'text-indigo-600 bg-indigo-50/50 font-bold' : 'text-slate-700'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2">
+                            <GraduationCap className="w-4 h-4 text-indigo-600" />
+                            <span>GATE Exam</span>
+                          </div>
+                          {competitiveExam === 'GATE' && <Check className="w-3.5 h-3.5 text-indigo-600" />}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setTargetExam('JEE_MAINS');
+                            setExamDropdownOpen(false);
+                          }}
+                          className={`w-full flex items-center justify-between px-3 py-2 text-xs font-semibold hover:bg-slate-50 transition cursor-pointer ${
+                            competitiveExam === 'JEE_MAINS' ? 'text-cyan-600 bg-cyan-50/50 font-bold' : 'text-slate-700'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2">
+                            <Atom className="w-4 h-4 text-cyan-600" />
+                            <span>JEE Mains</span>
+                          </div>
+                          {competitiveExam === 'JEE_MAINS' && <Check className="w-3.5 h-3.5 text-cyan-600" />}
+                        </button>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setTargetExam('GATE');
-                          setExamDropdownOpen(false);
-                        }}
-                        className={`w-full flex items-center justify-between px-3 py-2 text-xs font-semibold hover:bg-slate-50 transition cursor-pointer ${
-                          targetExam === 'GATE' ? 'text-indigo-600 bg-indigo-50/50 font-bold' : 'text-slate-700'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2">
-                          <GraduationCap className="w-4 h-4 text-indigo-600" />
-                          <span>GATE Exam</span>
-                        </div>
-                        {targetExam === 'GATE' && <Check className="w-3.5 h-3.5 text-indigo-600" />}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setTargetExam('JEE_MAINS');
-                          setExamDropdownOpen(false);
-                        }}
-                        className={`w-full flex items-center justify-between px-3 py-2 text-xs font-semibold hover:bg-slate-50 transition cursor-pointer ${
-                          targetExam === 'JEE_MAINS' ? 'text-cyan-600 bg-cyan-50/50 font-bold' : 'text-slate-700'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2">
-                          <Atom className="w-4 h-4 text-cyan-600" />
-                          <span>JEE Mains</span>
-                        </div>
-                        {targetExam === 'JEE_MAINS' && <Check className="w-3.5 h-3.5 text-cyan-600" />}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setTargetExam('OTHER');
-                          setExamDropdownOpen(false);
-                        }}
-                        className={`w-full flex items-center justify-between px-3 py-2 text-xs font-semibold hover:bg-slate-50 transition cursor-pointer ${
-                          targetExam === 'OTHER' ? 'text-amber-600 bg-amber-50/50 font-bold' : 'text-slate-700'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2">
-                          <BookOpen className="w-4 h-4 text-amber-600" />
-                          <span>Other Exams</span>
-                        </div>
-                        {targetExam === 'OTHER' && <Check className="w-3.5 h-3.5 text-amber-600" />}
-                      </button>
-                    </div>
-                  )}
-                </div>
+                    )}
+                  </div>
+                )}
 
                 <div className="flex items-center scale-75 sm:scale-90 origin-right shrink-0 max-w-[140px] sm:max-w-none overflow-hidden">
                   <GoogleLogin
@@ -545,24 +649,26 @@ export default function Navbar() {
         </div>
 
         {/* Mobile & Tablet Navigation Bar (< 1024px) */}
-        <div className="flex lg:hidden items-center justify-start sm:justify-around py-1.5 border-t border-slate-100 overflow-x-auto no-scrollbar gap-1 px-1 w-full max-w-full">
-          {links.map((link) => {
-            const isActive = isLinkActive(link.to);
-            return (
-              <Link
-                key={link.to}
-                to={link.to}
-                onTouchStart={() => prefetchRouteChunk(link.to)}
-                className={`flex flex-col items-center gap-0.5 text-[10px] sm:text-[11px] font-semibold py-1 px-2 rounded-lg transition-colors shrink-0 min-w-[54px] ${
-                  isActive ? 'text-indigo-700 bg-indigo-50 font-bold' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                {link.icon}
-                <span className="truncate max-w-[64px] text-center">{link.shortLabel}</span>
-              </Link>
-            );
-          })}
-        </div>
+        {links.length > 0 && (
+          <div className="flex lg:hidden items-center justify-start sm:justify-around py-1.5 border-t border-slate-100 overflow-x-auto no-scrollbar gap-1 px-1 w-full max-w-full">
+            {links.map((link) => {
+              const isActive = isLinkActive(link.to);
+              return (
+                <Link
+                  key={link.to}
+                  to={link.to}
+                  onTouchStart={() => prefetchRouteChunk(link.to)}
+                  className={`flex flex-col items-center gap-0.5 text-[10px] sm:text-[11px] font-semibold py-1 px-2 rounded-lg transition-colors shrink-0 min-w-[54px] ${
+                    isActive ? 'text-indigo-700 bg-indigo-50 font-bold' : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {link.icon}
+                  <span className="truncate max-w-[64px] text-center">{link.shortLabel}</span>
+                </Link>
+              );
+            })}
+          </div>
+        )}
       </div>
     </nav>
   );

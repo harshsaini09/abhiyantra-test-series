@@ -138,10 +138,12 @@ export const TestInstructionsPage: React.FC = () => {
   const stateData = (location.state ?? {}) as {
     testData?: TestData;
     mode?: TestMode;
+    portalMode?: 'COMPETITIVE' | 'ACADEMICS';
   };
 
   const testData = stateData.testData;
   const mode = stateData.mode || 'exam';
+  const portalMode = stateData.portalMode || (testData?.examCategory === 'OTHER' ? 'ACADEMICS' : 'COMPETITIVE');
 
   const [acknowledged, setAcknowledged] = useState(false);
   const [activeTab, setActiveTab] = useState<'instructions' | 'syllabus'>('instructions');
@@ -211,7 +213,7 @@ export const TestInstructionsPage: React.FC = () => {
             Please select an official or custom mock test paper from the Test Series portal before starting.
           </p>
           <button
-            onClick={() => navigate('/test-series')}
+            onClick={() => navigate(portalMode === 'ACADEMICS' ? '/academics/test-series' : '/test-series')}
             className="w-full py-3 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold transition shadow-sm cursor-pointer"
           >
             Go to Test Series
@@ -223,7 +225,7 @@ export const TestInstructionsPage: React.FC = () => {
 
   const handleStartExam = () => {
     if (!acknowledged) return;
-    navigate('/test', { state: { testData, mode } });
+    navigate('/test', { state: { testData, mode, portalMode } });
   };
 
   return (
@@ -602,7 +604,7 @@ export const TestInstructionsPage: React.FC = () => {
 
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
             <button
-              onClick={() => navigate('/test-series')}
+              onClick={() => navigate(portalMode === 'ACADEMICS' ? '/academics/test-series' : '/test-series')}
               className="w-full sm:w-auto px-5 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <ArrowLeft className="w-4 h-4" />

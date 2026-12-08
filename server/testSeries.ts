@@ -157,11 +157,13 @@ router.get('/official', async (req: Request, res: Response): Promise<void> => {
       } else if (user.targetExam) {
         whereClause.examCategory = user.targetExam;
       } else {
-        whereClause.examCategory = { in: ['OTHER'] };
+        whereClause.examCategory = { in: ['GATE', 'JEE_MAINS'] };
       }
     } else {
       // Faculty, Admin, or Guest view
-      if (examCategory && examCategory !== 'ALL') {
+      if (examCategory === 'COMPETITIVE') {
+        whereClause.examCategory = { in: ['GATE', 'JEE_MAINS'] };
+      } else if (examCategory && examCategory !== 'ALL') {
         whereClause.examCategory = examCategory;
       }
       if (gatePaper && gatePaper !== 'ALL') {

@@ -56,7 +56,7 @@ export default function AcademicsHubPage() {
 
           <div className="mt-6 flex flex-wrap gap-3">
             <Link
-              to="/test-series"
+              to="/academics/test-series"
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white text-amber-950 font-extrabold text-xs sm:text-sm hover:bg-amber-50 transition-colors"
             >
               <Layers className="w-4 h-4" />
@@ -64,7 +64,7 @@ export default function AcademicsHubPage() {
               <ArrowRight className="w-4 h-4" />
             </Link>
             <Link
-              to="/report-cards"
+              to="/academics/report-cards"
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-amber-500/20 border border-amber-400/40 text-white font-bold text-xs sm:text-sm hover:bg-amber-500/30 transition-colors"
             >
               <Award className="w-4 h-4" />
@@ -86,10 +86,10 @@ export default function AcademicsHubPage() {
               CBSE, ISC &amp; ICSE previous-year papers, Physics, Chemistry, Maths &amp; Computer Science practice tests with subjective support.
             </p>
             <Link
-              to="/test-series"
+              to="/academics/test-series"
               className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-700 hover:text-amber-800 pt-1"
             >
-              <span>Go to Test Series</span>
+              <span>Go to Board Tests</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
@@ -103,10 +103,10 @@ export default function AcademicsHubPage() {
               Core Engineering Mathematics, Programming in C/Python, Data Structures &amp; subject-wise revision modules.
             </p>
             <Link
-              to="/skills"
+              to="/academics/test-series"
               className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-700 hover:text-indigo-800 pt-1"
             >
-              <span>Explore Coding Labs</span>
+              <span>Explore B.Tech Tests</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
@@ -120,7 +120,7 @@ export default function AcademicsHubPage() {
               Submit descriptive answers via live phone camera or PDF within the secure 10-minute window and view faculty remarks.
             </p>
             <Link
-              to="/report-cards"
+              to="/academics/report-cards"
               className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 hover:text-emerald-800 pt-1"
             >
               <span>View Report Cards</span>
@@ -161,7 +161,7 @@ export default function AcademicsHubPage() {
               {courses.map((course) => (
                 <Link
                   key={course.id}
-                  to={`/skills/course/${course.slug}`}
+                  to={`/academics/course/${course.slug}`}
                   className="bg-white rounded-2xl border border-slate-200 hover:border-amber-300 hover:shadow-md transition-all p-5 flex flex-col justify-between gap-4 group"
                 >
                   <div className="space-y-2">

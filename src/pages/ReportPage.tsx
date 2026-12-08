@@ -49,9 +49,18 @@ type FilterTab = 'all' | 'correct' | 'incorrect' | 'unattempted';
 export default function ReportPage() {
   const location = useLocation();
   const navigate = useNavigate();
-  const navState = (location.state as { results?: TestResults; savedReportCard?: SavedReportCard | null } | null) || {};
+  const navState = (location.state as {
+    results?: TestResults;
+    savedReportCard?: SavedReportCard | null;
+    portalMode?: 'COMPETITIVE' | 'ACADEMICS';
+  } | null) || {};
   const results = navState.results;
   const savedReportCard = navState.savedReportCard;
+  const isAcademics =
+    navState.portalMode === 'ACADEMICS' ||
+    results?.examCategory === 'OTHER' ||
+    results?.testData?.examCategory === 'OTHER';
+  const resolvedPortal: 'COMPETITIVE' | 'ACADEMICS' = isAcademics ? 'ACADEMICS' : 'COMPETITIVE';
 
   const { user, login, stagePendingResults } = useAuth();
   const isTeacherOrAdmin = user?.role === 'TEACHER' || user?.role === 'ADMIN' || ['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(user?.email?.toLowerCase() || '');
@@ -314,7 +323,7 @@ export default function ReportPage() {
               </div>
             </div>
             <Link
-              to="/report-cards"
+              to={isAcademics ? '/academics/report-cards' : '/report-cards'}
               className="px-3.5 sm:px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition shadow-xs w-full sm:w-auto text-center shrink-0"
             >
               View in All Report Cards →
@@ -833,7 +842,7 @@ export default function ReportPage() {
           <button
             onClick={() =>
               navigate('/test', {
-                state: { testData: results.testData, mode: results.mode },
+                state: { testData: results.testData, mode: results.mode, portalMode: resolvedPortal },
               })
             }
             className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 sm:px-6 py-2.5 sm:py-3 bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 transition-colors font-semibold shadow-xs text-xs sm:text-sm"
@@ -851,14 +860,14 @@ export default function ReportPage() {
           </button>
 
           <button
-            onClick={() => navigate('/report-cards')}
+            onClick={() => navigate(isAcademics ? '/academics/report-cards' : '/report-cards')}
             className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 sm:px-6 py-2.5 sm:py-3 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-xl hover:bg-indigo-100 transition-colors font-semibold shadow-xs text-xs sm:text-sm"
           >
             <Award className="w-4 h-4 sm:w-5 sm:h-5" />
             My Report Cards
           </button>
 
-          {isTeacherOrAdmin && (
+          {!isAcademics && isTeacherOrAdmin && (
             <>
               <button
                 onClick={() => navigate('/question-bank')}
@@ -879,7 +888,7 @@ export default function ReportPage() {
           )}
 
           <button
-            onClick={() => navigate('/my-personal-tests')}
+            onClick={() => navigate(isAcademics ? '/academics/my-tests' : '/my-personal-tests')}
             className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 sm:px-6 py-2.5 sm:py-3 bg-white text-slate-700 border border-slate-300 rounded-xl hover:bg-slate-50 transition-colors font-medium shadow-xs text-xs sm:text-sm cursor-pointer"
           >
             <PlusCircle className="w-4 h-4 sm:w-5 sm:h-5" />

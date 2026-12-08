@@ -369,8 +369,11 @@ export default function TestPage() {
     }
     // Persist report card and obtain server upload deadline if written answer sheet is enabled
     const savedReportCard = await saveReportCardApi(results).catch(() => null);
-    navigate('/report', { state: { results, savedReportCard } });
-  }, [totalDuration, testData, mode, navigate, flushCurrentQuestionTime]);
+    const activePortal =
+      ((location.state as any)?.portalMode as 'COMPETITIVE' | 'ACADEMICS' | undefined) ||
+      (testData.examCategory === 'OTHER' ? 'ACADEMICS' : 'COMPETITIVE');
+    navigate('/report', { state: { results, savedReportCard, portalMode: activePortal } });
+  }, [totalDuration, testData, mode, navigate, flushCurrentQuestionTime, location.state]);
 
   // ─── timer ───
   const handleExpire = useCallback(() => {
@@ -538,7 +541,9 @@ export default function TestPage() {
             </p>
           </div>
           <button
-            onClick={() => navigate('/test-series')}
+            onClick={() =>
+              navigate(testData.examCategory === 'OTHER' ? '/academics/test-series' : '/test-series')
+            }
             className="w-full py-3 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold transition shadow-sm cursor-pointer"
           >
             Return to My {targetExam === 'JEE_MAINS' ? 'JEE Mains' : 'GATE'} Test Series

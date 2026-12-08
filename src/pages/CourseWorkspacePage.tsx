@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
   BookOpen,
@@ -39,7 +39,9 @@ const DEFAULT_PLAYGROUND_FILES: SkillProjectFileItem[] = [
 export default function CourseWorkspacePage() {
   const { slug, projectId } = useParams<{ slug?: string; projectId?: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
   const { user } = useAuth();
+  const isAcademicsCourse = location.pathname.startsWith('/academics');
 
   const isCourseMode = Boolean(slug);
   const isProjectMode = Boolean(projectId);
@@ -274,18 +276,18 @@ export default function CourseWorkspacePage() {
 
   return (
     <div className="min-h-screen bg-slate-100 flex flex-col">
-      <Navbar />
+      <Navbar portalOverride={isAcademicsCourse ? 'ACADEMICS' : 'SKILLS'} />
 
       <main className="flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-4">
         {/* Top Breadcrumb Bar */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <Link
-              to={isProjectMode ? '/skills/dashboard' : '/skills'}
+              to={isAcademicsCourse ? '/academics' : isProjectMode ? '/skills/dashboard' : '/skills'}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 shrink-0"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              <span>{isProjectMode ? 'Dashboard' : 'All Courses'}</span>
+              <span>{isAcademicsCourse ? 'Academics Hub' : isProjectMode ? 'Dashboard' : 'All Courses'}</span>
             </Link>
             <h1 className="text-sm sm:text-lg font-black text-slate-900 truncate">
               {isCourseMode && course
@@ -296,12 +298,14 @@ export default function CourseWorkspacePage() {
             </h1>
           </div>
 
-          <Link
-            to="/skills/dashboard"
-            className="text-xs font-bold text-emerald-700 hover:text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl shrink-0"
-          >
-            My Coding Dashboard
-          </Link>
+          {!isAcademicsCourse && (
+            <Link
+              to="/skills/dashboard"
+              className="text-xs font-bold text-emerald-700 hover:text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl shrink-0"
+            >
+              My Coding Dashboard
+            </Link>
+          )}
         </div>
 
         {error && (

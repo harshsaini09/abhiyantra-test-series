@@ -98,32 +98,49 @@ function inferSubjectFromTitle(title?: string, examCategory?: string): string {
   return examCategory === 'JEE_MAINS' ? 'Mathematics' : 'Technical Subject';
 }
 
-export const TestSeriesPage: React.FC = () => {
+interface TestSeriesPageProps {
+  portalMode?: 'COMPETITIVE' | 'ACADEMICS';
+}
+
+export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'COMPETITIVE' }) => {
   const navigate = useNavigate();
   const { user, targetExam } = useAuth();
+  const isAcademics = portalMode === 'ACADEMICS';
 
   const isMasterAdmin = user?.role === 'ADMIN' || ['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(user?.email?.toLowerCase() || '');
   const isTeacher = user?.role === 'TEACHER';
   const isTeacherOrAdmin = isMasterAdmin || isTeacher;
   const hasAccess = isTeacherOrAdmin || !!(user && user.isSubscribed);
 
-  // Exam category filter (defaults to user active targetExam)
+  // Strict portal isolation: Academics only ever uses 'OTHER'; Competitive only uses 'GATE' | 'JEE_MAINS' | 'ALL'
   const [examFilter, setExamFilter] = useState<'GATE' | 'JEE_MAINS' | 'OTHER' | 'ALL'>(
-    targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : targetExam === 'OTHER' ? 'OTHER' : 'GATE'
+    isAcademics ? 'OTHER' : targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : 'GATE'
   );
 
   useEffect(() => {
-    setExamFilter(targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : targetExam === 'OTHER' ? 'OTHER' : 'GATE');
-  }, [targetExam]);
+    if (isAcademics) {
+      setExamFilter('OTHER');
+    } else {
+      setExamFilter(targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : 'GATE');
+    }
+  }, [targetExam, isAcademics]);
 
-  // Guard: If logged-in student attempts to view an unauthorized exam track, lock strictly to enrolled track or OTHER
+  // Guard: If logged-in student is in Competitive portal, lock strictly to their competitive track
   useEffect(() => {
-    if (!isTeacherOrAdmin && user?.targetExam) {
-      if (examFilter !== 'OTHER' && examFilter !== user.targetExam) {
+    if (isAcademics) {
+      if (examFilter !== 'OTHER') setExamFilter('OTHER');
+      return;
+    }
+    if (examFilter === 'OTHER') {
+      setExamFilter(user?.targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : 'GATE');
+      return;
+    }
+    if (!isTeacherOrAdmin && user?.targetExam && (user.targetExam === 'GATE' || user.targetExam === 'JEE_MAINS')) {
+      if (examFilter !== user.targetExam) {
         setExamFilter(user.targetExam);
       }
     }
-  }, [examFilter, user, isTeacherOrAdmin]);
+  }, [examFilter, user, isTeacherOrAdmin, isAcademics]);
 
   // Tests & loading states (instant SWR hydration from localStorage)
   const [tests, setTests] = useState<OfficialTestItem[]>(() => getCachedOfficialTestSeries(examFilter) || []);
@@ -156,14 +173,12 @@ export const TestSeriesPage: React.FC = () => {
   const [uploadTitle, setUploadTitle] = useState('');
   const [uploadDescription, setUploadDescription] = useState('');
   const [uploadExamCategory, setUploadExamCategory] = useState<'GATE' | 'JEE_MAINS' | 'OTHER'>(
-    targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : targetExam === 'OTHER' ? 'OTHER' : 'GATE'
+    isAcademics ? 'OTHER' : targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : 'GATE'
   );
   const [uploadCategory, setUploadCategory] = useState<'FULL_MOCK' | 'SUBJECT_PACK' | 'TOPIC_TEST'>('FULL_MOCK');
   const [uploadSubject, setUploadSubject] = useState('');
-  const [uploadIsFree, setUploadIsFree] = useState<boolean>(false);
-  const [uploadRequiresAnswerSheet, setUploadRequiresAnswerSheet] = useState<boolean>(
-    targetExam === 'OTHER'
-  );
+  const [uploadIsFree, setUploadIsFree] = useState<boolean>(isAcademics);
+  const [uploadRequiresAnswerSheet, setUploadRequiresAnswerSheet] = useState<boolean>(isAcademics);
   const [uploadWindowMinutes, setUploadWindowMinutes] = useState<number>(10);
   const [uploadDuration, setUploadDuration] = useState<number>(180);
   const [perQuestionMinutes, setPerQuestionMinutes] = useState<number>(2.77);
@@ -276,8 +291,9 @@ export const TestSeriesPage: React.FC = () => {
     setUploadTitle('');
     setUploadDescription('');
     setUploadSubject('');
-    setUploadIsFree(false);
-    setUploadRequiresAnswerSheet(targetExam === 'OTHER');
+    setUploadExamCategory(isAcademics ? 'OTHER' : targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : 'GATE');
+    setUploadIsFree(isAcademics);
+    setUploadRequiresAnswerSheet(isAcademics);
     setUploadWindowMinutes(10);
     setUploadDuration(180);
     setPerQuestionMinutes(2.77);
@@ -418,8 +434,9 @@ export const TestSeriesPage: React.FC = () => {
 
   // Fetch official tests with Stale-While-Revalidate caching
   const loadOfficialTests = async (forceRefresh = false) => {
+    const queryFilter = isAcademics ? 'OTHER' : examFilter === 'ALL' ? 'COMPETITIVE' : examFilter;
     try {
-      const cached = !forceRefresh ? getCachedOfficialTestSeries(examFilter) : null;
+      const cached = !forceRefresh ? getCachedOfficialTestSeries(queryFilter) : null;
       if (cached && cached.length > 0) {
         setTests(cached);
         setLoading(false);
@@ -427,7 +444,7 @@ export const TestSeriesPage: React.FC = () => {
         setTests([]);
         setLoading(true);
       }
-      const res = await fetchOfficialTestSeriesApi(examFilter);
+      const res = await fetchOfficialTestSeriesApi(queryFilter);
       setTests(res.tests || []);
     } catch (err) {
       console.warn('Failed to load official test series:', err);
@@ -537,15 +554,10 @@ export const TestSeriesPage: React.FC = () => {
 
         const count = questions.length;
 
-        // 2. Auto-detect Target Examination (GATE vs JEE Mains vs Other)
+        // 2. Auto-detect Target Examination (isolated strictly by portalMode)
         const textToAnalyze = `${file.name} ${parsed.title || ''} ${parsed.description || ''} ${parsed.subject || ''} ${parsed.test?.title || ''}`.toLowerCase();
-        let detectedExam: 'GATE' | 'JEE_MAINS' | 'OTHER' = 'GATE';
-        if (
-          parsed.examCategory === 'OTHER' ||
-          parsed.targetExam === 'OTHER' ||
-          parsed.test?.examCategory === 'OTHER' ||
-          parsed.testData?.examCategory === 'OTHER'
-        ) {
+        let detectedExam: 'GATE' | 'JEE_MAINS' | 'OTHER' = isAcademics ? 'OTHER' : 'GATE';
+        if (isAcademics) {
           detectedExam = 'OTHER';
         } else if (
           parsed.examCategory === 'JEE_MAINS' ||
@@ -561,8 +573,6 @@ export const TestSeriesPage: React.FC = () => {
           parsed.testData?.examCategory === 'GATE'
         ) {
           detectedExam = 'GATE';
-        } else if (/\b(class\s*\d+|cbse|icse|isc|ncert|board|school|btech|semester|university)\b/i.test(textToAnalyze)) {
-          detectedExam = 'OTHER';
         } else if (/jee|mains|iit-jee|jee-main|pcm/i.test(textToAnalyze)) {
           detectedExam = 'JEE_MAINS';
         } else if (/gate|gate-cs|gate-da|gate-me|gate-ee|gate-ec/i.test(textToAnalyze)) {
@@ -572,7 +582,7 @@ export const TestSeriesPage: React.FC = () => {
         } else if (count === 65) {
           detectedExam = 'GATE';
         } else {
-          detectedExam = (examFilter !== 'ALL' ? examFilter : undefined) || (targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : targetExam === 'OTHER' ? 'OTHER' : 'GATE');
+          detectedExam = (examFilter === 'JEE_MAINS' || examFilter === 'GATE' ? examFilter : undefined) || (targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : 'GATE');
         }
 
         // 3. Auto-calculate Total Marks
@@ -798,7 +808,7 @@ export const TestSeriesPage: React.FC = () => {
       setLaunchingId(testId);
       const res = await fetchOfficialTestByIdApi(testId);
       if (res && res.test) {
-        navigate('/test-instructions', { state: { testData: res.test, mode } });
+        navigate('/test-instructions', { state: { testData: res.test, mode, portalMode } });
       } else {
         alert('Could not load test paper details.');
       }
@@ -823,21 +833,22 @@ export const TestSeriesPage: React.FC = () => {
     }
   };
 
-  // Filtered test items
+  // Filtered test items — strictly isolated per portal
   const filteredTests = tests.filter((t) => {
-    // Strictly match the active tab (GATE tab shows only GATE, OTHER tab shows only OTHER)
-    if (examFilter !== 'ALL' && t.examCategory !== examFilter) {
-      return false;
+    if (isAcademics) {
+      if (t.examCategory !== 'OTHER') return false;
+    } else {
+      if (t.examCategory === 'OTHER') return false;
+      if (examFilter !== 'ALL' && t.examCategory !== examFilter) {
+        return false;
+      }
+      const isAllowedExam =
+        isTeacherOrAdmin ||
+        !user?.targetExam ||
+        user.targetExam === 'OTHER' ||
+        t.examCategory === user.targetExam;
+      if (!isAllowedExam) return false;
     }
-
-    // Strictly isolate competitive exam tracks for students; OTHER is accessible to everyone
-    const isAllowedExam =
-      isTeacherOrAdmin ||
-      !user?.targetExam ||
-      t.examCategory === 'OTHER' ||
-      t.examCategory === user.targetExam;
-
-    if (!isAllowedExam) return false;
 
     const isEngineeringMath = (item: OfficialTestItem) =>
       item.gatePaper === 'ENG_MATH' ||
@@ -867,7 +878,7 @@ export const TestSeriesPage: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
-      <Navbar />
+      <Navbar portalOverride={portalMode} />
 
       {/* Hero Header */}
       <section className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white py-12 sm:py-16 px-4 sm:px-6 lg:px-8 border-b border-indigo-900/50 relative overflow-hidden">
@@ -948,7 +959,7 @@ export const TestSeriesPage: React.FC = () => {
 
 
 
-            {!hasAccess ? (
+            {!isAcademics && (!hasAccess ? (
               <button
                 onClick={() => setIsPaymentModalOpen(true)}
                 className="px-6 py-3.5 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-bold rounded-2xl text-xs sm:text-sm shadow-lg shadow-amber-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-95"
@@ -961,15 +972,15 @@ export const TestSeriesPage: React.FC = () => {
                 <CheckCircle className="w-4 h-4 text-emerald-400" />
                 <span>All Official Series Unlocked</span>
               </div>
-            )}
+            ))}
           </div>
         </div>
       </section>
 
       {/* Main Content Area */}
       <main className="flex-1 max-w-6xl w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-8">
-        {/* Banner for Free Users */}
-        {!hasAccess && (
+        {/* Banner for Free Users (Competitive Exams only) */}
+        {!isAcademics && !hasAccess && (
           <div className="bg-gradient-to-r from-indigo-50 via-white to-amber-50 border border-indigo-200/80 rounded-2xl p-4 sm:p-6 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <div className="w-12 h-12 rounded-xl bg-amber-500 text-white flex items-center justify-center shadow-xs shrink-0">
@@ -998,57 +1009,54 @@ export const TestSeriesPage: React.FC = () => {
           <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
             {/* Exam Badge / Toggle */}
             <div className="flex flex-wrap items-center bg-slate-100 p-1 rounded-xl border border-slate-200 gap-1">
-              {/* GATE Toggle: only shown if faculty/admin, OR student enrolled in GATE, OR guest on GATE track */}
-              {(isTeacherOrAdmin || (!user ? targetExam !== 'JEE_MAINS' : user.targetExam === 'GATE')) && (
-                <button
-                  type="button"
-                  onClick={() => setExamFilter('GATE')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
-                    examFilter === 'GATE' ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  <GraduationCap className="w-3.5 h-3.5" />
-                  <span>GATE</span>
-                </button>
-              )}
+              {isAcademics ? (
+                <div className="px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-600 text-white shadow-xs flex items-center gap-1.5">
+                  <BookOpen className="w-3.5 h-3.5" />
+                  <span>Class 8th–12th &amp; B.Tech Exams</span>
+                </div>
+              ) : (
+                <>
+                  {/* GATE Toggle: shown if faculty/admin, OR student enrolled in GATE, OR guest on GATE track */}
+                  {(isTeacherOrAdmin || (!user ? targetExam !== 'JEE_MAINS' : user.targetExam === 'GATE')) && (
+                    <button
+                      type="button"
+                      onClick={() => setExamFilter('GATE')}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                        examFilter === 'GATE' ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      <GraduationCap className="w-3.5 h-3.5" />
+                      <span>GATE</span>
+                    </button>
+                  )}
 
-              {/* JEE Mains Toggle: only shown if faculty/admin, OR student enrolled in JEE Mains, OR guest on JEE track */}
-              {(isTeacherOrAdmin || (!user ? targetExam === 'JEE_MAINS' : user.targetExam === 'JEE_MAINS')) && (
-                <button
-                  type="button"
-                  onClick={() => setExamFilter('JEE_MAINS')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
-                    examFilter === 'JEE_MAINS' ? 'bg-cyan-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  <Atom className="w-3.5 h-3.5" />
-                  <span>JEE Mains</span>
-                </button>
-              )}
+                  {/* JEE Mains Toggle: shown if faculty/admin, OR student enrolled in JEE Mains, OR guest on JEE track */}
+                  {(isTeacherOrAdmin || (!user ? targetExam === 'JEE_MAINS' : user.targetExam === 'JEE_MAINS')) && (
+                    <button
+                      type="button"
+                      onClick={() => setExamFilter('JEE_MAINS')}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                        examFilter === 'JEE_MAINS' ? 'bg-cyan-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      <Atom className="w-3.5 h-3.5" />
+                      <span>JEE Mains</span>
+                    </button>
+                  )}
 
-              {/* OTHER Toggle: ALWAYS accessible to ALL students, faculty, and guests */}
-              <button
-                type="button"
-                onClick={() => setExamFilter('OTHER')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
-                  examFilter === 'OTHER' ? 'bg-amber-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <BookOpen className="w-3.5 h-3.5" />
-                <span>Other</span>
-              </button>
-
-              {/* All Series option: faculty and admin only */}
-              {isTeacherOrAdmin && (
-                <button
-                  type="button"
-                  onClick={() => setExamFilter('ALL')}
-                  className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer ${
-                    examFilter === 'ALL' ? 'bg-slate-800 text-white shadow-xs' : 'text-slate-500 hover:text-slate-900'
-                  }`}
-                >
-                  <span>All</span>
-                </button>
+                  {/* All Competitive Series option: faculty and admin only */}
+                  {isTeacherOrAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => setExamFilter('ALL')}
+                      className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer ${
+                        examFilter === 'ALL' ? 'bg-slate-800 text-white shadow-xs' : 'text-slate-500 hover:text-slate-900'
+                      }`}
+                    >
+                      <span>All Competitive</span>
+                    </button>
+                  )}
+                </>
               )}
             </div>
 
@@ -1678,12 +1686,18 @@ export const TestSeriesPage: React.FC = () => {
                   </label>
                   <select
                     value={uploadExamCategory}
+                    disabled={isAcademics}
                     onChange={(e: any) => handleExamCategoryChange(e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 font-bold text-slate-800"
+                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 font-bold text-slate-800 disabled:bg-slate-100"
                   >
-                    <option value="GATE">🎓 GATE Examination (IIT Pattern)</option>
-                    <option value="JEE_MAINS">⚛️ JEE Mains Examination (NTA Pattern)</option>
-                    <option value="OTHER">📚 Other (School 8th–12th, B.Tech & Custom Exams)</option>
+                    {isAcademics ? (
+                      <option value="OTHER">📚 School 8th–12th, B.Tech &amp; Custom Exams</option>
+                    ) : (
+                      <>
+                        <option value="GATE">🎓 GATE Examination (IIT Pattern)</option>
+                        <option value="JEE_MAINS">⚛️ JEE Mains Examination (NTA Pattern)</option>
+                      </>
+                    )}
                   </select>
                 </div>
 
@@ -2102,12 +2116,18 @@ export const TestSeriesPage: React.FC = () => {
                   </label>
                   <select
                     value={editExamCategory}
+                    disabled={isAcademics}
                     onChange={(e: any) => handleEditExamCategoryChange(e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 font-bold text-slate-800"
+                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 font-bold text-slate-800 disabled:bg-slate-100"
                   >
-                    <option value="GATE">🎓 GATE Examination (IIT Pattern)</option>
-                    <option value="JEE_MAINS">⚛️ JEE Mains Examination (NTA Pattern)</option>
-                    <option value="OTHER">📚 Other (School 8th–12th, B.Tech & Custom Exams)</option>
+                    {isAcademics ? (
+                      <option value="OTHER">📚 School 8th–12th, B.Tech &amp; Custom Exams</option>
+                    ) : (
+                      <>
+                        <option value="GATE">🎓 GATE Examination (IIT Pattern)</option>
+                        <option value="JEE_MAINS">⚛️ JEE Mains Examination (NTA Pattern)</option>
+                      </>
+                    )}
                   </select>
                 </div>
 

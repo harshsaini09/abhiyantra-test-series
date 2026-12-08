@@ -72,10 +72,11 @@ type FilterMode = 'ALL' | 'EXAM' | 'PRACTICE';
 type SortOption = 'newest' | 'oldest' | 'highest_score' | 'highest_accuracy';
 type MistakeFilter = 'ALL' | 'NEEDS_REVIEW' | 'MASTERED' | 'MOST_MISSED';
 
-export default function ReportCardsPage() {
+export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portalMode?: 'COMPETITIVE' | 'ACADEMICS' }) {
   const { user, login, targetExam } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const isAcademics = portalMode === 'ACADEMICS';
   const initialTab = (searchParams.get('tab') as TabView) || 'history';
 
   // Admin & Faculty Role Flags
@@ -560,8 +561,12 @@ export default function ReportCardsPage() {
       return 0;
     });
 
-    return list;
-  }, [uniqueReportCards, searchQuery, selectedMode, sortBy]);
+    const matchesPortal = list.filter((rc) =>
+      isAcademics ? rc.examCategory === 'OTHER' : rc.examCategory !== 'OTHER'
+    );
+
+    return matchesPortal;
+  }, [uniqueReportCards, searchQuery, selectedMode, sortBy, isAcademics]);
 
   // Overall Performance Statistics (calculated on deduplicated list)
   const overallStats = useMemo(() => {
@@ -652,7 +657,7 @@ export default function ReportCardsPage() {
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col w-full max-w-full overflow-x-clip">
-      <Navbar />
+      <Navbar portalOverride={portalMode} />
 
       {/* ─────────────────────────────────────────────────────────────
           SIGNED OUT ZERO STATE
@@ -761,17 +766,17 @@ export default function ReportCardsPage() {
                         <CheckCircle className="w-3.5 h-3.5" />
                         <span>PRO PASS ACTIVE</span>
                       </span>
-                    ) : (
+                    ) : !isAcademics ? (
                       <Link
                         to="/pricing"
                         className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-500 hover:to-amber-600 text-slate-950 text-xs font-black transition-all shadow-xs"
                       >
                         <Sparkles className="w-3.5 h-3.5 fill-current text-slate-950" />
-                        <span>Get {targetExam === 'JEE_MAINS' ? 'JEE Pass' : targetExam === 'GATE' ? 'GATE Pass' : 'Exam Pass'}</span>
+                        <span>Get {targetExam === 'JEE_MAINS' ? 'JEE Pass' : 'GATE Pass'}</span>
                       </Link>
-                    )}
+                    ) : null}
                     <Link
-                      to="/"
+                      to={isAcademics ? '/academics/test-series' : '/test-series'}
                       className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-md transition"
                     >
                       Take Another Test
@@ -781,18 +786,20 @@ export default function ReportCardsPage() {
                 {isTeacherOrAdmin && (
                   <>
                     <Link
-                      to="/"
+                      to={isAcademics ? '/academics/test-series' : '/test-series'}
                       className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-md transition"
                     >
                       <Eye className="w-3.5 h-3.5" />
                       <span>Preview Test Series</span>
                     </Link>
-                    <Link
-                      to="/question-bank"
-                      className="px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white border border-white/20 rounded-xl text-xs font-bold transition"
-                    >
-                      Question Bank
-                    </Link>
+                    {!isAcademics && (
+                      <Link
+                        to="/question-bank"
+                        className="px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white border border-white/20 rounded-xl text-xs font-bold transition"
+                      >
+                        Question Bank
+                      </Link>
+                    )}
                   </>
                 )}
               </div>
@@ -1195,7 +1202,7 @@ export default function ReportCardsPage() {
                     </p>
                     {!isTeacherOrAdmin && (
                       <Link
-                        to="/"
+                        to={isAcademics ? '/academics/test-series' : '/test-series'}
                         className="inline-flex items-center gap-2 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition"
                       >
                         Take Your First Mock Test

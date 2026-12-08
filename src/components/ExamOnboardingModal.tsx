@@ -17,6 +17,7 @@ import { ACTIVE_GATE_PAPERS, formatGatePaperLabel } from '../utils/gatePapers';
 
 const EXAM_ONBOARDING_PATHS = [
   '/competitive',
+  '/exams',
   '/test-series',
   '/series',
   '/question-bank',
@@ -26,9 +27,6 @@ const EXAM_ONBOARDING_PATHS = [
   '/builder',
   '/bloomscroll',
   '/my-personal-tests',
-  '/test-instructions',
-  '/instructions',
-  '/test',
   '/pricing',
 ];
 
