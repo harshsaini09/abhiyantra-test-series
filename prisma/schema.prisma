@@ -26,12 +26,16 @@ model User {
   isSubscribed      Boolean         @default(false)
   subscriptionTier  String?         // "GATE_FULL_PASS" | "PREMIUM"
   subscriptionUntil DateTime?
+  githubStudentRepo String?         // Organized private repo slug in GITHUB_STUDENTS_ORG (e.g. "rahul-sharma-a8f2")
   payments          PaymentRecord[]
   reportCards ReportCard[]
   mistakes    MistakeEntry[]
   bookmarks   Bookmark[]
   publishedTests PublishedTest[]
   answerSheetSubmissions AnswerSheetSubmission[]
+  courseEnrollments CourseEnrollment[]
+  lessonProgresses  LessonProgress[]
+  skillProjects     SkillProject[]
 }
 
 model PaymentRecord {
@@ -250,5 +254,119 @@ model AnswerSheetChunk {
 
   @@unique([submissionId, fileKey, chunkIndex])
   @@index([submissionId])
+}
+
+// ─── Skill Courses, School & College Courses, Video Progress & Python Workspace ───
+model Course {
+  id            String             @id @default(cuid())
+  slug          String             @unique
+  title         String
+  subtitle      String?
+  description   String?
+  track         String             @default("SKILL") // "SKILL" | "SCHOOL_COLLEGE"
+  category      String             @default("Python & AI")
+  level         String             @default("Beginner")
+  language      String             @default("python")
+  isPublished   Boolean            @default(true)
+  isFree        Boolean            @default(true)
+  createdById   String?
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+  modules       CourseModule[]
+  enrollments   CourseEnrollment[]
+
+  @@index([track])
+  @@index([isPublished])
+}
+
+model CourseModule {
+  id          String         @id @default(cuid())
+  courseId    String
+  course      Course         @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  orderIndex  Int            @default(0)
+  createdAt   DateTime       @default(now())
+  lessons     CourseLesson[]
+
+  @@index([courseId, orderIndex])
+}
+
+model CourseLesson {
+  id              String           @id @default(cuid())
+  moduleId        String
+  module          CourseModule     @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  title           String
+  description     String?
+  youtubeUrl      String?          // Unlisted YouTube link / ID (optional until videos are added)
+  durationLabel   String?          // e.g. "14 min"
+  orderIndex      Int              @default(0)
+  hasCompiler     Boolean          @default(true)
+  starterCodeJson Json?            // [{ path: "main.py", content: "..." }]
+  colabUrl        String?
+  createdAt       DateTime         @default(now())
+  progresses      LessonProgress[]
+
+  @@index([moduleId, orderIndex])
+}
+
+model CourseEnrollment {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courseId     String
+  course       Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  lastLessonId String?
+  enrolledAt   DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([userId, courseId])
+  @@index([userId])
+}
+
+model LessonProgress {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lessonId      String
+  lesson        CourseLesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  completed     Boolean  @default(false)
+  notes         String?
+  savedCodeJson Json?    // [{ path: "main.py", content: "..." }]
+  updatedAt     DateTime @updatedAt
+
+  @@unique([userId, lessonId])
+  @@index([userId])
+}
+
+model SkillProject {
+  id             String             @id @default(cuid())
+  userId         String
+  user           User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title          String
+  slug           String
+  description    String?
+  language       String             @default("python")
+  githubRepoName String?
+  githubBranch   String?            @default("main")
+  lastSyncedAt   DateTime?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  files          SkillProjectFile[]
+
+  @@unique([userId, slug])
+  @@index([userId])
+}
+
+model SkillProjectFile {
+  id        String       @id @default(cuid())
+  projectId String
+  project   SkillProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  path      String
+  content   String
+  updatedAt DateTime     @updatedAt
+
+  @@unique([projectId, path])
+  @@index([projectId])
 }
 

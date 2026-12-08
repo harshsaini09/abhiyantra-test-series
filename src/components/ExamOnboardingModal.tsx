@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import {
   GraduationCap,
@@ -14,15 +15,36 @@ import {
 } from 'lucide-react';
 import { ACTIVE_GATE_PAPERS, formatGatePaperLabel } from '../utils/gatePapers';
 
+const EXAM_ONBOARDING_PATHS = [
+  '/competitive',
+  '/test-series',
+  '/series',
+  '/question-bank',
+  '/qbank',
+  '/custom-builder',
+  '/test-builder',
+  '/builder',
+  '/bloomscroll',
+  '/my-personal-tests',
+  '/test-instructions',
+  '/instructions',
+  '/test',
+  '/pricing',
+];
+
 export const ExamOnboardingModal: React.FC = () => {
+  const location = useLocation();
   const { user, setTargetExam } = useAuth();
   const [step, setStep] = useState<'EXAM_SELECT' | 'GATE_BRANCH_SELECT'>('EXAM_SELECT');
   const [selectedGateSubject, setSelectedGateSubject] = useState<string>('DA');
   const [savingExam, setSavingExam] = useState<'GATE' | 'JEE_MAINS' | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
 
-  // Show modal ONLY if user is logged in and has not set their target exam yet
-  const shouldShow = Boolean(user && (user.targetExam === null || user.targetExam === undefined));
+  // Only prompt target exam selection when inside exam routes, not on the main hub or skill courses
+  const isExamRoute = EXAM_ONBOARDING_PATHS.some((p) => location.pathname.startsWith(p));
+  const shouldShow = Boolean(
+    isExamRoute && user && (user.targetExam === null || user.targetExam === undefined)
+  );
 
   if (!shouldShow) return null;
 

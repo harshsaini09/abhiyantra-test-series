@@ -14,6 +14,8 @@ import razorpayRouter from './razorpay.js';
 import testSeriesRouter from './testSeries.js';
 import diagramsRouter from './diagrams.js';
 import answerSheetsRouter from './answerSheets.js';
+import coursesRouter from './courses.js';
+import workspaceRouter from './workspace.js';
 import path from 'path';
 
 const app = express();
@@ -76,6 +78,12 @@ app.use('/test-series', testSeriesRouter);
 // ─── Written Answer Sheet Upload & Faculty Evaluation Routes ───
 app.use('/api/answer-sheets', answerSheetsRouter);
 app.use('/answer-sheets', answerSheetsRouter);
+
+// ─── Skill Courses, Lectures & Per-Student Python Workspace Routes ───
+app.use('/api/courses', coursesRouter);
+app.use('/courses', coursesRouter);
+app.use('/api/workspace', workspaceRouter);
+app.use('/workspace', workspaceRouter);
 
 // ─── Diagram Upload & Management Routes ───
 app.use('/api/diagrams', diagramsRouter);

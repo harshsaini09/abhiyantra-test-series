@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Database, Wrench, Home, Award, LogOut, ChevronDown, Sparkles, ShieldCheck, Layers, Atom, GraduationCap, Check, BookOpen } from 'lucide-react';
+import { Database, Wrench, Home, Award, LogOut, ChevronDown, Sparkles, ShieldCheck, Layers, Atom, GraduationCap, Check, BookOpen, Code2, School, FolderGit2 } from 'lucide-react';
 import { GoogleLogin } from '@react-oauth/google';
 import { useAuth } from '../context/AuthContext';
 import { formatGatePaperLabel } from '../utils/gatePapers';
@@ -34,14 +34,29 @@ export default function Navbar() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  const isHubOrNonExamRoute =
+    location.pathname === '/' ||
+    location.pathname.startsWith('/skills') ||
+    location.pathname.startsWith('/academics');
+
+  const hubLinks = [
+    { to: '/', label: 'Home', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
+    { to: '/competitive', label: 'Competitive', shortLabel: 'Exams', icon: <GraduationCap className="w-4 h-4" /> },
+    { to: '/skills', label: 'Skill Courses', shortLabel: 'Skills', icon: <Code2 className="w-4 h-4" /> },
+    { to: '/skills/dashboard', label: 'Coding Hub', shortLabel: 'Workspace', icon: <FolderGit2 className="w-4 h-4" /> },
+    { to: '/academics', label: 'School & College', shortLabel: 'Academics', icon: <School className="w-4 h-4" /> },
+  ];
+
   const baseLinks = [
     { to: '/', label: 'Home', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
+    { to: '/competitive', label: 'Competitive', shortLabel: 'Hub', icon: <GraduationCap className="w-4 h-4" /> },
     { to: '/test-series', label: 'Test Series', shortLabel: 'Series', icon: <Layers className="w-4 h-4" /> },
-    { to: '/my-personal-tests', label: 'My Personal Tests', shortLabel: 'My Tests', icon: <BookOpen className="w-4 h-4" /> },
+    { to: '/my-personal-tests', label: 'My Tests', shortLabel: 'My Tests', icon: <BookOpen className="w-4 h-4" /> },
     ...(!isPassUnlocked
       ? [{ to: '/pricing', label: user?.targetExam === 'JEE_MAINS' ? 'JEE Pass' : user?.targetExam === 'GATE' ? 'GATE Pass' : 'Exam Pass', shortLabel: 'Pass', icon: <Sparkles className="w-4 h-4 text-amber-500" /> }]
       : []),
     { to: '/report-cards', label: 'Report Cards', shortLabel: 'Reports', icon: <Award className="w-4 h-4" /> },
+    { to: '/skills', label: 'Skills', shortLabel: 'Skills', icon: <Code2 className="w-4 h-4 text-emerald-600" /> },
   ];
 
   const facultyLinks = [
@@ -56,13 +71,17 @@ export default function Navbar() {
     icon: <Wrench className="w-4 h-4" />,
   };
 
-  const links = isTeacherOrAdmin
-    ? [baseLinks[0], baseLinks[1], ...facultyLinks, ...baseLinks.slice(2)]
+  const links = isHubOrNonExamRoute
+    ? hubLinks
+    : isTeacherOrAdmin
+    ? [baseLinks[0], baseLinks[1], baseLinks[2], ...facultyLinks, ...baseLinks.slice(3)]
     : isProPassHolder
-    ? [baseLinks[0], baseLinks[1], customBuilderLink, ...baseLinks.slice(2)]
+    ? [baseLinks[0], baseLinks[1], baseLinks[2], customBuilderLink, ...baseLinks.slice(3)]
     : baseLinks;
 
   const isLinkActive = (to: string) => {
+    if (to === '/skills' && location.pathname === '/skills') return true;
+    if (to === '/skills/dashboard' && location.pathname.startsWith('/skills/dashboard')) return true;
     if (location.pathname === to) return true;
     if (to === '/report-cards' && location.pathname === '/report') return true;
     return false;
@@ -85,7 +104,13 @@ export default function Navbar() {
               />
               <div className="hidden sm:block border-l border-slate-200 pl-2.5">
                 <span className="block text-[10px] uppercase font-bold tracking-wider text-teal-700">
-                  {user?.targetExam === 'JEE_MAINS'
+                  {location.pathname.startsWith('/skills')
+                    ? 'Skill Courses Lab'
+                    : location.pathname.startsWith('/academics')
+                    ? 'School & College Hub'
+                    : location.pathname === '/'
+                    ? 'Learning Hub'
+                    : user?.targetExam === 'JEE_MAINS'
                     ? 'JEE Mains Portal'
                     : user?.targetExam === 'OTHER'
                     ? 'School & College Portal'
@@ -98,7 +123,7 @@ export default function Navbar() {
           </div>
 
           {/* Center Navigation Links (Desktop >= 1024px) */}
-          <div className="hidden lg:flex items-center gap-1 min-w-0">
+          <div className="hidden lg:flex flex-1 items-center justify-center gap-0.5 xl:gap-1 min-w-0 overflow-x-auto no-scrollbar px-1">
             {links.map((link) => {
               const isActive = isLinkActive(link.to);
               return (
@@ -107,14 +132,15 @@ export default function Navbar() {
                   to={link.to}
                   onMouseEnter={() => prefetchRouteChunk(link.to)}
                   onFocus={() => prefetchRouteChunk(link.to)}
-                  className={`inline-flex items-center gap-1.5 lg:gap-2 px-2 lg:px-3.5 py-2 rounded-lg text-xs lg:text-sm font-semibold transition-all whitespace-nowrap ${
+                  className={`inline-flex items-center gap-1 xl:gap-1.5 px-2 xl:px-2.5 py-1.5 rounded-lg text-xs xl:text-[13px] font-semibold transition-all whitespace-nowrap shrink-0 ${
                     isActive
                       ? 'bg-indigo-50 text-indigo-700 shadow-xs'
                       : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
                   }`}
                 >
                   {link.icon}
-                  <span>{link.label}</span>
+                  <span className="xl:hidden">{link.shortLabel}</span>
+                  <span className="hidden xl:inline">{link.label}</span>
                 </Link>
               );
             })}
@@ -358,6 +384,22 @@ export default function Navbar() {
                       >
                         <Layers className="w-4 h-4 text-indigo-600" />
                         My Personal Tests
+                      </Link>
+                      <Link
+                        to="/skills/dashboard"
+                        onClick={() => setDropdownOpen(false)}
+                        className="flex items-center gap-2.5 px-4 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 transition-colors"
+                      >
+                        <FolderGit2 className="w-4 h-4 text-emerald-600" />
+                        Skill Coding Dashboard
+                      </Link>
+                      <Link
+                        to="/academics"
+                        onClick={() => setDropdownOpen(false)}
+                        className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-amber-700 hover:bg-amber-50 transition-colors"
+                      >
+                        <School className="w-4 h-4 text-amber-600" />
+                        School &amp; College Hub
                       </Link>
                       {(isTeacherOrAdmin || isProPassHolder) && (
                         <Link

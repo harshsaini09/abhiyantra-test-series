@@ -2,7 +2,12 @@ import { Suspense, lazy } from 'react';
 import { Routes, Route } from 'react-router-dom';
 import ExamOnboardingModal from './components/ExamOnboardingModal';
 
+const HomeHubPage = lazy(() => import('./pages/HomeHubPage'));
 const LandingPage = lazy(() => import('./pages/LandingPage'));
+const AcademicsHubPage = lazy(() => import('./pages/AcademicsHubPage'));
+const SkillCoursesPage = lazy(() => import('./pages/SkillCoursesPage'));
+const SkillDashboardPage = lazy(() => import('./pages/SkillDashboardPage'));
+const CourseWorkspacePage = lazy(() => import('./pages/CourseWorkspacePage'));
 const TestSeriesPage = lazy(() => import('./pages/TestSeriesPage'));
 const TestInstructionsPage = lazy(() => import('./pages/TestInstructionsPage'));
 const TestPage = lazy(() => import('./pages/TestPage'));
@@ -17,7 +22,12 @@ const MyPersonalTestsPage = lazy(() => import('./pages/MyPersonalTestsPage'));
 const MobileUploadSheetPage = lazy(() => import('./pages/MobileUploadSheetPage'));
 
 export function prefetchRouteChunk(path: string) {
-  if (path === '/' || path === '') void import('./pages/LandingPage');
+  if (path === '/' || path === '') void import('./pages/HomeHubPage');
+  else if (path.startsWith('/competitive')) void import('./pages/LandingPage');
+  else if (path.startsWith('/academics')) void import('./pages/AcademicsHubPage');
+  else if (path === '/skills') void import('./pages/SkillCoursesPage');
+  else if (path.startsWith('/skills/dashboard')) void import('./pages/SkillDashboardPage');
+  else if (path.startsWith('/skills/')) void import('./pages/CourseWorkspacePage');
   else if (path.startsWith('/bloomscroll')) void import('./pages/BloomscrollPage');
   else if (path.startsWith('/my-personal-tests')) void import('./pages/MyPersonalTestsPage');
   else if (path.startsWith('/test-series') || path === '/series') void import('./pages/TestSeriesPage');
@@ -49,7 +59,16 @@ export default function App() {
       <ExamOnboardingModal />
       <Suspense fallback={<PageLoaderFallback />}>
         <Routes>
-          <Route path="/" element={<LandingPage />} />
+          <Route path="/" element={<HomeHubPage />} />
+          <Route path="/competitive" element={<LandingPage />} />
+          <Route path="/exams" element={<LandingPage />} />
+          <Route path="/academics" element={<AcademicsHubPage />} />
+          <Route path="/school-college" element={<AcademicsHubPage />} />
+          <Route path="/skills" element={<SkillCoursesPage />} />
+          <Route path="/skills/dashboard" element={<SkillDashboardPage />} />
+          <Route path="/skills/course/:slug" element={<CourseWorkspacePage />} />
+          <Route path="/skills/playground" element={<CourseWorkspacePage />} />
+          <Route path="/skills/playground/:projectId" element={<CourseWorkspacePage />} />
           <Route path="/test-series" element={<TestSeriesPage />} />
           <Route path="/series" element={<TestSeriesPage />} />
           <Route path="/test-instructions" element={<TestInstructionsPage />} />
@@ -67,7 +86,7 @@ export default function App() {
           <Route path="/bloomscroll" element={<BloomscrollPage />} />
           <Route path="/my-personal-tests" element={<MyPersonalTestsPage />} />
           <Route path="/upload-sheet" element={<MobileUploadSheetPage />} />
-          <Route path="*" element={<LandingPage />} />
+          <Route path="*" element={<HomeHubPage />} />
         </Routes>
       </Suspense>
     </div>

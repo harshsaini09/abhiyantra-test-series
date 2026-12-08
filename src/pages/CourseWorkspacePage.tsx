@@ -1,0 +1,483 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import {
+  ArrowLeft,
+  BookOpen,
+  CheckCircle2,
+  FolderPlus,
+  Loader2,
+  PlayCircle,
+  StickyNote,
+} from 'lucide-react';
+import Navbar from '../components/Navbar';
+import { VideoLessonPlayer } from '../components/VideoLessonPlayer';
+import { PythonWorkspaceIDE } from '../components/PythonWorkspaceIDE';
+import { useAuth } from '../context/AuthContext';
+import {
+  createProjectApi,
+  enrollInCourseApi,
+  fetchCourseBySlugApi,
+  fetchProjectByIdApi,
+  saveLessonProgressApi,
+  saveProjectApi,
+  syncProjectToGithubApi,
+  type CourseLessonItem,
+  type FullCourseDetail,
+  type LessonProgressRecord,
+  type SkillProjectFileItem,
+  type SkillProjectItem,
+} from '../utils/coursesApi';
+
+const DEFAULT_PLAYGROUND_FILES: SkillProjectFileItem[] = [
+  {
+    path: 'main.py',
+    content:
+      '# Abhiyantra Python Playground\nimport math\n\ndef greet(name):\n    return f"Hello {name}! sqrt(144) = {math.sqrt(144)}"\n\nprint(greet("Coder"))\n',
+  },
+];
+
+export default function CourseWorkspacePage() {
+  const { slug, projectId } = useParams<{ slug?: string; projectId?: string }>();
+  const navigate = useNavigate();
+  const { user } = useAuth();
+
+  const isCourseMode = Boolean(slug);
+  const isProjectMode = Boolean(projectId);
+
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+
+  // Course Mode State
+  const [course, setCourse] = useState<FullCourseDetail | null>(null);
+  const [progressByLesson, setProgressByLesson] = useState<Record<string, LessonProgressRecord>>({});
+  const [activeLessonId, setActiveLessonId] = useState<string | null>(null);
+  const [lessonNotes, setLessonNotes] = useState('');
+  const [savingLesson, setSavingLesson] = useState(false);
+
+  // Project Mode State
+  const [project, setProject] = useState<SkillProjectItem | null>(null);
+
+  // Shared IDE State
+  const [files, setFiles] = useState<SkillProjectFileItem[]>(DEFAULT_PLAYGROUND_FILES);
+  const [dirty, setDirty] = useState(false);
+  const [savingCloud, setSavingCloud] = useState(false);
+  const [syncingGithub, setSyncingGithub] = useState(false);
+  const [githubStatusText, setGithubStatusText] = useState<string | null>(null);
+
+  const flatLessons = useMemo<CourseLessonItem[]>(() => {
+    if (!course) return [];
+    return course.modules.flatMap((m) => m.lessons);
+  }, [course]);
+
+  const activeLesson = useMemo<CourseLessonItem | null>(() => {
+    if (!flatLessons.length) return null;
+    return flatLessons.find((l) => l.id === activeLessonId) || flatLessons[0];
+  }, [flatLessons, activeLessonId]);
+
+  const activeLessonIndex = activeLesson
+    ? flatLessons.findIndex((l) => l.id === activeLesson.id)
+    : -1;
+
+  // Load course OR project on route change
+  useEffect(() => {
+    let mounted = true;
+    const load = async () => {
+      setLoading(true);
+      setError(null);
+      setStatusMessage(null);
+      setGithubStatusText(null);
+      setDirty(false);
+
+      try {
+        if (slug) {
+          const data = await fetchCourseBySlugApi(slug);
+          if (!mounted) return;
+          setCourse(data.course);
+          setProgressByLesson(data.progressByLesson || {});
+          const allLessons = data.course.modules.flatMap((m) => m.lessons);
+          const initialLesson =
+            (data.enrollment?.lastLessonId &&
+              allLessons.find((l) => l.id === data.enrollment.lastLessonId)) ||
+            allLessons[0] ||
+            null;
+          if (initialLesson) {
+            setActiveLessonId(initialLesson.id);
+            const saved = data.progressByLesson?.[initialLesson.id];
+            setLessonNotes(saved?.notes || '');
+            const initFiles =
+              (saved?.savedCodeJson && saved.savedCodeJson.length > 0
+                ? saved.savedCodeJson
+                : initialLesson.starterCodeJson) || DEFAULT_PLAYGROUND_FILES;
+            setFiles(initFiles);
+          }
+          if (user && !data.enrollment) {
+            void enrollInCourseApi(data.course.id).catch(() => {});
+          }
+        } else if (projectId) {
+          const res = await fetchProjectByIdApi(projectId);
+          if (!mounted) return;
+          setProject(res.project);
+          setFiles(
+            res.project.files.length > 0 ? res.project.files : DEFAULT_PLAYGROUND_FILES
+          );
+          if (res.project.githubRepoName) {
+            setGithubStatusText(
+              `Connected repo: ${res.project.githubRepoName} (projects/${res.project.slug}/)`
+            );
+          }
+        } else {
+          setCourse(null);
+          setProject(null);
+          setFiles(DEFAULT_PLAYGROUND_FILES);
+        }
+      } catch (err: any) {
+        if (mounted) setError(err?.message || 'Failed to load workspace.');
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    };
+
+    void load();
+    return () => {
+      mounted = false;
+    };
+  }, [slug, projectId, user?.id]);
+
+  // Switch active lesson cleanly
+  const selectLesson = (lesson: CourseLessonItem) => {
+    setActiveLessonId(lesson.id);
+    const saved = progressByLesson[lesson.id];
+    setLessonNotes(saved?.notes || '');
+    const initFiles =
+      (saved?.savedCodeJson && saved.savedCodeJson.length > 0
+        ? saved.savedCodeJson
+        : lesson.starterCodeJson) || DEFAULT_PLAYGROUND_FILES;
+    setFiles(initFiles);
+    setDirty(false);
+    setStatusMessage(null);
+  };
+
+  const handleSaveCloud = async (latestFiles: SkillProjectFileItem[]) => {
+    if (!user) {
+      setError('Please sign in with Google (top right) to save code to your cloud workspace.');
+      return;
+    }
+    try {
+      setSavingCloud(true);
+      setError(null);
+      setStatusMessage(null);
+
+      if (isCourseMode && activeLesson) {
+        const res = await saveLessonProgressApi(activeLesson.id, {
+          savedCodeJson: latestFiles,
+          notes: lessonNotes,
+        });
+        setProgressByLesson((prev) => ({
+          ...prev,
+          [activeLesson.id]: res.progress,
+        }));
+        setDirty(false);
+        setStatusMessage('Lesson code & notes saved to your cloud profile!');
+      } else if (isProjectMode && project) {
+        const res = await saveProjectApi(project.id, { files: latestFiles });
+        setProject(res.project);
+        setDirty(false);
+        setStatusMessage('Project files saved to PostgreSQL cloud!');
+      } else {
+        // Guest / Quick Playground -> Create a new project in DB
+        const title = window.prompt('Enter a title for this new Python project:', 'My Python Script');
+        if (!title || !title.trim()) return;
+        const created = await createProjectApi({ title: title.trim(), files: latestFiles });
+        setDirty(false);
+        navigate(`/skills/playground/${created.project.id}`);
+      }
+    } catch (err: any) {
+      setError(err?.message || 'Failed to save to cloud.');
+    } finally {
+      setSavingCloud(false);
+    }
+  };
+
+  const handleSaveLessonAsProject = async () => {
+    if (!user) {
+      setError('Please sign in first to save a project to your Coding Dashboard.');
+      return;
+    }
+    const defaultName = activeLesson ? `${activeLesson.title.slice(0, 45)} Code` : 'Course Practice Project';
+    const title = window.prompt('Save as standalone project in your GitHub Dashboard:', defaultName);
+    if (!title || !title.trim()) return;
+    try {
+      setSavingCloud(true);
+      const created = await createProjectApi({
+        title: title.trim(),
+        description: course ? `Created during ${course.title}` : undefined,
+        files,
+      });
+      setStatusMessage(`Saved to "My Projects"! Opening ${created.project.title}...`);
+      navigate(`/skills/playground/${created.project.id}`);
+    } catch (err: any) {
+      setError(err?.message || 'Could not create project.');
+    } finally {
+      setSavingCloud(false);
+    }
+  };
+
+  const handleToggleComplete = async () => {
+    if (!user || !activeLesson) return;
+    const current = Boolean(progressByLesson[activeLesson.id]?.completed);
+    try {
+      setSavingLesson(true);
+      const res = await saveLessonProgressApi(activeLesson.id, {
+        completed: !current,
+        notes: lessonNotes,
+        savedCodeJson: files,
+      });
+      setProgressByLesson((prev) => ({
+        ...prev,
+        [activeLesson.id]: res.progress,
+      }));
+    } catch (err: any) {
+      setError(err?.message || 'Failed to update progress.');
+    } finally {
+      setSavingLesson(false);
+    }
+  };
+
+  const handleSyncGithub = async (latestFiles: SkillProjectFileItem[]) => {
+    if (!user) {
+      setError('Please sign in with Google to sync projects to your private GitHub repository.');
+      return;
+    }
+    if (!project) {
+      setError('Save this code as a standalone project first, then click Sync GitHub.');
+      return;
+    }
+    try {
+      setSyncingGithub(true);
+      setError(null);
+      const res = await syncProjectToGithubApi(project.id, latestFiles);
+      setDirty(false);
+      if (res.syncedToGithub && res.repoFullName) {
+        setGithubStatusText(`Synced to ${res.repoFullName} (projects/${project.slug}/)`);
+        setStatusMessage(`Pushed cleanly to private repo ${res.repoFullName}!`);
+      } else if (res.message) {
+        setStatusMessage(res.message);
+      }
+      if (res.project) setProject(res.project);
+    } catch (err: any) {
+      setError(err?.message || 'GitHub sync failed.');
+    } finally {
+      setSyncingGithub(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-100 flex flex-col">
+      <Navbar />
+
+      <main className="flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-4">
+        {/* Top Breadcrumb Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <Link
+              to={isProjectMode ? '/skills/dashboard' : '/skills'}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 shrink-0"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>{isProjectMode ? 'Dashboard' : 'All Courses'}</span>
+            </Link>
+            <h1 className="text-sm sm:text-lg font-black text-slate-900 truncate">
+              {isCourseMode && course
+                ? course.title
+                : isProjectMode && project
+                ? project.title
+                : 'Abhiyantra Free Python Playground'}
+            </h1>
+          </div>
+
+          <Link
+            to="/skills/dashboard"
+            className="text-xs font-bold text-emerald-700 hover:text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl shrink-0"
+          >
+            My Coding Dashboard
+          </Link>
+        </div>
+
+        {error && (
+          <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-700">
+            {error}
+          </div>
+        )}
+        {statusMessage && (
+          <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800">
+            {statusMessage}
+          </div>
+        )}
+
+        {loading ? (
+          <div className="bg-white rounded-2xl border border-slate-200 p-12 flex items-center justify-center gap-2 text-sm text-slate-500">
+            <Loader2 className="w-5 h-5 animate-spin text-emerald-600" />
+            <span>Loading coding environment...</span>
+          </div>
+        ) : isCourseMode && course && activeLesson ? (
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+            {/* Left/Top: Course Syllabus + Video Wrapper + Notes */}
+            <div className="xl:col-span-6 space-y-4">
+              <VideoLessonPlayer
+                title={activeLesson.title}
+                description={activeLesson.description}
+                youtubeUrl={activeLesson.youtubeUrl}
+                durationLabel={activeLesson.durationLabel}
+                isCompleted={Boolean(progressByLesson[activeLesson.id]?.completed)}
+                onToggleComplete={handleToggleComplete}
+                savingProgress={savingLesson}
+                canMarkComplete={Boolean(user)}
+                hasPrev={activeLessonIndex > 0}
+                hasNext={activeLessonIndex >= 0 && activeLessonIndex < flatLessons.length - 1}
+                onPrev={() => {
+                  if (activeLessonIndex > 0) selectLesson(flatLessons[activeLessonIndex - 1]);
+                }}
+                onNext={() => {
+                  if (activeLessonIndex < flatLessons.length - 1) {
+                    selectLesson(flatLessons[activeLessonIndex + 1]);
+                  }
+                }}
+              />
+
+              {/* Personal Lecture Notes */}
+              <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-2 shadow-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-extrabold text-slate-800 flex items-center gap-1.5">
+                    <StickyNote className="w-4 h-4 text-amber-500" />
+                    <span>My Lesson Notes</span>
+                  </span>
+                  {user && (
+                    <button
+                      type="button"
+                      onClick={() => void handleSaveCloud(files)}
+                      disabled={savingCloud}
+                      className="text-xs font-bold text-indigo-600 hover:text-indigo-800 cursor-pointer"
+                    >
+                      Save Notes &amp; Code
+                    </button>
+                  )}
+                </div>
+                <textarea
+                  value={lessonNotes}
+                  onChange={(e) => {
+                    setLessonNotes(e.target.value);
+                    setDirty(true);
+                  }}
+                  rows={3}
+                  placeholder={
+                    user
+                      ? 'Jot down key formulas, syntax reminders, or questions from this lecture...'
+                      : 'Sign in with Google to save lesson notes to your account.'
+                  }
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+
+              {/* Course Modules & Lessons List */}
+              <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3 shadow-xs">
+                <h2 className="text-xs font-black uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                  <BookOpen className="w-4 h-4 text-indigo-600" />
+                  <span>Course Syllabus</span>
+                </h2>
+                <div className="space-y-3 max-h-80 overflow-y-auto pr-1">
+                  {course.modules.map((mod) => (
+                    <div key={mod.id} className="space-y-1.5">
+                      <p className="text-xs font-extrabold text-slate-800 px-1">{mod.title}</p>
+                      <div className="space-y-1">
+                        {mod.lessons.map((lesson) => {
+                          const isCurrent = lesson.id === activeLesson.id;
+                          const done = Boolean(progressByLesson[lesson.id]?.completed);
+                          return (
+                            <button
+                              key={lesson.id}
+                              type="button"
+                              onClick={() => selectLesson(lesson)}
+                              className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-left text-xs transition cursor-pointer ${
+                                isCurrent
+                                  ? 'bg-indigo-50 border border-indigo-200 text-indigo-900 font-bold'
+                                  : 'bg-slate-50 hover:bg-slate-100 text-slate-700 font-medium'
+                              }`}
+                            >
+                              <div className="flex items-center gap-2 min-w-0">
+                                {done ? (
+                                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                                ) : (
+                                  <PlayCircle className="w-4 h-4 text-slate-400 shrink-0" />
+                                )}
+                                <span className="truncate">{lesson.title}</span>
+                              </div>
+                              {lesson.durationLabel && (
+                                <span className="text-[10px] text-slate-400 shrink-0">
+                                  {lesson.durationLabel}
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Right: In-Browser Python Compiler IDE */}
+            <div className="xl:col-span-6">
+              <PythonWorkspaceIDE
+                title={activeLesson.title}
+                files={files}
+                onFilesChange={(next) => {
+                  setFiles(next);
+                  setDirty(true);
+                }}
+                onSaveCloud={handleSaveCloud}
+                savingCloud={savingCloud}
+                hasUnsavedChanges={dirty}
+                canSaveCloud={Boolean(user)}
+                colabUrl={activeLesson.colabUrl}
+                onResetStarter={() => {
+                  setFiles(activeLesson.starterCodeJson || DEFAULT_PLAYGROUND_FILES);
+                  setDirty(true);
+                }}
+                extraActionButton={
+                  <button
+                    type="button"
+                    onClick={() => void handleSaveLessonAsProject()}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-900/60 hover:bg-emerald-800 border border-emerald-700/60 text-emerald-200 text-xs font-bold cursor-pointer"
+                    title="Save this code as a standalone GitHub-syncable project in My Projects"
+                  >
+                    <FolderPlus className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Save as Project</span>
+                  </button>
+                }
+              />
+            </div>
+          </div>
+        ) : (
+          /* Standalone Project IDE OR Free Playground */
+          <PythonWorkspaceIDE
+            title={project ? project.title : 'Python Quick Sandbox'}
+            files={files}
+            onFilesChange={(next) => {
+              setFiles(next);
+              setDirty(true);
+            }}
+            onSaveCloud={handleSaveCloud}
+            savingCloud={savingCloud}
+            hasUnsavedChanges={dirty}
+            canSaveCloud={true}
+            onSyncGithub={project ? handleSyncGithub : undefined}
+            syncingGithub={syncingGithub}
+            githubStatusText={githubStatusText}
+          />
+        )}
+      </main>
+    </div>
+  );
+}
