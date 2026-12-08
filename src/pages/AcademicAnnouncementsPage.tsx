@@ -66,6 +66,7 @@ function formatCalendarBadge(dateStr?: string | null): { day: string; month: str
 export default function AcademicAnnouncementsPage() {
   const { user } = useAuth();
   const isTeacherOrAdmin = user?.role === 'ADMIN' || user?.role === 'TEACHER';
+  const canCreateAnnouncement = Boolean(user);
 
   const [announcements, setAnnouncements] = useState<AcademicAnnouncementItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -208,7 +209,7 @@ export default function AcademicAnnouncementsPage() {
               <span>Back to School &amp; College Hub</span>
             </Link>
 
-            {isTeacherOrAdmin && (
+            {canCreateAnnouncement ? (
               <button
                 type="button"
                 onClick={() => {
@@ -223,8 +224,12 @@ export default function AcademicAnnouncementsPage() {
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white text-amber-950 text-xs font-extrabold hover:bg-amber-50 transition-colors cursor-pointer shadow-sm"
               >
                 {showCreateForm ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
-                <span>{showCreateForm ? 'Close Manager' : 'Schedule Test / Notice'}</span>
+                <span>{showCreateForm ? 'Close Form' : 'Add New Announcement'}</span>
               </button>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 border border-white/20 text-amber-100 text-xs font-semibold">
+                Sign in from top bar to add announcements
+              </span>
             )}
           </div>
 
@@ -242,8 +247,8 @@ export default function AcademicAnnouncementsPage() {
       </section>
 
       <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-8 space-y-6">
-        {/* Admin/Teacher Create or Edit Announcement Form */}
-        {isTeacherOrAdmin && showCreateForm && (
+        {/* Signed-in User / Admin Create or Edit Announcement Form */}
+        {canCreateAnnouncement && showCreateForm && (
           <form
             onSubmit={handleSave}
             className="bg-white rounded-2xl border-2 border-amber-300 shadow-sm p-5 space-y-4"
@@ -368,15 +373,21 @@ export default function AcademicAnnouncementsPage() {
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={isPinned}
-                  onChange={(e) => setIsPinned(e.target.checked)}
-                  className="rounded border-slate-300 text-amber-600 focus:ring-amber-500"
-                />
-                <span>Pin this announcement to top</span>
-              </label>
+              {isTeacherOrAdmin ? (
+                <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={isPinned}
+                    onChange={(e) => setIsPinned(e.target.checked)}
+                    className="rounded border-slate-300 text-amber-600 focus:ring-amber-500"
+                  />
+                  <span>Pin this announcement to top</span>
+                </label>
+              ) : (
+                <span className="text-[11px] text-slate-500">
+                  Posting as {user?.name || 'Signed-in User'}
+                </span>
+              )}
 
               <button
                 type="submit"
@@ -526,7 +537,7 @@ export default function AcademicAnnouncementsPage() {
                       </Link>
                     )}
 
-                    {isTeacherOrAdmin && (
+                    {(isTeacherOrAdmin || item.createdById === user?.id) && (
                       <>
                         <button
                           type="button"
@@ -536,18 +547,20 @@ export default function AcademicAnnouncementsPage() {
                         >
                           <Pencil className="w-4 h-4" />
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => handleTogglePin(item)}
-                          title={item.isPinned ? 'Unpin' : 'Pin to top'}
-                          className={`p-2 rounded-xl border transition-colors cursor-pointer ${
-                            item.isPinned
-                              ? 'bg-amber-50 border-amber-300 text-amber-700'
-                              : 'bg-white border-slate-200 text-slate-500 hover:text-amber-700'
-                          }`}
-                        >
-                          <Pin className="w-4 h-4" />
-                        </button>
+                        {isTeacherOrAdmin && (
+                          <button
+                            type="button"
+                            onClick={() => handleTogglePin(item)}
+                            title={item.isPinned ? 'Unpin' : 'Pin to top'}
+                            className={`p-2 rounded-xl border transition-colors cursor-pointer ${
+                              item.isPinned
+                                ? 'bg-amber-50 border-amber-300 text-amber-700'
+                                : 'bg-white border-slate-200 text-slate-500 hover:text-amber-700'
+                            }`}
+                          >
+                            <Pin className="w-4 h-4" />
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => handleDelete(item.id)}

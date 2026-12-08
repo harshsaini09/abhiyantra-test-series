@@ -1,6 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { prisma, isDbConfigured } from './db.js';
-import { AuthenticatedRequest, requireTeacherOrAdmin } from './auth.js';
+import { AuthenticatedRequest, isTeacherOrAdminUser, requireAuth } from './auth.js';
 
 const router = Router();
 
@@ -60,7 +60,7 @@ router.get('/', async (req: Request, res: Response) => {
   }
 });
 
-router.post('/', requireTeacherOrAdmin, async (req: AuthenticatedRequest, res: Response) => {
+router.post('/', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     if (!isDbConfigured) {
       return res.status(503).json({ error: 'Database is not configured.' });
@@ -76,7 +76,7 @@ router.post('/', requireTeacherOrAdmin, async (req: AuthenticatedRequest, res: R
     const scheduledDate = parseScheduledDate(req.body?.scheduledDate);
     const timeSlot = req.body?.timeSlot ? String(req.body.timeSlot).trim() : null;
     const actionUrl = req.body?.actionUrl ? String(req.body.actionUrl).trim() : null;
-    const isPinned = Boolean(req.body?.isPinned);
+    const isPinned = isTeacherOrAdminUser(req.user) ? Boolean(req.body?.isPinned) : false;
 
     const created = await prisma.academicAnnouncement.create({
       data: {
@@ -102,7 +102,7 @@ router.post('/', requireTeacherOrAdmin, async (req: AuthenticatedRequest, res: R
   }
 });
 
-router.patch('/:id', requireTeacherOrAdmin, async (req: AuthenticatedRequest, res: Response) => {
+router.patch('/:id', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     if (!isDbConfigured) {
       return res.status(503).json({ error: 'Database is not configured.' });
@@ -116,6 +116,10 @@ router.patch('/:id', requireTeacherOrAdmin, async (req: AuthenticatedRequest, re
     if (!existing) {
       return res.status(404).json({ error: 'Announcement not found.' });
     }
+    const isPrivileged = isTeacherOrAdminUser(req.user);
+    if (!isPrivileged && existing.createdById !== req.user!.id) {
+      return res.status(403).json({ error: 'You can only edit your own announcements.' });
+    }
 
     const data: Record<string, unknown> = {};
     if (req.body?.title !== undefined) data.title = String(req.body.title).trim();
@@ -125,7 +129,7 @@ router.patch('/:id', requireTeacherOrAdmin, async (req: AuthenticatedRequest, re
     if (req.body?.scheduledDate !== undefined) data.scheduledDate = parseScheduledDate(req.body.scheduledDate);
     if (req.body?.timeSlot !== undefined) data.timeSlot = req.body.timeSlot ? String(req.body.timeSlot).trim() : null;
     if (req.body?.actionUrl !== undefined) data.actionUrl = req.body.actionUrl ? String(req.body.actionUrl).trim() : null;
-    if (req.body?.isPinned !== undefined) data.isPinned = Boolean(req.body.isPinned);
+    if (isPrivileged && req.body?.isPinned !== undefined) data.isPinned = Boolean(req.body.isPinned);
 
     const updated = await prisma.academicAnnouncement.update({
       where: { id },
@@ -142,7 +146,7 @@ router.patch('/:id', requireTeacherOrAdmin, async (req: AuthenticatedRequest, re
   }
 });
 
-router.delete('/:id', requireTeacherOrAdmin, async (req: AuthenticatedRequest, res: Response) => {
+router.delete('/:id', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     if (!isDbConfigured) {
       return res.status(503).json({ error: 'Database is not configured.' });
@@ -150,6 +154,14 @@ router.delete('/:id', requireTeacherOrAdmin, async (req: AuthenticatedRequest, r
     const id = String(req.params.id || '').trim();
     if (!id) {
       return res.status(400).json({ error: 'Announcement ID is required.' });
+    }
+
+    const existing = await prisma.academicAnnouncement.findUnique({ where: { id } });
+    if (!existing) {
+      return res.status(404).json({ error: 'Announcement not found.' });
+    }
+    if (!isTeacherOrAdminUser(req.user) && existing.createdById !== req.user!.id) {
+      return res.status(403).json({ error: 'You can only delete your own announcements.' });
     }
 
     await prisma.academicAnnouncement.delete({ where: { id } });
