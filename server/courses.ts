@@ -18,24 +18,24 @@ export interface StarterCodeFile {
 
 const DEFAULT_COURSES_SEED = [
   {
-    slug: 'python-programming-mastery',
-    title: 'Python Programming & Problem Solving',
-    subtitle: 'Learn Python from zero to building data & automation projects directly in your browser.',
+    slug: 'python-basic',
+    title: 'Python Basic',
+    subtitle: 'Learn Python programming from scratch with video lectures and live browser coding.',
     description:
-      'Complete hands-on Python foundation with live runnable notebooks, multi-file projects, NumPy/Pandas fundamentals, and automatic GitHub portfolio sync.',
+      'Step-by-step Python Basic course with structured video lectures, interactive in-browser Python compiler, cloud saved files, and GitHub workspace sync.',
     track: 'SKILL',
-    category: 'Python & Programming',
+    category: 'Python Programming',
     level: 'Beginner',
     language: 'python',
     modules: [
       {
-        title: 'Module 1: Python Fundamentals & Control Flow',
-        description: 'Variables, loops, functions, and clean problem solving.',
+        title: 'Module 1: Getting Started with Python',
+        description: 'Introduction, variables, data types, and your first Python program.',
         orderIndex: 0,
         lessons: [
           {
-            title: '1. Variables, Data Types & I/O',
-            description: 'Understand ints, floats, strings, f-strings, and basic calculations in Python.',
+            title: '1. Introduction to Python',
+            description: 'Lecture video will be added soon. Practice writing and running your first Python code in the compiler.',
             youtubeUrl: '',
             durationLabel: 'Video Coming Soon',
             orderIndex: 0,
@@ -44,83 +44,7 @@ const DEFAULT_COURSES_SEED = [
               {
                 path: 'main.py',
                 content:
-                  '# Lesson 1: Python Variables & Formatted Output\nstudent_name = "Abhiyantra Learner"\nscore = 94.5\nprint(f"Welcome, {student_name}! Current Score: {score}%")\n\n# Try editing the calculation below:\nmarks = [88, 92, 95, 90]\nprint("Average marks:", sum(marks) / len(marks))\n',
-              },
-            ],
-          },
-          {
-            title: '2. Lists, Dictionaries & Functions',
-            description: 'Organize structured data and build reusable functions.',
-            youtubeUrl: '',
-            durationLabel: 'Video Coming Soon',
-            orderIndex: 1,
-            hasCompiler: true,
-            starterCodeJson: [
-              {
-                path: 'main.py',
-                content:
-                  'def analyze_scores(scores):\n    return {\n        "count": len(scores),\n        "highest": max(scores),\n        "average": round(sum(scores) / len(scores), 2),\n    }\n\nsample = [78, 84, 91, 96, 89]\nprint("Summary:", analyze_scores(sample))\n',
-              },
-            ],
-          },
-        ],
-      },
-      {
-        title: 'Module 2: Scientific Python & Data Visualization',
-        description: 'NumPy arrays, Pandas tables, and Matplotlib charts inside the browser.',
-        orderIndex: 1,
-        lessons: [
-          {
-            title: '3. NumPy Arrays & Plotting with Matplotlib',
-            description: 'Compute vectorized math and render publication-ready charts in browser.',
-            youtubeUrl: '',
-            durationLabel: 'Video Coming Soon',
-            orderIndex: 0,
-            hasCompiler: true,
-            starterCodeJson: [
-              {
-                path: 'main.py',
-                content:
-                  'import numpy as np\nimport matplotlib.pyplot as plt\n\nx = np.linspace(0, 2 * np.pi, 100)\ny = np.sin(x)\n\nplt.figure(figsize=(6, 3.5))\nplt.plot(x, y, label="sin(x)", color="#4f46e5", linewidth=2)\nplt.title("Abhiyantra In-Browser Matplotlib Plot")\nplt.xlabel("x (radians)")\nplt.ylabel("Amplitude")\nplt.grid(True, alpha=0.3)\nplt.legend()\nplt.tight_layout()\nplt.show()\n',
-              },
-            ],
-          },
-        ],
-      },
-    ],
-  },
-  {
-    slug: 'data-science-pandas-foundations',
-    title: 'Data Analysis with Python & Pandas',
-    subtitle: 'Analyze CSV datasets, clean missing rows, and visualize insights in browser.',
-    description:
-      'Designed for GATE DA & Tech Career aspirants who want practical Pandas + NumPy fluency with multi-file datasets.',
-    track: 'SKILL',
-    category: 'Data Science',
-    level: 'Intermediate',
-    language: 'python',
-    modules: [
-      {
-        title: 'Module 1: Working with Datasets',
-        description: 'Multi-file CSV reading, aggregation, and statistical summaries.',
-        orderIndex: 0,
-        lessons: [
-          {
-            title: '1. Reading Multi-File CSV Data in Python',
-            description: 'Load sample_scores.csv right alongside main.py in your coding workspace.',
-            youtubeUrl: '',
-            durationLabel: 'Video Coming Soon',
-            orderIndex: 0,
-            hasCompiler: true,
-            starterCodeJson: [
-              {
-                path: 'main.py',
-                content:
-                  'import csv\n\nwith open("sample_scores.csv", "r", encoding="utf-8") as f:\n    rows = list(csv.DictReader(f))\n\nprint(f"Loaded {len(rows)} rows from sample_scores.csv:")\nfor row in rows:\n    print(row["Student"], "->", row["Marks"])\n',
-              },
-              {
-                path: 'sample_scores.csv',
-                content: 'Student,Subject,Marks\nAarav,Maths,92\nDiya,Physics,89\nRohan,Python,96\n',
+                  '# Python Basic - Lesson 1\nname = "Abhiyantra Student"\nprint(f"Welcome to Python Basic, {name}!")\n',
               },
             ],
           },
