@@ -229,18 +229,27 @@ function inspectPdfCreationTimestamp(
     const tailStart = Math.max(0, buffer.length - 65536);
     const tail = tailStart > 0 ? buffer.subarray(tailStart).toString('latin1') : '';
     const sample = `${head}\n${tail}`;
-    const match = sample.match(/\/CreationDate\s*\(([^)]+)\)/);
-    if (!match) return { isSuspect: false };
 
-    const parsedDate = parsePdfDateString(match[1]);
-    if (!parsedDate) return { isSuspect: false };
+    // Mobile PDF scanners often preserve an older CreationDate template while updating ModDate,
+    // or embed local wall-clock / shifted UTC timezone offsets. Check both ModDate and CreationDate
+    // and only flag when the latest valid PDF date predates exam start by > 24 hours.
+    const rawCandidates: Date[] = [];
+    for (const tag of ['/ModDate', '/CreationDate']) {
+      const m = sample.match(new RegExp(`${tag}\\s*\\(([^)]+)\\)`));
+      if (m) {
+        const parsed = parsePdfDateString(m[1]);
+        if (parsed) rawCandidates.push(parsed);
+      }
+    }
+    if (rawCandidates.length === 0) return { isSuspect: false };
 
-    // Flag if PDF claims to have been created > 5 minutes BEFORE the exam started
-    const fiveMinBeforeStart = attemptReferenceTime.getTime() - 5 * 60_000;
-    if (parsedDate.getTime() < fiveMinBeforeStart) {
+    const latestMs = Math.max(...rawCandidates.map((d) => d.getTime()));
+    const latestDate = new Date(latestMs);
+    const thresholdMs = attemptReferenceTime.getTime() - 24 * 60 * 60_000;
+    if (latestMs < thresholdMs) {
       return {
         isSuspect: true,
-        reason: `PDF metadata CreationDate (${parsedDate.toISOString()}) predates exam session start.`,
+        reason: `PDF timestamp (${latestDate.toISOString()}) predates exam session by more than 24 hours.`,
       };
     }
     return { isSuspect: false };

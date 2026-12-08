@@ -1,8 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import Prism from 'prismjs';
-import 'prismjs/components/prism-python';
-import 'prismjs/components/prism-markdown';
 import 'prismjs/themes/prism-tomorrow.css';
+import {
+  ensurePrismLanguages,
+  escapeHtmlForCode,
+  getPrismInstance,
+} from '../utils/prismPython';
 import {
   Download,
   ExternalLink,
@@ -96,9 +98,20 @@ export const PythonWorkspaceIDE: React.FC<PythonWorkspaceIDEProps> = ({
   const [showNewFileInput, setShowNewFileInput] = useState(false);
 
   const [runtimeStatus, setRuntimeStatus] = useState<'idle' | 'loading' | 'running'>('idle');
+  const [prismReady, setPrismReady] = useState(false);
   const [stdout, setStdout] = useState<string>('');
   const [stderr, setStderr] = useState<string>('');
   const [plotImages, setPlotImages] = useState<string[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    void ensurePrismLanguages().then(() => {
+      if (active) setPrismReady(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const preRef = useRef<HTMLPreElement>(null);
@@ -296,8 +309,11 @@ except Exception:
   };
 
   const langKey = currentFile.path.endsWith('.md') ? 'markdown' : 'python';
-  const grammar = Prism.languages[langKey] || Prism.languages.python;
-  const highlightedHtml = Prism.highlight(currentFile.content || ' ', grammar, langKey);
+  const Prism = getPrismInstance();
+  const grammar = prismReady ? Prism.languages[langKey] : Prism.languages[langKey];
+  const highlightedHtml = grammar
+    ? Prism.highlight(currentFile.content || ' ', grammar, langKey)
+    : escapeHtmlForCode(currentFile.content || ' ');
   const lineCount = Math.max(1, currentFile.content.split('\n').length);
 
   return (
