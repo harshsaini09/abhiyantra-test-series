@@ -16,18 +16,32 @@ export async function ensurePrismLanguages(): Promise<void> {
   getPrismInstance();
   if (!languagesPromise) {
     languagesPromise = (async () => {
-      try {
-        // @ts-expect-error Prism grammar side-effect file has no bundled type declaration
-        await import('prismjs/components/prism-python');
-      } catch {
-        // Fallback gracefully if Python grammar fails to load
-      }
-      try {
-        // @ts-expect-error Prism grammar side-effect file has no bundled type declaration
-        await import('prismjs/components/prism-markdown');
-      } catch {
-        // ignore
-      }
+      // Load clike/c first since cpp and java extend them in Prism
+      const safeLoad = async (loader: () => Promise<unknown>) => {
+        try {
+          getPrismInstance();
+          await loader();
+        } catch {
+          // Graceful fallback if grammar fails to load
+        }
+      };
+
+      // @ts-expect-error Prism component files have no bundled .d.ts declarations
+      await safeLoad(() => import('prismjs/components/prism-c'));
+      // @ts-expect-error Prism component files have no bundled .d.ts declarations
+      await safeLoad(() => import('prismjs/components/prism-cpp'));
+      // @ts-expect-error Prism component files have no bundled .d.ts declarations
+      await safeLoad(() => import('prismjs/components/prism-java'));
+      // @ts-expect-error Prism component files have no bundled .d.ts declarations
+      await safeLoad(() => import('prismjs/components/prism-python'));
+      // @ts-expect-error Prism component files have no bundled .d.ts declarations
+      await safeLoad(() => import('prismjs/components/prism-markdown'));
+      // @ts-expect-error Prism component files have no bundled .d.ts declarations
+      await safeLoad(() => import('prismjs/components/prism-sql'));
+      // @ts-expect-error Prism component files have no bundled .d.ts declarations
+      await safeLoad(() => import('prismjs/components/prism-bash'));
+      // @ts-expect-error Prism component files have no bundled .d.ts declarations
+      await safeLoad(() => import('prismjs/components/prism-json'));
     })();
   }
   await languagesPromise;

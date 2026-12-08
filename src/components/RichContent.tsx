@@ -1,14 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import katex from 'katex';
-import Prism from 'prismjs';
-// Common Prism languages for GATE
-import 'prismjs/components/prism-c';
-import 'prismjs/components/prism-cpp';
-import 'prismjs/components/prism-java';
-import 'prismjs/components/prism-python';
-import 'prismjs/components/prism-sql';
-import 'prismjs/components/prism-bash';
-import 'prismjs/components/prism-json';
+import {
+  ensurePrismLanguages,
+  escapeHtmlForCode,
+  getPrismInstance,
+} from '../utils/prismPython';
 import { Copy, Check } from 'lucide-react';
 
 interface RichContentProps {
@@ -399,15 +395,28 @@ function parseTextAndMath(rawText: string, segments: Segment[]): void {
 
 function CodeBlockView({ code, language }: { code: string; language: string }) {
   const [copied, setCopied] = useState(false);
+  const [prismReady, setPrismReady] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void ensurePrismLanguages().then(() => {
+      if (active) setPrismReady(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const highlightedHtml = useMemo(() => {
     try {
+      const Prism = getPrismInstance();
       const grammar = Prism.languages[language] || Prism.languages.c || Prism.languages.javascript;
+      if (!grammar) return escapeHtmlForCode(code);
       return Prism.highlight(code, grammar, language || 'c');
     } catch {
-      return code;
+      return escapeHtmlForCode(code);
     }
-  }, [code, language]);
+  }, [code, language, prismReady]);
 
   const handleCopy = async () => {
     await navigator.clipboard.writeText(code);

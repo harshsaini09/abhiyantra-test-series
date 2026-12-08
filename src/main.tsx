@@ -6,7 +6,10 @@ import { AuthProvider } from './context/AuthContext';
 import './index.css';
 import 'katex/dist/katex.min.css';
 import 'prismjs/themes/prism-tomorrow.css';
+import { getPrismInstance } from './utils/prismPython';
 import App from './App';
+
+getPrismInstance();
 
 const GOOGLE_CLIENT_ID =
   import.meta.env.VITE_GOOGLE_CLIENT_ID ||
