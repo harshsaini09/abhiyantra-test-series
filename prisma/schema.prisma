@@ -36,6 +36,7 @@ model User {
   courseEnrollments CourseEnrollment[]
   lessonProgresses  LessonProgress[]
   skillProjects     SkillProject[]
+  academicAnnouncements AcademicAnnouncement[]
 }
 
 model PaymentRecord {
@@ -369,5 +370,25 @@ model SkillProjectFile {
 
   @@unique([projectId, path])
   @@index([projectId])
+}
+
+model AcademicAnnouncement {
+  id            String    @id @default(cuid())
+  title         String
+  description   String
+  category      String    @default("MOCK_TEST") // "PROCTORED_TEST" | "MOCK_TEST" | "PLAN" | "NOTICE"
+  targetClass   String    @default("All")       // "Class 8–10" | "Class 11–12" | "B.Tech" | "All"
+  scheduledDate DateTime?
+  timeSlot      String?
+  actionUrl     String?
+  isPinned      Boolean   @default(false)
+  createdById   String
+  createdBy     User      @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([scheduledDate])
+  @@index([isPinned])
+  @@index([category])
 }
 

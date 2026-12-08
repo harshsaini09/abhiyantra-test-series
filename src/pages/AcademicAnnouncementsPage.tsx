@@ -1,0 +1,511 @@
+import { useEffect, useMemo, useState, FormEvent } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Calendar,
+  Clock,
+  Loader2,
+  Megaphone,
+  Pin,
+  Plus,
+  ShieldAlert,
+  Trash2,
+  X,
+} from 'lucide-react';
+import Navbar from '../components/Navbar';
+import { useAuth } from '../context/AuthContext';
+import {
+  createAnnouncementApi,
+  deleteAnnouncementApi,
+  fetchAnnouncementsApi,
+  updateAnnouncementApi,
+  type AcademicAnnouncementItem,
+  type AnnouncementCategory,
+} from '../utils/announcementsApi';
+
+const CATEGORY_META: Record<
+  string,
+  { label: string; badgeClass: string; dateBgClass: string }
+> = {
+  PROCTORED_TEST: {
+    label: 'Proctored Test',
+    badgeClass: 'bg-rose-100 text-rose-800 border-rose-200',
+    dateBgClass: 'bg-rose-600 text-white',
+  },
+  MOCK_TEST: {
+    label: 'Mock Test',
+    badgeClass: 'bg-amber-100 text-amber-800 border-amber-200',
+    dateBgClass: 'bg-amber-600 text-white',
+  },
+  PLAN: {
+    label: 'Academic Plan',
+    badgeClass: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+    dateBgClass: 'bg-emerald-600 text-white',
+  },
+  NOTICE: {
+    label: 'Notice',
+    badgeClass: 'bg-indigo-100 text-indigo-800 border-indigo-200',
+    dateBgClass: 'bg-indigo-600 text-white',
+  },
+};
+
+const TARGET_CLASSES = ['All', 'Class 8–10', 'Class 11–12', 'B.Tech'];
+
+function formatCalendarBadge(dateStr?: string | null): { day: string; month: string } | null {
+  if (!dateStr) return null;
+  const parsed = new Date(dateStr);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return {
+    day: String(parsed.getUTCDate()).padStart(2, '0'),
+    month: parsed.toLocaleString('en-US', { month: 'short', timeZone: 'UTC' }).toUpperCase(),
+  };
+}
+
+export default function AcademicAnnouncementsPage() {
+  const { user } = useAuth();
+  const isTeacherOrAdmin = user?.role === 'ADMIN' || user?.role === 'TEACHER';
+
+  const [announcements, setAnnouncements] = useState<AcademicAnnouncementItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
+  const [classFilter, setClassFilter] = useState<string>('All');
+  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [category, setCategory] = useState<AnnouncementCategory>('PROCTORED_TEST');
+  const [targetClass, setTargetClass] = useState('Class 11–12');
+  const [scheduledDate, setScheduledDate] = useState('');
+  const [timeSlot, setTimeSlot] = useState('10:00 AM – 11:30 AM');
+  const [actionUrl, setActionUrl] = useState('/academics/test-series');
+  const [isPinned, setIsPinned] = useState(false);
+
+  const loadAnnouncements = async () => {
+    try {
+      setLoading(true);
+      const list = await fetchAnnouncementsApi();
+      setAnnouncements(list);
+    } catch {
+      setAnnouncements([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadAnnouncements();
+  }, []);
+
+  const filteredAnnouncements = useMemo(() => {
+    return announcements.filter((item) => {
+      if (categoryFilter !== 'ALL' && item.category !== categoryFilter) return false;
+      if (classFilter !== 'All' && item.targetClass !== 'All' && item.targetClass !== classFilter) {
+        return false;
+      }
+      return true;
+    });
+  }, [announcements, categoryFilter, classFilter]);
+
+  const handleCreate = async (e: FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    if (!title.trim() || !description.trim()) {
+      setErrorMsg('Please enter both a title and announcement details.');
+      return;
+    }
+    try {
+      setSaving(true);
+      const created = await createAnnouncementApi({
+        title: title.trim(),
+        description: description.trim(),
+        category,
+        targetClass,
+        scheduledDate: scheduledDate || null,
+        timeSlot: timeSlot.trim() || null,
+        actionUrl: actionUrl.trim() || null,
+        isPinned,
+      });
+      setAnnouncements((prev) => [created, ...prev]);
+      setTitle('');
+      setDescription('');
+      setScheduledDate('');
+      setIsPinned(false);
+      setShowCreateForm(false);
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Failed to publish announcement.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleTogglePin = async (item: AcademicAnnouncementItem) => {
+    try {
+      const updated = await updateAnnouncementApi(item.id, { isPinned: !item.isPinned });
+      setAnnouncements((prev) => prev.map((a) => (a.id === item.id ? updated : a)));
+    } catch {
+      // ignore transient error
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    try {
+      await deleteAnnouncementApi(id);
+      setAnnouncements((prev) => prev.filter((a) => a.id !== id));
+    } catch {
+      // ignore transient error
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-b from-amber-50/40 via-white to-slate-100 flex flex-col">
+      <Navbar />
+
+      {/* Header Banner */}
+      <section className="bg-gradient-to-br from-amber-950 via-orange-950 to-slate-900 text-white py-9 sm:py-12 px-4">
+        <div className="max-w-5xl mx-auto">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <Link
+              to="/academics"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-200 hover:text-white transition-colors"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Back to School &amp; College Hub</span>
+            </Link>
+
+            {isTeacherOrAdmin && (
+              <button
+                type="button"
+                onClick={() => setShowCreateForm((v) => !v)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white text-amber-950 text-xs font-extrabold hover:bg-amber-50 transition-colors cursor-pointer shadow-sm"
+              >
+                {showCreateForm ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+                <span>{showCreateForm ? 'Close Form' : 'Schedule Test / Notice'}</span>
+              </button>
+            )}
+          </div>
+
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/30 text-amber-200 text-xs font-bold mb-3">
+            <Megaphone className="w-3.5 h-3.5" />
+            <span>Section 03 &bull; Announcements &amp; Test Schedule</span>
+          </div>
+          <h1 className="text-2xl sm:text-4xl font-black tracking-tight">
+            Upcoming Tests, Proctored Exams &amp; Academic Plans
+          </h1>
+          <p className="mt-2.5 text-xs sm:text-sm text-amber-100/90 max-w-2xl leading-relaxed">
+            Stay updated with upcoming test dates, live proctoring windows, syllabus plans, and faculty instructions for Class 8th–12th &amp; B.Tech.
+          </p>
+        </div>
+      </section>
+
+      <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-8 space-y-6">
+        {/* Admin/Teacher Create Announcement Form */}
+        {isTeacherOrAdmin && showCreateForm && (
+          <form
+            onSubmit={handleCreate}
+            className="bg-white rounded-2xl border-2 border-amber-300 shadow-sm p-5 space-y-4"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm sm:text-base font-extrabold text-slate-900 flex items-center gap-2">
+                <Calendar className="w-4 h-4 text-amber-600" />
+                <span>Publish Scheduled Test or Academic Announcement</span>
+              </h2>
+            </div>
+
+            {errorMsg && (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-medium text-rose-700 flex items-center gap-2">
+                <ShieldAlert className="w-4 h-4 shrink-0" />
+                <span>{errorMsg}</span>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="sm:col-span-2">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                  Announcement / Test Title *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="e.g. Class 12 Python & SQL Proctored Test"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                  Category
+                </label>
+                <select
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value as AnnouncementCategory)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm bg-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+                >
+                  <option value="PROCTORED_TEST">Proctored Test</option>
+                  <option value="MOCK_TEST">Mock Test</option>
+                  <option value="PLAN">Academic Plan</option>
+                  <option value="NOTICE">General Notice</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                  Target Class / Stream
+                </label>
+                <select
+                  value={targetClass}
+                  onChange={(e) => setTargetClass(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm bg-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+                >
+                  {TARGET_CLASSES.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                  Scheduled Date (Optional)
+                </label>
+                <input
+                  type="date"
+                  value={scheduledDate}
+                  onChange={(e) => setScheduledDate(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                  Time Window (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={timeSlot}
+                  onChange={(e) => setTimeSlot(e.target.value)}
+                  placeholder="e.g. 10:00 AM – 11:30 AM"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                  Direct Test / Portal Link (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={actionUrl}
+                  onChange={(e) => setActionUrl(e.target.value)}
+                  placeholder="/academics/test-series"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                Syllabus, Instructions &amp; Plan Details *
+              </label>
+              <textarea
+                rows={3}
+                required
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Mention syllabus chapters, proctoring guidelines, answer sheet upload instructions, etc."
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={isPinned}
+                  onChange={(e) => setIsPinned(e.target.checked)}
+                  className="rounded border-slate-300 text-amber-600 focus:ring-amber-500"
+                />
+                <span>Pin this announcement to top</span>
+              </label>
+
+              <button
+                type="submit"
+                disabled={saving}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-amber-600 text-white text-xs sm:text-sm font-extrabold hover:bg-amber-700 disabled:opacity-60 transition-colors cursor-pointer"
+              >
+                {saving && <Loader2 className="w-4 h-4 animate-spin" />}
+                <span>{saving ? 'Publishing...' : 'Publish Announcement'}</span>
+              </button>
+            </div>
+          </form>
+        )}
+
+        {/* Filters */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            {[
+              { key: 'ALL', label: 'All Updates' },
+              { key: 'PROCTORED_TEST', label: 'Proctored Tests' },
+              { key: 'MOCK_TEST', label: 'Mock Tests' },
+              { key: 'PLAN', label: 'Academic Plans' },
+              { key: 'NOTICE', label: 'Notices' },
+            ].map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setCategoryFilter(tab.key)}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer ${
+                  categoryFilter === tab.key
+                    ? 'bg-amber-600 text-white shadow-xs'
+                    : 'bg-white border border-slate-200 text-slate-700 hover:border-amber-300'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              Class:
+            </span>
+            <select
+              value={classFilter}
+              onChange={(e) => setClassFilter(e.target.value)}
+              className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-500"
+            >
+              {TARGET_CLASSES.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {/* Announcements List */}
+        {loading ? (
+          <div className="bg-white rounded-2xl border border-slate-200 p-10 flex items-center justify-center gap-2 text-sm text-slate-500">
+            <Loader2 className="w-4 h-4 animate-spin text-amber-600" />
+            <span>Loading upcoming schedule &amp; announcements...</span>
+          </div>
+        ) : filteredAnnouncements.length === 0 ? (
+          <div className="bg-white rounded-2xl border border-dashed border-amber-300 p-10 text-center space-y-2.5">
+            <Megaphone className="w-8 h-8 text-amber-500 mx-auto" />
+            <h3 className="text-sm sm:text-base font-extrabold text-slate-800">
+              No Scheduled Tests or Announcements Yet
+            </h3>
+            <p className="text-xs text-slate-500 max-w-md mx-auto">
+              Upcoming proctored exams, mock test schedules, and study plans posted by faculty will appear here automatically.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-3.5">
+            {filteredAnnouncements.map((item) => {
+              const meta = CATEGORY_META[item.category] || CATEGORY_META.MOCK_TEST;
+              const cal = formatCalendarBadge(item.scheduledDate);
+
+              return (
+                <article
+                  key={item.id}
+                  className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs hover:border-amber-300 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                >
+                  <div className="flex items-start gap-3.5 min-w-0">
+                    <div
+                      className={`w-14 h-14 rounded-2xl flex flex-col items-center justify-center shrink-0 shadow-xs ${meta.dateBgClass}`}
+                    >
+                      {cal ? (
+                        <>
+                          <span className="text-lg font-black leading-none">{cal.day}</span>
+                          <span className="text-[10px] font-bold uppercase tracking-wider mt-0.5">
+                            {cal.month}
+                          </span>
+                        </>
+                      ) : (
+                        <Megaphone className="w-5 h-5" />
+                      )}
+                    </div>
+
+                    <div className="space-y-1.5 min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${meta.badgeClass}`}
+                        >
+                          {meta.label}
+                        </span>
+                        <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[11px] font-bold">
+                          {item.targetClass}
+                        </span>
+                        {item.timeSlot && (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500">
+                            <Clock className="w-3 h-3" />
+                            {item.timeSlot}
+                          </span>
+                        )}
+                        {item.isPinned && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold uppercase">
+                            <Pin className="w-3 h-3" />
+                            Pinned
+                          </span>
+                        )}
+                      </div>
+
+                      <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
+                        {item.title}
+                      </h3>
+                      <p className="text-xs sm:text-sm text-slate-600 leading-relaxed whitespace-pre-line">
+                        {item.description}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    {item.actionUrl && (
+                      <Link
+                        to={item.actionUrl}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-600 text-white text-xs font-extrabold hover:bg-amber-700 transition-colors"
+                      >
+                        <span>Open Portal</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </Link>
+                    )}
+
+                    {isTeacherOrAdmin && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => handleTogglePin(item)}
+                          title={item.isPinned ? 'Unpin' : 'Pin to top'}
+                          className={`p-2 rounded-xl border transition-colors cursor-pointer ${
+                            item.isPinned
+                              ? 'bg-amber-50 border-amber-300 text-amber-700'
+                              : 'bg-white border-slate-200 text-slate-500 hover:text-amber-700'
+                          }`}
+                        >
+                          <Pin className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(item.id)}
+                          title="Delete announcement"
+                          className="p-2 rounded-xl border border-slate-200 text-slate-500 hover:text-rose-600 hover:border-rose-200 transition-colors cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}

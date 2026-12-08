@@ -18,18 +18,34 @@ import {
   School,
   FileCheck2,
   Flame,
+  Megaphone,
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import StudentCarousel from '../components/StudentCarousel';
 import { hasInProgressTest } from '../utils/storage';
 import { prefetchRouteChunk } from '../App';
+import { fetchAnnouncementsApi, type AcademicAnnouncementItem } from '../utils/announcementsApi';
 
 export default function HomeHubPage() {
   const navigate = useNavigate();
   const [showResumeBanner, setShowResumeBanner] = useState(false);
+  const [nextAnnouncement, setNextAnnouncement] = useState<AcademicAnnouncementItem | null>(null);
 
   useEffect(() => {
     setShowResumeBanner(hasInProgressTest());
+    let active = true;
+    fetchAnnouncementsApi({ limit: 1 })
+      .then((list) => {
+        if (active && list.length > 0) {
+          setNextAnnouncement(list[0]);
+        }
+      })
+      .catch(() => {
+        // optional preview badge
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const competitiveSubsections = [
@@ -110,6 +126,21 @@ export default function HomeHubPage() {
       subtitle: 'Live camera / PDF answer sheet upload & teacher review',
       to: '/academics/report-cards',
       icon: <FileCheck2 className="w-4 h-4 text-amber-600" />,
+    },
+    {
+      title: 'Test Schedule & Announcements',
+      subtitle: nextAnnouncement
+        ? nextAnnouncement.title
+        : 'Upcoming proctored tests, dates & academic plans',
+      to: '/academics/announcements',
+      icon: <Megaphone className="w-4 h-4 text-amber-600" />,
+      badge: nextAnnouncement?.scheduledDate
+        ? `NEXT: ${new Date(nextAnnouncement.scheduledDate).toLocaleString('en-US', {
+            day: 'numeric',
+            month: 'short',
+            timeZone: 'UTC',
+          })}`
+        : 'NEW',
     },
   ];
 
@@ -336,9 +367,16 @@ export default function HomeHubPage() {
                     <div className="flex items-start gap-2.5 min-w-0">
                       <div className="p-1.5 rounded-lg bg-amber-50 shrink-0 mt-0.5">{item.icon}</div>
                       <div className="min-w-0">
-                        <p className="text-xs sm:text-sm font-bold text-slate-900 group-hover:text-amber-700 truncate">
-                          {item.title}
-                        </p>
+                        <div className="flex items-center gap-2">
+                          <p className="text-xs sm:text-sm font-bold text-slate-900 group-hover:text-amber-700 truncate">
+                            {item.title}
+                          </p>
+                          {'badge' in item && item.badge && (
+                            <span className="px-2 py-0.5 rounded-full bg-amber-600 text-white text-[10px] font-extrabold shrink-0">
+                              {item.badge}
+                            </span>
+                          )}
+                        </div>
                         <p className="text-[11px] text-slate-500 line-clamp-2">{item.subtitle}</p>
                       </div>
                     </div>

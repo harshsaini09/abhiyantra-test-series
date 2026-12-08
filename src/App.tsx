@@ -5,6 +5,7 @@ import ExamOnboardingModal from './components/ExamOnboardingModal';
 const HomeHubPage = lazy(() => import('./pages/HomeHubPage'));
 const LandingPage = lazy(() => import('./pages/LandingPage'));
 const AcademicsHubPage = lazy(() => import('./pages/AcademicsHubPage'));
+const AcademicAnnouncementsPage = lazy(() => import('./pages/AcademicAnnouncementsPage'));
 const SkillCoursesPage = lazy(() => import('./pages/SkillCoursesPage'));
 const SkillDashboardPage = lazy(() => import('./pages/SkillDashboardPage'));
 const CourseWorkspacePage = lazy(() => import('./pages/CourseWorkspacePage'));
@@ -25,6 +26,7 @@ export function prefetchRouteChunk(path: string) {
   if (path === '/' || path === '') void import('./pages/HomeHubPage');
   else if (path === '/competitive' || path === '/exams') void import('./pages/LandingPage');
   else if (path === '/academics' || path === '/school-college') void import('./pages/AcademicsHubPage');
+  else if (path.startsWith('/academics/announcements')) void import('./pages/AcademicAnnouncementsPage');
   else if (path.startsWith('/academics/test-series')) void import('./pages/TestSeriesPage');
   else if (path.startsWith('/academics/report-cards')) void import('./pages/ReportCardsPage');
   else if (path.startsWith('/academics/my-tests')) void import('./pages/MyPersonalTestsPage');
@@ -69,6 +71,7 @@ export default function App() {
           <Route path="/competitive/test-series" element={<TestSeriesPage portalMode="COMPETITIVE" />} />
           <Route path="/exams" element={<LandingPage />} />
           <Route path="/academics" element={<AcademicsHubPage />} />
+          <Route path="/academics/announcements" element={<AcademicAnnouncementsPage />} />
           <Route path="/academics/test-series" element={<TestSeriesPage portalMode="ACADEMICS" />} />
           <Route path="/academics/report-cards" element={<ReportCardsPage portalMode="ACADEMICS" />} />
           <Route path="/academics/my-tests" element={<MyPersonalTestsPage portalMode="ACADEMICS" />} />

@@ -16,6 +16,7 @@ import diagramsRouter from './diagrams.js';
 import answerSheetsRouter from './answerSheets.js';
 import coursesRouter from './courses.js';
 import workspaceRouter from './workspace.js';
+import announcementsRouter from './announcements.js';
 import path from 'path';
 
 const app = express();
@@ -84,6 +85,10 @@ app.use('/api/courses', coursesRouter);
 app.use('/courses', coursesRouter);
 app.use('/api/workspace', workspaceRouter);
 app.use('/workspace', workspaceRouter);
+
+// ─── Academic Announcements & Test Schedule Routes ───
+app.use('/api/announcements', announcementsRouter);
+app.use('/announcements', announcementsRouter);
 
 // ─── Diagram Upload & Management Routes ───
 app.use('/api/diagrams', diagramsRouter);

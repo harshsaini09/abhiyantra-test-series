@@ -1,0 +1,97 @@
+import { getAuthHeaders } from './api';
+
+export type AnnouncementCategory = 'PROCTORED_TEST' | 'MOCK_TEST' | 'PLAN' | 'NOTICE';
+
+export interface AcademicAnnouncementItem {
+  id: string;
+  title: string;
+  description: string;
+  category: AnnouncementCategory | string;
+  targetClass: string;
+  scheduledDate?: string | null;
+  timeSlot?: string | null;
+  actionUrl?: string | null;
+  isPinned: boolean;
+  createdById: string;
+  createdAt: string;
+  updatedAt: string;
+  createdBy?: {
+    name: string;
+    role: string;
+  };
+}
+
+export interface CreateAnnouncementPayload {
+  title: string;
+  description: string;
+  category: AnnouncementCategory | string;
+  targetClass: string;
+  scheduledDate?: string | null;
+  timeSlot?: string | null;
+  actionUrl?: string | null;
+  isPinned?: boolean;
+}
+
+export async function fetchAnnouncementsApi(params?: {
+  limit?: number;
+  category?: string;
+  targetClass?: string;
+}): Promise<AcademicAnnouncementItem[]> {
+  const qs = new URLSearchParams();
+  if (params?.limit) qs.set('limit', String(params.limit));
+  if (params?.category && params.category !== 'ALL') qs.set('category', params.category);
+  if (params?.targetClass && params.targetClass !== 'All') qs.set('targetClass', params.targetClass);
+  const query = qs.toString();
+  const res = await fetch(`/api/announcements${query ? `?${query}` : ''}`, {
+    credentials: 'include',
+    headers: getAuthHeaders(),
+  });
+  if (!res.ok) throw new Error('Failed to load announcements');
+  const data = await res.json();
+  return Array.isArray(data.announcements) ? data.announcements : [];
+}
+
+export async function createAnnouncementApi(
+  payload: CreateAnnouncementPayload
+): Promise<AcademicAnnouncementItem> {
+  const res = await fetch('/api/announcements', {
+    method: 'POST',
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getAuthHeaders(),
+    },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Failed to publish announcement');
+  return data.announcement;
+}
+
+export async function updateAnnouncementApi(
+  id: string,
+  payload: Partial<CreateAnnouncementPayload>
+): Promise<AcademicAnnouncementItem> {
+  const res = await fetch(`/api/announcements/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getAuthHeaders(),
+    },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Failed to update announcement');
+  return data.announcement;
+}
+
+export async function deleteAnnouncementApi(id: string): Promise<void> {
+  const res = await fetch(`/api/announcements/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    credentials: 'include',
+    headers: getAuthHeaders(),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Failed to delete announcement');
+}
