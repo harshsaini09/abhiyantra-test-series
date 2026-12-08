@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect, lazy, Suspense } from 'react';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -14,9 +14,12 @@ import {
   X,
   BookOpen,
   FastForward,
+  Upload,
+  Loader2,
 } from 'lucide-react';
 import RichContent from './RichContent';
 import { QuestionImage } from './ImageLightbox';
+const AnswerSheetUploader = lazy(() => import('./AnswerSheetUploader'));
 import type {
   SavedReportCard,
   QuestionResult,
@@ -24,6 +27,7 @@ import type {
   NATAnswer,
   UserProfile,
   BookmarkItem,
+  AnswerSheetSubmissionSummary,
 } from '../types';
 
 interface ReportCardTestReviewProps {
@@ -34,6 +38,7 @@ interface ReportCardTestReviewProps {
   bookmarks?: BookmarkItem[];
   onToggleBookmark?: (question: Question) => void;
   inspectedStudentName?: string;
+  onAnswerSheetFinalized?: (sub: AnswerSheetSubmissionSummary) => void;
 }
 
 type PaletteFilter = 'ALL' | 'CORRECT' | 'INCORRECT' | 'UNATTEMPTED';
@@ -46,10 +51,27 @@ export default function ReportCardTestReview({
   bookmarks = [],
   onToggleBookmark,
   inspectedStudentName,
+  onAnswerSheetFinalized,
 }: ReportCardTestReviewProps) {
   const [currentIdx, setCurrentIdx] = useState(0);
   const [paletteFilter, setPaletteFilter] = useState<PaletteFilter>('ALL');
   const [showMobilePalette, setShowMobilePalette] = useState(false);
+  const [showUploadModal, setShowUploadModal] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  const pendingSub =
+    !inspectedStudentName && reportCard.answerSheetSubmission?.status === 'PENDING'
+      ? reportCard.answerSheetSubmission
+      : null;
+  const pendingRemainingMs = pendingSub
+    ? Math.max(0, new Date(pendingSub.uploadDeadlineAt).getTime() - nowMs)
+    : 0;
+
+  useEffect(() => {
+    if (!pendingSub || pendingRemainingMs <= 0) return;
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [pendingSub, pendingRemainingMs]);
 
   const reviews: QuestionResult[] = useMemo(() => {
     let raw: any = reportCard.detailedReviewJson;
@@ -262,6 +284,73 @@ export default function ReportCardTestReview({
           </div>
         </div>
       </header>
+
+      {pendingSub && pendingRemainingMs > 0 && (
+        <div className="bg-amber-50 border-b border-amber-200 px-4 sm:px-6 py-2.5">
+          <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-amber-900">
+              <Clock className="w-4 h-4 text-amber-600 shrink-0" />
+              <span>
+                Written Answer Sheet Upload Window Active:{' '}
+                <span className="font-mono font-black text-rose-700">
+                  {String(Math.floor(Math.ceil(pendingRemainingMs / 1000) / 60)).padStart(2, '0')}:
+                  {String(Math.ceil(pendingRemainingMs / 1000) % 60).padStart(2, '0')}
+                </span>{' '}
+                remaining
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowUploadModal(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold cursor-pointer shadow-xs"
+            >
+              <Upload className="w-3.5 h-3.5" />
+              <span>Upload Answer Sheet (PDF / Camera)</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {showUploadModal && pendingSub && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-3 sm:p-6 overflow-y-auto"
+          onClick={() => setShowUploadModal(false)}
+        >
+          <div
+            className="w-full max-w-3xl bg-white rounded-3xl border border-slate-200 shadow-2xl p-4 sm:p-6 space-y-4 my-auto max-h-[92vh] overflow-y-auto relative"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-3">
+              <h3 className="text-base font-black text-slate-900">{reportCard.testTitle}</h3>
+              <button
+                type="button"
+                onClick={() => setShowUploadModal(false)}
+                className="p-2 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <Suspense
+              fallback={
+                <div className="p-8 flex items-center justify-center gap-2 text-xs text-slate-500">
+                  <Loader2 className="w-4 h-4 animate-spin text-amber-600" />
+                  <span>Loading Answer Sheet Uploader...</span>
+                </div>
+              }
+            >
+              <AnswerSheetUploader
+                submissionId={pendingSub.id}
+                testTitle={reportCard.testTitle}
+                initialDeadlineAt={pendingSub.uploadDeadlineAt}
+                initialStatus={pendingSub.status}
+                onFinalized={(updatedSub) => {
+                  onAnswerSheetFinalized?.(updatedSub);
+                }}
+              />
+            </Suspense>
+          </div>
+        </div>
+      )}
 
       {/* ═══ MAIN SPLIT WORKSPACE: QUESTION VIEW (LEFT) + PALETTE (RIGHT) ═══ */}
       <div className="flex-1 flex max-w-7xl mx-auto w-full relative">

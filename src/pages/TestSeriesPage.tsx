@@ -11,6 +11,7 @@ import {
   deleteTestSeriesApi,
   toggleOfficialTestAccessApi,
   fetchPricingPlansApi,
+  fetchReportCardsApi,
   getCachedOfficialTestSeries,
   invalidateOfficialTestSeriesCache,
 } from '../utils/api';
@@ -160,6 +161,49 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
   const [tests, setTests] = useState<OfficialTestItem[]>(() => getCachedOfficialTestSeries(examFilter) || []);
   const [loading, setLoading] = useState<boolean>(() => !getCachedOfficialTestSeries(examFilter));
   const [launchingId, setLaunchingId] = useState<string | null>(null);
+  const [pendingUploadCard, setPendingUploadCard] = useState<{
+    testTitle: string;
+    uploadDeadlineAt: string;
+  } | null>(null);
+  const [uploadNowMs, setUploadNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (!user || isTeacherOrAdmin || !isAcademics) {
+      setPendingUploadCard(null);
+      return;
+    }
+    let active = true;
+    fetchReportCardsApi('OTHER')
+      .then((cards) => {
+        if (!active || !Array.isArray(cards)) return;
+        const now = Date.now();
+        const match = cards.find(
+          (rc: any) =>
+            rc?.answerSheetSubmission?.status === 'PENDING' &&
+            new Date(rc.answerSheetSubmission.uploadDeadlineAt).getTime() > now
+        );
+        if (match?.answerSheetSubmission) {
+          setPendingUploadCard({
+            testTitle: match.testTitle,
+            uploadDeadlineAt: match.answerSheetSubmission.uploadDeadlineAt,
+          });
+        } else {
+          setPendingUploadCard(null);
+        }
+      })
+      .catch(() => {
+        // optional banner
+      });
+    return () => {
+      active = false;
+    };
+  }, [user, isTeacherOrAdmin, isAcademics]);
+
+  useEffect(() => {
+    if (!pendingUploadCard) return;
+    const id = window.setInterval(() => setUploadNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [pendingUploadCard]);
 
   // GATE Branch filter for teachers/admins or student track
   const [gateBranchFilter, setGateBranchFilter] = useState<'ALL' | 'DA' | 'AE' | 'CE'>(
@@ -899,6 +943,37 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
       <Navbar portalOverride={portalMode} />
+
+      {pendingUploadCard &&
+        new Date(pendingUploadCard.uploadDeadlineAt).getTime() > uploadNowMs && (() => {
+          const remainingSec = Math.max(
+            0,
+            Math.ceil((new Date(pendingUploadCard.uploadDeadlineAt).getTime() - uploadNowMs) / 1000)
+          );
+          const mins = Math.floor(remainingSec / 60);
+          const secs = remainingSec % 60;
+          const timeText = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+          return (
+            <div className="bg-amber-50 border-b border-amber-200 px-4 py-3">
+              <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-amber-900">
+                  <Clock className="w-4 h-4 text-amber-600 shrink-0" />
+                  <span>
+                    Pending Answer Sheet Upload for <strong>{pendingUploadCard.testTitle}</strong> —{' '}
+                    <span className="font-mono font-black text-rose-700">{timeText}</span> left
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => navigate('/academics/report-cards')}
+                  className="px-4 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold cursor-pointer shadow-xs"
+                >
+                  Resume Answer Sheet Upload &rarr;
+                </button>
+              </div>
+            </div>
+          );
+        })()}
 
       {/* Hero Header */}
       <section className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white py-12 sm:py-16 px-4 sm:px-6 lg:px-8 border-b border-indigo-900/50 relative overflow-hidden">

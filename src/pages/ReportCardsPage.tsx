@@ -28,10 +28,13 @@ import {
   ArrowLeft,
   UserCheck,
   FileText,
+  Upload,
+  X,
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import ReportCardTestReview from '../components/ReportCardTestReview';
 const AnswerSheetReviewModal = lazy(() => import('../components/AnswerSheetReviewModal'));
+const AnswerSheetUploader = lazy(() => import('../components/AnswerSheetUploader'));
 import { useAuth } from '../context/AuthContext';
 import { GoogleLogin } from '@react-oauth/google';
 import {
@@ -172,6 +175,25 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
 
   // Detail View State
   const [selectedCard, setSelectedCard] = useState<SavedReportCard | null>(null);
+  const [studentUploadCard, setStudentUploadCard] = useState<SavedReportCard | null>(null);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+  const hasPendingUpload = useMemo(
+    () =>
+      !isTeacherOrAdmin &&
+      reportCards.some(
+        (rc) =>
+          rc.answerSheetSubmission?.status === 'PENDING' &&
+          new Date(rc.answerSheetSubmission.uploadDeadlineAt).getTime() > nowMs
+      ),
+    [isTeacherOrAdmin, reportCards, nowMs]
+  );
+
+  useEffect(() => {
+    if (!hasPendingUpload) return;
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [hasPendingUpload]);
 
   // Analytics State - immediate local estimate for students
   const [analytics, setAnalytics] = useState<AnalyticsSummary | null>(() => {
@@ -633,6 +655,16 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
         }
         onBack={() => setSelectedCard(null)}
         onRetest={isTeacherOrAdmin ? undefined : handleRetestFullTest}
+        onAnswerSheetFinalized={(updatedSub) => {
+          setReportCards((prev) =>
+            prev.map((item) =>
+              item.id === selectedCard.id ? { ...item, answerSheetSubmission: updatedSub } : item
+            )
+          );
+          setSelectedCard((prev) =>
+            prev ? { ...prev, answerSheetSubmission: updatedSub } : null
+          );
+        }}
         bookmarks={isTeacherOrAdmin ? [] : bookmarks}
         onToggleBookmark={
           isTeacherOrAdmin
@@ -1331,6 +1363,49 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
                                   </span>
                                 </button>
                               )}
+
+                              {!isTeacherOrAdmin && rc.answerSheetSubmission && (() => {
+                                const sub = rc.answerSheetSubmission;
+                                const remainingMs = Math.max(
+                                  0,
+                                  new Date(sub.uploadDeadlineAt).getTime() - nowMs
+                                );
+                                if (sub.status === 'PENDING' && remainingMs > 0) {
+                                  const totalSec = Math.ceil(remainingMs / 1000);
+                                  const mins = Math.floor(totalSec / 60);
+                                  const secs = totalSec % 60;
+                                  const timeText = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+                                  return (
+                                    <button
+                                      type="button"
+                                      onClick={() => setStudentUploadCard(rc)}
+                                      className="px-3.5 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-extrabold transition shadow-xs flex items-center justify-center gap-1.5 cursor-pointer shrink-0 animate-pulse"
+                                      title="Resume uploading your written answer sheet before the timer expires"
+                                    >
+                                      <Upload className="w-3.5 h-3.5" />
+                                      <span>Upload Sheet ({timeText})</span>
+                                    </button>
+                                  );
+                                }
+                                if (sub.status === 'FINALIZED') {
+                                  return (
+                                    <span className="px-3 py-2 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1.5 shrink-0">
+                                      <CheckCircle className="w-3.5 h-3.5" />
+                                      <span>
+                                        {sub.teacherScore !== null && sub.teacherScore !== undefined
+                                          ? `Sheet Graded (${sub.teacherScore})`
+                                          : 'Sheet Uploaded'}
+                                      </span>
+                                    </span>
+                                  );
+                                }
+                                return (
+                                  <span className="px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-500 border border-slate-200 flex items-center gap-1.5 shrink-0">
+                                    <Clock className="w-3.5 h-3.5" />
+                                    <span>Upload Expired</span>
+                                  </span>
+                                );
+                              })()}
 
                               {!isTeacherOrAdmin && (
                                 <button
@@ -2055,6 +2130,66 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
           </>
           )}
         </main>
+      )}
+
+      {/* Student Resume Answer Sheet Upload Modal (Survives Browser Close / Network Drop) */}
+      {!isTeacherOrAdmin && studentUploadCard && studentUploadCard.answerSheetSubmission && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-3 sm:p-6 overflow-y-auto"
+          onClick={() => setStudentUploadCard(null)}
+        >
+          <div
+            className="w-full max-w-3xl bg-white rounded-3xl border border-slate-200 shadow-2xl p-4 sm:p-6 space-y-4 my-auto max-h-[92vh] overflow-y-auto relative"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-3">
+              <div>
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-600">
+                  Resume Answer Sheet Upload
+                </span>
+                <h3 className="text-base sm:text-lg font-black text-slate-900">
+                  {studentUploadCard.testTitle}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setStudentUploadCard(null)}
+                aria-label="Close upload modal"
+                className="p-2 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <Suspense
+              fallback={
+                <div className="p-8 flex items-center justify-center gap-2 text-xs font-semibold text-slate-500">
+                  <Loader2 className="w-4 h-4 animate-spin text-amber-600" />
+                  <span>Loading Answer Sheet Uploader...</span>
+                </div>
+              }
+            >
+              <AnswerSheetUploader
+                submissionId={studentUploadCard.answerSheetSubmission.id}
+                testTitle={studentUploadCard.testTitle}
+                initialDeadlineAt={studentUploadCard.answerSheetSubmission.uploadDeadlineAt}
+                initialStatus={studentUploadCard.answerSheetSubmission.status}
+                onFinalized={(updatedSub) => {
+                  setReportCards((prev) =>
+                    prev.map((item) =>
+                      item.id === studentUploadCard.id
+                        ? { ...item, answerSheetSubmission: updatedSub }
+                        : item
+                    )
+                  );
+                  setStudentUploadCard((prev) =>
+                    prev ? { ...prev, answerSheetSubmission: updatedSub } : null
+                  );
+                }}
+              />
+            </Suspense>
+          </div>
+        </div>
       )}
 
       {/* Faculty & Admin Single Answer Sheet Inspection Modal (Lazy Loaded) */}
