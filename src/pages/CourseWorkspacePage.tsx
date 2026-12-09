@@ -369,6 +369,8 @@ export default function CourseWorkspacePage() {
                     title={activeLesson.title}
                     description={activeLesson.description}
                     youtubeUrl={activeLesson.youtubeUrl}
+                    streamKey={activeLesson.streamKey}
+                    watermarkText={user?.email || 'Abhiyantra Student'}
                     durationLabel={activeLesson.durationLabel}
                     isCompleted={Boolean(progressByLesson[activeLesson.id]?.completed)}
                     onToggleComplete={handleToggleComplete}

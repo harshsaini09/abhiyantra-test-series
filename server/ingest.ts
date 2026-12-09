@@ -274,7 +274,8 @@ export async function ingestQuestions(data: IngestTestInput): Promise<IngestResu
       `${testTitle} ${topicName}`
     );
     const rawType = (q.type || 'MCQ').toString().trim().toUpperCase();
-    const qType = (['MCQ', 'MSQ', 'NAT', 'DESCRIPTIVE'].includes(rawType) ? rawType : 'MCQ') as 'MCQ' | 'MSQ' | 'NAT' | 'DESCRIPTIVE';
+    const mappedType = rawType === 'SUBJECTIVE' ? 'DESCRIPTIVE' : rawType;
+    const qType = (['MCQ', 'MSQ', 'NAT', 'DESCRIPTIVE'].includes(mappedType) ? mappedType : 'MCQ') as 'MCQ' | 'MSQ' | 'NAT' | 'DESCRIPTIVE';
     const parsedMarks = Number(q.marks);
     const qMarks = Number.isInteger(parsedMarks) && parsedMarks > 0 ? parsedMarks : 1;
     const solutionText = (q.solution || q.explanation || '').trim();

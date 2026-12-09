@@ -157,6 +157,43 @@ function slugifyCourse(value: string): string {
   return base || `course-${Date.now().toString(36)}`;
 }
 
+function extractYouTubeVideoIdServer(raw?: string | null): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
+  try {
+    const u = new URL(trimmed);
+    const host = u.hostname.replace(/^www\./, '');
+    if (host === 'youtu.be') {
+      const id = u.pathname.replace(/^\//, '').split('/')[0];
+      return /^[a-zA-Z0-9_-]{11}$/.test(id) ? id : null;
+    }
+    if (host.includes('youtube.com') || host.includes('youtube-nocookie.com')) {
+      const vParam = u.searchParams.get('v');
+      if (vParam && /^[a-zA-Z0-9_-]{11}$/.test(vParam)) return vParam;
+      const parts = u.pathname.split('/').filter(Boolean);
+      const embedIdx = parts.findIndex((p) => p === 'embed' || p === 'shorts' || p === 'live');
+      if (embedIdx !== -1 && parts[embedIdx + 1] && /^[a-zA-Z0-9_-]{11}$/.test(parts[embedIdx + 1])) {
+        return parts[embedIdx + 1];
+      }
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+const STREAM_SALT = 'ABH_PY_2026_SEC';
+function encodeStreamKey(videoId: string | null): string | null {
+  if (!videoId) return null;
+  const xored = Array.from(videoId)
+    .map((ch, idx) => ch.charCodeAt(0) ^ STREAM_SALT.charCodeAt(idx % STREAM_SALT.length))
+    .map((code) => code.toString(16).padStart(2, '0'))
+    .join('');
+  return Buffer.from(xored.split('').reverse().join(''), 'utf8').toString('base64url');
+}
+
 function sanitizeStarterFiles(input: unknown): StarterCodeFile[] {
   if (!Array.isArray(input)) return [];
   const out: StarterCodeFile[] = [];
@@ -364,13 +401,30 @@ router.get('/:slug', async (req: Request, res: Response): Promise<void> => {
             ...m,
             lessons: m.lessons.map((l) => ({
               ...l,
+              hasVideo: Boolean(l.youtubeUrl),
+              streamKey: null,
               youtubeUrl: null,
               starterCodeJson: null,
               quizJson: null,
             })),
           })),
         }
-      : course;
+      : {
+          ...course,
+          modules: course.modules.map((m) => ({
+            ...m,
+            lessons: m.lessons.map((l) => {
+              const videoId = extractYouTubeVideoIdServer(l.youtubeUrl);
+              return {
+                ...l,
+                hasVideo: Boolean(videoId || l.youtubeUrl),
+                streamKey: encodeStreamKey(videoId),
+                // Hide raw YouTube watch/share URLs from non-staff JSON responses
+                youtubeUrl: isStaff ? l.youtubeUrl : null,
+              };
+            }),
+          })),
+        };
 
     res.json({
       success: true,

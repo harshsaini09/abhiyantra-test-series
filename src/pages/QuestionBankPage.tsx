@@ -73,7 +73,7 @@ export default function QuestionBankPage() {
   const [loading, setLoading] = useState<boolean>(() => getLocalQuestions().length === 0);
 
   // Filters
-  const [selectedExamTab, setSelectedExamTab] = useState<'ALL' | 'GATE' | 'JEE_MAINS'>(
+  const [selectedExamTab, setSelectedExamTab] = useState<'ALL' | 'GATE' | 'JEE_MAINS' | 'OTHER'>(
     targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : targetExam === 'GATE' ? 'GATE' : 'ALL'
   );
   const [selectedGateBranch, setSelectedGateBranch] = useState<'ALL' | 'DA' | 'AE' | 'CE'>(
@@ -87,7 +87,7 @@ export default function QuestionBankPage() {
   const [includeArchived, setIncludeArchived] = useState(false);
   const [visibleCount, setVisibleCount] = useState(25);
 
-  const handleExamTabChange = (tab: 'ALL' | 'GATE' | 'JEE_MAINS') => {
+  const handleExamTabChange = (tab: 'ALL' | 'GATE' | 'JEE_MAINS' | 'OTHER') => {
     setSelectedExamTab(tab);
     setSelectedSubjectId(undefined);
     setSelectedTopicId(undefined);
@@ -578,7 +578,7 @@ export default function QuestionBankPage() {
             <div className="mt-3 space-y-1.5 max-h-[600px] overflow-y-auto pr-1">
               {visibleHierarchy.length === 0 ? (
                 <p className="text-xs text-slate-400 py-4 text-center">
-                  No {selectedExamTab === 'ALL' ? '' : selectedExamTab === 'JEE_MAINS' ? 'JEE Mains ' : 'GATE '}subjects found.
+                  No {selectedExamTab === 'ALL' ? '' : selectedExamTab === 'JEE_MAINS' ? 'JEE Mains ' : selectedExamTab === 'OTHER' ? 'School & College ' : 'GATE '}subjects found.
                 </p>
               ) : (
                 visibleHierarchy.map((subj) => {
@@ -714,6 +714,20 @@ export default function QuestionBankPage() {
                     <span>JEE Mains</span>
                   </button>
                 )}
+                {isTeacherOrAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => handleExamTabChange('OTHER')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                      selectedExamTab === 'OTHER'
+                        ? 'bg-amber-600 text-white shadow-xs'
+                        : 'text-slate-600 hover:text-amber-700'
+                    }`}
+                  >
+                    <BookOpen className="w-3.5 h-3.5" />
+                    <span>School &amp; College</span>
+                  </button>
+                )}
 
                 {/* GATE Branch Selector for Teachers or Student Enrolled Badge */}
                 {selectedExamTab === 'GATE' && (
@@ -765,7 +779,7 @@ export default function QuestionBankPage() {
               </div>
 
               <div className="text-xs text-slate-500 font-medium">
-                Showing <strong>{questions.length}</strong> {selectedExamTab === 'ALL' ? 'total questions' : `${selectedExamTab === 'JEE_MAINS' ? 'JEE Mains' : 'GATE'} questions`}
+                Showing <strong>{questions.length}</strong> {selectedExamTab === 'ALL' ? 'total questions' : `${selectedExamTab === 'JEE_MAINS' ? 'JEE Mains' : selectedExamTab === 'OTHER' ? 'School & College' : 'GATE'} questions`}
               </div>
             </div>
 
@@ -788,10 +802,11 @@ export default function QuestionBankPage() {
                 onChange={(e) => setSelectedType(e.target.value as QuestionType | '')}
                 className="px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-400"
               >
-                <option value="">All Types (MCQ, MSQ, NAT)</option>
+                <option value="">All Types (MCQ, MSQ, NAT, Descriptive)</option>
                 <option value="MCQ">MCQ Only</option>
                 <option value="MSQ">MSQ Only</option>
                 <option value="NAT">NAT Only</option>
+                <option value="DESCRIPTIVE">Descriptive / Subjective Only</option>
               </select>
 
               {/* Marks Filter */}
@@ -800,9 +815,11 @@ export default function QuestionBankPage() {
                 onChange={(e) => setSelectedMarks(e.target.value ? (Number(e.target.value) as MarkValue) : '')}
                 className="px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-400"
               >
-                <option value="">All Marks (1 &amp; 2)</option>
+                <option value="">All Marks (1–5)</option>
                 <option value="1">1-Mark Questions</option>
                 <option value="2">2-Mark Questions</option>
+                <option value="3">3-Mark Questions</option>
+                <option value="5">5-Mark Questions</option>
               </select>
 
               {/* Include Archived Checkbox */}
@@ -879,6 +896,14 @@ export default function QuestionBankPage() {
 
                         {/* Exam Track Badge */}
                         {(() => {
+                          if (q.subject?.examCategory === 'OTHER') {
+                            return (
+                              <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200 flex items-center gap-1 shadow-2xs">
+                                <BookOpen className="w-3.5 h-3.5 text-amber-600" />
+                                School &amp; College
+                              </span>
+                            );
+                          }
                           const isJee =
                             q.subject?.examCategory === 'JEE_MAINS' ||
                             q.section === 'PHYSICS' ||
@@ -907,6 +932,8 @@ export default function QuestionBankPage() {
                               ? 'bg-blue-100 text-blue-800'
                               : q.type === 'MSQ'
                               ? 'bg-purple-100 text-purple-800'
+                              : q.type === 'DESCRIPTIVE'
+                              ? 'bg-amber-100 text-amber-800'
                               : 'bg-emerald-100 text-emerald-800'
                           }`}
                         >

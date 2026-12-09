@@ -1,10 +1,28 @@
-import React from 'react';
-import { CheckCircle2, ChevronLeft, ChevronRight, Clock, PlayCircle, Video } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Maximize2,
+  Minimize2,
+  Pause,
+  Play,
+  PlayCircle,
+  RotateCcw,
+  RotateCw,
+  ShieldCheck,
+  Video,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
 
 interface VideoLessonPlayerProps {
   title: string;
   description?: string | null;
   youtubeUrl?: string | null;
+  streamKey?: string | null;
+  watermarkText?: string | null;
   durationLabel?: string | null;
   isCompleted?: boolean;
   onToggleComplete?: () => void;
@@ -14,6 +32,73 @@ interface VideoLessonPlayerProps {
   onPrev?: () => void;
   onNext?: () => void;
   canMarkComplete?: boolean;
+}
+
+declare global {
+  interface Window {
+    YT?: {
+      Player: new (
+        element: HTMLElement | string,
+        options: {
+          host?: string;
+          videoId: string;
+          playerVars?: Record<string, string | number>;
+          events?: {
+            onReady?: (event: { target: YTPlayerInstance }) => void;
+            onStateChange?: (event: { data: number; target: YTPlayerInstance }) => void;
+            onError?: () => void;
+          };
+        }
+      ) => YTPlayerInstance;
+      PlayerState?: {
+        UNSTARTED: number;
+        ENDED: number;
+        PLAYING: number;
+        PAUSED: number;
+        BUFFERING: number;
+        CUED: number;
+      };
+    };
+    onYouTubeIframeAPIReady?: () => void;
+  }
+}
+
+interface YTPlayerInstance {
+  playVideo: () => void;
+  pauseVideo: () => void;
+  seekTo: (seconds: number, allowSeekAhead?: boolean) => void;
+  getCurrentTime: () => number;
+  getDuration: () => number;
+  mute: () => void;
+  unMute: () => void;
+  isMuted: () => boolean;
+  setVolume: (volume: number) => void;
+  getVolume: () => number;
+  setPlaybackRate: (suggestedRate: number) => void;
+  getPlaybackRate: () => number;
+  destroy: () => void;
+}
+
+const STREAM_SALT = 'ABH_PY_2026_SEC';
+
+function decodeStreamKey(streamKey?: string | null): string | null {
+  if (!streamKey) return null;
+  try {
+    const normalized = streamKey.replace(/-/g, '+').replace(/_/g, '/');
+    const pad = normalized.length % 4 === 0 ? '' : '='.repeat(4 - (normalized.length % 4));
+    const reversedHex = atob(normalized + pad);
+    const hex = reversedHex.split('').reverse().join('');
+    if (hex.length % 2 !== 0) return null;
+    let decoded = '';
+    for (let i = 0; i < hex.length; i += 2) {
+      const byte = parseInt(hex.slice(i, i + 2), 16);
+      if (Number.isNaN(byte)) return null;
+      decoded += String.fromCharCode(byte ^ STREAM_SALT.charCodeAt((i / 2) % STREAM_SALT.length));
+    }
+    return /^[a-zA-Z0-9_-]{11}$/.test(decoded) ? decoded : null;
+  } catch {
+    return null;
+  }
 }
 
 export function extractYouTubeVideoId(raw?: string | null): string | null {
@@ -47,10 +132,69 @@ export function extractYouTubeVideoId(raw?: string | null): string | null {
   return null;
 }
 
+let ytApiLoadPromise: Promise<void> | null = null;
+function ensurePlayerApiLoaded(): Promise<void> {
+  if (window.YT && typeof window.YT.Player === 'function') {
+    return Promise.resolve();
+  }
+  if (ytApiLoadPromise) return ytApiLoadPromise;
+
+  ytApiLoadPromise = new Promise<void>((resolve, reject) => {
+    const prevReady = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => {
+      if (typeof prevReady === 'function') {
+        try {
+          prevReady();
+        } catch {
+          // ignore
+        }
+      }
+      resolve();
+    };
+
+    const existing = document.querySelector('script[src*="youtube.com/iframe_api"]');
+    if (!existing) {
+      const tag = document.createElement('script');
+      tag.src = 'https://www.youtube.com/iframe_api';
+      tag.async = true;
+      tag.onerror = () => {
+        ytApiLoadPromise = null;
+        reject(new Error('Failed to load video runtime'));
+      };
+      document.head.appendChild(tag);
+    }
+
+    // Fallback poll in case API became ready before callback bound
+    const poll = window.setInterval(() => {
+      if (window.YT && typeof window.YT.Player === 'function') {
+        window.clearInterval(poll);
+        resolve();
+      }
+    }, 120);
+    window.setTimeout(() => window.clearInterval(poll), 12000);
+  });
+
+  return ytApiLoadPromise;
+}
+
+function formatTime(totalSeconds: number): string {
+  if (!Number.isFinite(totalSeconds) || totalSeconds < 0) return '00:00';
+  const sec = Math.floor(totalSeconds);
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = sec % 60;
+  if (h > 0) {
+    return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
 export const VideoLessonPlayer: React.FC<VideoLessonPlayerProps> = ({
   title,
   description,
   youtubeUrl,
+  streamKey,
+  watermarkText,
   durationLabel,
   isCompleted = false,
   onToggleComplete,
@@ -61,12 +205,302 @@ export const VideoLessonPlayer: React.FC<VideoLessonPlayerProps> = ({
   onNext,
   canMarkComplete = false,
 }) => {
-  const videoId = extractYouTubeVideoId(youtubeUrl);
+  const videoId = useMemo(
+    () => decodeStreamKey(streamKey) || extractYouTubeVideoId(youtubeUrl),
+    [streamKey, youtubeUrl]
+  );
+
+  const wrapperRef = useRef<HTMLDivElement | null>(null);
+  const playerHostRef = useRef<HTMLDivElement | null>(null);
+  const playerRef = useRef<YTPlayerInstance | null>(null);
+  const maskTimerRef = useRef<number | null>(null);
+
+  const [playerReady, setPlayerReady] = useState(false);
+  const [playerError, setPlayerError] = useState(false);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [isBuffering, setIsBuffering] = useState(false);
+  const [frameSettled, setFrameSettled] = useState(false);
+  const [hasEnded, setHasEnded] = useState(false);
+  const [hasStarted, setHasStarted] = useState(false);
+  const [transitionMaskActive, setTransitionMaskActive] = useState(true);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [isMuted, setIsMuted] = useState(false);
+  const [volume, setVolume] = useState(100);
+  const [playbackRate, setPlaybackRate] = useState(1);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const settleTimerRef = useRef<number | null>(null);
+
+  const triggerTransitionMask = useCallback(() => {
+    setTransitionMaskActive(true);
+    if (maskTimerRef.current) window.clearTimeout(maskTimerRef.current);
+    maskTimerRef.current = window.setTimeout(() => {
+      setTransitionMaskActive(false);
+    }, 5500);
+  }, []);
+
+  useEffect(() => {
+    const onFsChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => document.removeEventListener('fullscreenchange', onFsChange);
+  }, []);
+
+  useEffect(() => {
+    setPlayerReady(false);
+    setPlayerError(false);
+    setIsPlaying(false);
+    setIsBuffering(false);
+    setFrameSettled(false);
+    setHasEnded(false);
+    setHasStarted(false);
+    setTransitionMaskActive(true);
+    setCurrentTime(0);
+    setDuration(0);
+
+    if (!videoId) return;
+
+    let cancelled = false;
+
+    const init = async () => {
+      try {
+        await ensurePlayerApiLoaded();
+        if (cancelled || !playerHostRef.current || !window.YT?.Player) return;
+
+        // Clear any leftover mount node inside playerHostRef
+        playerHostRef.current.innerHTML = '';
+        const mountEl = document.createElement('div');
+        mountEl.className = 'w-full h-full';
+        playerHostRef.current.appendChild(mountEl);
+
+        const instance = new window.YT.Player(mountEl, {
+          host: 'https://www.youtube-nocookie.com',
+          videoId,
+          playerVars: {
+            autoplay: 0,
+            controls: 0,
+            disablekb: 1,
+            fs: 0,
+            iv_load_policy: 3,
+            modestbranding: 1,
+            rel: 0,
+            playsinline: 1,
+            origin: window.location.origin,
+          },
+          events: {
+            onReady: (ev) => {
+              if (cancelled) return;
+              playerRef.current = ev.target;
+              setPlayerReady(true);
+              const d = ev.target.getDuration?.() || 0;
+              if (d > 0) setDuration(d);
+            },
+            onStateChange: (ev) => {
+              if (cancelled) return;
+              const st = ev.data;
+              // -1 unstarted, 0 ended, 1 playing, 2 paused, 3 buffering, 5 cued
+              if (st === 1) {
+                setIsPlaying(true);
+                setIsBuffering(false);
+                setHasEnded(false);
+                setHasStarted(true);
+                const d = ev.target.getDuration?.() || 0;
+                if (d > 0) setDuration(d);
+                triggerTransitionMask();
+                if (settleTimerRef.current) window.clearTimeout(settleTimerRef.current);
+                settleTimerRef.current = window.setTimeout(() => {
+                  if (!cancelled) setFrameSettled(true);
+                }, 450);
+              } else if (st === 2) {
+                if (settleTimerRef.current) window.clearTimeout(settleTimerRef.current);
+                setIsPlaying(false);
+                setIsBuffering(false);
+                setFrameSettled(false);
+                setTransitionMaskActive(true);
+              } else if (st === 3) {
+                setIsBuffering(true);
+                triggerTransitionMask();
+              } else if (st === 0) {
+                if (settleTimerRef.current) window.clearTimeout(settleTimerRef.current);
+                setIsPlaying(false);
+                setIsBuffering(false);
+                setFrameSettled(false);
+                setHasEnded(true);
+                setTransitionMaskActive(true);
+              }
+            },
+            onError: () => {
+              if (!cancelled) setPlayerError(true);
+            },
+          },
+        });
+
+        playerRef.current = instance;
+      } catch {
+        if (!cancelled) setPlayerError(true);
+      }
+    };
+
+    void init();
+
+    return () => {
+      cancelled = true;
+      if (maskTimerRef.current) window.clearTimeout(maskTimerRef.current);
+      if (settleTimerRef.current) window.clearTimeout(settleTimerRef.current);
+      try {
+        playerRef.current?.destroy();
+      } catch {
+        // ignore
+      }
+      playerRef.current = null;
+    };
+  }, [videoId, triggerTransitionMask]);
+
+  // Poll progress cleanly while active
+  useEffect(() => {
+    if (!playerReady || !isPlaying) return;
+    const interval = window.setInterval(() => {
+      const p = playerRef.current;
+      if (!p) return;
+      try {
+        const cur = p.getCurrentTime?.() || 0;
+        const dur = p.getDuration?.() || 0;
+        setCurrentTime(cur);
+        if (dur > 0) setDuration(dur);
+      } catch {
+        // ignore transient player read
+      }
+    }, 250);
+    return () => window.clearInterval(interval);
+  }, [playerReady, isPlaying]);
+
+  const togglePlay = useCallback(() => {
+    const p = playerRef.current;
+    if (!p || !playerReady) return;
+    if (isPlaying) {
+      // Optimistically show custom pause cover immediately so YouTube pause UI never flashes
+      if (settleTimerRef.current) window.clearTimeout(settleTimerRef.current);
+      setIsPlaying(false);
+      setFrameSettled(false);
+      setTransitionMaskActive(true);
+      p.pauseVideo();
+    } else {
+      triggerTransitionMask();
+      p.playVideo();
+    }
+  }, [isPlaying, playerReady, triggerTransitionMask]);
+
+  const seekBy = useCallback(
+    (deltaSeconds: number) => {
+      const p = playerRef.current;
+      if (!p || !playerReady) return;
+      const cur = p.getCurrentTime?.() ?? currentTime;
+      const dur = p.getDuration?.() ?? duration;
+      const next = Math.max(0, Math.min(dur > 0 ? dur : cur + deltaSeconds, cur + deltaSeconds));
+      triggerTransitionMask();
+      p.seekTo(next, true);
+      setCurrentTime(next);
+    },
+    [currentTime, duration, playerReady, triggerTransitionMask]
+  );
+
+  const handleSeekSlider = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const next = Number(e.target.value);
+    triggerTransitionMask();
+    setCurrentTime(next);
+    playerRef.current?.seekTo(next, true);
+  };
+
+  const toggleMute = () => {
+    const p = playerRef.current;
+    if (!p || !playerReady) return;
+    if (isMuted) {
+      p.unMute();
+      setIsMuted(false);
+    } else {
+      p.mute();
+      setIsMuted(true);
+    }
+  };
+
+  const handleVolumeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const nextVol = Number(e.target.value);
+    setVolume(nextVol);
+    const p = playerRef.current;
+    if (!p || !playerReady) return;
+    p.setVolume(nextVol);
+    if (nextVol === 0) {
+      p.mute();
+      setIsMuted(true);
+    } else if (isMuted) {
+      p.unMute();
+      setIsMuted(false);
+    }
+  };
+
+  const cyclePlaybackRate = () => {
+    const rates = [0.75, 1, 1.25, 1.5, 2];
+    const nextIdx = (rates.indexOf(playbackRate) + 1) % rates.length;
+    const nextRate = rates[nextIdx];
+    setPlaybackRate(nextRate);
+    playerRef.current?.setPlaybackRate(nextRate);
+  };
+
+  const toggleFullscreen = async () => {
+    if (!wrapperRef.current) return;
+    try {
+      if (!document.fullscreenElement) {
+        await wrapperRef.current.requestFullscreen();
+      } else {
+        await document.exitFullscreen();
+      }
+    } catch {
+      // ignore if fullscreen denied
+    }
+  };
+
+  const handleKeyboard = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!videoId || !playerReady) return;
+    if (e.key === ' ' || e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      togglePlay();
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      seekBy(-10);
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      seekBy(10);
+    } else if (e.key.toLowerCase() === 'm') {
+      e.preventDefault();
+      toggleMute();
+    } else if (e.key.toLowerCase() === 'f') {
+      e.preventDefault();
+      void toggleFullscreen();
+    }
+  };
+
+  const blockCopyEvents = (e: React.SyntheticEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+  };
+
+  const showPosterOverlay = !playerReady || !isPlaying || !frameSettled || (isBuffering && !hasStarted);
+  const progressPercent = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
-      {/* Custom React Wrapper Header */}
-      <div className="px-4 py-3 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2 border-b border-slate-800">
+    <div
+      ref={wrapperRef}
+      tabIndex={0}
+      onKeyDown={handleKeyboard}
+      onContextMenu={blockCopyEvents}
+      onDragStart={blockCopyEvents}
+      className={`bg-slate-950 rounded-2xl border border-slate-800 overflow-hidden shadow-sm select-none focus:outline-none ${
+        isFullscreen ? 'flex flex-col justify-between rounded-none border-0' : ''
+      }`}
+    >
+      {/* Custom Abhiyantra Lecture Header */}
+      <div className="px-4 py-2.5 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2 border-b border-slate-800">
         <div className="flex items-center gap-2 min-w-0">
           <PlayCircle className="w-4 h-4 text-emerald-400 shrink-0" />
           <span className="text-xs sm:text-sm font-bold truncate">{title}</span>
@@ -96,17 +530,216 @@ export const VideoLessonPlayer: React.FC<VideoLessonPlayerProps> = ({
         </div>
       </div>
 
-      {/* Video Surface */}
-      {videoId ? (
-        <div className="aspect-video w-full bg-black relative">
-          <iframe
-            src={`https://www.youtube-nocookie.com/embed/${videoId}?rel=0&modestbranding=1`}
-            title={title}
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-            allowFullScreen
-            className="w-full h-full border-0"
-          />
-        </div>
+      {/* Protected Video Surface */}
+      {videoId && !playerError ? (
+        <>
+          <div className={`relative w-full bg-black overflow-hidden ${isFullscreen ? 'flex-1' : 'aspect-video'}`}>
+            {/* Underlying iframe mounted via YT.Player with controls=0, disablekb=1, fs=0 */}
+            <div
+              ref={playerHostRef}
+              className="w-full h-full pointer-events-none [&_iframe]:w-full [&_iframe]:h-full [&_iframe]:border-0 [&_iframe]:pointer-events-none"
+            />
+
+            {/* Full-Surface Anti-Copy & Click Shield (blocks right-click, hover overlays, Share/Copy Link, Channel link) */}
+            <div
+              onClick={togglePlay}
+              onDoubleClick={() => void toggleFullscreen()}
+              onContextMenu={blockCopyEvents}
+              onDragStart={blockCopyEvents}
+              onCopy={blockCopyEvents}
+              className="absolute inset-0 z-10 cursor-pointer select-none"
+              aria-label={isPlaying ? 'Pause lecture video' : 'Play lecture video'}
+            />
+
+            {/* Auto-fading Top & Bottom Masks (cover transient title/channel/copy/watch badges on play/seek) */}
+            <div
+              className={`absolute top-0 left-0 right-0 h-16 z-20 px-4 pt-2.5 bg-gradient-to-b from-slate-950 via-slate-950/95 to-transparent pointer-events-none transition-opacity duration-500 flex items-start justify-between ${
+                transitionMaskActive && !showPosterOverlay ? 'opacity-100' : 'opacity-0'
+              }`}
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/30 text-[10px] font-extrabold text-emerald-300 uppercase tracking-wider shrink-0">
+                  <ShieldCheck className="w-3 h-3" />
+                  Abhiyantra Stream
+                </span>
+                <span className="text-xs font-bold text-white/95 truncate">{title}</span>
+              </div>
+            </div>
+
+            <div
+              className={`absolute bottom-0 left-0 right-0 h-14 z-20 bg-gradient-to-t from-slate-950 via-slate-950/90 to-transparent pointer-events-none transition-opacity duration-500 ${
+                transitionMaskActive && !showPosterOverlay ? 'opacity-100' : 'opacity-0'
+              }`}
+            />
+
+            {/* Subtle Student Deterrent Watermark */}
+            {hasStarted && (
+              <div className="absolute bottom-3 right-3 z-20 pointer-events-none select-none px-2 py-0.5 rounded bg-slate-950/45 text-[10px] font-semibold text-white/45 tracking-wide">
+                Abhiyantra.in{watermarkText ? ` • ${watermarkText}` : ''}
+              </div>
+            )}
+
+            {/* Buffering Spinner */}
+            {playerReady && isBuffering && (
+              <div className="absolute inset-0 z-20 pointer-events-none flex items-center justify-center bg-slate-950/35">
+                <div className="w-11 h-11 rounded-full border-3 border-emerald-400/30 border-t-emerald-400 animate-spin" />
+              </div>
+            )}
+
+            {/* Full Custom Poster Curtain when Unstarted / Paused / Ended (100% hides YouTube pause UI & related videos) */}
+            {showPosterOverlay && (
+              <div
+                onClick={togglePlay}
+                onContextMenu={blockCopyEvents}
+                className="absolute inset-0 z-30 bg-gradient-to-br from-slate-950 via-slate-900/95 to-indigo-950/95 flex flex-col items-center justify-center p-6 text-center text-white cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[10px] font-extrabold uppercase tracking-wider mb-3">
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  Abhiyantra Secure Lecture
+                </span>
+                <h3 className="text-sm sm:text-base font-black text-white max-w-lg line-clamp-2 mb-4">
+                  {title}
+                </h3>
+                <button
+                  type="button"
+                  disabled={!playerReady}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    togglePlay();
+                  }}
+                  className="inline-flex items-center gap-2.5 px-5 py-2.5 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs sm:text-sm shadow-lg shadow-emerald-500/25 transition transform hover:scale-105 disabled:opacity-60 cursor-pointer"
+                >
+                  {hasEnded ? (
+                    <>
+                      <RotateCcw className="w-4 h-4" />
+                      <span>Replay Lecture</span>
+                    </>
+                  ) : hasStarted ? (
+                    <>
+                      <Play className="w-4 h-4 fill-current" />
+                      <span>Resume Lecture</span>
+                    </>
+                  ) : (
+                    <>
+                      <Play className="w-4 h-4 fill-current" />
+                      <span>{playerReady ? 'Play Lecture' : 'Loading Player...'}</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Custom Abhiyantra Control Bar (always visible & works identically inside custom Fullscreen) */}
+          <div className="bg-slate-900 border-t border-slate-800 px-3.5 py-2.5 space-y-2 text-white">
+            {/* Progress / Seek Slider */}
+            <div className="flex items-center gap-2.5">
+              <span className="text-[11px] font-mono text-slate-300 w-11 text-right shrink-0">
+                {formatTime(currentTime)}
+              </span>
+              <div className="relative flex-1 flex items-center">
+                <input
+                  type="range"
+                  min={0}
+                  max={duration > 0 ? duration : 100}
+                  step={0.5}
+                  value={Math.min(currentTime, duration > 0 ? duration : 100)}
+                  disabled={!playerReady || duration <= 0}
+                  onChange={handleSeekSlider}
+                  aria-label="Seek lecture timeline"
+                  className="w-full h-1.5 rounded-lg appearance-none cursor-pointer accent-emerald-400 bg-slate-700"
+                  style={{
+                    background: `linear-gradient(to right, #34d399 ${progressPercent}%, #334155 ${progressPercent}%)`,
+                  }}
+                />
+              </div>
+              <span className="text-[11px] font-mono text-slate-400 w-11 shrink-0">
+                {duration > 0 ? formatTime(duration) : durationLabel || '00:00'}
+              </span>
+            </div>
+
+            {/* Playback Buttons */}
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={!playerReady}
+                  onClick={togglePlay}
+                  className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition disabled:opacity-50 cursor-pointer"
+                  title={isPlaying ? 'Pause (Space)' : 'Play (Space)'}
+                >
+                  {isPlaying ? <Pause className="w-4 h-4 fill-current" /> : <Play className="w-4 h-4 fill-current" />}
+                </button>
+
+                <button
+                  type="button"
+                  disabled={!playerReady}
+                  onClick={() => seekBy(-10)}
+                  className="inline-flex items-center gap-0.5 px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-bold transition disabled:opacity-40 cursor-pointer"
+                  title="Back 10 seconds"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>10s</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={!playerReady}
+                  onClick={() => seekBy(10)}
+                  className="inline-flex items-center gap-0.5 px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-bold transition disabled:opacity-40 cursor-pointer"
+                  title="Forward 10 seconds"
+                >
+                  <span>10s</span>
+                  <RotateCw className="w-3.5 h-3.5" />
+                </button>
+
+                {/* Volume */}
+                <div className="hidden sm:flex items-center gap-1.5 ml-1 pl-2 border-l border-slate-700">
+                  <button
+                    type="button"
+                    disabled={!playerReady}
+                    onClick={toggleMute}
+                    className="p-1.5 rounded-lg hover:bg-slate-800 text-slate-300 cursor-pointer"
+                    title={isMuted ? 'Unmute (M)' : 'Mute (M)'}
+                  >
+                    {isMuted || volume === 0 ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+                  </button>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={isMuted ? 0 : volume}
+                    disabled={!playerReady}
+                    onChange={handleVolumeChange}
+                    aria-label="Volume"
+                    className="w-16 h-1 rounded-lg appearance-none cursor-pointer accent-emerald-400 bg-slate-700"
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={!playerReady}
+                  onClick={cyclePlaybackRate}
+                  className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-[11px] font-extrabold transition cursor-pointer"
+                  title="Playback speed"
+                >
+                  {playbackRate}x
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => void toggleFullscreen()}
+                  className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition cursor-pointer"
+                  title={isFullscreen ? 'Exit Fullscreen (F)' : 'Fullscreen (F)'}
+                >
+                  {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+          </div>
+        </>
       ) : (
         <div className="aspect-video w-full bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 flex flex-col items-center justify-center p-6 text-center text-white">
           <div className="w-12 h-12 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-center mb-3">
@@ -114,37 +747,39 @@ export const VideoLessonPlayer: React.FC<VideoLessonPlayerProps> = ({
           </div>
           <p className="text-sm sm:text-base font-extrabold">Video Lecture Slot Ready</p>
           <p className="mt-1 text-xs text-slate-300 max-w-md">
-            Lecture recording will be linked here soon (Unlisted YouTube player). Meanwhile, you can practice directly in the interactive Python workspace!
+            Lecture recording will be linked here soon in the Abhiyantra Secure Lecture Player. Meanwhile, you can practice directly in the interactive Python workspace!
           </p>
         </div>
       )}
 
       {/* Custom Lesson Controls & Description Footer */}
-      <div className="px-4 py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-slate-600 flex-1 min-w-[200px]">
-          {description || 'Follow the lesson structure and run code in the interactive Python editor.'}
-        </p>
-        <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            disabled={!hasPrev}
-            onClick={onPrev}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-bold hover:bg-slate-100 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
-          >
-            <ChevronLeft className="w-3.5 h-3.5" />
-            <span>Prev</span>
-          </button>
-          <button
-            type="button"
-            disabled={!hasNext}
-            onClick={onNext}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
-          >
-            <span>Next</span>
-            <ChevronRight className="w-3.5 h-3.5" />
-          </button>
+      {!isFullscreen && (
+        <div className="px-4 py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs text-slate-600 flex-1 min-w-[200px]">
+            {description || 'Follow the lesson structure and run code in the interactive Python editor.'}
+          </p>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              disabled={!hasPrev}
+              onClick={onPrev}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-bold hover:bg-slate-100 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+              <span>Prev</span>
+            </button>
+            <button
+              type="button"
+              disabled={!hasNext}
+              onClick={onNext}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+            >
+              <span>Next</span>
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 };

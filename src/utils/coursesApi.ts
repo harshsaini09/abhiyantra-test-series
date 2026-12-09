@@ -36,6 +36,8 @@ export interface CourseLessonItem {
   title: string;
   description?: string | null;
   youtubeUrl?: string | null;
+  hasVideo?: boolean;
+  streamKey?: string | null;
   durationLabel?: string | null;
   orderIndex: number;
   hasCompiler: boolean;

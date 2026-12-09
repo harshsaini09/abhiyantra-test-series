@@ -982,7 +982,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
       }
     }
 
-    const matchesCat = selectedCategory === 'ALL' || t.category === selectedCategory;
+    const matchesCat = isAcademics || selectedCategory === 'ALL' || t.category === selectedCategory;
     const matchesQuery =
       searchQuery.trim() === '' ||
       t.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -1255,27 +1255,29 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
               ) : null
             )}
 
-            {/* Category Tabs */}
-            <div className="flex flex-wrap items-center gap-1.5">
-              {[
-                { id: 'ALL', label: 'All Series' },
-                { id: 'FULL_MOCK', label: examFilter === 'JEE_MAINS' ? 'Full Mocks (75 Qs)' : 'Full Mocks (65 Qs)' },
-                { id: 'SUBJECT_PACK', label: 'Subject Packs' },
-                { id: 'TOPIC_TEST', label: 'Chapter Tests' },
-              ].map((cat) => (
-                <button
-                  key={cat.id}
-                  onClick={() => setSelectedCategory(cat.id)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                    selectedCategory === cat.id
-                      ? 'bg-indigo-600 text-white shadow-xs'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                  }`}
-                >
-                  {cat.label}
-                </button>
-              ))}
-            </div>
+            {/* Category Tabs (Competitive Exam portal only — School & College has no category filters) */}
+            {!isAcademics && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {[
+                  { id: 'ALL', label: 'All Series' },
+                  { id: 'FULL_MOCK', label: examFilter === 'JEE_MAINS' ? 'Full Mocks (75 Qs)' : 'Full Mocks (65 Qs)' },
+                  { id: 'SUBJECT_PACK', label: 'Subject Packs' },
+                  { id: 'TOPIC_TEST', label: 'Chapter Tests' },
+                ].map((cat) => (
+                  <button
+                    key={cat.id}
+                    onClick={() => setSelectedCategory(cat.id)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                      selectedCategory === cat.id
+                        ? 'bg-indigo-600 text-white shadow-xs'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    }`}
+                  >
+                    {cat.label}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Search Input */}
