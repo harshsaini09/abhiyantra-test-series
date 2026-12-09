@@ -1777,7 +1777,7 @@ export async function updateTargetExamApi(
   return data;
 }
 
-const OFFICIAL_TESTS_CACHE_PREFIX = 'abhiyantra_official_tests_v2_';
+const OFFICIAL_TESTS_CACHE_PREFIX = 'abhiyantra_official_tests_v3_';
 
 export function getCachedOfficialTestSeries(examCategory?: string, gatePaper?: string) {
   try {

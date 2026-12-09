@@ -14,6 +14,7 @@ import {
   Megaphone,
   Calendar,
   Clock,
+  Lock,
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import { fetchCoursesApi, type CourseSummary } from '../utils/coursesApi';
@@ -139,6 +140,18 @@ export default function AcademicsHubPage() {
               {announcements.map((item) => {
                 const parsed = item.scheduledDate ? new Date(item.scheduledDate) : null;
                 const validDate = parsed && !Number.isNaN(parsed.getTime()) ? parsed : null;
+                const opensAtMs = item.linkedTest?.opensAt ? new Date(item.linkedTest.opensAt).getTime() : NaN;
+                const isLocked = Number.isFinite(opensAtMs) && Date.now() < opensAtMs;
+                const unlockLabel = isLocked
+                  ? new Date(opensAtMs).toLocaleString('en-IN', {
+                      timeZone: 'Asia/Kolkata',
+                      day: '2-digit',
+                      month: 'short',
+                      hour: 'numeric',
+                      minute: '2-digit',
+                      hour12: true,
+                    })
+                  : null;
                 return (
                   <Link
                     key={item.id}
@@ -165,10 +178,17 @@ export default function AcademicsHubPage() {
                         {item.targetClass}
                         {item.timeSlot ? ` • ${item.timeSlot}` : ''}
                       </p>
-                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700">
-                        <Clock className="w-3 h-3" />
-                        {item.category.replace('_', ' ')}
-                      </span>
+                      {isLocked && unlockLabel ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-[10px] font-extrabold text-slate-700">
+                          <Lock className="w-3 h-3 text-amber-600" />
+                          <span>Locked &bull; Opens {unlockLabel} IST</span>
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700">
+                          <Clock className="w-3 h-3" />
+                          {item.category.replace('_', ' ')}
+                        </span>
+                      )}
                     </div>
                   </Link>
                 );
