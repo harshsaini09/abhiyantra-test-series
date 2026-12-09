@@ -66,6 +66,34 @@ function formatCalendarBadge(dateStr?: string | null): { day: string; month: str
   };
 }
 
+function toIstDatetimeLocalValue(iso?: string | null): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const ist = new Date(d.getTime() + 330 * 60_000);
+  return ist.toISOString().slice(0, 16);
+}
+
+function fromIstDatetimeLocalValue(val: string): string | null {
+  if (!val || !val.trim()) return null;
+  const d = new Date(`${val.trim()}:00+05:30`);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+
+function formatIstUnlockLabel(iso?: string | null): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleString('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    day: 'numeric',
+    month: 'short',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  });
+}
+
 export default function AcademicAnnouncementsPage() {
   const { user } = useAuth();
   const isTeacherOrAdmin = user?.role === 'ADMIN' || user?.role === 'TEACHER';
@@ -87,8 +115,19 @@ export default function AcademicAnnouncementsPage() {
   const [scheduledDate, setScheduledDate] = useState('');
   const [timeSlot, setTimeSlot] = useState('10:00 AM – 11:30 AM');
   const [linkedTestId, setLinkedTestId] = useState('');
-  const [academicTests, setAcademicTests] = useState<Array<{ id: string; title: string; durationMinutes: number }>>([]);
+  const [opensAt, setOpensAt] = useState('');
+  const [academicTests, setAcademicTests] = useState<Array<{ id: string; title: string; durationMinutes: number; opensAt?: string | null }>>([]);
   const [isPinned, setIsPinned] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  const hasScheduledLock = announcements.some(
+    (a) => Boolean(a.linkedTest?.opensAt && new Date(a.linkedTest.opensAt).getTime() > nowMs)
+  );
+  useEffect(() => {
+    if (!hasScheduledLock) return;
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [hasScheduledLock]);
 
   const loadAnnouncements = async () => {
     try {
@@ -115,6 +154,7 @@ export default function AcademicAnnouncementsPage() {
             id: t.id,
             title: t.title,
             durationMinutes: t.durationMinutes,
+            opensAt: t.opensAt ?? null,
           }))
         );
       })
@@ -140,8 +180,9 @@ export default function AcademicAnnouncementsPage() {
     setCategory('PROCTORED_TEST');
     setTargetClass('Class 11–12');
     setScheduledDate('');
-    setTimeSlot('10:00 AM – 11:30 AM');
+    setTimeSlot('Opens at 2:00 PM IST');
     setLinkedTestId('');
+    setOpensAt('');
     setIsPinned(false);
     setErrorMsg(null);
   };
@@ -155,6 +196,7 @@ export default function AcademicAnnouncementsPage() {
     setScheduledDate(item.scheduledDate ? item.scheduledDate.slice(0, 10) : '');
     setTimeSlot(item.timeSlot || '');
     setLinkedTestId(item.linkedTestId || '');
+    setOpensAt(toIstDatetimeLocalValue(item.linkedTest?.opensAt));
     setIsPinned(Boolean(item.isPinned));
     setErrorMsg(null);
     setShowCreateForm(true);
@@ -177,6 +219,7 @@ export default function AcademicAnnouncementsPage() {
       timeSlot: timeSlot.trim() || null,
       actionUrl: linkedTestId ? `/academics/test-series?testId=${encodeURIComponent(linkedTestId)}` : null,
       linkedTestId: linkedTestId || null,
+      ...(isTeacherOrAdmin && linkedTestId ? { opensAt: fromIstDatetimeLocalValue(opensAt) } : {}),
       isPinned,
     };
     try {
@@ -372,10 +415,19 @@ export default function AcademicAnnouncementsPage() {
                 </label>
                 <select
                   value={linkedTestId}
-                  onChange={(e) => setLinkedTestId(e.target.value)}
+                  onChange={(e) => {
+                    const nextId = e.target.value;
+                    setLinkedTestId(nextId);
+                    const found = academicTests.find((t) => t.id === nextId);
+                    if (found?.opensAt) {
+                      setOpensAt(toIstDatetimeLocalValue(found.opensAt));
+                    } else if (!opensAt && scheduledDate) {
+                      setOpensAt(`${scheduledDate}T14:00`);
+                    }
+                  }}
                   className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm bg-white focus:outline-none focus:ring-2 focus:ring-amber-500"
                 >
-                  <option value="">Not Uploaded Yet (Show Coming Soon / Locked)</option>
+                  <option value="">Not Linked (Locked)</option>
                   {academicTests.map((t) => (
                     <option key={t.id} value={t.id}>
                       {t.title} ({t.durationMinutes} mins)
@@ -383,6 +435,31 @@ export default function AcademicAnnouncementsPage() {
                   ))}
                 </select>
               </div>
+
+              {isTeacherOrAdmin && linkedTestId && (
+                <div className="sm:col-span-2">
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                      Test Opening Date &amp; Time (IST)
+                    </label>
+                    {opensAt && (
+                      <button
+                        type="button"
+                        onClick={() => setOpensAt('')}
+                        className="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer"
+                      >
+                        Unlock Now
+                      </button>
+                    )}
+                  </div>
+                  <input
+                    type="datetime-local"
+                    value={opensAt}
+                    onChange={(e) => setOpensAt(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-amber-300 bg-amber-50/40 text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500"
+                  />
+                </div>
+              )}
             </div>
 
             <div>
@@ -498,6 +575,9 @@ export default function AcademicAnnouncementsPage() {
             {filteredAnnouncements.map((item) => {
               const meta = CATEGORY_META[item.category] || CATEGORY_META.MOCK_TEST;
               const cal = formatCalendarBadge(item.scheduledDate);
+              const isTimeLocked =
+                !isTeacherOrAdmin &&
+                Boolean(item.linkedTest?.opensAt && nowMs < new Date(item.linkedTest.opensAt).getTime());
 
               return (
                 <article
@@ -523,12 +603,19 @@ export default function AcademicAnnouncementsPage() {
                     <div className="space-y-1.5 min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
                         {item.linkedTest ? (
-                          <span className="px-2.5 py-0.5 rounded-full bg-emerald-600 text-white text-[11px] font-extrabold">
-                            LIVE TEST
-                          </span>
+                          isTimeLocked ? (
+                            <span className="px-2.5 py-0.5 rounded-full bg-slate-800 text-white text-[11px] font-extrabold inline-flex items-center gap-1">
+                              <Lock className="w-3 h-3 text-amber-400" />
+                              LOCKED
+                            </span>
+                          ) : (
+                            <span className="px-2.5 py-0.5 rounded-full bg-emerald-600 text-white text-[11px] font-extrabold">
+                              LIVE TEST
+                            </span>
+                          )
                         ) : (item.category === 'MOCK_TEST' || item.category === 'PROCTORED_TEST') ? (
                           <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200 text-[11px] font-bold">
-                            UPCOMING
+                            LOCKED
                           </span>
                         ) : null}
                         <span
@@ -564,20 +651,30 @@ export default function AcademicAnnouncementsPage() {
 
                   <div className="flex items-center gap-2 shrink-0">
                     {item.linkedTest ? (
-                      <Link
-                        to={`/academics/test-series?testId=${encodeURIComponent(item.linkedTest.id)}`}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-extrabold hover:bg-emerald-700 transition-colors shadow-xs"
-                      >
-                        <Play className="w-3.5 h-3.5 fill-current" />
-                        <span>Go to Test</span>
-                      </Link>
+                      isTimeLocked ? (
+                        <span
+                          title={`Locked until ${formatIstUnlockLabel(item.linkedTest.opensAt)} IST`}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 text-xs font-extrabold cursor-not-allowed"
+                        >
+                          <Lock className="w-3.5 h-3.5 text-amber-600" />
+                          <span>Locked &bull; Opens {formatIstUnlockLabel(item.linkedTest.opensAt)} IST</span>
+                        </span>
+                      ) : (
+                        <Link
+                          to={`/academics/test-series?testId=${encodeURIComponent(item.linkedTest.id)}`}
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-extrabold hover:bg-emerald-700 transition-colors shadow-xs"
+                        >
+                          <Play className="w-3.5 h-3.5 fill-current" />
+                          <span>Go to Test</span>
+                        </Link>
+                      )
                     ) : (item.category === 'MOCK_TEST' || item.category === 'PROCTORED_TEST') ? (
                       <span
-                        title="This test has not been uploaded to Test Series yet"
+                        title="Locked by faculty"
                         className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 border border-slate-200 text-slate-500 text-xs font-bold cursor-not-allowed"
                       >
                         <Lock className="w-3.5 h-3.5" />
-                        <span>Coming Soon</span>
+                        <span>Locked</span>
                       </span>
                     ) : item.actionUrl ? (
                       <Link

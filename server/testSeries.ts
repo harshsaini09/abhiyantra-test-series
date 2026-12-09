@@ -10,8 +10,16 @@ const router = Router();
 // In-memory TTL cache for official test series listings (invalidated on mutations)
 const officialTestsCache = new Map<string, { tests: any[]; ts: number }>();
 const OFFICIAL_TESTS_CACHE_TTL_MS = 30 * 1000;
-function clearOfficialTestsCache() {
+export function clearOfficialTestsCache() {
   officialTestsCache.clear();
+}
+
+function parseOptionalDate(val: unknown): Date | null {
+  if (!val) return null;
+  const raw = String(val).trim();
+  if (!raw) return null;
+  const parsed = new Date(raw);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
 // Helper to auto-infer subject from title if missing
@@ -179,8 +187,15 @@ router.get('/official', async (req: Request, res: Response): Promise<void> => {
       gatePaper: gatePaper || 'ALL',
     });
     const cachedEntry = officialTestsCache.get(cacheKey);
-    if (cachedEntry && Date.now() - cachedEntry.ts < OFFICIAL_TESTS_CACHE_TTL_MS) {
-      res.json({ tests: cachedEntry.tests });
+    const nowMs = Date.now();
+    if (cachedEntry && nowMs - cachedEntry.ts < OFFICIAL_TESTS_CACHE_TTL_MS) {
+      res.json({
+        tests: cachedEntry.tests.map((t: any) => ({
+          ...t,
+          isTimeLocked: !isTeacherOrAdmin && Boolean(t.opensAt && nowMs < new Date(t.opensAt).getTime()),
+        })),
+        serverNow: new Date(nowMs).toISOString(),
+      });
       return;
     }
 
@@ -203,6 +218,7 @@ router.get('/official', async (req: Request, res: Response): Promise<void> => {
         isFree: true,
         requiresAnswerSheet: true,
         uploadWindowMinutes: true,
+        opensAt: true,
         createdAt: true,
         _count: {
           select: { answerSheetSubmissions: true },
@@ -217,13 +233,16 @@ router.get('/official', async (req: Request, res: Response): Promise<void> => {
       },
     });
 
+    const currentMs = Date.now();
     const sanitizedTests = tests.map((t) => ({
       ...t,
+      opensAt: t.opensAt ? t.opensAt.toISOString() : null,
+      isTimeLocked: !isTeacherOrAdmin && Boolean(t.opensAt && currentMs < t.opensAt.getTime()),
       subject: t.subject || inferSubjectFromTitle(t.title, t.examCategory),
     }));
 
-    officialTestsCache.set(cacheKey, { tests: sanitizedTests, ts: Date.now() });
-    res.json({ tests: sanitizedTests });
+    officialTestsCache.set(cacheKey, { tests: sanitizedTests, ts: currentMs });
+    res.json({ tests: sanitizedTests, serverNow: new Date(currentMs).toISOString() });
   } catch (err: any) {
     console.error('Error fetching official test series:', err);
     res.status(500).json({ error: 'Failed to fetch official test series.' });
@@ -256,6 +275,24 @@ router.get('/official/:id', requireAuth, async (req: AuthenticatedRequest, res: 
     // Enforce track isolation for student accounts
     const user = req.user;
     const isTeacherOrAdmin = user && (user.role === 'ADMIN' || user.role === 'TEACHER' || ['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(user.email.toLowerCase()));
+
+    // Strict time-gate enforcement: block students until opensAt
+    if (!isTeacherOrAdmin && test.opensAt && Date.now() < test.opensAt.getTime()) {
+      const formattedOpen = test.opensAt.toLocaleString('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        day: 'numeric',
+        month: 'short',
+        hour: 'numeric',
+        minute: '2-digit',
+        hour12: true,
+      });
+      res.status(403).json({
+        error: `This test is locked and will open on ${formattedOpen} IST.`,
+        opensAt: test.opensAt.toISOString(),
+        isTimeLocked: true,
+      });
+      return;
+    }
     if (user && user.role === 'STUDENT' && !isTeacherOrAdmin) {
       // 'OTHER' category exams can be accessed by all students, or if tracks match
       if (user.targetExam && test.examCategory !== 'OTHER' && user.targetExam !== 'OTHER' && test.examCategory !== user.targetExam) {
@@ -366,6 +403,7 @@ router.post('/upload', requireTeacherOrAdmin, async (req: AuthenticatedRequest, 
       isFree,
       requiresAnswerSheet,
       uploadWindowMinutes,
+      opensAt,
       testData,
     } = req.body;
     const rawData = testData || req.body;
@@ -395,6 +433,7 @@ router.post('/upload', requireTeacherOrAdmin, async (req: AuthenticatedRequest, 
       requiresAnswerSheet !== undefined ? Boolean(requiresAnswerSheet) : effectiveExamCategory === 'OTHER';
     const parsedWindow = Number(uploadWindowMinutes);
     const effectiveWindowMinutes = !isNaN(parsedWindow) && parsedWindow >= 1 ? Math.min(120, Math.round(parsedWindow)) : 10;
+    const parsedOpensAt = parseOptionalDate(opensAt);
 
     const created = await prisma.publishedTest.create({
       data: {
@@ -414,6 +453,7 @@ router.post('/upload', requireTeacherOrAdmin, async (req: AuthenticatedRequest, 
         isFree: examCategory === 'OTHER' ? true : Boolean(isFree),
         requiresAnswerSheet: effectiveRequiresAnswerSheet,
         uploadWindowMinutes: effectiveWindowMinutes,
+        opensAt: parsedOpensAt,
       },
     });
     clearOfficialTestsCache();
@@ -708,6 +748,7 @@ router.put('/:id', requireTeacherOrAdmin, async (req: AuthenticatedRequest, res:
       isFree,
       requiresAnswerSheet,
       uploadWindowMinutes,
+      opensAt,
       questions,
     } = req.body;
 
@@ -728,8 +769,9 @@ router.put('/:id', requireTeacherOrAdmin, async (req: AuthenticatedRequest, res:
     }
 
     const isMasterAdmin = user.role === 'ADMIN' || ['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(user.email.toLowerCase());
-    if (!test.isOfficial || (test.creatorId !== user.id && !isMasterAdmin)) {
-      res.status(403).json({ error: 'Access denied. Only the test creator or Master Admin can edit this paper.' });
+    const isTeacher = user.role === 'TEACHER';
+    if (!test.isOfficial || (test.creatorId !== user.id && !isMasterAdmin && !isTeacher)) {
+      res.status(403).json({ error: 'Access denied. Only Teachers or Admins can edit official test papers.' });
       return;
     }
 
@@ -769,6 +811,9 @@ router.put('/:id', requireTeacherOrAdmin, async (req: AuthenticatedRequest, res:
       if (!isNaN(w) && w >= 1) {
         updateData.uploadWindowMinutes = Math.min(120, Math.round(w));
       }
+    }
+    if (opensAt !== undefined) {
+      updateData.opensAt = parseOptionalDate(opensAt);
     }
 
     if (Array.isArray(questions)) {

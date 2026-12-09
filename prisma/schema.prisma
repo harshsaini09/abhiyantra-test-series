@@ -196,6 +196,7 @@ model PublishedTest {
   isFree              Boolean  @default(false) // true = Free for all students; false = Pro Pass / Paid locked
   requiresAnswerSheet Boolean  @default(false) // true = Student must upload photo/PDF answer sheet within deadline
   uploadWindowMinutes Int      @default(10)    // Post-submit upload time limit in minutes
+  opensAt             DateTime? // Optional scheduled unlock timestamp (null = unlocked immediately)
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt
   reportCards         ReportCard[]

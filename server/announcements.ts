@@ -1,6 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { prisma, isDbConfigured } from './db.js';
 import { AuthenticatedRequest, isTeacherOrAdminUser, requireAuth } from './auth.js';
+import { clearOfficialTestsCache } from './testSeries.js';
 
 const router = Router();
 
@@ -58,12 +59,13 @@ router.get('/', async (req: Request, res: Response) => {
             totalMarks: true,
             isFree: true,
             examCategory: true,
+            opensAt: true,
           },
         },
       },
     });
 
-    return res.json({ announcements });
+    return res.json({ announcements, serverNow: new Date().toISOString() });
   } catch (err) {
     console.error('GET /api/announcements error:', err);
     return res.status(500).json({ error: 'Failed to load announcements.' });
@@ -87,7 +89,16 @@ router.post('/', requireAuth, async (req: AuthenticatedRequest, res: Response) =
     const timeSlot = req.body?.timeSlot ? String(req.body.timeSlot).trim() : null;
     const actionUrl = req.body?.actionUrl ? String(req.body.actionUrl).trim() : null;
     const linkedTestId = req.body?.linkedTestId ? String(req.body.linkedTestId).trim() : null;
-    const isPinned = isTeacherOrAdminUser(req.user) ? Boolean(req.body?.isPinned) : false;
+    const isPrivileged = isTeacherOrAdminUser(req.user);
+    const isPinned = isPrivileged ? Boolean(req.body?.isPinned) : false;
+
+    if (isPrivileged && linkedTestId && req.body?.opensAt !== undefined) {
+      await prisma.publishedTest.updateMany({
+        where: { id: linkedTestId },
+        data: { opensAt: parseScheduledDate(req.body.opensAt) },
+      });
+      clearOfficialTestsCache();
+    }
 
     const created = await prisma.academicAnnouncement.create({
       data: {
@@ -112,6 +123,7 @@ router.post('/', requireAuth, async (req: AuthenticatedRequest, res: Response) =
             totalMarks: true,
             isFree: true,
             examCategory: true,
+            opensAt: true,
           },
         },
       },
@@ -154,6 +166,21 @@ router.patch('/:id', requireAuth, async (req: AuthenticatedRequest, res: Respons
     if (req.body?.linkedTestId !== undefined) data.linkedTestId = req.body.linkedTestId ? String(req.body.linkedTestId).trim() : null;
     if (isPrivileged && req.body?.isPinned !== undefined) data.isPinned = Boolean(req.body.isPinned);
 
+    const targetLinkedTestId =
+      req.body?.linkedTestId !== undefined
+        ? req.body.linkedTestId
+          ? String(req.body.linkedTestId).trim()
+          : null
+        : existing.linkedTestId;
+
+    if (isPrivileged && targetLinkedTestId && req.body?.opensAt !== undefined) {
+      await prisma.publishedTest.updateMany({
+        where: { id: targetLinkedTestId },
+        data: { opensAt: parseScheduledDate(req.body.opensAt) },
+      });
+      clearOfficialTestsCache();
+    }
+
     const updated = await prisma.academicAnnouncement.update({
       where: { id },
       data,
@@ -167,6 +194,7 @@ router.patch('/:id', requireAuth, async (req: AuthenticatedRequest, res: Respons
             totalMarks: true,
             isFree: true,
             examCategory: true,
+            opensAt: true,
           },
         },
       },

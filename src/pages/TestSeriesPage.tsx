@@ -70,6 +70,8 @@ interface OfficialTestItem {
   isFree?: boolean;
   requiresAnswerSheet?: boolean;
   uploadWindowMinutes?: number;
+  opensAt?: string | null;
+  isTimeLocked?: boolean;
   _count?: {
     answerSheetSubmissions: number;
   };
@@ -79,6 +81,34 @@ interface OfficialTestItem {
     email: string;
     avatarUrl?: string | null;
   };
+}
+
+function toIstDatetimeLocalValue(iso?: string | null): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const ist = new Date(d.getTime() + 330 * 60_000);
+  return ist.toISOString().slice(0, 16);
+}
+
+function fromIstDatetimeLocalValue(val: string): string | null {
+  if (!val || !val.trim()) return null;
+  const d = new Date(`${val.trim()}:00+05:30`);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+
+function formatIstUnlockLabel(iso?: string | null): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleString('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    day: 'numeric',
+    month: 'short',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  });
 }
 
 function inferSubjectFromTitle(title?: string, examCategory?: string): string {
@@ -227,6 +257,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
   const [uploadIsFree, setUploadIsFree] = useState<boolean>(isAcademics);
   const [uploadRequiresAnswerSheet, setUploadRequiresAnswerSheet] = useState<boolean>(isAcademics);
   const [uploadWindowMinutes, setUploadWindowMinutes] = useState<number>(10);
+  const [uploadOpensAt, setUploadOpensAt] = useState<string>('');
   const [uploadDuration, setUploadDuration] = useState<number>(180);
   const [perQuestionMinutes, setPerQuestionMinutes] = useState<number>(2.77);
   const [totalMarks, setTotalMarks] = useState<number>(0);
@@ -342,6 +373,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
     setUploadIsFree(isAcademics);
     setUploadRequiresAnswerSheet(isAcademics);
     setUploadWindowMinutes(10);
+    setUploadOpensAt('');
     setUploadDuration(180);
     setPerQuestionMinutes(2.77);
     setTotalMarks(0);
@@ -363,6 +395,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
   const [editIsFree, setEditIsFree] = useState(false);
   const [editRequiresAnswerSheet, setEditRequiresAnswerSheet] = useState(false);
   const [editUploadWindowMinutes, setEditUploadWindowMinutes] = useState(10);
+  const [editOpensAt, setEditOpensAt] = useState<string>('');
   const [editingLoading, setEditingLoading] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
   const [editSuccess, setEditSuccess] = useState<string | null>(null);
@@ -395,6 +428,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
     setEditIsFree(Boolean(test.isFree));
     setEditRequiresAnswerSheet(Boolean(test.requiresAnswerSheet));
     setEditUploadWindowMinutes(Number(test.uploadWindowMinutes) || 10);
+    setEditOpensAt(toIstDatetimeLocalValue(test.opensAt));
     setEditDiagramCount(0);
     setEditError(null);
     setEditSuccess(null);
@@ -462,6 +496,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
         isFree: editIsFree,
         requiresAnswerSheet: editRequiresAnswerSheet,
         uploadWindowMinutes: Math.max(1, Math.min(120, Number(editUploadWindowMinutes) || 10)),
+        opensAt: fromIstDatetimeLocalValue(editOpensAt),
       });
 
       setEditSuccess('Test series updated successfully!');
@@ -829,6 +864,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
         isFree: uploadIsFree,
         requiresAnswerSheet: uploadRequiresAnswerSheet,
         uploadWindowMinutes: Math.max(1, Math.min(120, Number(uploadWindowMinutes) || 10)),
+        opensAt: fromIstDatetimeLocalValue(uploadOpensAt),
         testData: {
           title: uploadTitle.trim(),
           description: uploadDescription.trim(),
@@ -860,12 +896,27 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
     }
   };
 
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const hasUpcomingUnlock = tests.some(
+    (t) => Boolean(t.opensAt && new Date(t.opensAt).getTime() > nowMs)
+  );
+  useEffect(() => {
+    if (!hasUpcomingUnlock) return;
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [hasUpcomingUnlock]);
+
   const [pendingAuthLaunch, setPendingAuthLaunch] = useState<{ testId: string; mode: 'exam' | 'practice' } | null>(null);
 
   // Launch official test paper in CBT Exam
   const handleLaunchOfficialTest = async (testId: string, mode: 'exam' | 'practice') => {
     if (!user) {
       setPendingAuthLaunch({ testId, mode });
+      return;
+    }
+    const targetTest = tests.find((t) => t.id === testId);
+    if (!isTeacherOrAdmin && targetTest?.opensAt && Date.now() < new Date(targetTest.opensAt).getTime()) {
+      alert(`This test is locked until ${formatIstUnlockLabel(targetTest.opensAt)} IST.`);
       return;
     }
     try {
@@ -1283,7 +1334,12 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
 
           const renderTestCard = (test: OfficialTestItem) => {
             const isOtherTest = test.examCategory === 'OTHER';
-            const canTakeThisTest = isTeacherOrAdmin || isOtherTest || Boolean(test.isFree) || Boolean(user?.isSubscribed);
+            const isTimeLocked =
+              !isTeacherOrAdmin &&
+              Boolean(test.opensAt && nowMs < new Date(test.opensAt).getTime());
+            const canTakeThisTest =
+              !isTimeLocked &&
+              (isTeacherOrAdmin || isOtherTest || Boolean(test.isFree) || Boolean(user?.isSubscribed));
             const isHighlighted = Boolean(highlightedTestId && test.id === highlightedTestId);
             return (
               <div
@@ -1431,6 +1487,12 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                 <div className="pt-1">
                   {isTeacherOrAdmin ? (
                     <div className="space-y-2">
+                      {test.opensAt && nowMs < new Date(test.opensAt).getTime() && (
+                        <div className="flex items-center justify-center gap-1.5 text-[11px] font-bold text-amber-800 bg-amber-50 py-1.5 px-2.5 rounded-xl border border-amber-200">
+                          <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                          <span>Scheduled: {formatIstUnlockLabel(test.opensAt)} IST (Locked for Students)</span>
+                        </div>
+                      )}
                       <button
                         type="button"
                         disabled={loadingPreviewId === test.id}
@@ -1457,6 +1519,13 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                           </span>
                         </button>
                       )}
+                    </div>
+                  ) : isTimeLocked ? (
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-center gap-1.5 text-xs font-extrabold text-slate-700 bg-slate-100 py-2.5 px-3 rounded-2xl border border-slate-200">
+                        <Lock className="w-4 h-4 text-amber-600 shrink-0" />
+                        <span>Locked &bull; Opens {formatIstUnlockLabel(test.opensAt)} IST</span>
+                      </div>
                     </div>
                   ) : canTakeThisTest ? (
                     <div className="space-y-2">
@@ -2074,6 +2143,35 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                   )}
                 </div>
 
+                {/* Scheduled Opening Date & Time (IST) */}
+                <div className="p-3.5 rounded-2xl border border-amber-200/90 bg-amber-50/50 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-extrabold text-slate-800">
+                        Scheduled Opening Date &amp; Time (IST)
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        Optional. Leave empty to open immediately; otherwise students remain locked until this date &amp; time.
+                      </p>
+                    </div>
+                    {uploadOpensAt && (
+                      <button
+                        type="button"
+                        onClick={() => setUploadOpensAt('')}
+                        className="text-[11px] font-bold text-rose-600 hover:underline shrink-0 cursor-pointer"
+                      >
+                        Unlock Now
+                      </button>
+                    )}
+                  </div>
+                  <input
+                    type="datetime-local"
+                    value={uploadOpensAt}
+                    onChange={(e) => setUploadOpensAt(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white text-xs font-bold text-slate-800"
+                  />
+                </div>
+
                 {/* Errors & Success Alerts */}
                 {uploadError && (
                   <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs flex items-center gap-2">
@@ -2512,6 +2610,35 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                       />
                     </div>
                   )}
+                </div>
+
+                {/* Scheduled Opening Date & Time (IST) */}
+                <div className="p-3.5 rounded-2xl border border-amber-200/90 bg-amber-50/50 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-extrabold text-slate-800">
+                        Scheduled Opening Date &amp; Time (IST)
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        Students remain strictly locked until this IST date &amp; time. Clear to unlock immediately.
+                      </p>
+                    </div>
+                    {editOpensAt && (
+                      <button
+                        type="button"
+                        onClick={() => setEditOpensAt('')}
+                        className="text-[11px] font-bold text-rose-600 hover:underline shrink-0 cursor-pointer"
+                      >
+                        Unlock Now
+                      </button>
+                    )}
+                  </div>
+                  <input
+                    type="datetime-local"
+                    value={editOpensAt}
+                    onChange={(e) => setEditOpensAt(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white text-xs font-bold text-slate-800"
+                  />
                 </div>
 
                 {/* Errors & Success Alerts */}

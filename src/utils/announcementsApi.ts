@@ -9,6 +9,7 @@ export interface LinkedAnnouncementTest {
   totalMarks: number;
   isFree: boolean;
   examCategory: string;
+  opensAt?: string | null;
 }
 
 export interface AcademicAnnouncementItem {
@@ -41,6 +42,7 @@ export interface CreateAnnouncementPayload {
   timeSlot?: string | null;
   actionUrl?: string | null;
   linkedTestId?: string | null;
+  opensAt?: string | null;
   isPinned?: boolean;
 }
 

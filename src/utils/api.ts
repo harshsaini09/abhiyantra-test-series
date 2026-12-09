@@ -1823,6 +1823,8 @@ export async function fetchOfficialTestSeriesApi(examCategory?: string, gatePape
     isFree?: boolean;
     requiresAnswerSheet?: boolean;
     uploadWindowMinutes?: number;
+    opensAt?: string | null;
+    isTimeLocked?: boolean;
     _count?: { answerSheetSubmissions: number };
     createdAt: string;
     creator?: { name: string; email: string };
@@ -1872,6 +1874,7 @@ export async function uploadOfficialTestSeriesApi(payload: {
   isFree?: boolean;
   requiresAnswerSheet?: boolean;
   uploadWindowMinutes?: number;
+  opensAt?: string | null;
   testData: any;
 }): Promise<{ success: boolean; message: string; test: any; qbResult?: any }> {
   const res = await fetch(`${API_BASE}/test-series/upload`, {
@@ -2055,6 +2058,7 @@ export async function updateTestSeriesApi(
     isFree?: boolean;
     requiresAnswerSheet?: boolean;
     uploadWindowMinutes?: number;
+    opensAt?: string | null;
     questions?: any[];
   }
 ): Promise<{ success: boolean; message: string; test?: any }> {
