@@ -140,6 +140,14 @@ function ensurePlayerApiLoaded(): Promise<void> {
   if (ytApiLoadPromise) return ytApiLoadPromise;
 
   ytApiLoadPromise = new Promise<void>((resolve, reject) => {
+    let settled = false;
+    const finishResolve = () => {
+      if (settled) return;
+      settled = true;
+      window.clearInterval(poll);
+      window.clearTimeout(timeoutId);
+      resolve();
+    };
     const prevReady = window.onYouTubeIframeAPIReady;
     window.onYouTubeIframeAPIReady = () => {
       if (typeof prevReady === 'function') {
@@ -149,7 +157,7 @@ function ensurePlayerApiLoaded(): Promise<void> {
           // ignore
         }
       }
-      resolve();
+      finishResolve();
     };
 
     const existing = document.querySelector('script[src*="youtube.com/iframe_api"]');
@@ -158,20 +166,28 @@ function ensurePlayerApiLoaded(): Promise<void> {
       tag.src = 'https://www.youtube.com/iframe_api';
       tag.async = true;
       tag.onerror = () => {
+        if (settled) return;
+        settled = true;
+        window.clearInterval(poll);
+        window.clearTimeout(timeoutId);
         ytApiLoadPromise = null;
         reject(new Error('Failed to load video runtime'));
       };
       document.head.appendChild(tag);
     }
 
-    // Fallback poll in case API became ready before callback bound
     const poll = window.setInterval(() => {
       if (window.YT && typeof window.YT.Player === 'function') {
-        window.clearInterval(poll);
-        resolve();
+        finishResolve();
       }
     }, 120);
-    window.setTimeout(() => window.clearInterval(poll), 12000);
+    const timeoutId = window.setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      window.clearInterval(poll);
+      ytApiLoadPromise = null;
+      reject(new Error('Video runtime timed out'));
+    }, 12000);
   });
 
   return ytApiLoadPromise;

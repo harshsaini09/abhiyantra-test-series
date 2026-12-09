@@ -2,7 +2,7 @@ import { Router, Request, Response } from 'express';
 import Razorpay from 'razorpay';
 import crypto from 'crypto';
 import { prisma, isDbConfigured } from './db.js';
-import { AuthenticatedRequest, requireAdmin, verifyUserToken } from './auth.js';
+import { AuthenticatedRequest, requireAdmin, requireAuth, verifyUserToken } from './auth.js';
 import { ALL_KNOWN_PLANS } from './payments.js';
 
 const router = Router();
@@ -10,8 +10,9 @@ const router = Router();
 const RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID || process.env.VITE_RAZORPAY_KEY_ID || '';
 const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || '';
 
-function resolvePlanById(planId?: string | null) {
-  return ALL_KNOWN_PLANS.find((p) => p.id === planId) || ALL_KNOWN_PLANS[0];
+function resolveKnownPlan(planId?: string | null) {
+  if (!planId || typeof planId !== 'string') return undefined;
+  return ALL_KNOWN_PLANS.find((p) => p.id === planId);
 }
 
 // Initialize Razorpay client
@@ -22,18 +23,18 @@ export const getRazorpayClient = (): Razorpay => {
   });
 };
 
-// Helper to ensure a user exists and activate their subscription
+// Helper to ensure a user exists and activate their subscription without downgrading higher/longer active pass
 async function ensureUserAndActivateSub(
   email: string,
   name?: string,
-  planId = 'gate-complete-pass'
+  planId = 'complete-pro-pass'
 ): Promise<string | null> {
   if (!isDbConfigured || !prisma || !email) return null;
 
   const normalizedEmail = email.toLowerCase().trim();
   const userName = name || normalizedEmail.split('@')[0];
-  const resolvedPlan = resolvePlanById(planId);
-  const expiryDate = new Date(Date.now() + resolvedPlan.durationDays * 24 * 60 * 60 * 1000);
+  const resolvedPlan = resolveKnownPlan(planId) || ALL_KNOWN_PLANS[0];
+  const newExpiry = new Date(Date.now() + resolvedPlan.durationDays * 24 * 60 * 60 * 1000);
 
   let user = await prisma.user.findUnique({ where: { email: normalizedEmail } });
   if (!user) {
@@ -44,17 +45,29 @@ async function ensureUserAndActivateSub(
         name: userName,
         role: 'STUDENT',
         isSubscribed: true,
-        subscriptionTier: planId,
-        subscriptionUntil: expiryDate,
+        subscriptionTier: resolvedPlan.id,
+        subscriptionUntil: newExpiry,
       },
     });
   } else {
+    const existingActiveUntil =
+      user.isSubscribed && user.subscriptionUntil && new Date(user.subscriptionUntil) > new Date()
+        ? new Date(user.subscriptionUntil)
+        : null;
+    const isDowngradeTier =
+      existingActiveUntil &&
+      user.subscriptionTier === 'complete-pro-pass' &&
+      resolvedPlan.id !== 'complete-pro-pass';
+    const nextExpiry =
+      existingActiveUntil && existingActiveUntil > newExpiry ? existingActiveUntil : newExpiry;
+    const nextTier = isDowngradeTier ? user.subscriptionTier : resolvedPlan.id;
+
     user = await prisma.user.update({
       where: { id: user.id },
       data: {
         isSubscribed: true,
-        subscriptionTier: planId,
-        subscriptionUntil: expiryDate,
+        subscriptionTier: nextTier,
+        subscriptionUntil: nextExpiry,
       },
     });
   }
@@ -63,13 +76,16 @@ async function ensureUserAndActivateSub(
 }
 
 // ─── 1. Create Razorpay Order (POST /api/create-order) ───
-export async function handleCreateOrder(req: Request, res: Response): Promise<void> {
+export async function handleCreateOrder(req: AuthenticatedRequest, res: Response): Promise<void> {
   try {
-    const { currency = 'INR', receipt, notes } = req.body;
+    const { currency = 'INR', receipt, notes } = req.body || {};
+    if (typeof currency !== 'string' || currency.trim().toUpperCase() !== 'INR') {
+      res.status(400).json({ error: 'Only INR currency is supported.' });
+      return;
+    }
+
     const requestedPlanId = notes?.planId || req.body?.planId;
-    const knownPlan = requestedPlanId
-      ? ALL_KNOWN_PLANS.find((p) => p.id === requestedPlanId)
-      : undefined;
+    const knownPlan = resolveKnownPlan(requestedPlanId);
 
     if (!knownPlan) {
       res.status(400).json({
@@ -94,11 +110,18 @@ export async function handleCreateOrder(req: Request, res: Response): Promise<vo
     }
 
     const razorpay = getRazorpayClient();
+    const safeNotes = notes && typeof notes === 'object' ? { ...notes } : {};
     const orderOptions = {
       amount: parsedAmount,
-      currency: currency.toUpperCase(),
-      receipt: receipt || `rcpt_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-      notes: notes || {},
+      currency: 'INR',
+      receipt: typeof receipt === 'string' && receipt.trim() ? receipt.trim().slice(0, 40) : `rcpt_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`,
+      notes: {
+        ...safeNotes,
+        planId: knownPlan.id,
+        planName: knownPlan.name,
+        userId: req.user?.id || '',
+        userEmail: req.user?.email || '',
+      },
     };
 
     const order = await razorpay.orders.create(orderOptions);
@@ -112,7 +135,7 @@ export async function handleCreateOrder(req: Request, res: Response): Promise<vo
   } catch (error: any) {
     console.error('Razorpay create-order error:', error);
     res.status(500).json({
-      error: error?.message || 'Failed to create Razorpay order.',
+      error: 'Failed to create Razorpay order.',
     });
   }
 }
@@ -120,39 +143,46 @@ export async function handleCreateOrder(req: Request, res: Response): Promise<vo
 // ─── 2. Verify Razorpay Signature (POST /api/verify-payment) ───
 export async function handleVerifyPayment(req: AuthenticatedRequest, res: Response): Promise<void> {
   try {
+    const authUser = req.user;
+    if (!authUser || !authUser.id) {
+      res.status(401).json({ error: 'Authentication required to verify payment.' });
+      return;
+    }
+
     const {
       razorpay_order_id,
       razorpay_payment_id,
       razorpay_signature,
-      planId = 'complete-pro-pass',
-      planName = 'GATE & JEE Mains Complete Mock Series Pass (2026/2027)',
-      amount = 59,
-      userEmail,
-      userName,
-    } = req.body;
+      planId,
+    } = req.body || {};
 
     // Check missing required fields
-    if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
+    if (
+      typeof razorpay_order_id !== 'string' || !razorpay_order_id.trim() ||
+      typeof razorpay_payment_id !== 'string' || !razorpay_payment_id.trim() ||
+      typeof razorpay_signature !== 'string' || !razorpay_signature.trim()
+    ) {
       res.status(400).json({
         error: 'Missing required Razorpay fields: razorpay_order_id, razorpay_payment_id, and razorpay_signature are required.',
       });
       return;
     }
 
-    if (!RAZORPAY_KEY_SECRET) {
-      res.status(500).json({ error: 'Server configuration error: Razorpay secret key missing.' });
+    if (!RAZORPAY_KEY_SECRET || !RAZORPAY_KEY_ID) {
+      res.status(500).json({ error: 'Server configuration error: Razorpay credentials missing.' });
       return;
     }
 
-    // Compute expected HMAC SHA-256 signature
+    // Constant-time HMAC SHA-256 signature verification
     const text = `${razorpay_order_id}|${razorpay_payment_id}`;
     const generated_signature = crypto
       .createHmac('sha256', RAZORPAY_KEY_SECRET)
       .update(text)
       .digest('hex');
 
-    // Compare generated signature with razorpay_signature
-    if (generated_signature !== razorpay_signature) {
+    const sigBuf = Buffer.from(razorpay_signature, 'utf8');
+    const expBuf = Buffer.from(generated_signature, 'utf8');
+    if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
       res.status(400).json({
         success: false,
         error: 'Payment verification failed: signature mismatch.',
@@ -160,48 +190,15 @@ export async function handleVerifyPayment(req: AuthenticatedRequest, res: Respon
       return;
     }
 
-    // Resolve authenticated user if session exists
-    let userId = req.user?.id;
-    if (!userId) {
-      const token = req.cookies?.token || (req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.slice(7) : null);
-      if (token) {
-        const decoded = verifyUserToken(token);
-        if (decoded?.id) userId = decoded.id;
-      }
-    }
+    const userId = authUser.id;
+    let resolvedPlan = resolveKnownPlan(planId);
+    let verifiedAmountInr = resolvedPlan ? resolvedPlan.price : 0;
 
-    const resolvedPlan = resolvePlanById(planId);
-    let verifiedAmountInr = resolvedPlan.price;
-
-    // Fetch Razorpay payment details from Razorpay API — fail closed on error or uncaptured status
-    let resolvedEmail = userEmail;
-    let resolvedName = userName;
-    if (!RAZORPAY_KEY_ID || !RAZORPAY_KEY_SECRET) {
-      res.status(500).json({ error: 'Razorpay credentials not configured.' });
-      return;
-    }
+    // Fetch Razorpay payment details from Razorpay API — fail closed on error or uncaptured/mismatch
+    let pDetails: any;
     try {
       const razorpay = getRazorpayClient();
-      const pDetails: any = await razorpay.payments.fetch(razorpay_payment_id);
-      if (!pDetails || !['captured', 'authorized'].includes(String(pDetails.status || '').toLowerCase())) {
-        res.status(400).json({
-          success: false,
-          error: `Payment is not captured/authorized (status: ${pDetails?.status || 'unknown'}).`,
-        });
-        return;
-      }
-      if (typeof pDetails.amount === 'number') {
-        if (pDetails.amount < Math.round(resolvedPlan.price * 100)) {
-          res.status(400).json({
-            success: false,
-            error: 'Paid amount is less than the selected plan price.',
-          });
-          return;
-        }
-        verifiedAmountInr = pDetails.amount / 100;
-      }
-      resolvedEmail = resolvedEmail || pDetails.email || pDetails.notes?.userEmail;
-      resolvedName = resolvedName || pDetails.notes?.userName || resolvedEmail?.split('@')[0];
+      pDetails = await razorpay.payments.fetch(razorpay_payment_id);
     } catch (fetchErr) {
       console.error('Could not verify payment details from Razorpay API:', fetchErr);
       res.status(502).json({
@@ -211,15 +208,62 @@ export async function handleVerifyPayment(req: AuthenticatedRequest, res: Respon
       return;
     }
 
-    // If userId not found from token, resolve/create via userEmail or Razorpay payment details
-    if (!userId && isDbConfigured && prisma && resolvedEmail) {
-      userId = await ensureUserAndActivateSub(resolvedEmail, resolvedName, resolvedPlan.id) || undefined;
+    if (!pDetails || String(pDetails.status || '').toLowerCase() !== 'captured') {
+      res.status(400).json({
+        success: false,
+        error: `Payment is not captured (status: ${pDetails?.status || 'unknown'}).`,
+      });
+      return;
     }
 
-    // Update database records if connected
+    if (String(pDetails.currency || '').toUpperCase() !== 'INR') {
+      res.status(400).json({
+        success: false,
+        error: 'Invalid payment currency. Only INR transactions are accepted.',
+      });
+      return;
+    }
+
+    if (pDetails.order_id && pDetails.order_id !== razorpay_order_id) {
+      res.status(400).json({
+        success: false,
+        error: 'Payment order ID mismatch.',
+      });
+      return;
+    }
+
+    if (pDetails.notes?.userId && String(pDetails.notes.userId) !== userId) {
+      res.status(403).json({
+        success: false,
+        error: 'This payment order belongs to a different account.',
+      });
+      return;
+    }
+
+    const notePlan = resolveKnownPlan(pDetails.notes?.planId);
+    if (notePlan) {
+      resolvedPlan = notePlan;
+    }
+    if (!resolvedPlan) {
+      res.status(400).json({
+        success: false,
+        error: 'Invalid or unrecognized subscription plan.',
+      });
+      return;
+    }
+
+    if (typeof pDetails.amount !== 'number' || pDetails.amount < Math.round(resolvedPlan.price * 100)) {
+      res.status(400).json({
+        success: false,
+        error: 'Paid amount is less than the selected plan price.',
+      });
+      return;
+    }
+    verifiedAmountInr = pDetails.amount / 100;
+
+    // Update database records idempotently (prevent replay extensions)
     let subscriptionUntilIso: string | undefined = undefined;
-    if (isDbConfigured && prisma && userId) {
-      // Replay protection: ensure this razorpay_payment_id isn't already bound to a different user
+    if (isDbConfigured && prisma) {
       const existingPayment = await prisma.paymentRecord.findUnique({
         where: { utrNumber: razorpay_payment_id },
       });
@@ -231,10 +275,30 @@ export async function handleVerifyPayment(req: AuthenticatedRequest, res: Respon
         return;
       }
 
-      const expiryDate = new Date(Date.now() + resolvedPlan.durationDays * 24 * 60 * 60 * 1000);
-      subscriptionUntilIso = expiryDate.toISOString();
+      if (existingPayment && existingPayment.status === 'VERIFIED') {
+        const dbUser = await prisma.user.findUnique({
+          where: { id: userId },
+          select: { subscriptionTier: true, subscriptionUntil: true },
+        });
+        res.status(200).json({
+          success: true,
+          alreadyVerified: true,
+          message: 'Payment already verified.',
+          order_id: razorpay_order_id,
+          payment_id: razorpay_payment_id,
+          subscriptionTier: dbUser?.subscriptionTier || existingPayment.planId,
+          subscriptionUntil: dbUser?.subscriptionUntil?.toISOString(),
+        });
+        return;
+      }
 
-      // Record verified payment
+      await ensureUserAndActivateSub(authUser.email, authUser.name, resolvedPlan.id);
+      const refreshedUser = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { subscriptionUntil: true },
+      });
+      subscriptionUntilIso = refreshedUser?.subscriptionUntil?.toISOString();
+
       await prisma.paymentRecord.upsert({
         where: { utrNumber: razorpay_payment_id },
         update: {
@@ -244,23 +308,13 @@ export async function handleVerifyPayment(req: AuthenticatedRequest, res: Respon
         create: {
           userId,
           planId: resolvedPlan.id,
-          planName: resolvedPlan.name || planName,
-          amount: verifiedAmountInr || Number(amount) || resolvedPlan.price,
+          planName: resolvedPlan.name,
+          amount: verifiedAmountInr,
           utrNumber: razorpay_payment_id,
           upiIdUsed: 'Razorpay Live Checkout',
           status: 'VERIFIED',
           verifiedAt: new Date(),
           adminNote: `Order: ${razorpay_order_id}`,
-        },
-      });
-
-      // Activate Pass for user
-      await prisma.user.update({
-        where: { id: userId },
-        data: {
-          isSubscribed: true,
-          subscriptionTier: resolvedPlan.id,
-          subscriptionUntil: expiryDate,
         },
       });
     }
@@ -276,7 +330,7 @@ export async function handleVerifyPayment(req: AuthenticatedRequest, res: Respon
   } catch (error: any) {
     console.error('Razorpay verify-payment error:', error);
     res.status(500).json({
-      error: error?.message || 'Internal server error verifying payment.',
+      error: 'Internal server error verifying payment.',
     });
   }
 }
@@ -290,7 +344,7 @@ export async function handleSyncRazorpay(req: AuthenticatedRequest, res: Respons
     const isMasterAdmin = Boolean(
       authUser &&
         (authUser.role === 'ADMIN' ||
-          ['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(authUser.email.toLowerCase().trim()))
+          authUser.email.toLowerCase().trim() === (process.env.MASTER_ADMIN_EMAIL || 'harshsaini0912@gmail.com').toLowerCase().trim())
     );
 
     if (!authUser || !isMasterAdmin) {
@@ -316,15 +370,20 @@ export async function handleSyncRazorpay(req: AuthenticatedRequest, res: Respons
     const syncedPayments: string[] = [];
 
     for (const p of items) {
-      // Only process captured payments
-      if (p.status !== 'captured') continue;
+      // Only process captured INR payments
+      if (p.status !== 'captured' || String(p.currency || 'INR').toUpperCase() !== 'INR') continue;
 
       const paymentId = p.id;
       const email = (p.email || p.notes?.userEmail || '').toLowerCase().trim();
       const name = p.notes?.userName || (email ? email.split('@')[0] : 'Student');
-      const amount = (p.amount || 5900) / 100;
-      const planId = p.notes?.planId || 'complete-pro-pass';
-      const planName = p.notes?.planName || 'GATE & JEE Mains Complete Mock Series Pass (2026/2027)';
+      const amountPaise = typeof p.amount === 'number' ? p.amount : 0;
+      const amount = amountPaise / 100;
+      const inferredPlan =
+        resolveKnownPlan(p.notes?.planId) ||
+        (amountPaise >= 5900 ? resolveKnownPlan('complete-pro-pass') : resolveKnownPlan('gate-booster-pass'));
+      if (!inferredPlan || amountPaise < Math.round(inferredPlan.price * 100)) continue;
+      const planId = inferredPlan.id;
+      const planName = p.notes?.planName || inferredPlan.name;
 
       // Check if already in PaymentRecord
       const existing = await prisma.paymentRecord.findUnique({
@@ -372,7 +431,7 @@ export async function handleSyncRazorpay(req: AuthenticatedRequest, res: Respons
 // ─── 4. Razorpay Webhook Handler (POST /api/razorpay/webhook) ───
 export async function handleRazorpayWebhook(req: Request, res: Response): Promise<void> {
   try {
-    const secret = process.env.RAZORPAY_WEBHOOK_SECRET || RAZORPAY_KEY_SECRET;
+    const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
     const signature = req.headers['x-razorpay-signature'] as string;
 
     if (!secret || !signature) {
@@ -401,31 +460,36 @@ export async function handleRazorpayWebhook(req: Request, res: Response): Promis
       const paymentId = payment.id;
       const email = (payment.email || payment.notes?.userEmail || '').toLowerCase().trim();
       const name = payment.notes?.userName || (email ? email.split('@')[0] : 'Student');
-      const amount = (payment.amount || 5900) / 100;
-      const planId = payment.notes?.planId || 'complete-pro-pass';
-      const planName = payment.notes?.planName || 'GATE & JEE Mains Complete Mock Series Pass (2026/2027)';
+      const currencyOk = String(payment.currency || 'INR').toUpperCase() === 'INR';
+      const amountPaise = typeof payment.amount === 'number' ? payment.amount : 0;
+      const inferredPlan =
+        resolveKnownPlan(payment.notes?.planId) ||
+        (amountPaise >= 5900 ? resolveKnownPlan('complete-pro-pass') : resolveKnownPlan('gate-booster-pass'));
 
-      if (email && isDbConfigured && prisma) {
-        const userId = await ensureUserAndActivateSub(email, name, planId);
-        if (userId) {
-          await prisma.paymentRecord.upsert({
-            where: { utrNumber: paymentId },
-            update: {
-              status: 'VERIFIED',
-              verifiedAt: new Date(),
-            },
-            create: {
-              userId,
-              planId,
-              planName,
-              amount,
-              utrNumber: paymentId,
-              upiIdUsed: 'Razorpay Live Checkout',
-              status: 'VERIFIED',
-              verifiedAt: new Date(),
-              adminNote: `Order: ${payment.order_id || 'N/A'} (Webhook)`,
-            },
-          });
+      if (currencyOk && inferredPlan && amountPaise >= Math.round(inferredPlan.price * 100) && email && isDbConfigured && prisma) {
+        const existing = await prisma.paymentRecord.findUnique({ where: { utrNumber: paymentId } });
+        if (!existing || existing.status !== 'VERIFIED') {
+          const userId = await ensureUserAndActivateSub(email, name, inferredPlan.id);
+          if (userId) {
+            await prisma.paymentRecord.upsert({
+              where: { utrNumber: paymentId },
+              update: {
+                status: 'VERIFIED',
+                verifiedAt: new Date(),
+              },
+              create: {
+                userId,
+                planId: inferredPlan.id,
+                planName: payment.notes?.planName || inferredPlan.name,
+                amount: amountPaise / 100,
+                utrNumber: paymentId,
+                upiIdUsed: 'Razorpay Live Checkout',
+                status: 'VERIFIED',
+                verifiedAt: new Date(),
+                adminNote: `Order: ${payment.order_id || 'N/A'} (Webhook)`,
+              },
+            });
+          }
         }
       }
     }
@@ -438,8 +502,8 @@ export async function handleRazorpayWebhook(req: Request, res: Response): Promis
 }
 
 // Routes
-router.post('/create-order', handleCreateOrder);
-router.post('/verify-payment', handleVerifyPayment);
+router.post('/create-order', requireAuth, handleCreateOrder);
+router.post('/verify-payment', requireAuth, handleVerifyPayment);
 router.post('/razorpay/sync', requireAdmin, handleSyncRazorpay);
 router.post('/razorpay/webhook', handleRazorpayWebhook);
 

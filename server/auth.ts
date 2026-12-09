@@ -1,6 +1,7 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { OAuth2Client } from 'google-auth-library';
 import jwt from 'jsonwebtoken';
+import crypto from 'crypto';
 import { prisma, isDbConfigured } from './db.js';
 
 const router = Router();
@@ -9,7 +10,16 @@ const GOOGLE_CLIENT_ID =
   process.env.GOOGLE_CLIENT_ID ||
   process.env.VITE_GOOGLE_CLIENT_ID ||
   '465825980892-br7qtrba4jqeun05hkcsc2oq9ku1f3ef.apps.googleusercontent.com';
-const JWT_SECRET = process.env.JWT_SECRET || 'abhiyantra-secure-jwt-secret-gate-2026';
+const JWT_SECRET =
+  process.env.JWT_SECRET ||
+  crypto
+    .createHmac('sha256', process.env.DATABASE_URL || crypto.randomBytes(32).toString('hex'))
+    .update('abhiyantra-jwt-key-v2')
+    .digest('hex');
+const MASTER_ADMIN_EMAIL = (process.env.MASTER_ADMIN_EMAIL || 'harshsaini0912@gmail.com').toLowerCase().trim();
+const isMasterAdminEmail = (email?: string | null): boolean =>
+  Boolean(email && email.toLowerCase().trim() === MASTER_ADMIN_EMAIL);
+const ALLOWED_GATE_PAPERS = new Set(['DA', 'AE', 'CE', 'CS', 'ME', 'EE', 'EC', 'PI', 'XE']);
 const oauthClient = new OAuth2Client(GOOGLE_CLIENT_ID);
 
 export interface AuthUser {
@@ -37,7 +47,7 @@ export function signUserToken(user: AuthUser): string {
       email: user.email,
       name: user.name,
       avatarUrl: user.avatarUrl,
-      role: user.role || (['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(user.email.toLowerCase()) ? 'ADMIN' : 'STUDENT'),
+      role: user.role || (isMasterAdminEmail(user.email) ? 'ADMIN' : 'STUDENT'),
       targetExam: user.targetExam || null,
       gateSubject: user.gateSubject || null,
     },
@@ -141,7 +151,7 @@ export async function requireAuth(req: AuthenticatedRequest, res: Response, next
     if (tokenUser) {
       const liveUser = await resolveLiveAuthUser(tokenUser);
       if (liveUser) {
-        if (['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(liveUser.email.toLowerCase())) {
+        if (isMasterAdminEmail(liveUser.email)) {
           liveUser.role = 'ADMIN';
         }
         req.user = liveUser;
@@ -157,7 +167,7 @@ export async function requireAuth(req: AuthenticatedRequest, res: Response, next
 export async function requireAdmin(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
   await requireAuth(req, res, () => {
     const user = req.user;
-    if (user && (user.role === 'ADMIN' || ['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(user.email.toLowerCase()))) {
+    if (user && (user.role === 'ADMIN' || isMasterAdminEmail(user.email))) {
       next();
     } else {
       res.status(403).json({ error: 'Access denied. Master Admin privileges required.' });
@@ -268,14 +278,9 @@ router.post('/google', async (req: Request, res: Response): Promise<void> => {
           subscriptionUntil: dbUser.subscriptionUntil?.toISOString() || null,
         };
       } catch (dbErr) {
-        console.warn('Database user upsert warning (falling back to memory session):', dbErr);
-        user = {
-          id: `usr_${googleId.slice(0, 16)}`,
-          email,
-          name,
-          avatarUrl,
-          role: isAdminUser ? 'ADMIN' : 'STUDENT',
-        };
+        console.error('Database user upsert error:', dbErr);
+        res.status(503).json({ error: 'Database error during sign in. Please try again.' });
+        return;
       }
     } else {
       user = {
@@ -332,30 +337,33 @@ router.get('/me', async (req: Request, res: Response): Promise<void> => {
         const dbUser = await prisma.user.findUnique({
           where: { email: decoded.email },
         });
-        if (dbUser) {
-          const isSubActive = Boolean(
-            dbUser.isSubscribed &&
-            (!dbUser.subscriptionUntil || new Date(dbUser.subscriptionUntil) > new Date())
-          );
-          const isAdminUser = ['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(dbUser.email.toLowerCase());
-          res.status(200).json({
-            user: {
-              id: dbUser.id,
-              email: dbUser.email,
-              name: dbUser.name,
-              avatarUrl: dbUser.avatarUrl,
-              role: dbUser.role || (isAdminUser ? 'ADMIN' : 'STUDENT'),
-              targetExam: (dbUser as any).targetExam || null,
-              gateSubject: (dbUser as any).gateSubject || null,
-              isSubscribed: isSubActive,
-              subscriptionTier: dbUser.subscriptionTier,
-              subscriptionUntil: dbUser.subscriptionUntil?.toISOString() || null,
-            },
-          });
+        if (!dbUser) {
+          res.status(200).json({ user: null });
           return;
         }
+        const isSubActive = Boolean(
+          dbUser.isSubscribed &&
+          (!dbUser.subscriptionUntil || new Date(dbUser.subscriptionUntil) > new Date())
+        );
+        const isAdminUser = isMasterAdminEmail(dbUser.email);
+        res.status(200).json({
+          user: {
+            id: dbUser.id,
+            email: dbUser.email,
+            name: dbUser.name,
+            avatarUrl: dbUser.avatarUrl,
+            role: dbUser.role || (isAdminUser ? 'ADMIN' : 'STUDENT'),
+            targetExam: (dbUser as any).targetExam || null,
+            gateSubject: (dbUser as any).gateSubject || null,
+            isSubscribed: isSubActive,
+            subscriptionTier: dbUser.subscriptionTier,
+            subscriptionUntil: dbUser.subscriptionUntil?.toISOString() || null,
+          },
+        });
+        return;
       } catch {
-        // Fallback to decoded payload
+        res.status(200).json({ user: null });
+        return;
       }
     }
 
@@ -393,12 +401,16 @@ router.post('/target-exam', requireAuth, async (req: AuthenticatedRequest, res: 
     }
 
     let resolvedGateSubject = targetExam === 'GATE' && gateSubject ? String(gateSubject).trim().toUpperCase() : null;
+    if (resolvedGateSubject && !ALLOWED_GATE_PAPERS.has(resolvedGateSubject)) {
+      res.status(400).json({ error: 'Invalid GATE paper code.' });
+      return;
+    }
 
     if (isDbConfigured && prisma) {
       const existingUser = await prisma.user.findUnique({ where: { email: user.email } });
       if (existingUser) {
         // Enforce 1-time selection: Students cannot switch track or branch once set
-        const isStaff = existingUser.role === 'ADMIN' || existingUser.role === 'TEACHER' || ['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(user.email.toLowerCase());
+        const isStaff = existingUser.role === 'ADMIN' || existingUser.role === 'TEACHER' || isMasterAdminEmail(user.email);
         if (!isStaff && existingUser.targetExam && existingUser.targetExam !== targetExam) {
           res.status(403).json({
             error: `Your target examination is locked to ${existingUser.targetExam}. Students cannot switch between tracks.`,
@@ -504,7 +516,7 @@ router.get('/admin/users', requireAdmin, async (_req: AuthenticatedRequest, res:
 // ─── 5. Admin: Update User Role (POST /api/auth/admin/users/:id/role) ───
 router.post('/admin/users/:id/role', requireAdmin, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = String(req.params.id || '').trim();
     const { role } = req.body;
 
     if (!id || !['STUDENT', 'TEACHER', 'ADMIN'].includes(role)) {
@@ -523,8 +535,8 @@ router.post('/admin/users/:id/role', requireAdmin, async (req: AuthenticatedRequ
       return;
     }
 
-    // Safety guard: prevent removing ADMIN role from the primary master emails
-    if (['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(targetUser.email.toLowerCase()) && role !== 'ADMIN') {
+    // Safety guard: prevent removing ADMIN role from the primary master email
+    if (isMasterAdminEmail(targetUser.email) && role !== 'ADMIN') {
       res.status(400).json({ error: 'Cannot demote a primary master admin account.' });
       return;
     }

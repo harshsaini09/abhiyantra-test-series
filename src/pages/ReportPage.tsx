@@ -1,7 +1,7 @@
 // ============================================================
 // Report Card & Solution Review Page
 // ============================================================
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import {
   Trophy,
@@ -103,26 +103,31 @@ export default function ReportPage() {
 
   const handleToggleBookmark = async (q: Question) => {
     const qHash = computeQuestionHash(q);
-    const prevSet = new Set(bookmarkedHashes);
-    const newSet = new Set(prevSet);
-    if (newSet.has(qHash)) {
-      newSet.delete(qHash);
-    } else {
-      newSet.add(qHash);
-    }
-    setBookmarkedHashes(newSet);
+    setBookmarkedHashes((prev) => {
+      const next = new Set(prev);
+      if (next.has(qHash)) next.delete(qHash);
+      else next.add(qHash);
+      return next;
+    });
     try {
       await toggleBookmarkApi(q);
     } catch {
-      setBookmarkedHashes(prevSet);
+      setBookmarkedHashes((prev) => {
+        const reverted = new Set(prev);
+        if (reverted.has(qHash)) reverted.delete(qHash);
+        else reverted.add(qHash);
+        return reverted;
+      });
     }
   };
 
+  const stagedReportRef = useRef<TestResults | null>(null);
   // Check save status from initial submission
   useEffect(() => {
     if (results) {
       setSaveStatus('saved');
-      if (!user) {
+      if (!user && stagedReportRef.current !== results) {
+        stagedReportRef.current = results;
         stagePendingResults(results);
       }
     }
@@ -361,19 +366,19 @@ export default function ReportPage() {
         {/* ================================================================
             1. Score Summary Cards
             ================================================================ */}
-        <section>
-          <h2 className="text-xl font-semibold text-slate-800 mb-4 flex items-center gap-2">
-            <TrendingUp className="w-5 h-5 text-indigo-600" />
+        <section className="w-full max-w-full min-w-0 overflow-hidden">
+          <h2 className="text-lg sm:text-xl font-semibold text-slate-800 mb-3 sm:mb-4 flex items-center gap-2">
+            <TrendingUp className="w-5 h-5 text-indigo-600 shrink-0" />
             Score Summary
           </h2>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-4 min-w-0">
             {/* Total Score */}
-            <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-5 col-span-1 sm:col-span-2 lg:col-span-1 flex flex-col items-center justify-center">
-              <Trophy className="w-10 h-10 text-indigo-500 mb-2" />
-              <p className="text-sm text-slate-500 font-medium">Total Score</p>
-              <p className="text-4xl font-bold text-indigo-700">
-                {results.totalScore} <span className="text-xl text-slate-400">/ {results.maxMarks}</span>
+            <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5 col-span-2 lg:col-span-1 flex flex-col items-center justify-center min-w-0">
+              <Trophy className="w-8 h-8 sm:w-10 sm:h-10 text-indigo-500 mb-1.5 sm:mb-2" />
+              <p className="text-xs sm:text-sm text-slate-500 font-medium">Total Score</p>
+              <p className="text-3xl sm:text-4xl font-bold text-indigo-700">
+                {results.totalScore} <span className="text-lg sm:text-xl text-slate-400">/ {results.maxMarks}</span>
               </p>
             </div>
 
@@ -446,10 +451,10 @@ export default function ReportPage() {
         {/* ================================================================
             Time Analysis & Time-Sink Alerts
             ================================================================ */}
-        <section className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 space-y-6">
+        <section className="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-4 sm:space-y-6 w-full max-w-full min-w-0 overflow-hidden">
           <div className="flex items-center justify-between flex-wrap gap-2">
-            <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
-              <Clock className="w-5 h-5 text-blue-600" />
+            <h2 className="text-base sm:text-lg font-bold text-slate-800 flex items-center gap-2">
+              <Clock className="w-5 h-5 text-blue-600 shrink-0" />
               Per-Question Time Insights
             </h2>
             <span className="text-xs text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full font-medium">
@@ -565,14 +570,14 @@ export default function ReportPage() {
         {/* ================================================================
             3. Question-by-Question Review
             ================================================================ */}
-        <section>
-          <h2 className="text-xl font-semibold text-slate-800 mb-4 flex items-center gap-2">
-            <CheckCircle className="w-5 h-5 text-indigo-600" />
+        <section className="w-full max-w-full min-w-0 overflow-hidden">
+          <h2 className="text-lg sm:text-xl font-semibold text-slate-800 mb-3 sm:mb-4 flex items-center gap-2">
+            <CheckCircle className="w-5 h-5 text-indigo-600 shrink-0" />
             Question-by-Question Review
           </h2>
 
           {/* Filter Tabs */}
-          <div className="flex flex-wrap gap-2 mb-6">
+          <div className="flex flex-wrap gap-1.5 sm:gap-2 mb-4 sm:mb-6">
             {([
               { key: 'all' as FilterTab, label: 'All', color: 'bg-indigo-100 text-indigo-700 border-indigo-300', active: 'bg-indigo-600 text-white' },
               { key: 'correct' as FilterTab, label: 'Correct', color: 'bg-green-100 text-green-700 border-green-300', active: 'bg-green-600 text-white' },
@@ -582,7 +587,7 @@ export default function ReportPage() {
               <button
                 key={tab.key}
                 onClick={() => setActiveFilter(tab.key)}
-                className={`px-4 py-2 rounded-full text-sm font-medium border transition-colors ${
+                className={`px-3 py-1.5 sm:px-4 sm:py-2 rounded-full text-xs sm:text-sm font-medium border transition-colors ${
                   activeFilter === tab.key ? tab.active : tab.color
                 }`}
               >
@@ -641,7 +646,7 @@ export default function ReportPage() {
               return (
                 <div
                   key={qr.questionId}
-                  className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden"
+                  className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden w-full max-w-full min-w-0"
                 >
                   {/* Collapsible header */}
                   <div
@@ -654,10 +659,10 @@ export default function ReportPage() {
                         toggleQuestion(qr.questionId);
                       }
                     }}
-                    className="w-full flex items-center justify-between gap-3 px-5 py-4 hover:bg-slate-50 transition-colors text-left cursor-pointer select-none"
+                    className="w-full flex items-center justify-between gap-2 sm:gap-3 px-3 sm:px-5 py-3.5 sm:py-4 hover:bg-slate-50 transition-colors text-left cursor-pointer select-none min-w-0"
                   >
-                    <div className="flex items-center gap-3 flex-wrap">
-                      <span className="font-semibold text-slate-700">Q{qr.questionId}</span>
+                    <div className="flex items-center gap-1.5 sm:gap-2.5 flex-wrap min-w-0 flex-1">
+                      <span className="font-semibold text-slate-700 text-sm sm:text-base">Q{qr.questionId}</span>
                       <span className={`px-2 py-0.5 rounded text-xs font-semibold ${typeBadgeClass}`}>
                         {qr.question.type}
                       </span>
@@ -672,12 +677,12 @@ export default function ReportPage() {
                         </span>
                       )}
                       {qr.question.subject && (
-                        <span className="px-2 py-0.5 rounded text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-200">
+                        <span className="px-2 py-0.5 rounded text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-200 max-w-full break-words">
                           {qr.question.subject}
                         </span>
                       )}
                       {qr.question.topic && (
-                        <span className="px-2 py-0.5 rounded text-xs font-medium bg-slate-100 text-slate-600 border border-slate-200">
+                        <span className="px-2 py-0.5 rounded text-xs font-medium bg-slate-100 text-slate-600 border border-slate-200 max-w-full break-words">
                           {qr.question.topic}
                         </span>
                       )}
@@ -711,16 +716,16 @@ export default function ReportPage() {
 
                   {/* Expanded content */}
                   {isExpanded && (
-                    <div className="px-5 pb-5 space-y-4 border-t border-slate-100 pt-4">
+                    <div className="px-3 sm:px-5 pb-4 sm:pb-5 space-y-3.5 sm:space-y-4 border-t border-slate-100 pt-3.5 sm:pt-4 min-w-0 overflow-x-hidden">
                       {/* Question Visuals: Image */}
                       {qr.question.imageUrl && (
-                        <div className="max-w-md">
+                        <div className="max-w-md w-full overflow-hidden">
                           <QuestionImage src={qr.question.imageUrl} alt={`Question ${qr.question.id} Diagram`} />
                         </div>
                       )}
 
                       {/* Question text with LaTeX Math & Code syntax highlighting */}
-                      <div className="text-slate-800 leading-relaxed font-medium">
+                      <div className="text-slate-800 leading-relaxed font-medium text-sm sm:text-base min-w-0 max-w-full overflow-x-auto break-words">
                         <RichContent content={qr.question.question} />
                       </div>
 
@@ -736,7 +741,9 @@ export default function ReportPage() {
                             if (qr.question.type === 'MCQ') {
                               isCorrectOption = idx === (qr.question.answer as number);
                             } else if (qr.question.type === 'MSQ') {
-                              isCorrectOption = (qr.question.answer as number[]).includes(idx);
+                              isCorrectOption = Array.isArray(qr.question.answer)
+                                ? (qr.question.answer as number[]).includes(idx)
+                                : Number(qr.question.answer) === idx;
                             }
 
                             let optClass = 'bg-slate-50 text-slate-700 border-slate-200';
@@ -755,10 +762,10 @@ export default function ReportPage() {
                             return (
                               <div
                                 key={idx}
-                                className={`flex items-start gap-2.5 px-3.5 py-2.5 rounded-xl border ${optClass}`}
+                                className={`flex items-start gap-2 sm:gap-2.5 px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-xl border min-w-0 max-w-full overflow-hidden ${optClass}`}
                               >
                                 <span className="font-bold shrink-0">{letter})</span>
-                                <div className="flex-1 min-w-0">
+                                <div className="flex-1 min-w-0 overflow-x-auto break-words">
                                   <RichContent content={opt} />
                                 </div>
                                 {isCorrectOption && (
@@ -815,14 +822,14 @@ export default function ReportPage() {
 
                       {/* Solution / Explanation */}
                       {(qr.question.solution || qr.question.explanation || (qr.question as any).detailedSolution) && (
-                        <div className="bg-indigo-50/70 border border-indigo-200/80 rounded-xl p-4.5 space-y-2.5">
+                        <div className="bg-indigo-50/70 border border-indigo-200/80 rounded-xl p-3.5 sm:p-4.5 space-y-2.5 min-w-0 max-w-full overflow-hidden">
                           <p className="text-xs font-bold uppercase tracking-wider text-indigo-700">Official Solution &amp; Explanation</p>
                           {qr.question.solutionImageUrl && (
-                            <div className="max-w-md">
+                            <div className="max-w-md w-full overflow-hidden">
                               <QuestionImage src={qr.question.solutionImageUrl} alt="Solution Diagram" />
                             </div>
                           )}
-                          <div className="text-sm text-slate-800 leading-relaxed">
+                          <div className="text-xs sm:text-sm text-slate-800 leading-relaxed min-w-0 max-w-full overflow-x-auto break-words">
                             <RichContent content={qr.question.solution || qr.question.explanation || (qr.question as any).detailedSolution || ''} />
                           </div>
                         </div>
@@ -913,11 +920,11 @@ function SummaryCard({
   valueClass?: string;
 }) {
   return (
-    <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-5 flex items-center gap-4">
+    <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-3 sm:p-5 flex items-center gap-2.5 sm:gap-4 min-w-0 overflow-hidden">
       <div className="shrink-0">{icon}</div>
-      <div>
-        <p className="text-sm text-slate-500 font-medium">{label}</p>
-        <p className={`text-2xl font-bold ${valueClass}`}>{value}</p>
+      <div className="min-w-0 flex-1">
+        <p className="text-xs sm:text-sm text-slate-500 font-medium truncate">{label}</p>
+        <p className={`text-lg sm:text-2xl font-bold break-words ${valueClass}`}>{value}</p>
       </div>
     </div>
   );

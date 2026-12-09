@@ -215,7 +215,16 @@ export default function AnswerSheetReviewModal({
     return () => {
       cancelled = true;
     };
-  }, [isOpen, activeSub?.id, activeSub?.status, activeFiles]);
+  }, [isOpen, activeSub?.id, activeSub?.status, activeFiles, blobCache]);
+
+  // Revoke object URLs on unmount to avoid memory leaks (uses existing blobCacheRef)
+  useEffect(() => {
+    return () => {
+      Object.values(blobCacheRef.current).forEach((entry) => {
+        if (entry?.url) URL.revokeObjectURL(entry.url);
+      });
+    };
+  }, []);
 
   if (!isOpen) return null;
 
@@ -427,7 +436,7 @@ export default function AnswerSheetReviewModal({
                     </div>
                     <div className="flex items-center gap-3 text-[11px] text-slate-600 mt-0.5 flex-wrap">
                       <span>
-                        Auto CBT Score: <strong>{activeItem.score.toFixed(2)} / {activeItem.maxMarks}</strong>
+                        Auto CBT Score: <strong>{(Number(activeItem.score) || 0).toFixed(2)} / {Number(activeItem.maxMarks) || 0}</strong>
                       </span>
                       {activeSub?.captureMethod && (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-100 font-semibold text-slate-700">

@@ -42,7 +42,7 @@ router.get('/', async (req: AuthenticatedRequest, res: Response): Promise<void> 
 router.patch('/:id', async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     const user = req.user!;
-    const id = req.params.id;
+    const id = String(req.params.id || '');
     const { status } = req.body;
 
     if (!isDbConfigured || !prisma) {

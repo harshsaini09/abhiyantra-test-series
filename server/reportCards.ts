@@ -8,6 +8,15 @@ const router = Router();
 // Apply requireAuth to all report card routes
 router.use(requireAuth);
 
+function safeParseJson<T>(raw: unknown, fallback: T): T {
+  if (typeof raw !== 'string') return raw !== undefined && raw !== null ? (raw as T) : fallback;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
 // ─── 1. Save Completed Report Card (POST /api/report-cards) ───
 router.post('/', async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   if (!isDbConfigured || !prisma) {
@@ -69,7 +78,14 @@ router.post('/', async (req: AuthenticatedRequest, res: Response): Promise<void>
       dbUserId = existingUser.id;
     }
 
-    const reviewsArray = typeof detailedReviewJson === 'string' ? JSON.parse(detailedReviewJson) : (detailedReviewJson || []);
+    const parsedReviewsRaw = safeParseJson<unknown>(detailedReviewJson, []);
+    const reviewsArray = Array.isArray(parsedReviewsRaw) ? parsedReviewsRaw.slice(0, 250) : [];
+    const parsedBreakdown = safeParseJson<Record<string, unknown>>(breakdownJson, {});
+    const safeNum = (v: unknown, fb = 0) => (Number.isFinite(Number(v)) ? Number(v) : fb);
+    const safeInt = (v: unknown, fb = 0) => (Number.isFinite(Number(v)) ? Math.max(0, Math.round(Number(v))) : fb);
+
+    const parsedTotalQ = safeInt(totalQuestions, reviewsArray.length);
+    const parsedScore = safeNum(score, 0);
 
     // ─── Deduplication Guard: Check for identical submission within 2 minutes ───
     const twoMinutesAgo = new Date(Date.now() - 2 * 60 * 1000);
@@ -78,12 +94,12 @@ router.post('/', async (req: AuthenticatedRequest, res: Response): Promise<void>
         userId: dbUserId,
         testTitle: String(testTitle).trim(),
         mode: String(mode || 'EXAM').toUpperCase(),
-        totalQuestions: Number(totalQuestions),
+        totalQuestions: parsedTotalQ,
         submittedAt: { gte: twoMinutesAgo },
       },
     });
 
-    if (existingDuplicate && Math.abs(existingDuplicate.score - Number(score)) < 0.01) {
+    if (existingDuplicate && Math.abs(existingDuplicate.score - parsedScore) < 0.01) {
       const existingSub = await prisma.answerSheetSubmission.findUnique({
         where: { reportCardId: existingDuplicate.id },
         select: {
@@ -107,37 +123,64 @@ router.post('/', async (req: AuthenticatedRequest, res: Response): Promise<void>
       return;
     }
 
-    // Resolve Official PublishedTest if available so answer sheet requirement & window apply strictly server-side
+    // Resolve Official PublishedTest if available and enforce time-lock + track/subscription access server-side
     const linkedTest = publishedTestId
       ? await prisma.publishedTest.findUnique({
           where: { id: String(publishedTestId) },
-          select: { id: true, requiresAnswerSheet: true, uploadWindowMinutes: true },
+          select: {
+            id: true,
+            examCategory: true,
+            isFree: true,
+            opensAt: true,
+            totalMarks: true,
+            requiresAnswerSheet: true,
+            uploadWindowMinutes: true,
+          },
         })
       : await prisma.publishedTest.findFirst({
           where: { title: String(testTitle).trim(), isOfficial: true },
-          select: { id: true, requiresAnswerSheet: true, uploadWindowMinutes: true },
+          select: {
+            id: true,
+            examCategory: true,
+            isFree: true,
+            opensAt: true,
+            totalMarks: true,
+            requiresAnswerSheet: true,
+            uploadWindowMinutes: true,
+          },
         });
+
+    if (linkedTest) {
+      if (linkedTest.opensAt && Date.now() < linkedTest.opensAt.getTime()) {
+        res.status(403).json({ error: 'Cannot submit report card before the scheduled test opening time.' });
+        return;
+      }
+      if (linkedTest.examCategory !== 'OTHER' && !linkedTest.isFree && !user.isSubscribed) {
+        res.status(403).json({ error: 'Active subscription required for this test series paper.' });
+        return;
+      }
+    }
 
     const reportCard = await prisma.reportCard.create({
       data: {
         userId: dbUserId,
         publishedTestId: linkedTest?.id || null,
-        testTitle: String(testTitle).trim(),
+        testTitle: String(testTitle).trim().slice(0, 200),
         examCategory: examCategory === 'JEE_MAINS' ? 'JEE_MAINS' : examCategory === 'OTHER' ? 'OTHER' : 'GATE',
         mode: String(mode || 'EXAM').toUpperCase(),
-        totalQuestions: Number(totalQuestions),
-        maxMarks: Number(maxMarks || 0),
-        score: Number(score),
-        accuracy: Number(accuracy || 0),
-        correctCount: Number(correctCount || 0),
-        incorrectCount: Number(incorrectCount || 0),
-        unattemptedCount: Number(unattemptedCount || 0),
-        positiveMarks: Number(positiveMarks || 0),
-        negativeMarks: Number(negativeMarks || 0),
-        timeTakenSeconds: Number(timeTakenSeconds || 0),
-        allocatedSeconds: Number(allocatedSeconds || 0),
-        breakdownJson: typeof breakdownJson === 'string' ? JSON.parse(breakdownJson) : (breakdownJson || {}),
-        detailedReviewJson: reviewsArray,
+        totalQuestions: parsedTotalQ,
+        maxMarks: safeNum(maxMarks, linkedTest?.totalMarks || 0),
+        score: parsedScore,
+        accuracy: Math.max(0, Math.min(100, safeNum(accuracy, 0))),
+        correctCount: safeInt(correctCount, 0),
+        incorrectCount: safeInt(incorrectCount, 0),
+        unattemptedCount: safeInt(unattemptedCount, 0),
+        positiveMarks: safeNum(positiveMarks, 0),
+        negativeMarks: safeNum(negativeMarks, 0),
+        timeTakenSeconds: safeInt(timeTakenSeconds, 0),
+        allocatedSeconds: safeInt(allocatedSeconds, 0),
+        breakdownJson: (parsedBreakdown && typeof parsedBreakdown === 'object' ? parsedBreakdown : {}) as any,
+        detailedReviewJson: reviewsArray as any,
       },
     });
 
@@ -298,10 +341,15 @@ router.post('/sync', async (req: AuthenticatedRequest, res: Response): Promise<v
     });
 
     let synced = 0;
-    for (const card of reportCards) {
-      const cardTitle = String(card.testTitle || 'GATE Mock Test').trim();
-      const cardScore = Number(card.score || 0);
-      const cardTime = new Date(card.submittedAt || Date.now()).getTime();
+    for (const card of reportCards.slice(0, 100)) {
+      if (!card || typeof card !== 'object') continue;
+      const cardTitle = String(card.testTitle || 'GATE Mock Test').trim().slice(0, 200);
+      const cardScore = Number.isFinite(Number(card.score)) ? Number(card.score) : 0;
+      const rawSubmitted = card.submittedAt ? new Date(card.submittedAt) : new Date();
+      const submittedDate = !Number.isNaN(rawSubmitted.getTime()) && rawSubmitted.getTime() <= Date.now() + 60_000
+        ? rawSubmitted
+        : new Date();
+      const cardTime = submittedDate.getTime();
 
       const cardMode = String(card.mode || 'EXAM').toUpperCase();
       const isDupe = existing.some((e) => {
@@ -313,26 +361,27 @@ router.post('/sync', async (req: AuthenticatedRequest, res: Response): Promise<v
       });
       if (isDupe) continue;
 
-      const submittedDate = card.submittedAt ? new Date(card.submittedAt) : new Date();
+      const sInt = (v: unknown) => (Number.isFinite(Number(v)) ? Math.max(0, Math.round(Number(v))) : 0);
+      const sNum = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
       await prisma.reportCard.create({
         data: {
           userId: dbUserId,
-          testTitle: String(card.testTitle || 'GATE Mock Test').trim(),
+          testTitle: cardTitle,
           examCategory: card.examCategory === 'JEE_MAINS' ? 'JEE_MAINS' : card.examCategory === 'OTHER' ? 'OTHER' : 'GATE',
           mode: cardMode,
-          totalQuestions: Number(card.totalQuestions || 0),
-          maxMarks: Number(card.maxMarks || 0),
-          score: Number(card.score || 0),
-          accuracy: Number(card.accuracy || 0),
-          correctCount: Number(card.correctCount || 0),
-          incorrectCount: Number(card.incorrectCount || 0),
-          unattemptedCount: Number(card.unattemptedCount || 0),
-          positiveMarks: Number(card.positiveMarks || 0),
-          negativeMarks: Number(card.negativeMarks || 0),
-          timeTakenSeconds: Number(card.timeTakenSeconds || 0),
-          allocatedSeconds: Number(card.allocatedSeconds || 0),
-          breakdownJson: card.breakdownJson || {},
-          detailedReviewJson: card.detailedReviewJson || [],
+          totalQuestions: sInt(card.totalQuestions),
+          maxMarks: sNum(card.maxMarks),
+          score: cardScore,
+          accuracy: Math.max(0, Math.min(100, sNum(card.accuracy))),
+          correctCount: sInt(card.correctCount),
+          incorrectCount: sInt(card.incorrectCount),
+          unattemptedCount: sInt(card.unattemptedCount),
+          positiveMarks: sNum(card.positiveMarks),
+          negativeMarks: sNum(card.negativeMarks),
+          timeTakenSeconds: sInt(card.timeTakenSeconds),
+          allocatedSeconds: sInt(card.allocatedSeconds),
+          breakdownJson: (card.breakdownJson && typeof card.breakdownJson === 'object' ? card.breakdownJson : {}) as any,
+          detailedReviewJson: (Array.isArray(card.detailedReviewJson) ? card.detailedReviewJson.slice(0, 250) : []) as any,
           submittedAt: submittedDate,
         },
       });
@@ -532,7 +581,7 @@ router.get('/:id', async (req: AuthenticatedRequest, res: Response): Promise<voi
   }
   try {
     const user = req.user!;
-    const id = req.params.id;
+    const id = String(req.params.id || '');
 
     const reportCard = await prisma.reportCard.findUnique({
       where: { id },

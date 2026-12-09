@@ -578,8 +578,13 @@ export async function fetchCurrentUser(): Promise<UserProfile | null> {
       setStoredAuthToken(null);
       return null;
     }
+    if (res.status === 401 || res.status === 403) {
+      localStorage.removeItem('abhiyantra_user_profile');
+      setStoredAuthToken(null);
+      return null;
+    }
   } catch {
-    // fallback
+    // transient network fallback
   }
 
   return localUser;
@@ -605,31 +610,10 @@ export async function loginWithGoogleApi(credential: string): Promise<UserProfil
       }
     }
   } catch {
-    // fallback
+    // fail closed — never authenticate locally without server verification
   }
 
-  // Fallback JWT client decode if backend is offline
-  try {
-    const base64Url = credential.split('.')[1];
-    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
-    const jsonPayload = decodeURIComponent(
-      atob(base64)
-        .split('')
-        .map((c) => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
-        .join('')
-    );
-    const parsed = JSON.parse(jsonPayload);
-    const fallbackUser: UserProfile = {
-      id: parsed.sub || `local_${Date.now()}`,
-      email: parsed.email || '',
-      name: parsed.name || (parsed.email ? parsed.email.split('@')[0] : 'Student'),
-      avatarUrl: parsed.picture || null,
-    };
-    localStorage.setItem('abhiyantra_user_profile', JSON.stringify(fallbackUser));
-    return fallbackUser;
-  } catch {
-    return null;
-  }
+  return null;
 }
 
 export async function logoutUserApi(): Promise<void> {
@@ -889,11 +873,13 @@ export async function fetchStudentsReportSummaryApi(): Promise<StudentReportSumm
   return Array.isArray(data.students) ? data.students : [];
 }
 
-export async function fetchReportCardsApi(studentId?: string): Promise<SavedReportCard[]> {
+export async function fetchReportCardsApi(studentId?: string, examCategory?: string): Promise<SavedReportCard[]> {
   try {
-    const url = studentId
-      ? `${API_BASE}/report-cards?studentId=${encodeURIComponent(studentId)}`
-      : `${API_BASE}/report-cards`;
+    const params = new URLSearchParams();
+    if (studentId) params.set('studentId', studentId);
+    if (examCategory) params.set('examCategory', examCategory);
+    const qs = params.toString();
+    const url = `${API_BASE}/report-cards${qs ? `?${qs}` : ''}`;
     const res = await fetch(url, {
       headers: getAuthHeaders(),
       credentials: 'include',
@@ -1555,18 +1541,20 @@ export async function submitUtrPaymentApi(planId: string, utrNumber: string, ord
     throw new Error(data.error || 'Failed to submit UTR verification.');
   }
 
-  // Update local user profile state so frontend unlocks instantly
-  try {
-    const raw = localStorage.getItem('abhiyantra_user_profile');
-    if (raw) {
-      const u = JSON.parse(raw);
-      u.isSubscribed = true;
-      u.subscriptionTier = data.tier || planId;
-      u.subscriptionUntil = data.subscriptionUntil;
-      localStorage.setItem('abhiyantra_user_profile', JSON.stringify(u));
+  // Update local profile state ONLY if server explicitly reports verified subscription
+  if (data.isSubscribed) {
+    try {
+      const raw = localStorage.getItem('abhiyantra_user_profile');
+      if (raw) {
+        const u = JSON.parse(raw);
+        u.isSubscribed = true;
+        u.subscriptionTier = data.tier || planId;
+        if (data.subscriptionUntil) u.subscriptionUntil = data.subscriptionUntil;
+        localStorage.setItem('abhiyantra_user_profile', JSON.stringify(u));
+      }
+    } catch {
+      // ignore
     }
-  } catch {
-    // ignore
   }
 
   return data;

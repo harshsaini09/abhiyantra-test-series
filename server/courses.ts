@@ -194,6 +194,18 @@ function encodeStreamKey(videoId: string | null): string | null {
   return Buffer.from(xored.split('').reverse().join(''), 'utf8').toString('base64url');
 }
 
+function sanitizeSafeHttpUrl(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  try {
+    const u = new URL(trimmed);
+    return u.protocol === 'https:' || u.protocol === 'http:' ? trimmed : null;
+  } catch {
+    return null;
+  }
+}
+
 function sanitizeStarterFiles(input: unknown): StarterCodeFile[] {
   if (!Array.isArray(input)) return [];
   const out: StarterCodeFile[] = [];
@@ -371,6 +383,8 @@ router.get('/:slug', async (req: Request, res: Response): Promise<void> => {
       return;
     }
 
+    const canAccessPaidContent = Boolean(user && (course.isFree || user.isSubscribed || isStaff));
+
     let enrollment: any = null;
     const progressByLesson: Record<string, any> = {};
 
@@ -394,7 +408,7 @@ router.get('/:slug', async (req: Request, res: Response): Promise<void> => {
       }
     }
 
-    const safeCourse = !user
+    const safeCourse = !canAccessPaidContent
       ? {
           ...course,
           modules: course.modules.map((m) => ({
@@ -429,6 +443,7 @@ router.get('/:slug', async (req: Request, res: Response): Promise<void> => {
     res.json({
       success: true,
       requiresAuth: !user,
+      requiresSubscription: Boolean(user && !course.isFree && !user.isSubscribed && !isStaff),
       course: safeCourse,
       enrollment,
       progressByLesson,
@@ -447,9 +462,17 @@ router.post('/:courseId/enroll', requireAuth, async (req: AuthenticatedRequest, 
       return;
     }
     const courseId = String(req.params.courseId || '');
-    const course = await prisma.course.findUnique({ where: { id: courseId }, select: { id: true } });
-    if (!course) {
+    const isStaff = isTeacherOrAdminUser(req.user);
+    const course = await prisma.course.findUnique({
+      where: { id: courseId },
+      select: { id: true, isPublished: true, isFree: true },
+    });
+    if (!course || (!course.isPublished && !isStaff)) {
       res.status(404).json({ error: 'Course not found.' });
+      return;
+    }
+    if (!course.isFree && !req.user.isSubscribed && !isStaff) {
+      res.status(403).json({ error: 'Subscription required to enroll in this course.' });
       return;
     }
 
@@ -473,12 +496,17 @@ router.put('/lessons/:lessonId/progress', requireAuth, async (req: Authenticated
       return;
     }
     const lessonId = String(req.params.lessonId || '');
+    const isStaff = isTeacherOrAdminUser(req.user);
     const lesson = await prisma.courseLesson.findUnique({
       where: { id: lessonId },
-      include: { module: { select: { courseId: true } } },
+      include: { module: { select: { courseId: true, course: { select: { isPublished: true, isFree: true } } } } },
     });
-    if (!lesson) {
+    if (!lesson || (!lesson.module.course.isPublished && !isStaff)) {
       res.status(404).json({ error: 'Lesson not found.' });
+      return;
+    }
+    if (!lesson.module.course.isFree && !req.user.isSubscribed && !isStaff) {
+      res.status(403).json({ error: 'Subscription required to access this lesson.' });
       return;
     }
 
@@ -660,14 +688,14 @@ router.post('/modules/:moduleId/lessons', requireTeacherOrAdmin, async (req: Aut
         moduleId,
         title: title.trim(),
         description: typeof description === 'string' ? description.trim() : null,
-        youtubeUrl: typeof youtubeUrl === 'string' && youtubeUrl.trim() ? youtubeUrl.trim() : null,
+        youtubeUrl: sanitizeSafeHttpUrl(youtubeUrl),
         durationLabel: typeof durationLabel === 'string' && durationLabel.trim() ? durationLabel.trim() : null,
         hasCompiler: typeof hasCompiler === 'boolean' ? hasCompiler : true,
         starterCodeJson:
           starterFiles.length > 0
             ? (starterFiles as any)
             : ([{ path: 'main.py', content: '# Write your Python code here\nprint("Hello Abhiyantra!")\n' }] as any),
-        colabUrl: typeof colabUrl === 'string' && colabUrl.trim() ? colabUrl.trim() : null,
+        colabUrl: sanitizeSafeHttpUrl(colabUrl),
         orderIndex: Number.isFinite(Number(orderIndex)) ? Number(orderIndex) : lessonCount,
       },
     });
@@ -689,7 +717,7 @@ router.put('/lessons/:lessonId', requireTeacherOrAdmin, async (req: Authenticate
     if (typeof title === 'string' && title.trim()) updateData.title = title.trim();
     if (typeof description === 'string') updateData.description = description.trim();
     if (youtubeUrl !== undefined) {
-      updateData.youtubeUrl = typeof youtubeUrl === 'string' && youtubeUrl.trim() ? youtubeUrl.trim() : null;
+      updateData.youtubeUrl = sanitizeSafeHttpUrl(youtubeUrl);
     }
     if (durationLabel !== undefined) {
       updateData.durationLabel =
@@ -698,7 +726,7 @@ router.put('/lessons/:lessonId', requireTeacherOrAdmin, async (req: Authenticate
     if (typeof hasCompiler === 'boolean') updateData.hasCompiler = hasCompiler;
     if (starterCodeJson !== undefined) updateData.starterCodeJson = sanitizeStarterFiles(starterCodeJson);
     if (colabUrl !== undefined) {
-      updateData.colabUrl = typeof colabUrl === 'string' && colabUrl.trim() ? colabUrl.trim() : null;
+      updateData.colabUrl = sanitizeSafeHttpUrl(colabUrl);
     }
 
     const lesson = await prisma.courseLesson.update({ where: { id: lessonId }, data: updateData });

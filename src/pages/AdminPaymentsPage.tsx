@@ -154,10 +154,10 @@ export const AdminPaymentsPage: React.FC = () => {
     if (!searchTerm) return true;
     const term = searchTerm.toLowerCase();
     return (
-      p.utrNumber.toLowerCase().includes(term) ||
-      (p.user?.name && p.user.name.toLowerCase().includes(term)) ||
-      (p.user?.email && p.user.email.toLowerCase().includes(term)) ||
-      p.planName.toLowerCase().includes(term)
+      (p.utrNumber || '').toLowerCase().includes(term) ||
+      (p.user?.name || '').toLowerCase().includes(term) ||
+      (p.user?.email || '').toLowerCase().includes(term) ||
+      (p.planName || '').toLowerCase().includes(term)
     );
   });
 
@@ -165,9 +165,9 @@ export const AdminPaymentsPage: React.FC = () => {
     if (!userSearchTerm) return true;
     const term = userSearchTerm.toLowerCase();
     return (
-      u.name.toLowerCase().includes(term) ||
-      u.email.toLowerCase().includes(term) ||
-      u.role.toLowerCase().includes(term)
+      (u.name || '').toLowerCase().includes(term) ||
+      (u.email || '').toLowerCase().includes(term) ||
+      (u.role || '').toLowerCase().includes(term)
     );
   });
 
@@ -504,7 +504,7 @@ export const AdminPaymentsPage: React.FC = () => {
                     <tbody className="divide-y divide-slate-100">
                       {filteredUsers.map((u) => {
                         const isUpdating = updatingUserId === u.id;
-                        const isPrimaryAdmin = ['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(u.email.toLowerCase());
+                        const isPrimaryAdmin = (u.email || '').toLowerCase().trim() === 'harshsaini0912@gmail.com';
 
                         return (
                           <tr key={u.id} className="hover:bg-slate-50/80 transition-colors">
@@ -515,7 +515,7 @@ export const AdminPaymentsPage: React.FC = () => {
                                   <img src={u.avatarUrl} alt="" className="w-8 h-8 rounded-full border border-slate-200 object-cover" />
                                 ) : (
                                   <div className="w-8 h-8 rounded-full bg-slate-200 text-slate-700 font-bold flex items-center justify-center text-xs">
-                                    {u.name[0]?.toUpperCase() || 'U'}
+                                    {(u.name || 'U').trim()[0]?.toUpperCase() || 'U'}
                                   </div>
                                 )}
                                 <div>

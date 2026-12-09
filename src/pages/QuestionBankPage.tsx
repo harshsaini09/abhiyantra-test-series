@@ -138,18 +138,21 @@ export default function QuestionBankPage() {
   const handleToggleBookmark = async (q: QuestionBankItem) => {
     const qObj = toQuestionObj(q);
     const qHash = computeQuestionHash(qObj);
-    const newSet = new Set(bookmarkedHashes);
-    if (newSet.has(qHash)) {
-      newSet.delete(qHash);
-    } else {
-      newSet.add(qHash);
-    }
-    setBookmarkedHashes(newSet);
+    setBookmarkedHashes((prev) => {
+      const next = new Set(prev);
+      if (next.has(qHash)) next.delete(qHash);
+      else next.add(qHash);
+      return next;
+    });
     try {
       await toggleBookmarkApi(qObj);
     } catch {
-      const reverted = new Set(bookmarkedHashes);
-      setBookmarkedHashes(reverted);
+      setBookmarkedHashes((prev) => {
+        const reverted = new Set(prev);
+        if (reverted.has(qHash)) reverted.delete(qHash);
+        else reverted.add(qHash);
+        return reverted;
+      });
     }
   };
 
@@ -863,7 +866,7 @@ export default function QuestionBankPage() {
           {loading ? (
             <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center text-slate-400">
               <RefreshCw className="w-8 h-8 animate-spin mx-auto mb-2 text-indigo-500" />
-              <p className="text-sm font-medium">Loading questions from SQLite repository...</p>
+              <p className="text-sm font-medium">Loading questions from Question Bank repository...</p>
             </div>
           ) : questions.length === 0 ? (
             <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center space-y-3">
@@ -1119,9 +1122,11 @@ export default function QuestionBankPage() {
                         <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-700 flex items-center gap-2">
                           <span className="font-semibold text-slate-500">Correct Answer:</span>
                           <span className="font-mono font-bold text-emerald-700">
-                            {typeof q.answer === 'number'
-                              ? q.answer
-                              : `${(q.answer as { min: number; max: number }).min} to ${(q.answer as { min: number; max: number }).max}`}
+                            {typeof q.answer === 'number' || typeof q.answer === 'string'
+                              ? String(q.answer)
+                              : q.answer && typeof q.answer === 'object' && 'min' in q.answer
+                              ? `${(q.answer as { min: number; max: number }).min ?? ''} to ${(q.answer as { min: number; max: number }).max ?? ''}`
+                              : 'N/A'}
                           </span>
                         </div>
                       )}

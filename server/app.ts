@@ -24,11 +24,14 @@ const app = express();
 const allowedOriginPatterns = [
   /^https?:\/\/localhost(:\d+)?$/,
   /^https?:\/\/127\.0\.0\.1(:\d+)?$/,
-  /^https:\/\/[a-zA-Z0-9-]+\.vercel\.app$/,
+  /^https:\/\/abhiyantra-test-series(-[a-zA-Z0-9-]+)?\.vercel\.app$/,
+  /^https:\/\/([a-zA-Z0-9-]+\.)?abhiyantra\.in$/,
 ];
-if (process.env.FRONTEND_URL) {
-  const escaped = process.env.FRONTEND_URL.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  allowedOriginPatterns.push(new RegExp(`^${escaped}$`));
+for (const envUrl of [process.env.FRONTEND_URL, process.env.APP_URL]) {
+  if (envUrl && envUrl.trim()) {
+    const escaped = envUrl.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    allowedOriginPatterns.push(new RegExp(`^${escaped}$`));
+  }
 }
 
 app.use(
@@ -47,7 +50,7 @@ app.use(
 app.use(cookieParser());
 app.use(
   express.json({
-    limit: '50mb',
+    limit: '10mb',
     verify: (req: any, _res, buf) => {
       req.rawBody = buf.toString('utf8');
     },
@@ -94,8 +97,13 @@ app.use('/announcements', announcementsRouter);
 app.use('/api/diagrams', diagramsRouter);
 app.use('/diagrams', diagramsRouter);
 app.use('/api/upload/diagram', diagramsRouter);
-app.use('/public/diagrams', express.static(path.join(process.cwd(), 'public', 'diagrams')));
-app.use('/diagrams', express.static(path.join(process.cwd(), 'public', 'diagrams')));
+const diagramStaticOpts = {
+  setHeaders: (res: Response) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+  },
+};
+app.use('/public/diagrams', express.static(path.join(process.cwd(), 'public', 'diagrams'), diagramStaticOpts));
+app.use('/diagrams', express.static(path.join(process.cwd(), 'public', 'diagrams'), diagramStaticOpts));
 
 // ─── 1. Health Check ───
 const handleHealth = (_req: Request, res: Response) => {
@@ -168,7 +176,7 @@ interface CacheItem<T> {
   timestamp: number;
 }
 let cachedStats: CacheItem<unknown> | null = null;
-let cachedHierarchy: CacheItem<unknown> | null = null;
+let cachedHierarchy: CacheItem<any[]> | null = null;
 const CACHE_TTL_MS = 60 * 1000; // 60 seconds TTL
 
 function safeJsonParse<T>(raw: string | null | undefined, fallback: T): T {
@@ -616,6 +624,17 @@ const handleQuestionById = async (req: Request, res: Response) => {
     return;
   }
   try {
+    const token =
+      req.cookies?.token ||
+      (req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.slice(7) : null);
+    const liveUser = await resolveLiveAuthUser(token ? verifyUserToken(token) : null);
+    const isStaff = Boolean(
+      liveUser &&
+        (liveUser.role === 'ADMIN' ||
+          liveUser.role === 'TEACHER' ||
+          liveUser.email.toLowerCase().trim() === (process.env.MASTER_ADMIN_EMAIL || 'harshsaini0912@gmail.com').toLowerCase().trim())
+    );
+
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id <= 0) {
       res.status(400).json({ error: 'Invalid question ID.' });
@@ -624,20 +643,31 @@ const handleQuestionById = async (req: Request, res: Response) => {
     const question = await prisma.question.findUnique({
       where: { id },
       include: {
-        subject: { select: { id: true, name: true } },
+        subject: { select: { id: true, name: true, examCategory: true, gatePaper: true } },
         topic: { select: { id: true, name: true } },
       },
     });
 
-    if (!question) {
+    if (!question || (!isStaff && question.isArchived)) {
       res.status(404).json({ error: 'Question not found.' });
       return;
     }
 
+    if (!isStaff && liveUser) {
+      if (liveUser.targetExam && question.subject.examCategory !== liveUser.targetExam && question.subject.examCategory !== 'OTHER') {
+        res.status(403).json({ error: 'Access restricted to your enrolled exam track.' });
+        return;
+      }
+      if (question.subject.examCategory !== 'OTHER' && !liveUser.isSubscribed) {
+        res.status(403).json({ error: 'Subscription required to access individual Question Bank items.' });
+        return;
+      }
+    }
+
     res.json({
       ...question,
-      options: question.optionsJson ? JSON.parse(question.optionsJson) : undefined,
-      answer: JSON.parse(question.answerJson),
+      options: safeJsonParse<string[] | undefined>(question.optionsJson, undefined),
+      answer: safeJsonParse<unknown>(question.answerJson, 0),
     });
   } catch (error) {
     console.error('Question get error:', error);
@@ -654,12 +684,35 @@ const handleCreateQuestion = async (req: Request, res: Response) => {
     return;
   }
   try {
-    const { subject, topic, type, marks, question, options, answer, solution, imageUrl, solutionImageUrl, examCategory, gatePaper } = req.body;
+    const { subject, topic, type, marks, question, options, answer, solution, imageUrl, solutionImageUrl, examCategory, gatePaper } = req.body || {};
 
-    if (!subject || !topic || !type || !marks || !question || answer === undefined || !solution) {
-      res.status(400).json({ error: 'Missing required question fields.' });
+    if (
+      typeof subject !== 'string' || !subject.trim() ||
+      typeof topic !== 'string' || !topic.trim() ||
+      typeof type !== 'string' || !type.trim() ||
+      typeof question !== 'string' || !question.trim() ||
+      typeof solution !== 'string' || !solution.trim() ||
+      answer === undefined
+    ) {
+      res.status(400).json({ error: 'Missing or invalid required question fields.' });
       return;
     }
+    const parsedMarks = Number(marks);
+    if (!Number.isInteger(parsedMarks) || parsedMarks < 1 || parsedMarks > 20) {
+      res.status(400).json({ error: 'Marks must be an integer between 1 and 20.' });
+      return;
+    }
+    const safeUrlOrNull = (val: unknown): string | null => {
+      if (typeof val !== 'string' || !val.trim()) return null;
+      const trimmed = val.trim();
+      if (trimmed.startsWith('/diagrams/') || trimmed.startsWith('data:image/')) return trimmed;
+      try {
+        const u = new URL(trimmed);
+        return u.protocol === 'https:' || u.protocol === 'http:' ? trimmed : null;
+      } catch {
+        return null;
+      }
+    };
 
     const cleanExamCat = ['GATE', 'JEE_MAINS', 'OTHER'].includes(String(examCategory || '').toUpperCase())
       ? String(examCategory).toUpperCase()
@@ -694,13 +747,13 @@ const handleCreateQuestion = async (req: Request, res: Response) => {
         subjectId: subjectRecord.id,
         topicId: topicRecord.id,
         type,
-        marks: Number(marks),
+        marks: parsedMarks,
         questionText: question.trim(),
         optionsJson: options ? JSON.stringify(options) : null,
         answerJson: JSON.stringify(answer),
         solution: solution.trim(),
-        imageUrl: imageUrl || null,
-        solutionImageUrl: solutionImageUrl || null,
+        imageUrl: safeUrlOrNull(imageUrl),
+        solutionImageUrl: safeUrlOrNull(solutionImageUrl),
         gatePaper: cleanGatePaper,
         sourceTestTitle: 'Manual Entry',
       },
@@ -875,11 +928,13 @@ const handleCustomTest = async (req: Request, res: Response) => {
         .map((id) => map.get(id))
         .filter(Boolean) as unknown[];
     } else if (Array.isArray(rules) && rules.length > 0) {
+      const cappedRules = rules.slice(0, 20);
       const pickedIds = new Set<number>();
-      for (const rule of rules) {
+      for (const rule of cappedRules) {
+        if (!rule || typeof rule !== 'object') continue;
         const where: Record<string, unknown> = { isArchived: false };
         if (pickedIds.size > 0) where.id = { notIn: Array.from(pickedIds) };
-        if (rule.subjectId) {
+        if (rule.subjectId && Number.isInteger(Number(rule.subjectId))) {
           where.subjectId = Number(rule.subjectId);
         }
         if (effectiveTrack) {
@@ -893,9 +948,9 @@ const handleCustomTest = async (req: Request, res: Response) => {
             { gatePaper: null, subject: { name: 'General Aptitude' } },
           ];
         }
-        if (rule.topicId) where.topicId = Number(rule.topicId);
-        if (rule.type) where.type = rule.type;
-        if (rule.marks) where.marks = Number(rule.marks);
+        if (rule.topicId && Number.isInteger(Number(rule.topicId))) where.topicId = Number(rule.topicId);
+        if (rule.type && typeof rule.type === 'string') where.type = rule.type.toUpperCase();
+        if (rule.marks && Number.isInteger(Number(rule.marks))) where.marks = Number(rule.marks);
 
         const pool = await prisma.question.findMany({
           where,
@@ -905,9 +960,12 @@ const handleCustomTest = async (req: Request, res: Response) => {
           },
         });
 
-        const shuffled = pool.sort(() => 0.5 - Math.random());
-        const count = Math.min(rule.count || 5, shuffled.length);
-        const chosen = shuffled.slice(0, count);
+        for (let i = pool.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [pool[i], pool[j]] = [pool[j], pool[i]];
+        }
+        const safeCount = Math.max(1, Math.min(100, Number.isFinite(Number(rule.count)) ? Math.floor(Number(rule.count)) : 5));
+        const chosen = pool.slice(0, safeCount);
         chosen.forEach((c) => pickedIds.add(c.id));
         selectedQuestions.push(...chosen);
       }

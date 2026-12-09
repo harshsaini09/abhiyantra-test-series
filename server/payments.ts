@@ -182,9 +182,13 @@ router.get('/plans', (req, res: Response) => {
 // ─── 2. Create Payment Intent & Generate Dynamic UPI URI / QR (Public or Authenticated) ───
 router.post('/create-intent', (req: AuthenticatedRequest, res: Response): void => {
   try {
-    const { planId, userEmail, userName } = req.body;
+    const { planId, userEmail, userName } = req.body || {};
     const allKnownPlans = [...GATE_PLANS, ...JEE_PLANS, ...COMPREHENSIVE_PLANS];
-    const plan = allKnownPlans.find((p) => p.id === planId) || PLANS[0];
+    const plan = allKnownPlans.find((p) => p.id === planId);
+    if (!plan) {
+      res.status(400).json({ error: 'Valid planId is required.' });
+      return;
+    }
 
     const orderId = generateOrderId(plan.id);
     const studentName = req.user?.name || userName || 'Aspirant';
@@ -235,7 +239,11 @@ router.post('/submit-utr', requireAuth, async (req: AuthenticatedRequest, res: R
       return;
     }
 
-    const plan = ALL_KNOWN_PLANS.find((p) => p.id === planId) || PLANS[0];
+    const plan = ALL_KNOWN_PLANS.find((p) => p.id === planId);
+    if (!plan) {
+      res.status(400).json({ error: 'Valid subscription planId is required.' });
+      return;
+    }
     const durationDays = plan.durationDays;
     const expiryDate = new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000);
 
@@ -446,17 +454,25 @@ router.post('/admin/verify', requireAuth, async (req: AuthenticatedRequest, res:
       },
     });
 
-    // If rejected, revoke user subscription unless they have another VERIFIED payment
-    if (status === 'REJECTED') {
-      const otherActivePayments = await prisma.paymentRecord.count({
+    // If rejected or reverted to pending, revoke user subscription unless they have another non-expired VERIFIED payment
+    if (status === 'REJECTED' || status === 'PENDING') {
+      const otherVerified = await prisma.paymentRecord.findMany({
         where: {
           userId: payment.userId,
           id: { not: paymentId },
           status: 'VERIFIED',
         },
+        orderBy: { verifiedAt: 'desc' },
       });
 
-      if (otherActivePayments === 0) {
+      const now = Date.now();
+      const validRemaining = otherVerified.find((p) => {
+        const plan = ALL_KNOWN_PLANS.find((pl) => pl.id === p.planId) || PLANS[0];
+        const baseMs = (p.verifiedAt || p.createdAt).getTime();
+        return baseMs + plan.durationDays * 24 * 60 * 60 * 1000 > now;
+      });
+
+      if (!validRemaining) {
         await prisma.user.update({
           where: { id: payment.userId },
           data: {
@@ -467,15 +483,27 @@ router.post('/admin/verify', requireAuth, async (req: AuthenticatedRequest, res:
         });
       }
     } else if (status === 'VERIFIED') {
-      // Ensure user subscription is active
       const plan = ALL_KNOWN_PLANS.find((p) => p.id === payment.planId) || PLANS[0];
-      const expiry = new Date(Date.now() + plan.durationDays * 24 * 60 * 60 * 1000);
+      const newExpiry = new Date(Date.now() + plan.durationDays * 24 * 60 * 60 * 1000);
+      const targetUser = await prisma.user.findUnique({
+        where: { id: payment.userId },
+        select: { isSubscribed: true, subscriptionTier: true, subscriptionUntil: true },
+      });
+      const existingUntil =
+        targetUser?.isSubscribed && targetUser.subscriptionUntil && new Date(targetUser.subscriptionUntil) > new Date()
+          ? new Date(targetUser.subscriptionUntil)
+          : null;
+      const keepPro =
+        existingUntil &&
+        targetUser?.subscriptionTier === 'complete-pro-pass' &&
+        plan.id !== 'complete-pro-pass';
+
       await prisma.user.update({
         where: { id: payment.userId },
         data: {
           isSubscribed: true,
-          subscriptionTier: payment.planId,
-          subscriptionUntil: expiry,
+          subscriptionTier: keepPro ? targetUser!.subscriptionTier : plan.id,
+          subscriptionUntil: existingUntil && existingUntil > newExpiry ? existingUntil : newExpiry,
         },
       });
     }

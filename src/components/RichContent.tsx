@@ -465,7 +465,7 @@ function KatexMath({ math, displayMode }: { math: string; displayMode: boolean }
         output: 'htmlAndMathml',
       });
     } catch {
-      return math;
+      return escapeHtmlForCode(math);
     }
   }, [math, displayMode]);
 
@@ -480,7 +480,7 @@ function KatexMath({ math, displayMode }: { math: string; displayMode: boolean }
 
   return (
     <span
-      className="inline-math px-0.5"
+      className="inline-math px-0.5 max-w-full overflow-x-auto inline-block align-middle"
       dangerouslySetInnerHTML={{ __html: html }}
     />
   );

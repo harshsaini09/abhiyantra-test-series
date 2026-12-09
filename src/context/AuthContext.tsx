@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect } from 'react';
+import { createContext, useCallback, useContext, useState, useEffect } from 'react';
 import type { ReactNode } from 'react';
 import type { UserProfile, TestResults } from '../types';
 import { fetchCurrentUser, loginWithGoogleApi, logoutUserApi, saveReportCardApi, updateTargetExamApi } from '../utils/api';
@@ -94,16 +94,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       localStorage.setItem('abhiyantra_active_exam', exam);
     } catch {}
     if (user) {
-      setUser((prev) => (prev ? {
-        ...prev,
-        targetExam: exam,
-        gateSubject: exam === 'GATE' ? (gateSubject ? gateSubject.toUpperCase() : prev.gateSubject) : null
-      } : null));
-      try {
-        await updateTargetExamApi(exam, gateSubject);
-      } catch (err) {
-        console.warn('Failed to persist target exam to DB:', err);
-      }
+      await updateTargetExamApi(exam, gateSubject);
+      setUser((prev) =>
+        prev
+          ? {
+              ...prev,
+              targetExam: exam,
+              gateSubject: exam === 'GATE' ? (gateSubject ? gateSubject.toUpperCase() : prev.gateSubject) : null,
+            }
+          : null
+      );
     }
   };
 
@@ -139,23 +139,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [user, pendingResults]);
 
-  const stagePendingResults = (results: TestResults) => {
+  const stagePendingResults = useCallback((results: TestResults) => {
     setPendingResults(results);
     try {
       sessionStorage.setItem(PENDING_RESULTS_KEY, JSON.stringify(results));
     } catch {
       // ignore
     }
-  };
+  }, []);
 
-  const clearPendingResults = () => {
+  const clearPendingResults = useCallback(() => {
     setPendingResults(null);
     try {
       sessionStorage.removeItem(PENDING_RESULTS_KEY);
     } catch {
       // ignore
     }
-  };
+  }, []);
 
   const login = async (credential: string): Promise<boolean> => {
     const loggedInUser = await loginWithGoogleApi(credential);

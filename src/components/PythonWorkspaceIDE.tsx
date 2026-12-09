@@ -405,9 +405,9 @@ except Exception:
             <span className="hidden sm:inline">.ipynb</span>
           </button>
 
-          {colabUrl && (
+          {colabUrl && /^https?:\/\//i.test(colabUrl.trim()) && (
             <a
-              href={colabUrl}
+              href={colabUrl.trim()}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/30 text-amber-200 text-xs font-bold transition"

@@ -122,7 +122,7 @@ router.post('/toggle', async (req: AuthenticatedRequest, res: Response): Promise
 router.patch('/:id', async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     const user = req.user!;
-    const id = req.params.id;
+    const id = String(req.params.id || '');
     const { note } = req.body;
 
     if (!isDbConfigured || !prisma) {

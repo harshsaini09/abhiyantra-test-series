@@ -590,16 +590,21 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
     return matchesPortal;
   }, [uniqueReportCards, searchQuery, selectedMode, sortBy, isAcademics]);
 
-  // Overall Performance Statistics (calculated on deduplicated list)
+  // Overall Performance Statistics (scoped to active portal so Competitive & Academics metrics don't mix)
+  const portalReportCards = useMemo(
+    () => uniqueReportCards.filter((rc) => (isAcademics ? rc.examCategory === 'OTHER' : rc.examCategory !== 'OTHER')),
+    [uniqueReportCards, isAcademics]
+  );
+
   const overallStats = useMemo(() => {
-    if (uniqueReportCards.length === 0) return null;
-    const totalTests = uniqueReportCards.length;
+    if (portalReportCards.length === 0) return null;
+    const totalTests = portalReportCards.length;
     const avgScorePercent =
-      uniqueReportCards.reduce((acc, curr) => acc + (curr.maxMarks > 0 ? (curr.score / curr.maxMarks) * 100 : 0), 0) /
+      portalReportCards.reduce((acc, curr) => acc + (curr.maxMarks > 0 ? (curr.score / curr.maxMarks) * 100 : 0), 0) /
       totalTests;
-    const avgAccuracy = uniqueReportCards.reduce((acc, curr) => acc + curr.accuracy, 0) / totalTests;
-    const highestScore = Math.max(...uniqueReportCards.map((r) => r.score));
-    const totalTimeSeconds = uniqueReportCards.reduce((acc, curr) => acc + (curr.timeTakenSeconds || 0), 0);
+    const avgAccuracy = portalReportCards.reduce((acc, curr) => acc + (Number(curr.accuracy) || 0), 0) / totalTests;
+    const highestScore = Math.max(...portalReportCards.map((r) => Number(r.score) || 0));
+    const totalTimeSeconds = portalReportCards.reduce((acc, curr) => acc + (curr.timeTakenSeconds || 0), 0);
 
     return {
       totalTests,
@@ -608,7 +613,7 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
       highestScore: highestScore.toFixed(2),
       totalTimeSeconds,
     };
-  }, [uniqueReportCards]);
+  }, [portalReportCards]);
 
   // Filtered Mistakes
   const filteredMistakes = useMemo(() => {
@@ -1173,9 +1178,9 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
               )}
 
               {/* Search & List */}
-              <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 shadow-xs p-3.5 sm:p-6 space-y-4 sm:space-y-6">
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 sm:gap-4">
-                  <div className="relative flex-1 max-w-md">
+              <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 shadow-xs p-3.5 sm:p-6 space-y-4 sm:space-y-6 w-full max-w-full min-w-0 overflow-hidden">
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 sm:gap-4 min-w-0">
+                  <div className="relative flex-1 sm:max-w-md min-w-0">
                     <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                     <input
                       type="text"
@@ -1186,8 +1191,8 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
                     />
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                    <div className="flex rounded-xl bg-slate-100 p-1 text-xs font-bold">
+                  <div className="flex flex-wrap items-center gap-2 sm:gap-3 min-w-0">
+                    <div className="flex rounded-xl bg-slate-100 p-1 text-xs font-bold max-w-full overflow-x-auto">
                       {(['ALL', 'EXAM', 'PRACTICE'] as FilterMode[]).map((mode) => (
                         <button
                           key={mode}
@@ -1251,7 +1256,7 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
                       return (
                         <div
                           key={rc.id}
-                          className="py-4 sm:py-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-3 sm:gap-4 hover:bg-slate-50/60 p-2 sm:p-3 rounded-2xl transition w-full min-w-0"
+                          className="py-4 sm:py-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-3 sm:gap-4 hover:bg-slate-50/60 p-2 sm:p-3 rounded-2xl transition w-full min-w-0 overflow-hidden"
                         >
                           <div className="space-y-1.5 min-w-0 w-full flex-1">
                             <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
@@ -1314,25 +1319,25 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
                           </div>
 
                           {/* Score metrics & action buttons - Stacked & responsive on mobile */}
-                          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-6 w-full md:w-auto justify-between md:justify-end border-t md:border-t-0 pt-2.5 md:pt-0 border-slate-100">
-                            <div className="flex items-center justify-between sm:flex-col sm:items-end gap-1">
+                          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-6 w-full md:w-auto justify-between md:justify-end border-t md:border-t-0 pt-2.5 md:pt-0 border-slate-100 min-w-0">
+                            <div className="flex items-center justify-between sm:flex-col sm:items-end gap-1 min-w-0 flex-wrap">
                               <span className="text-lg sm:text-xl font-extrabold text-slate-900">
-                                {rc.score.toFixed(2)}
-                                <span className="text-xs font-semibold text-slate-400"> / {rc.maxMarks}</span>
+                                {(Number(rc.score) || 0).toFixed(2)}
+                                <span className="text-xs font-semibold text-slate-400"> / {Number(rc.maxMarks) || 0}</span>
                               </span>
                               <span
                                 className={`text-xs font-bold ${
                                   percent >= 60 ? 'text-emerald-600' : percent >= 35 ? 'text-amber-600' : 'text-red-500'
                                 }`}
                               >
-                                {percent.toFixed(1)}% Score • {rc.accuracy.toFixed(0)}% Acc
+                                {(Number(percent) || 0).toFixed(1)}% Score • {(Number(rc.accuracy) || 0).toFixed(0)}% Acc
                               </span>
                             </div>
 
-                            <div className="flex items-center gap-2 w-full sm:w-auto">
+                            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:justify-end min-w-0">
                               <button
                                 onClick={() => handleOpenDetail(rc)}
-                                className="flex-1 sm:flex-none px-3 py-2 bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 rounded-xl text-xs font-bold transition shadow-xs cursor-pointer text-center"
+                                className="w-full sm:w-auto px-3 py-2 bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 rounded-xl text-xs font-bold transition shadow-xs cursor-pointer text-center whitespace-nowrap"
                               >
                                 {isTeacherOrAdmin ? 'Inspect Full Report & Answers →' : 'View Report & Solutions →'}
                               </button>
@@ -1379,10 +1384,10 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
                                     <button
                                       type="button"
                                       onClick={() => setStudentUploadCard(rc)}
-                                      className="px-3.5 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-extrabold transition shadow-xs flex items-center justify-center gap-1.5 cursor-pointer shrink-0 animate-pulse"
+                                      className="flex-1 sm:flex-none px-3 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-extrabold transition shadow-xs flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap animate-pulse"
                                       title="Resume uploading your written answer sheet before the timer expires"
                                     >
-                                      <Upload className="w-3.5 h-3.5" />
+                                      <Upload className="w-3.5 h-3.5 shrink-0" />
                                       <span>Upload Sheet ({timeText})</span>
                                     </button>
                                   );
@@ -1410,9 +1415,9 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
                               {!isTeacherOrAdmin && (
                                 <button
                                   onClick={() => handleRetestFullTest(rc)}
-                                  className="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition shadow-xs flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+                                  className="flex-1 sm:flex-none px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition shadow-xs flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
                                 >
-                                  <RotateCcw className="w-3.5 h-3.5" />
+                                  <RotateCcw className="w-3.5 h-3.5 shrink-0" />
                                   <span>Retest</span>
                                 </button>
                               )}

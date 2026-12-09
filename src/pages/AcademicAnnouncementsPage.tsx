@@ -689,14 +689,26 @@ export default function AcademicAnnouncementsPage() {
                         <Lock className="w-3.5 h-3.5" />
                         <span>Locked</span>
                       </span>
-                    ) : item.actionUrl ? (
-                      <Link
-                        to={item.actionUrl}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-600 text-white text-xs font-extrabold hover:bg-amber-700 transition-colors"
-                      >
-                        <span>Open Portal</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </Link>
+                    ) : item.actionUrl && /^(\/(?!\/)|https?:\/\/)/i.test(item.actionUrl.trim()) ? (
+                      item.actionUrl.trim().startsWith('/') ? (
+                        <Link
+                          to={item.actionUrl.trim()}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-600 text-white text-xs font-extrabold hover:bg-amber-700 transition-colors"
+                        >
+                          <span>Open Portal</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </Link>
+                      ) : (
+                        <a
+                          href={item.actionUrl.trim()}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-600 text-white text-xs font-extrabold hover:bg-amber-700 transition-colors"
+                        >
+                          <span>Open Portal</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </a>
+                      )
                     ) : null}
 
                     {(isTeacherOrAdmin || item.createdById === user?.id) && (

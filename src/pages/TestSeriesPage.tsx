@@ -192,7 +192,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
       return;
     }
     let active = true;
-    fetchReportCardsApi('OTHER')
+    fetchReportCardsApi(undefined, 'OTHER')
       .then((cards) => {
         if (!active || !Array.isArray(cards)) return;
         const now = Date.now();
@@ -260,6 +260,13 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
   const [uploadOpensAt, setUploadOpensAt] = useState<string>('');
   const [uploadDuration, setUploadDuration] = useState<number>(180);
   const [perQuestionMinutes, setPerQuestionMinutes] = useState<number>(2.77);
+
+  // Sync upload modal defaults if user switches between Competitive and School portals
+  useEffect(() => {
+    setUploadExamCategory(isAcademics ? 'OTHER' : targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : 'GATE');
+    setUploadIsFree(isAcademics);
+    setUploadRequiresAnswerSheet(isAcademics);
+  }, [isAcademics, targetExam]);
   const [totalMarks, setTotalMarks] = useState<number>(0);
   const [parsedQuestions, setParsedQuestions] = useState<any[] | null>(null);
   const [fileName, setFileName] = useState<string>('');

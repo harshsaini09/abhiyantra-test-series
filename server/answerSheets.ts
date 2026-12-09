@@ -399,6 +399,12 @@ router.post('/init', requireAuth, async (req: AuthenticatedRequest, res: Respons
     const uploadDeadlineAt = new Date(reportCard.submittedAt.getTime() + windowMinutes * 60_000);
     const initialStatus = Date.now() > uploadDeadlineAt.getTime() ? 'EXPIRED' : 'PENDING';
 
+    const parsedAttemptStart = attemptStartedAt ? new Date(attemptStartedAt) : null;
+    const safeAttemptStart =
+      parsedAttemptStart && !Number.isNaN(parsedAttemptStart.getTime())
+        ? parsedAttemptStart
+        : new Date(reportCard.submittedAt.getTime() - reportCard.timeTakenSeconds * 1000);
+
     const submission = await prisma.answerSheetSubmission.create({
       data: {
         reportCardId: reportCard.id,
@@ -407,7 +413,7 @@ router.post('/init', requireAuth, async (req: AuthenticatedRequest, res: Respons
         testTitle: reportCard.testTitle,
         status: initialStatus,
         uploadDeadlineAt,
-        attemptStartedAt: attemptStartedAt ? new Date(attemptStartedAt) : new Date(reportCard.submittedAt.getTime() - reportCard.timeTakenSeconds * 1000),
+        attemptStartedAt: safeAttemptStart,
       },
     });
 
@@ -440,7 +446,7 @@ router.post('/:id/qr-token', requireAuth, async (req: AuthenticatedRequest, res:
   }
   try {
     const user = req.user!;
-    const submission = await prisma.answerSheetSubmission.findUnique({ where: { id: req.params.id } });
+    const submission = await prisma.answerSheetSubmission.findUnique({ where: { id: String(req.params.id || '') } });
     if (!submission) {
       res.status(404).json({ error: 'Submission session not found.' });
       return;
@@ -490,7 +496,7 @@ router.get('/:id/status', requireStudentOrHandoff, async (req: HandoffRequest, r
   try {
     const ownerId = getRequestOwnerUserId(req);
     const submission = await prisma.answerSheetSubmission.findUnique({
-      where: { id: req.params.id },
+      where: { id: String(req.params.id || '') },
       include: {
         chunks: {
           select: { fileKey: true, fileName: true, mimeType: true, pageOrder: true, chunkIndex: true, totalChunks: true },
@@ -545,7 +551,7 @@ router.post('/:id/upload-part', requireStudentOrHandoff, async (req: HandoffRequ
   }
   try {
     const ownerId = getRequestOwnerUserId(req);
-    const submission = await prisma.answerSheetSubmission.findUnique({ where: { id: req.params.id } });
+    const submission = await prisma.answerSheetSubmission.findUnique({ where: { id: String(req.params.id || '') } });
     if (!submission) {
       res.status(404).json({ error: 'Submission not found.' });
       return;
@@ -582,7 +588,17 @@ router.post('/:id/upload-part', requireStudentOrHandoff, async (req: HandoffRequ
       res.status(400).json({ error: 'Only JPEG/PNG/WebP photos or PDF files are allowed.' });
       return;
     }
-    if (Number(totalChunks) < 1 || Number(totalChunks) > 15 || Number(chunkIndex) < 0 || Number(chunkIndex) >= Number(totalChunks)) {
+    const parsedTotalChunks = Number(totalChunks);
+    const parsedChunkIndex = Number(chunkIndex);
+    const parsedPageOrder = Number.isInteger(Number(pageOrder)) ? Number(pageOrder) : 0;
+    if (
+      !Number.isInteger(parsedTotalChunks) ||
+      parsedTotalChunks < 1 ||
+      parsedTotalChunks > 15 ||
+      !Number.isInteger(parsedChunkIndex) ||
+      parsedChunkIndex < 0 ||
+      parsedChunkIndex >= parsedTotalChunks
+    ) {
       res.status(400).json({ error: 'Invalid file chunk parameters.' });
       return;
     }
@@ -593,7 +609,7 @@ router.post('/:id/upload-part', requireStudentOrHandoff, async (req: HandoffRequ
       res.status(400).json({ error: 'Chunk is empty or exceeds single-request limit.' });
       return;
     }
-    if (Number(chunkIndex) === 0 && !validateMagicBytes(buffer, mimeType)) {
+    if (parsedChunkIndex === 0 && !validateMagicBytes(buffer, mimeType)) {
       res.status(400).json({ error: 'Invalid or corrupted file header. Please upload an authentic photo or PDF.' });
       return;
     }
@@ -621,14 +637,14 @@ router.post('/:id/upload-part', requireStudentOrHandoff, async (req: HandoffRequ
         submissionId_fileKey_chunkIndex: {
           submissionId: submission.id,
           fileKey: String(fileKey),
-          chunkIndex: Number(chunkIndex),
+          chunkIndex: parsedChunkIndex,
         },
       },
       update: {
         fileName: safeName,
         mimeType,
-        pageOrder: Number(pageOrder) || 0,
-        totalChunks: Number(totalChunks),
+        pageOrder: parsedPageOrder,
+        totalChunks: parsedTotalChunks,
         data: buffer,
       },
       create: {
@@ -671,7 +687,7 @@ router.post('/:id/finalize', requireStudentOrHandoff, async (req: HandoffRequest
   try {
     const ownerId = getRequestOwnerUserId(req);
     const submission = await prisma.answerSheetSubmission.findUnique({
-      where: { id: req.params.id },
+      where: { id: String(req.params.id || '') },
       include: {
         reportCard: { select: { submittedAt: true } },
         chunks: { orderBy: [{ pageOrder: 'asc' }, { chunkIndex: 'asc' }] },
@@ -720,13 +736,16 @@ router.post('/:id/finalize', requireStudentOrHandoff, async (req: HandoffRequest
     for (const [fileKey, fileChunks] of grouped.entries()) {
       const sorted = [...fileChunks].sort((a, b) => a.chunkIndex - b.chunkIndex);
       const expectedTotal = sorted[0].totalChunks;
-      if (sorted.length !== expectedTotal) {
-        res.status(400).json({ error: `Incomplete upload for ${sorted[0].fileName} (${sorted.length}/${expectedTotal} chunks).` });
+      const mimeType = sorted[0].mimeType;
+      const contiguous =
+        sorted.length === expectedTotal &&
+        sorted.every((c, idx) => c.chunkIndex === idx && c.totalChunks === expectedTotal && c.mimeType === mimeType);
+      if (!contiguous) {
+        res.status(400).json({ error: `Incomplete or inconsistent chunks for ${sorted[0].fileName} (${sorted.length}/${expectedTotal}).` });
         return;
       }
 
       const fullBuffer = Buffer.concat(sorted.map((c) => Buffer.from(c.data)));
-      const mimeType = sorted[0].mimeType;
       if (!validateMagicBytes(fullBuffer, mimeType)) {
         res.status(400).json({ error: `File "${sorted[0].fileName}" failed integrity verification.` });
         return;
@@ -788,8 +807,8 @@ router.post('/:id/finalize', requireStudentOrHandoff, async (req: HandoffRequest
         ? 'PDF_UPLOAD'
         : 'LIVE_CAMERA';
 
-    const updated = await prisma.answerSheetSubmission.update({
-      where: { id: submission.id },
+    const atomicResult = await prisma.answerSheetSubmission.updateMany({
+      where: { id: submission.id, status: 'PENDING' },
       data: {
         status: 'FINALIZED',
         captureMethod: methodUsed,
@@ -800,6 +819,25 @@ router.post('/:id/finalize', requireStudentOrHandoff, async (req: HandoffRequest
         filesJson: storedFiles as any,
       },
     });
+    if (atomicResult.count === 0) {
+      res.json({
+        success: true,
+        alreadyFinalized: true,
+        status: 'FINALIZED',
+      });
+      return;
+    }
+    const updated = {
+      id: submission.id,
+      status: 'FINALIZED',
+      captureMethod: methodUsed,
+      uploadDeadlineAt: submission.uploadDeadlineAt,
+      finalizedAt,
+      uploadDelaySeconds,
+      isSuspectTimestamp,
+      suspectReason: suspectReasons.length > 0 ? suspectReasons.join(' | ') : null,
+      files: storedFiles,
+    };
 
     // Only delete Postgres chunks AFTER FINALIZED status & filesJson safely commit, keeping any db_chunks fallback
     const githubKeys = storedFiles.filter((f) => f.storageType === 'github').map((f) => f.fileKey);
@@ -838,7 +876,7 @@ router.get('/test/:publishedTestId', requireTeacherOrAdmin, async (req: Authenti
     return;
   }
   try {
-    const { publishedTestId } = req.params;
+    const publishedTestId = String(req.params.publishedTestId || '');
     const test = await prisma.publishedTest.findUnique({
       where: { id: publishedTestId },
       select: {
@@ -945,7 +983,7 @@ router.get('/:id/inspect', requireTeacherOrAdmin, async (req: AuthenticatedReque
   }
   try {
     const sub = await prisma.answerSheetSubmission.findUnique({
-      where: { id: req.params.id },
+      where: { id: String(req.params.id || '') },
       include: {
         user: { select: { id: true, name: true, email: true, targetExam: true, gateSubject: true } },
         reportCard: { select: { id: true, testTitle: true, score: true, maxMarks: true, accuracy: true, submittedAt: true } },
@@ -996,7 +1034,8 @@ router.get('/:id/file/:fileKey', requireTeacherOrAdmin, async (req: Authenticate
     return;
   }
   try {
-    const { id, fileKey } = req.params;
+    const id = String(req.params.id || '');
+    const fileKey = String(req.params.fileKey || '');
     const sub = await prisma.answerSheetSubmission.findUnique({ where: { id } });
     if (!sub) {
       res.status(404).json({ error: 'Submission not found.' });
@@ -1033,6 +1072,8 @@ router.get('/:id/file/:fileKey', requireTeacherOrAdmin, async (req: Authenticate
 
     res.setHeader('Content-Type', targetMeta.mimeType || 'application/octet-stream');
     res.setHeader('Content-Disposition', `inline; filename="${targetMeta.fileName}"`);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Security-Policy', "sandbox; default-src 'none'");
     res.setHeader('Cache-Control', 'private, no-store, max-age=0');
     res.send(fileBuffer);
   } catch (err) {
@@ -1049,8 +1090,9 @@ router.patch('/:id/review', requireTeacherOrAdmin, async (req: AuthenticatedRequ
   }
   try {
     const reviewer = req.user!;
+    const subId = String(req.params.id || '').trim();
     const { teacherScore, teacherRemarks } = req.body;
-    const sub = await prisma.answerSheetSubmission.findUnique({ where: { id: req.params.id } });
+    const sub = await prisma.answerSheetSubmission.findUnique({ where: { id: subId } });
     if (!sub) {
       res.status(404).json({ error: 'Submission not found.' });
       return;

@@ -83,14 +83,39 @@ router.post('/', requireAuth, async (req: AuthenticatedRequest, res: Response) =
       return res.status(400).json({ error: 'Title and description are required.' });
     }
 
-    const category = normalizeCategory(req.body?.category);
-    const targetClass = String(req.body?.targetClass || 'All').trim() || 'All';
-    const scheduledDate = parseScheduledDate(req.body?.scheduledDate);
-    const timeSlot = req.body?.timeSlot ? String(req.body.timeSlot).trim() : null;
-    const actionUrl = req.body?.actionUrl ? String(req.body.actionUrl).trim() : null;
-    const linkedTestId = req.body?.linkedTestId ? String(req.body.linkedTestId).trim() : null;
+    const sanitizeActionUrl = (raw: unknown): string | null => {
+      if (typeof raw !== 'string') return null;
+      const trimmed = raw.trim();
+      if (!trimmed) return null;
+      if (/^\/(?!\/)/.test(trimmed)) return trimmed.slice(0, 500);
+      try {
+        const u = new URL(trimmed);
+        return u.protocol === 'https:' || u.protocol === 'http:' ? trimmed.slice(0, 500) : null;
+      } catch {
+        return null;
+      }
+    };
+
     const isPrivileged = isTeacherOrAdminUser(req.user);
+    const category = normalizeCategory(req.body?.category);
+    const targetClass = String(req.body?.targetClass || 'All').trim().slice(0, 60) || 'All';
+    const scheduledDate = parseScheduledDate(req.body?.scheduledDate);
+    const timeSlot = req.body?.timeSlot ? String(req.body.timeSlot).trim().slice(0, 80) : null;
+    const actionUrl = isPrivileged ? sanitizeActionUrl(req.body?.actionUrl) : null;
+    const rawLinkedTestId = isPrivileged && req.body?.linkedTestId ? String(req.body.linkedTestId).trim() : null;
     const isPinned = isPrivileged ? Boolean(req.body?.isPinned) : false;
+
+    let linkedTestId: string | null = null;
+    if (isPrivileged && rawLinkedTestId) {
+      const foundTest = await prisma.publishedTest.findFirst({
+        where: { id: rawLinkedTestId, isOfficial: true },
+        select: { id: true },
+      });
+      if (!foundTest) {
+        return res.status(400).json({ error: 'Selected linkedTestId does not reference an official test.' });
+      }
+      linkedTestId = foundTest.id;
+    }
 
     if (isPrivileged && linkedTestId && req.body?.opensAt !== undefined) {
       await prisma.publishedTest.updateMany({
@@ -155,15 +180,37 @@ router.patch('/:id', requireAuth, async (req: AuthenticatedRequest, res: Respons
       return res.status(403).json({ error: 'You can only edit your own announcements.' });
     }
 
+    const sanitizeActionUrl = (raw: unknown): string | null => {
+      if (typeof raw !== 'string') return null;
+      const trimmed = raw.trim();
+      if (!trimmed) return null;
+      if (/^\/(?!\/)/.test(trimmed)) return trimmed.slice(0, 500);
+      try {
+        const u = new URL(trimmed);
+        return u.protocol === 'https:' || u.protocol === 'http:' ? trimmed.slice(0, 500) : null;
+      } catch {
+        return null;
+      }
+    };
+
     const data: Record<string, unknown> = {};
-    if (req.body?.title !== undefined) data.title = String(req.body.title).trim();
-    if (req.body?.description !== undefined) data.description = String(req.body.description).trim();
+    if (req.body?.title !== undefined) data.title = String(req.body.title).trim().slice(0, 200);
+    if (req.body?.description !== undefined) data.description = String(req.body.description).trim().slice(0, 3000);
     if (req.body?.category !== undefined) data.category = normalizeCategory(req.body.category);
-    if (req.body?.targetClass !== undefined) data.targetClass = String(req.body.targetClass).trim() || 'All';
+    if (req.body?.targetClass !== undefined) data.targetClass = String(req.body.targetClass).trim().slice(0, 60) || 'All';
     if (req.body?.scheduledDate !== undefined) data.scheduledDate = parseScheduledDate(req.body.scheduledDate);
-    if (req.body?.timeSlot !== undefined) data.timeSlot = req.body.timeSlot ? String(req.body.timeSlot).trim() : null;
-    if (req.body?.actionUrl !== undefined) data.actionUrl = req.body.actionUrl ? String(req.body.actionUrl).trim() : null;
-    if (req.body?.linkedTestId !== undefined) data.linkedTestId = req.body.linkedTestId ? String(req.body.linkedTestId).trim() : null;
+    if (req.body?.timeSlot !== undefined) data.timeSlot = req.body.timeSlot ? String(req.body.timeSlot).trim().slice(0, 80) : null;
+    if (isPrivileged && req.body?.actionUrl !== undefined) data.actionUrl = sanitizeActionUrl(req.body.actionUrl);
+    if (isPrivileged && req.body?.linkedTestId !== undefined) {
+      const rawLinked = req.body.linkedTestId ? String(req.body.linkedTestId).trim() : null;
+      if (rawLinked) {
+        const foundTest = await prisma.publishedTest.findFirst({ where: { id: rawLinked, isOfficial: true }, select: { id: true } });
+        if (!foundTest) return res.status(400).json({ error: 'Invalid linkedTestId.' });
+        data.linkedTestId = foundTest.id;
+      } else {
+        data.linkedTestId = null;
+      }
+    }
     if (isPrivileged && req.body?.isPinned !== undefined) data.isPinned = Boolean(req.body.isPinned);
 
     const targetLinkedTestId =

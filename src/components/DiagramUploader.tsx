@@ -165,15 +165,17 @@ export const DiagramUploader: React.FC<DiagramUploaderProps> = ({
               alt="Diagram Preview"
               className="max-w-full max-h-full object-contain"
             />
-            <a
-              href={previewUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs font-semibold gap-1"
-            >
-              <ExternalLink className="w-3.5 h-3.5" />
-              <span>Zoom</span>
-            </a>
+            {(/^https?:\/\/|^\/(?!\/)|^data:image\//i.test(previewUrl.trim())) && (
+              <a
+                href={previewUrl.trim()}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs font-semibold gap-1"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                <span>Zoom</span>
+              </a>
+            )}
           </div>
 
           <div className="flex-1 min-w-0 space-y-1 text-center sm:text-left">

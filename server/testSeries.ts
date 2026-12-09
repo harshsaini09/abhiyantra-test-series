@@ -226,7 +226,6 @@ router.get('/official', async (req: Request, res: Response): Promise<void> => {
         creator: {
           select: {
             name: true,
-            email: true,
             avatarUrl: true,
           },
         },
@@ -252,7 +251,7 @@ router.get('/official', async (req: Request, res: Response): Promise<void> => {
 // ─── 2. Get Single Official Test Details (With full questions for CBT — requires login) ───
 router.get('/official/:id', requireAuth, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = String(req.params.id || '').trim();
     if (!isDbConfigured || !prisma) {
       res.status(404).json({ error: 'Database not connected.' });
       return;
@@ -262,7 +261,7 @@ router.get('/official/:id', requireAuth, async (req: AuthenticatedRequest, res: 
       where: { id, isOfficial: true },
       include: {
         creator: {
-          select: { name: true, email: true },
+          select: { name: true },
         },
       },
     });
@@ -274,7 +273,8 @@ router.get('/official/:id', requireAuth, async (req: AuthenticatedRequest, res: 
 
     // Enforce track isolation for student accounts
     const user = req.user;
-    const isTeacherOrAdmin = user && (user.role === 'ADMIN' || user.role === 'TEACHER' || ['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(user.email.toLowerCase()));
+    const masterAdminEmail = (process.env.MASTER_ADMIN_EMAIL || 'harshsaini0912@gmail.com').toLowerCase().trim();
+    const isTeacherOrAdmin = user && (user.role === 'ADMIN' || user.role === 'TEACHER' || user.email.toLowerCase().trim() === masterAdminEmail);
 
     // Strict time-gate enforcement: block students until opensAt
     if (!isTeacherOrAdmin && test.opensAt && Date.now() < test.opensAt.getTime()) {
@@ -294,8 +294,8 @@ router.get('/official/:id', requireAuth, async (req: AuthenticatedRequest, res: 
       return;
     }
     if (user && user.role === 'STUDENT' && !isTeacherOrAdmin) {
-      // 'OTHER' category exams can be accessed by all students, or if tracks match
-      if (user.targetExam && test.examCategory !== 'OTHER' && user.targetExam !== 'OTHER' && test.examCategory !== user.targetExam) {
+      // 'OTHER' category exams can be accessed by all students; GATE & JEE_MAINS require matching track
+      if (user.targetExam && test.examCategory !== 'OTHER' && test.examCategory !== user.targetExam) {
         res.status(403).json({
           error: `Access restricted. Your account is enrolled in the ${user.targetExam === 'JEE_MAINS' ? 'JEE Mains' : 'GATE'} track. You cannot access ${test.examCategory === 'JEE_MAINS' ? 'JEE Mains' : 'GATE'} test papers.`,
         });
@@ -458,24 +458,28 @@ router.post('/upload', requireTeacherOrAdmin, async (req: AuthenticatedRequest, 
     });
     clearOfficialTestsCache();
 
-    // Automatically synchronize questions into the Question Bank (QB)
+    // Synchronize ONLY unlocked free tests into public Question Bank (prevent leaking scheduled/paid test items before release)
     let qbResult = null;
-    try {
-      qbResult = await ingestQuestions({
-        title: title || sanitized.title,
-        examCategory: effectiveExamCategory,
-        gatePaper: effectiveGatePaper === 'ENG_MATH' ? null : effectiveGatePaper,
-        subject:
-          effectiveGatePaper === 'ENG_MATH'
-            ? 'Engineering Mathematics'
-            : subject || (sanitized.questions[0]?.subject || undefined),
-        defaultSubject: subject || (sanitized.questions[0]?.subject || undefined),
-        questions: sanitized.questions,
-      });
-      const { invalidateQuestionBankCache } = await import('./app.js');
-      invalidateQuestionBankCache();
-    } catch (ingestErr) {
-      console.warn('Non-critical: failed to sync questions to Question Bank during test series upload:', ingestErr);
+    const isScheduledForFuture = Boolean(parsedOpensAt && parsedOpensAt.getTime() > Date.now());
+    const effectiveIsFree = examCategory === 'OTHER' ? true : Boolean(isFree);
+    if (!isScheduledForFuture && effectiveIsFree) {
+      try {
+        qbResult = await ingestQuestions({
+          title: title || sanitized.title,
+          examCategory: effectiveExamCategory,
+          gatePaper: effectiveGatePaper === 'ENG_MATH' ? null : effectiveGatePaper,
+          subject:
+            effectiveGatePaper === 'ENG_MATH'
+              ? 'Engineering Mathematics'
+              : subject || (sanitized.questions[0]?.subject || undefined),
+          defaultSubject: subject || (sanitized.questions[0]?.subject || undefined),
+          questions: sanitized.questions,
+        });
+        const { invalidateQuestionBankCache } = await import('./app.js');
+        invalidateQuestionBankCache();
+      } catch (ingestErr) {
+        console.warn('Non-critical: failed to sync questions to Question Bank during test series upload:', ingestErr);
+      }
     }
 
     const qbSummary = qbResult && qbResult.newInserted > 0
@@ -556,7 +560,7 @@ router.get('/my-personal', requireAuth, async (req: AuthenticatedRequest, res: R
 router.get('/my-personal/:id', requireAuth, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     const user = req.user;
-    const { id } = req.params;
+    const id = String(req.params.id || '').trim();
 
     if (!user || !user.id) {
       res.status(401).json({ error: 'Unauthorized.' });
@@ -689,7 +693,7 @@ router.post('/save-personal', requireAuth, async (req: AuthenticatedRequest, res
 router.delete('/:id', requireAuth, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     const user = req.user;
-    const { id } = req.params;
+    const id = String(req.params.id || '').trim();
 
     if (!user || !user.id) {
       res.status(401).json({ error: 'Unauthorized.' });
@@ -734,7 +738,7 @@ router.delete('/:id', requireAuth, async (req: AuthenticatedRequest, res: Respon
 router.put('/:id', requireTeacherOrAdmin, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     const user = req.user;
-    const { id } = req.params;
+    const id = String(req.params.id || '').trim();
     const {
       title,
       description,
@@ -768,10 +772,11 @@ router.put('/:id', requireTeacherOrAdmin, async (req: AuthenticatedRequest, res:
       return;
     }
 
-    const isMasterAdmin = user.role === 'ADMIN' || ['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(user.email.toLowerCase());
-    const isTeacher = user.role === 'TEACHER';
-    if (!test.isOfficial || (test.creatorId !== user.id && !isMasterAdmin && !isTeacher)) {
-      res.status(403).json({ error: 'Access denied. Only Teachers or Admins can edit official test papers.' });
+    const isMasterAdmin =
+      user.role === 'ADMIN' ||
+      user.email.toLowerCase().trim() === (process.env.MASTER_ADMIN_EMAIL || 'harshsaini0912@gmail.com').toLowerCase().trim();
+    if (!test.isOfficial || (test.creatorId !== user.id && !isMasterAdmin)) {
+      res.status(403).json({ error: 'Access denied. Only the test creator or Master Admin can edit this official test.' });
       return;
     }
 
@@ -817,10 +822,15 @@ router.put('/:id', requireTeacherOrAdmin, async (req: AuthenticatedRequest, res:
     }
 
     if (Array.isArray(questions)) {
-      updateData.questionsJson = JSON.stringify(questions);
-      updateData.totalQuestions = questions.length;
+      const sanitizedUpdate = sanitizeTestData(
+        { questions, title: updateData.title || test.title, description: updateData.description || test.description },
+        updateData.title || test.title,
+        updateData.examCategory || test.examCategory
+      );
+      updateData.questionsJson = JSON.stringify(sanitizedUpdate.questions);
+      updateData.totalQuestions = sanitizedUpdate.questions.length;
       if (totalMarks === undefined) {
-        updateData.totalMarks = questions.reduce((sum: number, q: any) => sum + (Number(q.marks) || 1), 0);
+        updateData.totalMarks = sanitizedUpdate.questions.reduce((sum: number, q: any) => sum + (Number(q.marks) || 1), 0);
       }
     }
 
@@ -841,7 +851,7 @@ router.put('/:id', requireTeacherOrAdmin, async (req: AuthenticatedRequest, res:
 router.patch('/:id/access', requireTeacherOrAdmin, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     const user = req.user;
-    const { id } = req.params;
+    const id = String(req.params.id || '').trim();
     const { isFree } = req.body;
 
     if (!user || !user.id) {

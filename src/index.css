@@ -58,6 +58,26 @@ img, video, canvas {
   animation: timer-pulse 1s ease-in-out infinite;
 }
 
+/* Creative non-spinner submit loader animations */
+@keyframes submit-sweep {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(220%); }
+}
+
+@keyframes submit-bar-wave {
+  0%, 100% { transform: scaleY(0.35); opacity: 0.65; }
+  50% { transform: scaleY(1); opacity: 1; }
+}
+
+.animate-submit-sweep {
+  animation: submit-sweep 1.25s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.animate-submit-bar {
+  animation: submit-bar-wave 0.85s ease-in-out infinite;
+  transform-origin: bottom;
+}
+
 /* Virtual keypad button styles */
 .keypad-btn {
   @apply w-14 h-12 rounded-lg font-semibold text-lg transition-all duration-150 

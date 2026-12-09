@@ -59,6 +59,11 @@ export default function ReportCardTestReview({
   const [showUploadModal, setShowUploadModal] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
+  useEffect(() => {
+    setCurrentIdx(0);
+    setPaletteFilter('ALL');
+  }, [reportCard.id]);
+
   const pendingSub =
     !inspectedStudentName && reportCard.answerSheetSubmission?.status === 'PENDING'
       ? reportCard.answerSheetSubmission
@@ -206,12 +211,12 @@ export default function ReportCardTestReview({
   const marking = getMarkingScheme(q);
 
   return (
-    <div className="flex flex-col min-h-screen bg-slate-50 text-slate-800">
+    <div className="flex flex-col min-h-screen bg-slate-50 text-slate-800 w-full max-w-full overflow-x-clip">
       {/* ═══ TOP NAVBAR & TEST HEADER BAR ═══ */}
-      <header className="sticky top-0 z-30 bg-white border-b border-slate-200 shadow-xs">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-4">
+      <header className="sticky top-0 z-30 bg-white border-b border-slate-200 shadow-xs w-full max-w-full overflow-hidden">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-2.5 sm:gap-4 w-full min-w-0">
           {/* Left: Back & Test Identity */}
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
             <button
               onClick={onBack}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-semibold transition cursor-pointer shrink-0"
@@ -238,26 +243,26 @@ export default function ReportCardTestReview({
                   </span>
                 )}
               </div>
-              <h1 className="text-sm sm:text-base font-extrabold text-slate-900 truncate max-w-xs sm:max-w-md md:max-w-xl">
+              <h1 className="text-xs sm:text-base font-extrabold text-slate-900 truncate w-full sm:max-w-md md:max-w-xl">
                 {reportCard.testTitle}
               </h1>
             </div>
           </div>
 
           {/* Right: Key Score Metrics & Actions */}
-          <div className="flex items-center gap-2.5 sm:gap-4 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-4 shrink-0">
             <div className="text-right hidden md:block">
               <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Score</span>
               <span className="text-base font-extrabold text-indigo-700">
-                {reportCard.score.toFixed(2)}
-                <span className="text-xs text-slate-400 font-normal"> / {reportCard.maxMarks}</span>
+                {(Number(reportCard.score) || 0).toFixed(2)}
+                <span className="text-xs text-slate-400 font-normal"> / {Number(reportCard.maxMarks) || 0}</span>
               </span>
             </div>
 
             <div className="text-right hidden sm:block">
               <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Accuracy</span>
               <span className="text-base font-extrabold text-emerald-600">
-                {reportCard.accuracy.toFixed(1)}%
+                {(Number(reportCard.accuracy) || 0).toFixed(1)}%
               </span>
             </div>
 
@@ -438,20 +443,20 @@ export default function ReportCardTestReview({
             </div>
 
             {/* Question Text with KaTeX Math Rendering */}
-            <div className="py-2 text-base sm:text-lg leading-relaxed text-slate-900 font-normal">
+            <div className="py-2 text-sm sm:text-lg leading-relaxed text-slate-900 font-normal min-w-0 max-w-full overflow-x-auto break-words">
               <RichContent content={q.question} />
             </div>
 
             {/* Question Figures / Diagrams */}
             {q.imageUrl && (
-              <div className="my-4 max-w-xl">
+              <div className="my-4 max-w-xl w-full overflow-hidden">
                 <QuestionImage src={q.imageUrl} alt={`Question ${currentIdx + 1} Diagram`} />
               </div>
             )}
           </div>
 
           {/* ─── OPTIONS & STUDENT'S MARKED ANSWER DISPLAY ─── */}
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-4 sm:p-5 mb-5 space-y-4">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-3.5 sm:p-5 mb-5 space-y-4 w-full max-w-full min-w-0 overflow-hidden">
             <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
               Answer &amp; Options Breakdown
             </h3>
@@ -510,15 +515,15 @@ export default function ReportCardTestReview({
                   return (
                     <div
                       key={optIdx}
-                      className={`flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-3.5 rounded-xl border transition-all ${containerStyle}`}
+                      className={`flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 sm:gap-3 p-3 sm:p-3.5 rounded-xl border transition-all min-w-0 max-w-full overflow-hidden ${containerStyle}`}
                     >
-                      <div className="flex items-start gap-3 flex-1 min-w-0">
+                      <div className="flex items-start gap-2.5 sm:gap-3 flex-1 min-w-0 w-full">
                         <span
                           className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 mt-0.5 ${letterStyle}`}
                         >
                           {String.fromCharCode(65 + optIdx)}
                         </span>
-                        <div className="text-slate-800 leading-relaxed text-sm sm:text-base flex-1 min-w-0">
+                        <div className="text-slate-800 leading-relaxed text-sm sm:text-base flex-1 min-w-0 overflow-x-auto break-words">
                           <RichContent content={opt} />
                         </div>
                       </div>
@@ -535,9 +540,13 @@ export default function ReportCardTestReview({
                 {q.options.map((opt, optIdx) => {
                   const correctArr: number[] = Array.isArray(q.answer) ? q.answer : [];
                   const isCorrect = correctArr.includes(optIdx);
+                  const letter = String.fromCharCode(65 + optIdx);
+                  const selectedLetterSet = new Set(
+                    Array.from((currentQr.userAnswer || '').matchAll(/(?:^|,\s*)([A-Z])(?=\)|,|$)/g)).map((m) => m[1])
+                  );
                   const isSelected =
                     currentQr.userResponse?.selectedOptions?.includes(optIdx) ||
-                    (currentQr.isAttempted && currentQr.userAnswer.includes(String.fromCharCode(65 + optIdx)));
+                    (currentQr.isAttempted && selectedLetterSet.has(letter));
 
                   let containerStyle = 'border-slate-200 bg-white';
                   let letterStyle = 'bg-slate-100 text-slate-700';
@@ -562,19 +571,19 @@ export default function ReportCardTestReview({
                   } else if (isCorrect) {
                     containerStyle = 'border-2 border-emerald-500/80 bg-emerald-50/40';
                     letterStyle = 'bg-emerald-600 text-white font-extrabold';
-                    badge = (
-                      <span className="px-2.5 py-1 rounded-lg text-xs font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300 shrink-0">
-                        ✓ Correct Option (Missed)
-                      </span>
-                    );
-                  }
+                      badge = (
+                        <span className="px-2.5 py-1 rounded-lg text-xs font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300 shrink-0">
+                          ✓ Correct Option (Missed)
+                        </span>
+                      );
+                    }
 
                   return (
                     <div
                       key={optIdx}
-                      className={`flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-3.5 rounded-xl border transition-all ${containerStyle}`}
+                      className={`flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 sm:gap-3 p-3 sm:p-3.5 rounded-xl border transition-all min-w-0 max-w-full overflow-hidden ${containerStyle}`}
                     >
-                      <div className="flex items-start gap-3 flex-1 min-w-0">
+                      <div className="flex items-start gap-2.5 sm:gap-3 flex-1 min-w-0 w-full">
                         <span
                           className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 mt-0.5 ${letterStyle}`}
                         >

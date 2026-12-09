@@ -162,6 +162,10 @@ export default function AnswerSheetUploader({
     return () => clearInterval(interval);
   }, [status, deadlineAtMs, clockOffsetMs, stopCamera]);
 
+  const onFinalizedRef = useRef(onFinalized);
+  onFinalizedRef.current = onFinalized;
+  const finalizedNotifiedRef = useRef(false);
+
   // Sync status from server on mount & while QR handoff is open
   useEffect(() => {
     let active = true;
@@ -177,7 +181,10 @@ export default function AnswerSheetUploader({
           if (s.status === 'FINALIZED') {
             setFinalMeta(s);
             stopCamera();
-            onFinalized?.(s);
+            if (!finalizedNotifiedRef.current) {
+              finalizedNotifiedRef.current = true;
+              onFinalizedRef.current?.(s);
+            }
           }
         }
       } catch {
@@ -192,7 +199,7 @@ export default function AnswerSheetUploader({
       active = false;
       if (poll) clearInterval(poll);
     };
-  }, [submissionId, handoffToken, showQrPanel, status, stopCamera, onFinalized]);
+  }, [submissionId, handoffToken, showQrPanel, status, stopCamera]);
 
   useEffect(() => {
     if (cameraActive && videoRef.current && streamRef.current) {
@@ -466,9 +473,9 @@ export default function AnswerSheetUploader({
   const isUrgent = remainingMs < 120_000;
 
   return (
-    <div className="bg-white rounded-3xl border-2 border-indigo-200 shadow-lg overflow-hidden">
+    <div className="bg-white rounded-2xl sm:rounded-3xl border-2 border-indigo-200 shadow-lg overflow-hidden w-full max-w-full min-w-0">
       {/* Header with Live Server Countdown */}
-      <div className="bg-gradient-to-r from-indigo-950 via-slate-900 to-indigo-900 text-white p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bg-gradient-to-r from-indigo-950 via-slate-900 to-indigo-900 text-white p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 min-w-0">
         <div className="space-y-1">
           <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-500/25 border border-indigo-400/30 text-indigo-200">
             <ShieldCheck className="w-3.5 h-3.5" />
@@ -497,7 +504,7 @@ export default function AnswerSheetUploader({
         </div>
       </div>
 
-      <div className="p-5 sm:p-6 space-y-5">
+      <div className="p-3.5 sm:p-6 space-y-4 sm:space-y-5 min-w-0">
         {/* Desktop QR Handoff Strip */}
         {allowQrHandoff && (
           <div className="bg-indigo-50/70 border border-indigo-200 rounded-2xl p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
@@ -543,18 +550,18 @@ export default function AnswerSheetUploader({
         )}
 
         {/* Mode Switch Tabs */}
-        <div className="grid grid-cols-2 gap-2 bg-slate-100 p-1.5 rounded-2xl">
+        <div className="grid grid-cols-2 gap-1.5 sm:gap-2 bg-slate-100 p-1.5 rounded-2xl">
           <button
             type="button"
             onClick={() => setModeTab('camera')}
-            className={`py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition cursor-pointer ${
+            className={`py-2 px-2 sm:py-2.5 sm:px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 sm:gap-2 transition cursor-pointer min-w-0 ${
               modeTab === 'camera'
                 ? 'bg-white text-indigo-700 shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <Camera className="w-4 h-4" />
-            <span>Live Camera Photos</span>
+            <Camera className="w-4 h-4 shrink-0" />
+            <span className="truncate">Live Camera Photos</span>
           </button>
           <button
             type="button"
@@ -562,14 +569,14 @@ export default function AnswerSheetUploader({
               stopCamera();
               setModeTab('pdf');
             }}
-            className={`py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition cursor-pointer ${
+            className={`py-2 px-2 sm:py-2.5 sm:px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 sm:gap-2 transition cursor-pointer min-w-0 ${
               modeTab === 'pdf'
                 ? 'bg-white text-indigo-700 shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <FileUp className="w-4 h-4" />
-            <span>Upload Phone PDF</span>
+            <FileUp className="w-4 h-4 shrink-0" />
+            <span className="truncate">Upload Phone PDF</span>
           </button>
         </div>
 
@@ -708,7 +715,7 @@ export default function AnswerSheetUploader({
             type="button"
             disabled={submitting || (modeTab === 'camera' ? capturedPages.length === 0 : !selectedPdf)}
             onClick={handleSubmitAndLock}
-            className="px-6 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs sm:text-sm font-black flex items-center justify-center gap-2 shadow-md transition cursor-pointer shrink-0"
+            className="w-full sm:w-auto px-4 sm:px-6 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs sm:text-sm font-black flex items-center justify-center gap-2 shadow-md transition cursor-pointer shrink-0"
           >
             {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
             <span>{uploadProgressText || 'Submit & Lock Answer Sheet'}</span>

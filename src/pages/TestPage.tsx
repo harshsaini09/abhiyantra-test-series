@@ -73,7 +73,7 @@ export default function TestPage() {
 
   const rawTestData = stateData.testData || (savedOnMount && !savedOnMount.isSubmitted ? savedOnMount.testData : undefined);
   const testData = useMemo(() => {
-    if (!rawTestData) return undefined;
+    if (!rawTestData || !Array.isArray(rawTestData.questions)) return undefined;
     return {
       ...rawTestData,
       questions: rawTestData.questions.map((q, idx) => {
@@ -132,18 +132,6 @@ export default function TestPage() {
     return 0;
   });
 
-  const [initialRemaining] = useState(() => {
-    if (
-      savedOnMount &&
-      !savedOnMount.isSubmitted &&
-      safeTitle &&
-      savedOnMount.testData.title === safeTitle
-    ) {
-      return savedOnMount.remainingSeconds;
-    }
-    return totalDuration;
-  });
-
   const [startTime] = useState(() => {
     if (
       savedOnMount &&
@@ -154,6 +142,23 @@ export default function TestPage() {
       return savedOnMount.startTime;
     }
     return Date.now();
+  });
+
+  const [initialRemaining] = useState(() => {
+    if (
+      savedOnMount &&
+      !savedOnMount.isSubmitted &&
+      safeTitle &&
+      savedOnMount.testData.title === safeTitle
+    ) {
+      // In Exam mode, deduct real wall-clock elapsed time across reloads so timer cannot be paused by refreshing
+      if (mode === 'exam' && savedOnMount.startTime > 0) {
+        const elapsedSinceStart = Math.max(0, Math.floor((Date.now() - savedOnMount.startTime) / 1000));
+        return Math.max(0, totalDuration - elapsedSinceStart);
+      }
+      return savedOnMount.remainingSeconds;
+    }
+    return totalDuration;
   });
 
   const [isSubmitted, setIsSubmitted] = useState(false);
@@ -336,6 +341,19 @@ export default function TestPage() {
     marks: number;
     solution: string;
   } | null>(null);
+  const [submittingTest, setSubmittingTest] = useState(false);
+  const [submitStage, setSubmitStage] = useState(0);
+
+  useEffect(() => {
+    if (!submittingTest) {
+      setSubmitStage(0);
+      return;
+    }
+    const id = window.setInterval(() => {
+      setSubmitStage((s) => (s < 2 ? s + 1 : 2));
+    }, 850);
+    return () => window.clearInterval(id);
+  }, [submittingTest]);
 
   // Refs to avoid stale state in timer callbacks
   const responsesRef = useRef(responses);
@@ -346,6 +364,7 @@ export default function TestPage() {
   // ─── submit function ───
   const submitTest = useCallback(async (autoReason?: string) => {
     if (isSubmittedRef.current || !testData) return;
+    setSubmittingTest(true);
     flushCurrentQuestionTime();
     setIsSubmitted(true);
     isSubmittedRef.current = true;
@@ -470,7 +489,7 @@ export default function TestPage() {
     return counts;
   }, [responses]);
 
-  // ─── persistence ───
+  // ─── persistence (save on response/question/strike change, throttled vs per-second clock thrash) ───
   useEffect(() => {
     if (isSubmitted || !testData || trackRestricted) return;
     const state: TestState = {
@@ -480,13 +499,13 @@ export default function TestPage() {
       currentQuestionIndex: currentIdx,
       startTime,
       totalDurationSeconds: totalDuration,
-      remainingSeconds,
+      remainingSeconds: remainingSecondsRef.current,
       isSubmitted,
       strikeCount,
       sessionId,
     };
     saveTestState(state);
-  }, [testData, trackRestricted, mode, responses, currentIdx, startTime, totalDuration, remainingSeconds, isSubmitted, strikeCount, sessionId]);
+  }, [testData, trackRestricted, mode, responses, currentIdx, startTime, totalDuration, isSubmitted, strikeCount, sessionId]);
 
   // Guard: If resumed or refreshed with 2 or more strikes, auto-submit immediately (prevents escape via reload)
   useEffect(() => {
@@ -507,12 +526,12 @@ export default function TestPage() {
     setPracticeResult(null);
   }, [currentIdx, testData, trackRestricted]);
 
-  // ─── guard: no data (all hooks called unconditionally above) ───
-  if (!testData) {
+  // ─── guard: no data or empty question list (all hooks called unconditionally above) ───
+  if (!testData || testData.questions.length === 0) {
     return (
       <div className="flex h-screen items-center justify-center">
         <p className="text-lg text-slate-500">
-          No test data found.{' '}
+          No test questions found.{' '}
           <button
             className="text-indigo-600 underline font-semibold hover:text-indigo-800"
             onClick={() => navigate('/')}
@@ -554,8 +573,12 @@ export default function TestPage() {
   }
 
   // ─── derived ───
-  const question = testData.questions[currentIdx];
-  const response = responses[currentIdx];
+  const safeIdx = Math.min(Math.max(0, currentIdx), testData.questions.length - 1);
+  const question = testData.questions[safeIdx];
+  const response = responses[safeIdx] || {
+    questionId: question.id,
+    status: 'not-visited' as QuestionStatus,
+  };
 
   // ─── actions ───
 
@@ -1151,11 +1174,20 @@ export default function TestPage() {
 
       {/* ═══ SUBMIT MODAL ═══ */}
       {showModal && (
-        <div className="fixed inset-0 z-[10010] flex items-center justify-center bg-black/50 p-3">
-          <div className="mx-4 w-full max-w-md rounded-xl bg-white p-6 shadow-2xl">
-            <h2 className="text-xl font-bold text-slate-800">Submit Test?</h2>
+        <div className="fixed inset-0 z-[10010] flex items-center justify-center bg-black/50 backdrop-blur-[2px] p-3">
+          <div className="mx-4 w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl overflow-hidden relative">
+            {submittingTest && (
+              <div className="absolute top-0 left-0 right-0 h-1 bg-slate-100 overflow-hidden">
+                <div className="h-full w-1/2 bg-gradient-to-r from-indigo-500 via-emerald-400 to-indigo-500 rounded-full animate-submit-sweep" />
+              </div>
+            )}
+            <h2 className="text-xl font-bold text-slate-800">
+              {submittingTest ? 'Finalizing Submission' : 'Submit Test?'}
+            </h2>
             <p className="mt-2 text-sm text-slate-500">
-              Please review before submitting:
+              {submittingTest
+                ? 'Locking your responses & generating your instant scorecard...'
+                : 'Please review before submitting:'}
             </p>
 
             <div className="mt-4 space-y-2 rounded-lg bg-slate-50 p-4 text-sm">
@@ -1190,16 +1222,40 @@ export default function TestPage() {
 
             <div className="mt-6 flex gap-3">
               <button
+                disabled={submittingTest}
                 onClick={() => setShowModal(false)}
-                className="flex-1 rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100"
+                className="flex-1 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
               >
                 Go Back
               </button>
               <button
+                disabled={submittingTest}
                 onClick={() => submitTest()}
-                className="flex-1 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700"
+                className={`relative overflow-hidden flex-1 rounded-xl px-4 py-2.5 text-sm font-semibold text-white transition-all duration-200 cursor-pointer flex items-center justify-center gap-2.5 ${
+                  submittingTest
+                    ? 'bg-slate-900 shadow-lg shadow-emerald-500/15 scale-[0.98] cursor-wait'
+                    : 'bg-red-600 hover:bg-red-700 active:scale-[0.98] shadow-sm'
+                }`}
               >
-                Confirm Submit
+                {submittingTest ? (
+                  <>
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-transparent via-emerald-400/35 to-transparent skew-x-[-20deg] animate-submit-sweep"
+                    />
+                    <span aria-hidden="true" className="relative z-10 flex items-end gap-[3px] h-3.5 shrink-0">
+                      <span className="w-[3px] h-full rounded-full bg-emerald-400 animate-submit-bar" style={{ animationDelay: '0ms' }} />
+                      <span className="w-[3px] h-full rounded-full bg-emerald-300 animate-submit-bar" style={{ animationDelay: '150ms' }} />
+                      <span className="w-[3px] h-full rounded-full bg-teal-300 animate-submit-bar" style={{ animationDelay: '300ms' }} />
+                      <span className="w-[3px] h-full rounded-full bg-emerald-400 animate-submit-bar" style={{ animationDelay: '450ms' }} />
+                    </span>
+                    <span className="relative z-10 font-bold tracking-tight whitespace-nowrap">
+                      {submitStage === 0 ? 'Submitting...' : submitStage === 1 ? 'Grading...' : 'Opening Report...'}
+                    </span>
+                  </>
+                ) : (
+                  <span>Confirm Submit</span>
+                )}
               </button>
             </div>
           </div>

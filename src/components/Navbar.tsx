@@ -696,22 +696,27 @@ export default function Navbar({ portalOverride }: NavbarProps) {
 
         {/* Mobile & Tablet Navigation Bar (< 1024px) */}
         {links.length > 0 && (
-          <div className="flex lg:hidden items-center justify-start sm:justify-around py-2 border-t border-slate-100 overflow-x-auto no-scrollbar gap-1.5 px-1 w-full max-w-full">
+          <div className="flex lg:hidden items-center justify-between py-2 border-t border-slate-100 overflow-x-auto no-scrollbar gap-1 px-0.5 w-full max-w-full">
             {links.map((link) => {
               const isActive = isLinkActive(link.to);
+              const compactMobileFit = links.length <= 5;
               return (
                 <Link
                   key={link.to}
                   to={link.to}
                   onTouchStart={() => prefetchRouteChunk(link.to)}
-                  className={`flex flex-col items-center gap-1 text-[11px] sm:text-xs font-semibold py-1.5 px-2.5 rounded-xl transition-colors shrink-0 min-w-[60px] ${
+                  className={`flex flex-col items-center justify-center gap-1 text-[10px] sm:text-xs font-semibold py-1.5 rounded-xl transition-colors ${
+                    compactMobileFit
+                      ? 'flex-1 min-w-0 px-1'
+                      : 'shrink-0 min-w-[64px] px-2.5'
+                  } ${
                     isActive
                       ? activePillClass
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
                   {link.icon}
-                  <span className="truncate max-w-[74px] text-center">{link.shortLabel}</span>
+                  <span className="truncate max-w-full text-center">{link.shortLabel}</span>
                 </Link>
               );
             })}

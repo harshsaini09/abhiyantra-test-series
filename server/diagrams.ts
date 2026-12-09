@@ -1,10 +1,34 @@
 import { Router, Request, Response } from 'express';
+import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { prisma, isDbConfigured } from './db.js';
 import { requireTeacherOrAdmin } from './auth.js';
 
 const router = Router();
+const MAX_DIAGRAM_BYTES = 5 * 1024 * 1024; // 5 MB
+
+function detectSafeRasterFormat(buf: Buffer): { ext: 'png' | 'jpg' | 'webp' | 'gif'; mime: string } | null {
+  if (buf.length < 12) return null;
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) {
+    return { ext: 'png', mime: 'image/png' };
+  }
+  // JPEG: FF D8 FF
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+    return { ext: 'jpg', mime: 'image/jpeg' };
+  }
+  // GIF87a / GIF89a
+  const gifSig = buf.subarray(0, 6).toString('ascii');
+  if (gifSig === 'GIF87a' || gifSig === 'GIF89a') {
+    return { ext: 'gif', mime: 'image/gif' };
+  }
+  // RIFF....WEBP
+  if (buf.subarray(0, 4).toString('ascii') === 'RIFF' && buf.subarray(8, 12).toString('ascii') === 'WEBP') {
+    return { ext: 'webp', mime: 'image/webp' };
+  }
+  return null;
+}
 
 // Ensure local public/diagrams directory exists (safely catch read-only fs on serverless / Vercel)
 const DIAGRAMS_DIR = path.join(process.cwd(), 'public', 'diagrams');
@@ -43,29 +67,26 @@ router.post('/upload', requireTeacherOrAdmin, async (req: Request, res: Response
       return;
     }
 
-    // 1. Parse base64 header and extract extension
-    let mimeType = 'image/png';
-    let rawBase64 = imageBase64;
-    let ext = 'png';
-
+    // 1. Parse base64 payload and validate strictly against safe raster magic bytes (reject SVG/HTML/JS XSS)
     const match = imageBase64.match(/^data:image\/([a-zA-Z0-9+-]+);base64,(.+)$/);
-    if (match) {
-      ext = match[1].toLowerCase().replace('jpeg', 'jpg');
-      mimeType = `image/${match[1]}`;
-      rawBase64 = match[2];
-    }
-
-    // Validate allowed extensions
-    const allowed = ['png', 'jpg', 'jpeg', 'webp', 'svg', 'gif'];
-    if (!allowed.includes(ext)) {
-      ext = 'png';
-    }
-
-    const cleanFilename = customFilename
-      ? customFilename.replace(/[^a-zA-Z0-9_.-]/g, '_')
-      : `diag_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${ext}`;
-
+    const rawBase64 = match ? match[2] : imageBase64;
     const buffer = Buffer.from(rawBase64, 'base64');
+
+    if (buffer.length === 0 || buffer.length > MAX_DIAGRAM_BYTES) {
+      res.status(400).json({ error: 'Diagram image must be between 1 byte and 5 MB.' });
+      return;
+    }
+
+    const verifiedFormat = detectSafeRasterFormat(buffer);
+    if (!verifiedFormat) {
+      res.status(400).json({ error: 'Only valid PNG, JPEG, GIF, or WebP raster images are permitted (SVG/HTML disallowed).' });
+      return;
+    }
+
+    const stemRaw = customFilename ? path.parse(customFilename).name.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 40) : '';
+    const cleanFilename = `${stemRaw || 'diag'}_${Date.now()}_${crypto.randomUUID().slice(0, 8)}.${verifiedFormat.ext}`;
+    const mimeType = verifiedFormat.mime;
+    const ext = verifiedFormat.ext;
 
     // 2. Save locally if filesystem is writable
     let localUrl = `/diagrams/${cleanFilename}`;
