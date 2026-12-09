@@ -116,17 +116,6 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
   const isTeacherOrAdmin = isMasterAdmin || isTeacher;
   const hasAccess = isTeacherOrAdmin || !!(user && user.isSubscribed);
 
-  useEffect(() => {
-    if (!highlightedTestId) return;
-    const timer = window.setTimeout(() => {
-      const el = document.getElementById(`test-card-${highlightedTestId}`);
-      if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }
-    }, 350);
-    return () => window.clearTimeout(timer);
-  }, [highlightedTestId]);
-
   // Strict portal isolation: Academics only ever uses 'OTHER'; Competitive only uses 'GATE' | 'JEE_MAINS' | 'ALL'
   const [examFilter, setExamFilter] = useState<'GATE' | 'JEE_MAINS' | 'OTHER' | 'ALL'>(
     isAcademics ? 'OTHER' : targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : 'GATE'
@@ -514,6 +503,17 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
   useEffect(() => {
     loadOfficialTests();
   }, [examFilter, user?.id, user?.targetExam, user?.gateSubject]);
+
+  useEffect(() => {
+    if (!highlightedTestId || loading || tests.length === 0) return;
+    const timer = window.setTimeout(() => {
+      const el = document.getElementById(`test-card-${highlightedTestId}`);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }, 150);
+    return () => window.clearTimeout(timer);
+  }, [highlightedTestId, loading, tests.length]);
 
   useEffect(() => {
     fetchPricingPlansApi(user?.targetExam || targetExam)
