@@ -8,7 +8,6 @@ import {
   CheckCircle2,
   AlertTriangle,
   Trash2,
-  Loader2,
   Lock,
   Upload,
   RefreshCw,
@@ -22,6 +21,7 @@ import {
   finalizeAnswerSheetApi,
 } from '../utils/api';
 import type { AnswerSheetSubmissionSummary } from '../types';
+import { ActionButtonLoadingContent } from './ActionWaveLoader';
 
 interface CapturedPage {
   id: string;
@@ -525,10 +525,18 @@ export default function AnswerSheetUploader({
               type="button"
               disabled={qrLoading}
               onClick={handleGenerateQr}
-              className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-2 transition cursor-pointer shrink-0 disabled:opacity-50"
+              className={`relative overflow-hidden px-4 py-2 rounded-xl text-white text-xs font-bold flex items-center gap-2 transition cursor-pointer shrink-0 disabled:opacity-75 ${
+                qrLoading ? 'bg-slate-900 cursor-wait scale-[0.98]' : 'bg-indigo-600 hover:bg-indigo-700'
+              }`}
             >
-              {qrLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Smartphone className="w-4 h-4" />}
-              <span>{showQrPanel ? 'Refresh Phone QR' : 'Use Phone Camera via QR'}</span>
+              {qrLoading ? (
+                <ActionButtonLoadingContent tone="indigo" label="Generating QR..." size="xs" />
+              ) : (
+                <>
+                  <Smartphone className="w-4 h-4" />
+                  <span>{showQrPanel ? 'Refresh Phone QR' : 'Use Phone Camera via QR'}</span>
+                </>
+              )}
             </button>
           </div>
         )}
@@ -715,10 +723,24 @@ export default function AnswerSheetUploader({
             type="button"
             disabled={submitting || (modeTab === 'camera' ? capturedPages.length === 0 : !selectedPdf)}
             onClick={handleSubmitAndLock}
-            className="w-full sm:w-auto px-4 sm:px-6 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs sm:text-sm font-black flex items-center justify-center gap-2 shadow-md transition cursor-pointer shrink-0"
+            className={`relative overflow-hidden w-full sm:w-auto px-4 sm:px-6 py-3 rounded-2xl text-white text-xs sm:text-sm font-black flex items-center justify-center gap-2 shadow-md transition cursor-pointer shrink-0 ${
+              submitting
+                ? 'bg-slate-900 cursor-wait scale-[0.98]'
+                : 'bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50'
+            }`}
           >
-            {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
-            <span>{uploadProgressText || 'Submit & Lock Answer Sheet'}</span>
+            {submitting ? (
+              <ActionButtonLoadingContent
+                tone="emerald"
+                label={uploadProgressText || 'Uploading & Locking...'}
+                size="sm"
+              />
+            ) : (
+              <>
+                <Upload className="w-4 h-4" />
+                <span>Submit & Lock Answer Sheet</span>
+              </>
+            )}
           </button>
         </div>
       </div>

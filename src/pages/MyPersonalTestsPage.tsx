@@ -36,6 +36,7 @@ import {
   deleteTestSeriesApi,
 } from '../utils/api';
 import { useAuth } from '../context/AuthContext';
+import { ActionButtonLoadingContent } from '../components/ActionWaveLoader';
 
 const PaymentModal = lazy(() =>
   import('../components/PaymentModal').then((m) => ({ default: m.PaymentModal }))
@@ -60,6 +61,8 @@ export default function MyPersonalTestsPage({ portalMode = 'COMPETITIVE' }: { po
   const [personalTests, setPersonalTests] = useState<any[]>([]);
   const [loadingPersonal, setLoadingPersonal] = useState(false);
   const [launchingId, setLaunchingId] = useState<string | null>(null);
+  const [launchingAction, setLaunchingAction] = useState<{ id: string; mode: TestMode } | null>(null);
+  const [startingValidated, setStartingValidated] = useState(false);
 
   // Ingest status (Teachers/Admins only)
   const [ingestStatus, setIngestStatus] = useState<string | null>(null);
@@ -106,6 +109,7 @@ export default function MyPersonalTestsPage({ portalMode = 'COMPETITIVE' }: { po
   const handleLaunchPersonalTest = async (testId: string, launchMode: TestMode) => {
     try {
       setLaunchingId(testId);
+      setLaunchingAction({ id: testId, mode: launchMode });
       const res = await fetchPersonalTestByIdApi(testId);
       if (res?.test) {
         navigate('/test-instructions', {
@@ -116,6 +120,7 @@ export default function MyPersonalTestsPage({ portalMode = 'COMPETITIVE' }: { po
       alert(err?.message || 'Failed to load personal test paper.');
     } finally {
       setLaunchingId(null);
+      setLaunchingAction(null);
     }
   };
 
@@ -224,7 +229,7 @@ export default function MyPersonalTestsPage({ portalMode = 'COMPETITIVE' }: { po
 
   // Start test
   const handleStartTest = () => {
-    if (!validatedData) return;
+    if (!validatedData || startingValidated) return;
 
     // Freemium Gatekeeper: full mock tests (> 15 questions) require active pass
     if (validatedData.questions.length > 15 && !user?.isSubscribed && !isTeacherOrAdmin) {
@@ -232,10 +237,13 @@ export default function MyPersonalTestsPage({ portalMode = 'COMPETITIVE' }: { po
       return;
     }
 
+    setStartingValidated(true);
     if (isTeacherOrAdmin) {
       ingestTestData(validatedData).catch(() => {});
     }
-    navigate('/test-instructions', { state: { testData: validatedData, mode } });
+    window.setTimeout(() => {
+      navigate('/test-instructions', { state: { testData: validatedData, mode } });
+    }, 60);
   };
 
   const getQuestionTypeCounts = (data: TestData) => {
@@ -368,18 +376,36 @@ export default function MyPersonalTestsPage({ portalMode = 'COMPETITIVE' }: { po
                     type="button"
                     disabled={launchingId === t.id}
                     onClick={() => handleLaunchPersonalTest(t.id, 'exam')}
-                    className="flex-1 py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1.5"
+                    className={`relative overflow-hidden flex-1 py-2 px-3 rounded-xl text-white text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-70 ${
+                      launchingAction?.id === t.id && launchingAction?.mode === 'exam'
+                        ? 'bg-slate-900 cursor-wait scale-[0.98]'
+                        : 'bg-indigo-600 hover:bg-indigo-700'
+                    }`}
                   >
-                    <Play className="w-3.5 h-3.5 fill-current" />
-                    <span>Start Exam</span>
+                    {launchingAction?.id === t.id && launchingAction?.mode === 'exam' ? (
+                      <ActionButtonLoadingContent tone="indigo" label="Loading Exam..." size="xs" />
+                    ) : (
+                      <>
+                        <Play className="w-3.5 h-3.5 fill-current" />
+                        <span>Start Exam</span>
+                      </>
+                    )}
                   </button>
                   <button
                     type="button"
                     disabled={launchingId === t.id}
                     onClick={() => handleLaunchPersonalTest(t.id, 'practice')}
-                    className="py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer"
+                    className={`relative overflow-hidden py-2 px-3 rounded-xl text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-70 ${
+                      launchingAction?.id === t.id && launchingAction?.mode === 'practice'
+                        ? 'bg-slate-800 text-white cursor-wait scale-[0.98]'
+                        : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                    }`}
                   >
-                    Practice
+                    {launchingAction?.id === t.id && launchingAction?.mode === 'practice' ? (
+                      <ActionButtonLoadingContent tone="indigo" label="Opening..." size="xs" />
+                    ) : (
+                      <span>Practice</span>
+                    )}
                   </button>
                 </div>
               </div>
@@ -887,16 +913,24 @@ export default function MyPersonalTestsPage({ portalMode = 'COMPETITIVE' }: { po
       {/* ═══════════ Start Test Button ═══════════ */}
       <section className="max-w-5xl mx-auto px-4 pb-20 text-center">
         <button
-          disabled={!validatedData}
+          disabled={!validatedData || startingValidated}
           onClick={handleStartTest}
-          className={`inline-flex items-center gap-2.5 px-8 py-4 text-lg font-bold rounded-2xl shadow-lg transition-all cursor-pointer ${
-            validatedData
+          className={`relative overflow-hidden inline-flex items-center justify-center gap-2.5 px-8 py-4 text-lg font-bold rounded-2xl shadow-lg transition-all cursor-pointer ${
+            startingValidated
+              ? 'bg-slate-900 text-white cursor-wait scale-[0.98]'
+              : validatedData
               ? 'bg-indigo-600 text-white hover:bg-indigo-700 hover:shadow-xl active:scale-[0.98]'
               : 'bg-slate-200 text-slate-400 cursor-not-allowed shadow-none'
           }`}
         >
-          <Play className="w-5 h-5" />
-          Start Test
+          {startingValidated ? (
+            <ActionButtonLoadingContent tone="indigo" label="Opening Instructions..." size="sm" />
+          ) : (
+            <>
+              <Play className="w-5 h-5" />
+              <span>Start Test</span>
+            </>
+          )}
         </button>
         {!validatedData && !hasErrors && (
           <p className="mt-3 text-sm text-slate-400">Load a valid JSON above to enable this button.</p>

@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Navbar from '../components/Navbar';
+import { ActionButtonLoadingContent } from '../components/ActionWaveLoader';
 import { useAuth } from '../context/AuthContext';
 import {
   fetchHierarchy,
@@ -1432,9 +1433,15 @@ export default function QuestionBankPage() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-5 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 disabled:opacity-50"
+                  className={`relative overflow-hidden px-5 py-2 rounded-xl text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-75 ${
+                    submitting ? 'bg-slate-900 cursor-wait scale-[0.98]' : 'bg-indigo-600 hover:bg-indigo-700'
+                  }`}
                 >
-                  {submitting ? 'Saving...' : 'Save to Question Bank'}
+                  {submitting ? (
+                    <ActionButtonLoadingContent tone="indigo" label="Saving..." size="xs" />
+                  ) : (
+                    <span>Save to Question Bank</span>
+                  )}
                 </button>
               </div>
             </form>

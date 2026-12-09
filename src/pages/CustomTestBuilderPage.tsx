@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { PaymentModal } from '../components/PaymentModal';
+import { ActionButtonLoadingContent } from '../components/ActionWaveLoader';
 
 type BuilderMode = 'rules' | 'full-mock';
 
@@ -1208,19 +1209,23 @@ export default function CustomTestBuilderPage() {
                 type="button"
                 disabled={generating || (builderMode === 'rules' && totalRuleQuestions === 0) || (builderMode === 'full-mock' && totalMockAvailable === 0)}
                 onClick={handleLaunchTest}
-                className="w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-sm transition-all flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer text-sm"
+                className={`relative overflow-hidden w-full py-3 text-white font-bold rounded-xl shadow-sm transition-all flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer text-sm ${
+                  generating ? 'bg-slate-900 cursor-wait scale-[0.98]' : 'bg-indigo-600 hover:bg-indigo-700'
+                }`}
               >
-                <Play className="w-4 h-4 fill-current" />
                 {generating ? (
-                  'Synthesizing Mock Test...'
-                ) : builderMode === 'full-mock' ? (
-                  isFullAvailable ? (
-                    `Launch Official ${effectiveExam === 'JEE_MAINS' ? 'JEE Mains Full Mock (75 Qs)' : 'GATE Full Mock (65 Qs)'} →`
-                  ) : (
-                    'Generate Best-Available Mock →'
-                  )
+                  <ActionButtonLoadingContent tone="indigo" label="Synthesizing Mock Test..." size="sm" />
                 ) : (
-                  'Launch Test Directly →'
+                  <>
+                    <Play className="w-4 h-4 fill-current" />
+                    <span>
+                      {builderMode === 'full-mock'
+                        ? isFullAvailable
+                          ? `Launch Official ${effectiveExam === 'JEE_MAINS' ? 'JEE Mains Full Mock (75 Qs)' : 'GATE Full Mock (65 Qs)'} →`
+                          : 'Generate Best-Available Mock →'
+                        : 'Launch Test Directly →'}
+                    </span>
+                  </>
                 )}
               </button>
 
@@ -1238,13 +1243,14 @@ export default function CustomTestBuilderPage() {
                 type="button"
                 disabled={savingPersonal || generating || (builderMode === 'rules' && totalRuleQuestions === 0) || (builderMode === 'full-mock' && totalMockAvailable === 0)}
                 onClick={handleSavePersonalTest}
-                className="w-full py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold rounded-xl shadow-xs transition-all flex items-center justify-center gap-2 text-xs disabled:opacity-50 cursor-pointer"
+                className={`relative overflow-hidden w-full py-2.5 text-white font-bold rounded-xl shadow-xs transition-all flex items-center justify-center gap-2 text-xs disabled:opacity-60 cursor-pointer ${
+                  savingPersonal
+                    ? 'bg-slate-900 cursor-wait scale-[0.98]'
+                    : 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700'
+                }`}
               >
                 {savingPersonal ? (
-                  <>
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    <span>Saving to Profile...</span>
-                  </>
+                  <ActionButtonLoadingContent tone="emerald" label="Saving to Profile..." size="xs" />
                 ) : personalSaveSuccess ? (
                   <>
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-200" />

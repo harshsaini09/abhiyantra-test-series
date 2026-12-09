@@ -20,6 +20,7 @@ import {
 import RichContent from './RichContent';
 import { QuestionImage } from './ImageLightbox';
 const AnswerSheetUploader = lazy(() => import('./AnswerSheetUploader'));
+import { ActionButtonLoadingContent } from './ActionWaveLoader';
 import type {
   SavedReportCard,
   QuestionResult,
@@ -34,7 +35,8 @@ interface ReportCardTestReviewProps {
   reportCard: SavedReportCard;
   user?: UserProfile | null;
   onBack: () => void;
-  onRetest?: (rc: SavedReportCard) => void;
+  onRetest?: (rc: SavedReportCard) => void | Promise<void>;
+  retesting?: boolean;
   bookmarks?: BookmarkItem[];
   onToggleBookmark?: (question: Question) => void;
   inspectedStudentName?: string;
@@ -48,11 +50,14 @@ export default function ReportCardTestReview({
   user,
   onBack,
   onRetest,
+  retesting = false,
   bookmarks = [],
   onToggleBookmark,
   inspectedStudentName,
   onAnswerSheetFinalized,
 }: ReportCardTestReviewProps) {
+  const [localRetesting, setLocalRetesting] = useState(false);
+  const isRetesting = retesting || localRetesting;
   const [currentIdx, setCurrentIdx] = useState(0);
   const [paletteFilter, setPaletteFilter] = useState<PaletteFilter>('ALL');
   const [showMobilePalette, setShowMobilePalette] = useState(false);
@@ -270,11 +275,27 @@ export default function ReportCardTestReview({
 
             {onRetest && (
               <button
-                onClick={() => onRetest(reportCard)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold shadow-xs transition cursor-pointer"
+                disabled={isRetesting}
+                onClick={async () => {
+                  try {
+                    setLocalRetesting(true);
+                    await onRetest(reportCard);
+                  } finally {
+                    setLocalRetesting(false);
+                  }
+                }}
+                className={`relative overflow-hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-white text-xs sm:text-sm font-bold shadow-xs transition cursor-pointer ${
+                  isRetesting ? 'bg-slate-900 cursor-wait scale-[0.98]' : 'bg-indigo-600 hover:bg-indigo-700'
+                }`}
               >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Retest</span>
+                {isRetesting ? (
+                  <ActionButtonLoadingContent tone="indigo" label="Preparing..." size="xs" />
+                ) : (
+                  <>
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Retest</span>
+                  </>
+                )}
               </button>
             )}
 

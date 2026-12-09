@@ -24,6 +24,7 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { ActionButtonLoadingContent } from '../components/ActionWaveLoader';
 import { GoogleLogin } from '@react-oauth/google';
 import { formatDurationHuman } from '../utils/scoring';
 import type {
@@ -91,6 +92,20 @@ export default function ReportPage() {
   const [activeFilter, setActiveFilter] = useState<FilterTab>('all');
   const [expandedQuestions, setExpandedQuestions] = useState<Set<number>>(new Set());
   const [bookmarkedHashes, setBookmarkedHashes] = useState<Set<string>>(new Set());
+  const [navLoadingAction, setNavLoadingAction] = useState<
+    'banner-reports' | 'retake' | 'reports' | 'qbank' | 'builder' | 'upload-another' | null
+  >(null);
+
+  const navigateWithLoader = (
+    action: 'banner-reports' | 'retake' | 'reports' | 'qbank' | 'builder' | 'upload-another',
+    to: string,
+    state?: any
+  ) => {
+    setNavLoadingAction(action);
+    window.setTimeout(() => {
+      navigate(to, state ? { state } : undefined);
+    }, 60);
+  };
 
   // Load existing bookmarks
   useEffect(() => {
@@ -327,12 +342,22 @@ export default function ReportPage() {
                 </p>
               </div>
             </div>
-            <Link
-              to={isAcademics ? '/academics/report-cards' : '/report-cards'}
-              className="px-3.5 sm:px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition shadow-xs w-full sm:w-auto text-center shrink-0"
+            <button
+              type="button"
+              disabled={navLoadingAction !== null}
+              onClick={() => navigateWithLoader('banner-reports', isAcademics ? '/academics/report-cards' : '/report-cards')}
+              className={`relative overflow-hidden px-3.5 sm:px-4 py-2 text-white rounded-xl text-xs font-bold transition shadow-xs w-full sm:w-auto text-center shrink-0 flex items-center justify-center gap-2 cursor-pointer ${
+                navLoadingAction === 'banner-reports'
+                  ? 'bg-slate-900 cursor-wait scale-[0.98]'
+                  : 'bg-emerald-600 hover:bg-emerald-700'
+              }`}
             >
-              View in All Report Cards →
-            </Link>
+              {navLoadingAction === 'banner-reports' ? (
+                <ActionButtonLoadingContent tone="emerald" label="Loading Report Cards..." size="xs" />
+              ) : (
+                <span>View in All Report Cards →</span>
+              )}
+            </button>
           </div>
         ) : (
           <div className="bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 rounded-2xl p-3 sm:p-5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 sm:gap-4 shadow-xs print:hidden w-full max-w-full min-w-0 overflow-hidden">
@@ -847,59 +872,116 @@ export default function ReportPage() {
             ================================================================ */}
         <section className="flex flex-col sm:flex-row flex-wrap gap-2.5 sm:gap-4 justify-center pt-4 pb-8 print:hidden">
           <button
+            disabled={navLoadingAction !== null}
             onClick={() =>
-              navigate('/test', {
-                state: { testData: results.testData, mode: results.mode, portalMode: resolvedPortal },
+              navigateWithLoader('retake', '/test', {
+                testData: results.testData,
+                mode: results.mode,
+                portalMode: resolvedPortal,
               })
             }
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 sm:px-6 py-2.5 sm:py-3 bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 transition-colors font-semibold shadow-xs text-xs sm:text-sm"
+            className={`relative overflow-hidden w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 sm:px-6 py-2.5 sm:py-3 text-white rounded-xl transition-all font-semibold shadow-xs text-xs sm:text-sm cursor-pointer ${
+              navLoadingAction === 'retake'
+                ? 'bg-slate-900 cursor-wait scale-[0.98]'
+                : 'bg-indigo-600 hover:bg-indigo-700'
+            }`}
           >
-            <RotateCcw className="w-4 h-4 sm:w-5 sm:h-5" />
-            Retake Test
+            {navLoadingAction === 'retake' ? (
+              <ActionButtonLoadingContent tone="indigo" label="Opening Test..." size="xs" />
+            ) : (
+              <>
+                <RotateCcw className="w-4 h-4 sm:w-5 sm:h-5" />
+                <span>Retake Test</span>
+              </>
+            )}
           </button>
 
           <button
             onClick={() => window.print()}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 sm:px-6 py-2.5 sm:py-3 bg-white text-slate-700 border border-slate-300 rounded-xl hover:bg-slate-50 transition-colors font-medium shadow-xs text-xs sm:text-sm"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 sm:px-6 py-2.5 sm:py-3 bg-white text-slate-700 border border-slate-300 rounded-xl hover:bg-slate-50 transition-colors font-medium shadow-xs text-xs sm:text-sm cursor-pointer"
           >
             <Printer className="w-4 h-4 sm:w-5 sm:h-5" />
             Print Report Card
           </button>
 
           <button
-            onClick={() => navigate(isAcademics ? '/academics/report-cards' : '/report-cards')}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 sm:px-6 py-2.5 sm:py-3 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-xl hover:bg-indigo-100 transition-colors font-semibold shadow-xs text-xs sm:text-sm"
+            disabled={navLoadingAction !== null}
+            onClick={() => navigateWithLoader('reports', isAcademics ? '/academics/report-cards' : '/report-cards')}
+            className={`relative overflow-hidden w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl transition-all font-semibold shadow-xs text-xs sm:text-sm cursor-pointer ${
+              navLoadingAction === 'reports'
+                ? 'bg-slate-900 text-white border border-slate-900 cursor-wait scale-[0.98]'
+                : 'bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100'
+            }`}
           >
-            <Award className="w-4 h-4 sm:w-5 sm:h-5" />
-            My Report Cards
+            {navLoadingAction === 'reports' ? (
+              <ActionButtonLoadingContent tone="indigo" label="Opening Reports..." size="xs" />
+            ) : (
+              <>
+                <Award className="w-4 h-4 sm:w-5 sm:h-5" />
+                <span>My Report Cards</span>
+              </>
+            )}
           </button>
 
           {!isAcademics && isTeacherOrAdmin && (
             <>
               <button
-                onClick={() => navigate('/question-bank')}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 sm:px-6 py-2.5 sm:py-3 bg-white text-slate-700 border border-slate-300 rounded-xl hover:bg-slate-50 transition-colors font-medium shadow-xs text-xs sm:text-sm"
+                disabled={navLoadingAction !== null}
+                onClick={() => navigateWithLoader('qbank', '/question-bank')}
+                className={`relative overflow-hidden w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 sm:px-6 py-2.5 sm:py-3 border rounded-xl transition-all font-medium shadow-xs text-xs sm:text-sm cursor-pointer ${
+                  navLoadingAction === 'qbank'
+                    ? 'bg-slate-900 text-white border-slate-900 cursor-wait'
+                    : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                }`}
               >
-                <Database className="w-4 h-4 sm:w-5 sm:h-5 text-indigo-600" />
-                Question Bank
+                {navLoadingAction === 'qbank' ? (
+                  <ActionButtonLoadingContent tone="indigo" label="Opening..." size="xs" />
+                ) : (
+                  <>
+                    <Database className="w-4 h-4 sm:w-5 sm:h-5 text-indigo-600" />
+                    <span>Question Bank</span>
+                  </>
+                )}
               </button>
 
               <button
-                onClick={() => navigate('/custom-builder')}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 sm:px-6 py-2.5 sm:py-3 bg-white text-slate-700 border border-slate-300 rounded-xl hover:bg-slate-50 transition-colors font-medium shadow-xs text-xs sm:text-sm"
+                disabled={navLoadingAction !== null}
+                onClick={() => navigateWithLoader('builder', '/custom-builder')}
+                className={`relative overflow-hidden w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 sm:px-6 py-2.5 sm:py-3 border rounded-xl transition-all font-medium shadow-xs text-xs sm:text-sm cursor-pointer ${
+                  navLoadingAction === 'builder'
+                    ? 'bg-slate-900 text-white border-slate-900 cursor-wait'
+                    : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                }`}
               >
-                <Wrench className="w-4 h-4 sm:w-5 sm:h-5 text-indigo-600" />
-                Custom Test Builder
+                {navLoadingAction === 'builder' ? (
+                  <ActionButtonLoadingContent tone="indigo" label="Opening..." size="xs" />
+                ) : (
+                  <>
+                    <Wrench className="w-4 h-4 sm:w-5 sm:h-5 text-indigo-600" />
+                    <span>Custom Test Builder</span>
+                  </>
+                )}
               </button>
             </>
           )}
 
           <button
-            onClick={() => navigate(isAcademics ? '/academics/my-tests' : '/my-personal-tests')}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 sm:px-6 py-2.5 sm:py-3 bg-white text-slate-700 border border-slate-300 rounded-xl hover:bg-slate-50 transition-colors font-medium shadow-xs text-xs sm:text-sm cursor-pointer"
+            disabled={navLoadingAction !== null}
+            onClick={() => navigateWithLoader('upload-another', isAcademics ? '/academics/my-tests' : '/my-personal-tests')}
+            className={`relative overflow-hidden w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 sm:px-6 py-2.5 sm:py-3 border rounded-xl transition-all font-medium shadow-xs text-xs sm:text-sm cursor-pointer ${
+              navLoadingAction === 'upload-another'
+                ? 'bg-slate-900 text-white border-slate-900 cursor-wait'
+                : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+            }`}
           >
-            <PlusCircle className="w-4 h-4 sm:w-5 sm:h-5" />
-            Upload Another Test
+            {navLoadingAction === 'upload-another' ? (
+              <ActionButtonLoadingContent tone="indigo" label="Opening..." size="xs" />
+            ) : (
+              <>
+                <PlusCircle className="w-4 h-4 sm:w-5 sm:h-5" />
+                <span>Upload Another Test</span>
+              </>
+            )}
           </button>
         </section>
       </main>

@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { ActionButtonLoadingContent } from '../components/ActionWaveLoader';
 import type { TestData, TestMode } from '../types';
 import {
   BookOpen,
@@ -223,9 +224,14 @@ export const TestInstructionsPage: React.FC = () => {
     );
   }
 
+  const [startingExam, setStartingExam] = useState(false);
+
   const handleStartExam = () => {
-    if (!acknowledged) return;
-    navigate('/test', { state: { testData, mode, portalMode } });
+    if (!acknowledged || startingExam) return;
+    setStartingExam(true);
+    window.setTimeout(() => {
+      navigate('/test', { state: { testData, mode, portalMode } });
+    }, 60);
   };
 
   return (
@@ -612,16 +618,24 @@ export const TestInstructionsPage: React.FC = () => {
             </button>
 
             <button
-              disabled={!acknowledged}
+              disabled={!acknowledged || startingExam}
               onClick={handleStartExam}
-              className={`w-full sm:w-auto px-8 py-3.5 rounded-2xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg transition-all cursor-pointer ${
-                acknowledged
+              className={`relative overflow-hidden w-full sm:w-auto px-8 py-3.5 rounded-2xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg transition-all cursor-pointer ${
+                startingExam
+                  ? 'bg-slate-900 text-white shadow-indigo-500/20 scale-[0.98] cursor-wait'
+                  : acknowledged
                   ? 'bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-700 hover:to-indigo-800 text-white shadow-indigo-600/30 scale-100 active:scale-98'
                   : 'bg-slate-200 text-slate-400 shadow-none cursor-not-allowed'
               }`}
             >
-              <span>I am Ready to Begin / Start Exam</span>
-              <ArrowRight className="w-4 h-4" />
+              {startingExam ? (
+                <ActionButtonLoadingContent tone="indigo" label="Launching Exam..." size="sm" />
+              ) : (
+                <>
+                  <span>I am Ready to Begin / Start Exam</span>
+                  <ArrowRight className="w-4 h-4" />
+                </>
+              )}
             </button>
           </div>
         </div>

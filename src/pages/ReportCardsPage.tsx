@@ -33,6 +33,7 @@ import {
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import ReportCardTestReview from '../components/ReportCardTestReview';
+import { ActionButtonLoadingContent } from '../components/ActionWaveLoader';
 const AnswerSheetReviewModal = lazy(() => import('../components/AnswerSheetReviewModal'));
 const AnswerSheetUploader = lazy(() => import('../components/AnswerSheetUploader'));
 import { useAuth } from '../context/AuthContext';
@@ -116,6 +117,11 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
   const [personalTests, setPersonalTests] = useState<any[]>([]);
   const [loadingPersonal, setLoadingPersonal] = useState(false);
   const [launchingTestId, setLaunchingTestId] = useState<string | null>(null);
+  const [launchingPersonalAction, setLaunchingPersonalAction] = useState<{ id: string; mode: 'exam' | 'practice' } | null>(null);
+  const [loadingDetailId, setLoadingDetailId] = useState<string | null>(null);
+  const [loadingRetestId, setLoadingRetestId] = useState<string | null>(null);
+  const [launchingMistakes, setLaunchingMistakes] = useState(false);
+  const [launchingBookmarks, setLaunchingBookmarks] = useState(false);
 
   const loadPersonalTests = async () => {
     if (!user) return;
@@ -139,6 +145,7 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
   const handleLaunchPersonalTest = async (testId: string, mode: 'exam' | 'practice') => {
     try {
       setLaunchingTestId(testId);
+      setLaunchingPersonalAction({ id: testId, mode });
       const res = await fetchPersonalTestByIdApi(testId);
       if (res && res.test) {
         navigate('/test-instructions', { state: { testData: res.test, mode } });
@@ -147,6 +154,7 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
       alert(err.message || 'Failed to launch personal test.');
     } finally {
       setLaunchingTestId(null);
+      setLaunchingPersonalAction(null);
     }
   };
 
@@ -355,8 +363,11 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
 
   // Handle open full report card detail
   const handleOpenDetail = async (rc: SavedReportCard) => {
+    setLoadingDetailId(rc.id);
     if (rc.detailedReviewJson && rc.detailedReviewJson.length > 0) {
+      await new Promise((resolve) => setTimeout(resolve, 60));
       setSelectedCard(rc);
+      setLoadingDetailId(null);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } else {
       try {
@@ -365,6 +376,7 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
       } catch {
         setSelectedCard(rc);
       } finally {
+        setLoadingDetailId(null);
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
     }
@@ -404,8 +416,10 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
   };
 
   // Retest Mistakes
-  const handleRetestMistakes = (mistakesToTest: MistakeEntry[]) => {
+  const handleRetestMistakes = async (mistakesToTest: MistakeEntry[]) => {
     if (mistakesToTest.length === 0) return;
+    setLaunchingMistakes(true);
+    await new Promise((resolve) => setTimeout(resolve, 60));
     const questions: Question[] = mistakesToTest.map((m, idx) => ({
       ...m.questionSnapshotJson,
       id: idx + 1,
@@ -424,69 +438,78 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
 
   // Retest Full Test from Report Card
   const handleRetestFullTest = async (rc: SavedReportCard) => {
-    let questions: Question[] = [];
+    setLoadingRetestId(rc.id);
+    try {
+      let questions: Question[] = [];
 
-    if (rc.detailedReviewJson && rc.detailedReviewJson.length > 0) {
-      questions = rc.detailedReviewJson
-        .map((qr, idx) => {
-          const q = qr.question || {};
-          const sol = (q.solution || (q as any).explanation || (q as any).detailedSolution || (q as any).solutionText || (q as any).rationale || '').toString().trim();
-          const qText = (q.question || (q as any).questionText || (q as any).text || (q as any).statement || '').toString().trim();
-          return {
-            ...q,
-            id: idx + 1,
-            question: qText || q.question,
-            solution: sol,
-            explanation: sol,
-          };
-        })
-        .filter((q) => q && q.question);
-    }
-
-    if (questions.length === 0) {
-      try {
-        const fullDetail = await fetchReportCardDetailApi(rc.id);
-        if (fullDetail?.detailedReviewJson && fullDetail.detailedReviewJson.length > 0) {
-          questions = fullDetail.detailedReviewJson
-            .map((qr, idx) => {
-              const q = qr.question || {};
-              const sol = (q.solution || (q as any).explanation || (q as any).detailedSolution || (q as any).solutionText || (q as any).rationale || '').toString().trim();
-              const qText = (q.question || (q as any).questionText || (q as any).text || (q as any).statement || '').toString().trim();
-              return {
-                ...q,
-                id: idx + 1,
-                question: qText || q.question,
-                solution: sol,
-                explanation: sol,
-              };
-            })
-            .filter((q) => q && q.question);
-        }
-      } catch {
-        // ignore
+      if (rc.detailedReviewJson && rc.detailedReviewJson.length > 0) {
+        questions = rc.detailedReviewJson
+          .map((qr, idx) => {
+            const q = qr.question || {};
+            const sol = (q.solution || (q as any).explanation || (q as any).detailedSolution || (q as any).solutionText || (q as any).rationale || '').toString().trim();
+            const qText = (q.question || (q as any).questionText || (q as any).text || (q as any).statement || '').toString().trim();
+            return {
+              ...q,
+              id: idx + 1,
+              question: qText || q.question,
+              solution: sol,
+              explanation: sol,
+            };
+          })
+          .filter((q) => q && q.question);
       }
+
+      if (questions.length === 0) {
+        try {
+          const fullDetail = await fetchReportCardDetailApi(rc.id);
+          if (fullDetail?.detailedReviewJson && fullDetail.detailedReviewJson.length > 0) {
+            questions = fullDetail.detailedReviewJson
+              .map((qr, idx) => {
+                const q = qr.question || {};
+                const sol = (q.solution || (q as any).explanation || (q as any).detailedSolution || (q as any).solutionText || (q as any).rationale || '').toString().trim();
+                const qText = (q.question || (q as any).questionText || (q as any).text || (q as any).statement || '').toString().trim();
+                return {
+                  ...q,
+                  id: idx + 1,
+                  question: qText || q.question,
+                  solution: sol,
+                  explanation: sol,
+                };
+              })
+              .filter((q) => q && q.question);
+          }
+        } catch {
+          // ignore
+        }
+      }
+
+      if (questions.length === 0) {
+        alert('Could not retrieve questions for this test attempt.');
+        return;
+      }
+
+      await new Promise((resolve) => setTimeout(resolve, 60));
+
+      const testData: TestData = {
+        title: rc.testTitle,
+        examCategory: rc.examCategory as any,
+        subject: questions[0]?.subject || (targetExam === 'JEE_MAINS' ? 'JEE Mains Test' : 'GATE Test'),
+        topic: questions[0]?.topic || 'Retest',
+        duration: rc.allocatedSeconds ? Math.max(1, Math.round(rc.allocatedSeconds / 60)) : Math.max(10, Math.round((questions.length * 162) / 60)),
+        questions,
+      };
+
+      navigate('/test', { state: { testData, mode: String(rc.mode || 'exam').toLowerCase() === 'practice' ? 'practice' : 'exam' } });
+    } finally {
+      setLoadingRetestId(null);
     }
-
-    if (questions.length === 0) {
-      alert('Could not retrieve questions for this test attempt.');
-      return;
-    }
-
-    const testData: TestData = {
-      title: rc.testTitle,
-      examCategory: rc.examCategory as any,
-      subject: questions[0]?.subject || (targetExam === 'JEE_MAINS' ? 'JEE Mains Test' : 'GATE Test'),
-      topic: questions[0]?.topic || 'Retest',
-      duration: rc.allocatedSeconds ? Math.max(1, Math.round(rc.allocatedSeconds / 60)) : Math.max(10, Math.round((questions.length * 162) / 60)),
-      questions,
-    };
-
-    navigate('/test', { state: { testData, mode: String(rc.mode || 'exam').toLowerCase() === 'practice' ? 'practice' : 'exam' } });
   };
 
   // Practice Bookmarks
-  const handlePracticeBookmarks = (bookmarksToTest: BookmarkItem[]) => {
+  const handlePracticeBookmarks = async (bookmarksToTest: BookmarkItem[]) => {
     if (bookmarksToTest.length === 0) return;
+    setLaunchingBookmarks(true);
+    await new Promise((resolve) => setTimeout(resolve, 60));
     const questions: Question[] = bookmarksToTest.map((b, idx) => ({
       ...b.questionSnapshotJson,
       id: idx + 1,
@@ -660,6 +683,7 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
         }
         onBack={() => setSelectedCard(null)}
         onRetest={isTeacherOrAdmin ? undefined : handleRetestFullTest}
+        retesting={loadingRetestId === selectedCard.id}
         onAnswerSheetFinalized={(updatedSub) => {
           setReportCards((prev) =>
             prev.map((item) =>
@@ -1336,10 +1360,19 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
 
                             <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:justify-end min-w-0">
                               <button
+                                disabled={loadingDetailId === rc.id || loadingRetestId === rc.id}
                                 onClick={() => handleOpenDetail(rc)}
-                                className="w-full sm:w-auto px-3 py-2 bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 rounded-xl text-xs font-bold transition shadow-xs cursor-pointer text-center whitespace-nowrap"
+                                className={`relative overflow-hidden w-full sm:w-auto px-3 py-2 rounded-xl text-xs font-bold transition shadow-xs cursor-pointer text-center whitespace-nowrap flex items-center justify-center gap-2 ${
+                                  loadingDetailId === rc.id
+                                    ? 'bg-slate-800 text-white cursor-wait scale-[0.98]'
+                                    : 'bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700'
+                                }`}
                               >
-                                {isTeacherOrAdmin ? 'Inspect Full Report & Answers →' : 'View Report & Solutions →'}
+                                {loadingDetailId === rc.id ? (
+                                  <ActionButtonLoadingContent tone="indigo" label="Opening Report..." size="xs" />
+                                ) : (
+                                  <span>{isTeacherOrAdmin ? 'Inspect Full Report & Answers →' : 'View Report & Solutions →'}</span>
+                                )}
                               </button>
 
                               {isTeacherOrAdmin && rc.answerSheetSubmission && (
@@ -1414,11 +1447,22 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
 
                               {!isTeacherOrAdmin && (
                                 <button
+                                  disabled={loadingRetestId === rc.id || loadingDetailId === rc.id}
                                   onClick={() => handleRetestFullTest(rc)}
-                                  className="flex-1 sm:flex-none px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition shadow-xs flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                                  className={`relative overflow-hidden flex-1 sm:flex-none px-3.5 py-2 rounded-xl text-xs font-bold transition shadow-xs flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                                    loadingRetestId === rc.id
+                                      ? 'bg-slate-900 text-white cursor-wait scale-[0.98]'
+                                      : 'bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-60'
+                                  }`}
                                 >
-                                  <RotateCcw className="w-3.5 h-3.5 shrink-0" />
-                                  <span>Retest</span>
+                                  {loadingRetestId === rc.id ? (
+                                    <ActionButtonLoadingContent tone="indigo" label="Preparing Retest..." size="xs" />
+                                  ) : (
+                                    <>
+                                      <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+                                      <span>Retest</span>
+                                    </>
+                                  )}
                                 </button>
                               )}
                             </div>
@@ -1655,11 +1699,19 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
                   <div className="flex items-center gap-3 w-full md:w-auto">
                     <button
                       onClick={() => handleRetestMistakes(filteredMistakes.filter((m) => m.status === 'NEEDS_REVIEW'))}
-                      disabled={filteredMistakes.filter((m) => m.status === 'NEEDS_REVIEW').length === 0}
-                      className="w-full md:w-auto px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition shadow-md cursor-pointer"
+                      disabled={launchingMistakes || filteredMistakes.filter((m) => m.status === 'NEEDS_REVIEW').length === 0}
+                      className={`relative overflow-hidden w-full md:w-auto px-5 py-2.5 disabled:opacity-50 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition shadow-md cursor-pointer ${
+                        launchingMistakes ? 'bg-slate-900 cursor-wait scale-[0.98]' : 'bg-indigo-600 hover:bg-indigo-700'
+                      }`}
                     >
-                      <Play className="w-4 h-4 fill-current" />
-                      <span>Retest My Mistakes ({filteredMistakes.filter((m) => m.status === 'NEEDS_REVIEW').length})</span>
+                      {launchingMistakes ? (
+                        <ActionButtonLoadingContent tone="indigo" label="Launching Retest..." size="xs" />
+                      ) : (
+                        <>
+                          <Play className="w-4 h-4 fill-current" />
+                          <span>Retest My Mistakes ({filteredMistakes.filter((m) => m.status === 'NEEDS_REVIEW').length})</span>
+                        </>
+                      )}
                     </button>
                   </div>
                 )}
@@ -1840,11 +1892,19 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
                 <div className="flex items-center gap-3 w-full md:w-auto">
                   <button
                     onClick={() => handlePracticeBookmarks(filteredBookmarks)}
-                    disabled={filteredBookmarks.length === 0}
-                    className="w-full md:w-auto px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition shadow-md cursor-pointer"
+                    disabled={launchingBookmarks || filteredBookmarks.length === 0}
+                    className={`relative overflow-hidden w-full md:w-auto px-5 py-2.5 disabled:opacity-50 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition shadow-md cursor-pointer ${
+                      launchingBookmarks ? 'bg-slate-900 cursor-wait scale-[0.98]' : 'bg-indigo-600 hover:bg-indigo-700'
+                    }`}
                   >
-                    <Play className="w-4 h-4 fill-current" />
-                    <span>Practice Bookmarked Questions ({filteredBookmarks.length})</span>
+                    {launchingBookmarks ? (
+                      <ActionButtonLoadingContent tone="indigo" label="Opening Practice..." size="xs" />
+                    ) : (
+                      <>
+                        <Play className="w-4 h-4 fill-current" />
+                        <span>Practice Bookmarked Questions ({filteredBookmarks.length})</span>
+                      </>
+                    )}
                   </button>
                 </div>
               </div>
@@ -2109,21 +2169,35 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
                         <button
                           disabled={launchingTestId === t.id}
                           onClick={() => handleLaunchPersonalTest(t.id, 'exam')}
-                          className="flex-1 py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm transition cursor-pointer disabled:opacity-50"
+                          className={`relative overflow-hidden flex-1 py-2.5 px-3 rounded-xl text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm transition cursor-pointer disabled:opacity-60 ${
+                            launchingPersonalAction?.id === t.id && launchingPersonalAction?.mode === 'exam'
+                              ? 'bg-slate-900 cursor-wait scale-[0.98]'
+                              : 'bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800'
+                          }`}
                         >
-                          {launchingTestId === t.id ? (
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          {launchingPersonalAction?.id === t.id && launchingPersonalAction?.mode === 'exam' ? (
+                            <ActionButtonLoadingContent tone="indigo" label="Loading Test..." size="xs" />
                           ) : (
-                            <Play className="w-3.5 h-3.5" />
+                            <>
+                              <Play className="w-3.5 h-3.5" />
+                              <span>CBT Exam</span>
+                            </>
                           )}
-                          <span>CBT Exam</span>
                         </button>
                         <button
                           disabled={launchingTestId === t.id}
                           onClick={() => handleLaunchPersonalTest(t.id, 'practice')}
-                          className="flex-1 py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-700 font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-50"
+                          className={`relative overflow-hidden flex-1 py-2.5 px-3 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-60 ${
+                            launchingPersonalAction?.id === t.id && launchingPersonalAction?.mode === 'practice'
+                              ? 'bg-slate-800 text-white cursor-wait scale-[0.98]'
+                              : 'bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-700'
+                          }`}
                         >
-                          <span>Practice</span>
+                          {launchingPersonalAction?.id === t.id && launchingPersonalAction?.mode === 'practice' ? (
+                            <ActionButtonLoadingContent tone="indigo" label="Opening..." size="xs" />
+                          ) : (
+                            <span>Practice</span>
+                          )}
                         </button>
                       </div>
                     </div>

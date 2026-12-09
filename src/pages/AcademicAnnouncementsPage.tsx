@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
   ArrowRight,
@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
+import { ActionButtonLoadingContent } from '../components/ActionWaveLoader';
 import { useAuth } from '../context/AuthContext';
 import { fetchOfficialTestSeriesApi } from '../utils/api';
 import {
@@ -96,6 +97,8 @@ function formatIstUnlockLabel(iso?: string | null): string {
 
 export default function AcademicAnnouncementsPage() {
   const { user } = useAuth();
+  const navigate = useNavigate();
+  const [openingAnnouncementId, setOpeningAnnouncementId] = useState<string | null>(null);
   const isTeacherOrAdmin = user?.role === 'ADMIN' || user?.role === 'TEACHER';
   const canCreateAnnouncement = Boolean(user);
 
@@ -496,16 +499,19 @@ export default function AcademicAnnouncementsPage() {
               <button
                 type="submit"
                 disabled={saving}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-amber-600 text-white text-xs sm:text-sm font-extrabold hover:bg-amber-700 disabled:opacity-60 transition-colors cursor-pointer"
+                className={`relative overflow-hidden inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-white text-xs sm:text-sm font-extrabold disabled:opacity-75 transition-all cursor-pointer ${
+                  saving ? 'bg-slate-900 cursor-wait scale-[0.98]' : 'bg-amber-600 hover:bg-amber-700'
+                }`}
               >
-                {saving && <Loader2 className="w-4 h-4 animate-spin" />}
-                <span>
-                  {saving
-                    ? 'Saving...'
-                    : editingId
-                    ? 'Save Changes'
-                    : 'Publish Announcement'}
-                </span>
+                {saving ? (
+                  <ActionButtonLoadingContent tone="amber" label="Saving..." size="xs" />
+                ) : (
+                  <span>
+                    {editingId
+                      ? 'Save Changes'
+                      : 'Publish Announcement'}
+                  </span>
+                )}
               </button>
             </div>
           </form>
@@ -673,13 +679,30 @@ export default function AcademicAnnouncementsPage() {
                           )}
                         </div>
                       ) : (
-                        <Link
-                          to={`/academics/test-series?testId=${encodeURIComponent(item.linkedTest.id)}`}
-                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-extrabold hover:bg-emerald-700 transition-colors shadow-xs"
+                        <button
+                          type="button"
+                          disabled={openingAnnouncementId === item.id}
+                          onClick={() => {
+                            setOpeningAnnouncementId(item.id);
+                            window.setTimeout(() => {
+                              navigate(`/academics/test-series?testId=${encodeURIComponent(item.linkedTest!.id)}`);
+                            }, 60);
+                          }}
+                          className={`relative overflow-hidden inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-white text-xs font-extrabold transition-all shadow-xs cursor-pointer ${
+                            openingAnnouncementId === item.id
+                              ? 'bg-slate-900 cursor-wait scale-[0.98]'
+                              : 'bg-emerald-600 hover:bg-emerald-700'
+                          }`}
                         >
-                          <Play className="w-3.5 h-3.5 fill-current" />
-                          <span>Go to Test</span>
-                        </Link>
+                          {openingAnnouncementId === item.id ? (
+                            <ActionButtonLoadingContent tone="emerald" label="Opening Test..." size="xs" />
+                          ) : (
+                            <>
+                              <Play className="w-3.5 h-3.5 fill-current" />
+                              <span>Go to Test</span>
+                            </>
+                          )}
+                        </button>
                       )
                     ) : (item.category === 'MOCK_TEST' || item.category === 'PROCTORED_TEST') ? (
                       <span

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import { AuthGateModal } from '../components/AuthGate';
+import { ActionButtonLoadingContent } from '../components/ActionWaveLoader';
 import { useAuth } from '../context/AuthContext';
 import {
   fetchOfficialTestSeriesApi,
@@ -180,6 +181,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
   const [tests, setTests] = useState<OfficialTestItem[]>(() => getCachedOfficialTestSeries(examFilter) || []);
   const [loading, setLoading] = useState<boolean>(() => !getCachedOfficialTestSeries(examFilter));
   const [launchingId, setLaunchingId] = useState<string | null>(null);
+  const [launchingAction, setLaunchingAction] = useState<{ testId: string; mode: 'exam' | 'practice' } | null>(null);
   const [pendingUploadCard, setPendingUploadCard] = useState<{
     testTitle: string;
     uploadDeadlineAt: string;
@@ -928,6 +930,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
     }
     try {
       setLaunchingId(testId);
+      setLaunchingAction({ testId, mode });
       const res = await fetchOfficialTestByIdApi(testId);
       if (res && res.test) {
         navigate('/test-instructions', { state: { testData: res.test, mode, portalMode } });
@@ -938,6 +941,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
       alert(err.message || 'Failed to start test.');
     } finally {
       setLaunchingId(null);
+      setLaunchingAction(null);
     }
   };
 
@@ -1506,14 +1510,20 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                         type="button"
                         disabled={loadingPreviewId === test.id}
                         onClick={() => handleOpenPreviewModal(test)}
-                        className="w-full py-2.5 sm:py-3 px-4 rounded-2xl bg-slate-900 hover:bg-indigo-700 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md transition cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                        className={`relative overflow-hidden w-full py-2.5 sm:py-3 px-4 rounded-2xl text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md transition cursor-pointer disabled:opacity-70 whitespace-nowrap ${
+                          loadingPreviewId === test.id
+                            ? 'bg-slate-950 cursor-wait scale-[0.98]'
+                            : 'bg-slate-900 hover:bg-indigo-700'
+                        }`}
                       >
                         {loadingPreviewId === test.id ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                          <ActionButtonLoadingContent tone="indigo" label="Loading Preview..." size="xs" />
                         ) : (
-                          <Eye className="w-3.5 h-3.5 shrink-0" />
+                          <>
+                            <Eye className="w-3.5 h-3.5 shrink-0" />
+                            <span>Preview Full Test Paper ({test.totalQuestions} Qs)</span>
+                          </>
                         )}
-                        <span>Preview Full Test Paper ({test.totalQuestions} Qs)</span>
                       </button>
 
                       {(test.requiresAnswerSheet || (test._count?.answerSheetSubmissions || 0) > 0) && (
@@ -1548,21 +1558,35 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                         <button
                           disabled={launchingId === test.id}
                           onClick={() => handleLaunchOfficialTest(test.id, 'exam')}
-                          className="flex-1 py-2.5 sm:py-3 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md shadow-indigo-600/20 transition cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                          className={`relative overflow-hidden flex-1 py-2.5 sm:py-3 px-4 rounded-2xl text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md shadow-indigo-600/20 transition cursor-pointer disabled:opacity-60 whitespace-nowrap ${
+                            launchingAction?.testId === test.id && launchingAction.mode === 'exam'
+                              ? 'bg-slate-900 cursor-wait scale-[0.98]'
+                              : 'bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800'
+                          }`}
                         >
-                          {launchingId === test.id ? (
-                            <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                          {launchingAction?.testId === test.id && launchingAction.mode === 'exam' ? (
+                            <ActionButtonLoadingContent tone="indigo" label="Loading Exam..." size="xs" />
                           ) : (
-                            <Play className="w-3.5 h-3.5 shrink-0 fill-current" />
+                            <>
+                              <Play className="w-3.5 h-3.5 shrink-0 fill-current" />
+                              <span>Start CBT Exam</span>
+                            </>
                           )}
-                          <span>Start CBT Exam</span>
                         </button>
                         <button
                           disabled={launchingId === test.id}
                           onClick={() => handleLaunchOfficialTest(test.id, 'practice')}
-                          className="py-2.5 sm:py-3 px-4 rounded-2xl bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-700 font-bold text-xs transition cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                          className={`relative overflow-hidden py-2.5 sm:py-3 px-4 rounded-2xl font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-60 whitespace-nowrap ${
+                            launchingAction?.testId === test.id && launchingAction.mode === 'practice'
+                              ? 'bg-slate-800 text-white cursor-wait scale-[0.98]'
+                              : 'bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-700'
+                          }`}
                         >
-                          Practice
+                          {launchingAction?.testId === test.id && launchingAction.mode === 'practice' ? (
+                            <ActionButtonLoadingContent tone="indigo" label="Opening..." size="xs" />
+                          ) : (
+                            <span>Practice</span>
+                          )}
                         </button>
                       </div>
                     </div>
