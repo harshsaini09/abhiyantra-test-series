@@ -66,6 +66,7 @@ export default function TestPage() {
   const navigate = useNavigate();
   const { user, targetExam } = useAuth();
 
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const savedOnMount = useMemo(() => loadTestState(), []);
   const stateData = (location.state ?? {}) as {
     testData?: TestData;
@@ -872,8 +873,28 @@ export default function TestPage() {
 
       {/* ═══ MAIN BODY ═══ */}
       <div className="flex flex-1 overflow-hidden w-full max-w-full min-w-0">
-        {/* ─── Question Panel ─── */}
-        <main className="flex-1 min-w-0 w-full max-w-full overflow-y-auto overflow-x-hidden p-3 sm:p-6 md:p-8 pb-8">
+        {/* ─── Question Panel (Swipe left/right on phone to switch questions) ─── */}
+        <main
+          className="flex-1 min-w-0 w-full max-w-full overflow-y-auto overflow-x-hidden p-3 sm:p-6 md:p-8 pb-8"
+          onTouchStart={(e) => {
+            const touch = e.touches[0];
+            if (!touch) return;
+            touchStartRef.current = { x: touch.clientX, y: touch.clientY };
+          }}
+          onTouchEnd={(e) => {
+            if (!touchStartRef.current) return;
+            const touch = e.changedTouches[0];
+            const start = touchStartRef.current;
+            touchStartRef.current = null;
+            if (!touch) return;
+            const dx = touch.clientX - start.x;
+            const dy = touch.clientY - start.y;
+            if (Math.abs(dx) >= 76 && Math.abs(dx) > Math.abs(dy) * 1.8) {
+              if (dx < 0) goNext();
+              else goPrev();
+            }
+          }}
+        >
           {/* question header */}
           <div className="mb-4 flex flex-wrap items-center gap-2.5">
             <span className="text-xl font-bold text-slate-800">

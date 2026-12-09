@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import { AuthGateModal } from '../components/AuthGate';
 import { ActionButtonLoadingContent } from '../components/ActionWaveLoader';
+import QuickStartSheet from '../components/QuickStartSheet';
 import { useAuth } from '../context/AuthContext';
 import {
   fetchOfficialTestSeriesApi,
@@ -182,6 +183,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
   const [loading, setLoading] = useState<boolean>(() => !getCachedOfficialTestSeries(examFilter));
   const [launchingId, setLaunchingId] = useState<string | null>(null);
   const [launchingAction, setLaunchingAction] = useState<{ testId: string; mode: 'exam' | 'practice' } | null>(null);
+  const [quickStartState, setQuickStartState] = useState<{ testData: any; mode: 'exam' | 'practice' } | null>(null);
   const [pendingUploadCard, setPendingUploadCard] = useState<{
     testTitle: string;
     uploadDeadlineAt: string;
@@ -933,7 +935,11 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
       setLaunchingAction({ testId, mode });
       const res = await fetchOfficialTestByIdApi(testId);
       if (res && res.test) {
-        navigate('/test-instructions', { state: { testData: res.test, mode, portalMode } });
+        if (mode === 'practice') {
+          navigate('/test', { state: { testData: res.test, mode: 'practice', portalMode } });
+        } else {
+          setQuickStartState({ testData: res.test, mode });
+        }
       } else {
         alert('Could not load test paper details.');
       }
@@ -2798,6 +2804,14 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
           />
         </Suspense>
       )}
+
+      <QuickStartSheet
+        isOpen={Boolean(quickStartState)}
+        testData={quickStartState?.testData || null}
+        portalMode={portalMode}
+        initialMode={quickStartState?.mode || 'exam'}
+        onClose={() => setQuickStartState(null)}
+      />
 
       <AuthGateModal
         open={Boolean(pendingAuthLaunch)}

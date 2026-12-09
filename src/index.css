@@ -48,6 +48,13 @@ img, video, canvas {
   display: none;
 }
 
+/* Reserve thumb-zone clearance on phones & tablets when Navbar's fixed bottom bar is active */
+@media (max-width: 1023px) {
+  body.has-mobile-bottom-nav {
+    padding-bottom: calc(4.25rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+
 /* Timer pulse animation */
 @keyframes timer-pulse {
   0%, 100% { opacity: 1; }

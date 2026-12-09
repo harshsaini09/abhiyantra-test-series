@@ -18,8 +18,10 @@ import {
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import { ActionButtonLoadingContent } from '../components/ActionWaveLoader';
+import QuickStartSheet from '../components/QuickStartSheet';
+import { AuthGateModal } from '../components/AuthGate';
 import { useAuth } from '../context/AuthContext';
-import { fetchOfficialTestSeriesApi } from '../utils/api';
+import { fetchOfficialTestByIdApi, fetchOfficialTestSeriesApi } from '../utils/api';
 import {
   createAnnouncementApi,
   deleteAnnouncementApi,
@@ -99,6 +101,8 @@ export default function AcademicAnnouncementsPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [openingAnnouncementId, setOpeningAnnouncementId] = useState<string | null>(null);
+  const [quickStartTest, setQuickStartTest] = useState<any | null>(null);
+  const [pendingAnnouncementLaunch, setPendingAnnouncementLaunch] = useState<{ announcementId: string; testId: string } | null>(null);
   const isTeacherOrAdmin = user?.role === 'ADMIN' || user?.role === 'TEACHER';
   const canCreateAnnouncement = Boolean(user);
 
@@ -682,11 +686,25 @@ export default function AcademicAnnouncementsPage() {
                         <button
                           type="button"
                           disabled={openingAnnouncementId === item.id}
-                          onClick={() => {
-                            setOpeningAnnouncementId(item.id);
-                            window.setTimeout(() => {
-                              navigate(`/academics/test-series?testId=${encodeURIComponent(item.linkedTest!.id)}`);
-                            }, 60);
+                          onClick={async () => {
+                            const testId = item.linkedTest!.id;
+                            if (!user) {
+                              setPendingAnnouncementLaunch({ announcementId: item.id, testId });
+                              return;
+                            }
+                            try {
+                              setOpeningAnnouncementId(item.id);
+                              const res = await fetchOfficialTestByIdApi(testId);
+                              if (res?.test) {
+                                setQuickStartTest(res.test);
+                              } else {
+                                navigate(`/academics/test-series?testId=${encodeURIComponent(testId)}`);
+                              }
+                            } catch {
+                              navigate(`/academics/test-series?testId=${encodeURIComponent(testId)}`);
+                            } finally {
+                              setOpeningAnnouncementId(null);
+                            }
                           }}
                           className={`relative overflow-hidden inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-white text-xs font-extrabold transition-all shadow-xs cursor-pointer ${
                             openingAnnouncementId === item.id
@@ -775,6 +793,38 @@ export default function AcademicAnnouncementsPage() {
           </div>
         )}
       </main>
+
+      <QuickStartSheet
+        isOpen={Boolean(quickStartTest)}
+        testData={quickStartTest}
+        portalMode="ACADEMICS"
+        onClose={() => setQuickStartTest(null)}
+      />
+
+      <AuthGateModal
+        open={Boolean(pendingAnnouncementLaunch)}
+        title="Sign in to Start Scheduled Test"
+        description="Sign in with your Google email ID to attempt this scheduled test directly."
+        onClose={() => setPendingAnnouncementLaunch(null)}
+        onAuthenticated={async () => {
+          const target = pendingAnnouncementLaunch;
+          setPendingAnnouncementLaunch(null);
+          if (!target) return;
+          try {
+            setOpeningAnnouncementId(target.announcementId);
+            const res = await fetchOfficialTestByIdApi(target.testId);
+            if (res?.test) {
+              setQuickStartTest(res.test);
+            } else {
+              navigate(`/academics/test-series?testId=${encodeURIComponent(target.testId)}`);
+            }
+          } catch {
+            navigate(`/academics/test-series?testId=${encodeURIComponent(target.testId)}`);
+          } finally {
+            setOpeningAnnouncementId(null);
+          }
+        }}
+      />
     </div>
   );
 }

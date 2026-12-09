@@ -146,7 +146,8 @@ export const TestInstructionsPage: React.FC = () => {
   const mode = stateData.mode || 'exam';
   const portalMode = stateData.portalMode || (testData?.examCategory === 'OTHER' ? 'ACADEMICS' : 'COMPETITIVE');
 
-  const [acknowledged, setAcknowledged] = useState(false);
+  const [acknowledged, setAcknowledged] = useState(true);
+  const [startingExam, setStartingExam] = useState(false);
   const [activeTab, setActiveTab] = useState<'instructions' | 'syllabus'>('instructions');
 
   const isOther = testData?.examCategory === 'OTHER';
@@ -223,8 +224,6 @@ export const TestInstructionsPage: React.FC = () => {
       </div>
     );
   }
-
-  const [startingExam, setStartingExam] = useState(false);
 
   const handleStartExam = () => {
     if (!acknowledged || startingExam) return;
@@ -632,7 +631,7 @@ export const TestInstructionsPage: React.FC = () => {
                 <ActionButtonLoadingContent tone="indigo" label="Launching Exam..." size="sm" />
               ) : (
                 <>
-                  <span>I am Ready to Begin / Start Exam</span>
+                  <span>Agree &amp; Start Exam Now</span>
                   <ArrowRight className="w-4 h-4" />
                 </>
               )}

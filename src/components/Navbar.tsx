@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Database,
   Wrench,
@@ -19,12 +19,16 @@ import {
   FolderGit2,
   Terminal,
   Megaphone,
+  Search,
+  Calendar,
+  Flame,
 } from 'lucide-react';
 import { GoogleLogin } from '@react-oauth/google';
 import { useAuth } from '../context/AuthContext';
 import { formatGatePaperLabel } from '../utils/gatePapers';
 import { prefetchRouteChunk } from '../App';
 import { resolvePortalFromRoute, type PortalMode } from '../utils/portalContext';
+import MobileQuickFinder from './MobileQuickFinder';
 
 interface NavbarProps {
   portalOverride?: PortalMode;
@@ -41,11 +45,15 @@ export default function Navbar({ portalOverride }: NavbarProps) {
       routeState.testData?.examCategory || routeState.results?.examCategory
     );
 
+  const navigate = useNavigate();
   const { user, login, logout, loading, targetExam, setTargetExam } = useAuth();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [examDropdownOpen, setExamDropdownOpen] = useState(false);
+  const [trackDropdownOpen, setTrackDropdownOpen] = useState(false);
+  const [quickFinderOpen, setQuickFinderOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const examDropdownRef = useRef<HTMLDivElement>(null);
+  const trackDropdownRef = useRef<HTMLDivElement>(null);
 
   const isMasterAdmin =
     user?.role === 'ADMIN' ||
@@ -59,12 +67,22 @@ export default function Navbar({ portalOverride }: NavbarProps) {
   const competitiveExam: 'GATE' | 'JEE_MAINS' = targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : 'GATE';
 
   useEffect(() => {
+    document.body.classList.add('has-mobile-bottom-nav');
+    return () => {
+      document.body.classList.remove('has-mobile-bottom-nav');
+    };
+  }, []);
+
+  useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
         setDropdownOpen(false);
       }
       if (examDropdownRef.current && !examDropdownRef.current.contains(event.target as Node)) {
         setExamDropdownOpen(false);
+      }
+      if (trackDropdownRef.current && !trackDropdownRef.current.contains(event.target as Node)) {
+        setTrackDropdownOpen(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -168,6 +186,19 @@ export default function Navbar({ portalOverride }: NavbarProps) {
       ? `GATE ${user.gateSubject}`
       : 'GATE & JEE';
 
+  const shortSubtitleLabel =
+    portal === 'HUB'
+      ? 'Hub'
+      : portal === 'SKILLS'
+      ? 'Skills'
+      : portal === 'ACADEMICS'
+      ? 'Boards'
+      : competitiveExam === 'JEE_MAINS'
+      ? 'JEE'
+      : user?.gateSubject
+      ? `GATE`
+      : 'Exams';
+
   const canSwitchCompetitiveTrack =
     portal === 'COMPETITIVE' && (isTeacherOrAdmin || !user);
 
@@ -187,36 +218,124 @@ export default function Navbar({ portalOverride }: NavbarProps) {
       ? 'bg-indigo-50 border-indigo-200 text-indigo-800'
       : 'bg-teal-50 border-teal-200 text-teal-800';
 
+  const mobileBottomLinks =
+    portal === 'HUB'
+      ? [
+          { to: '/', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
+          { to: '/academics/test-series', shortLabel: 'Boards', icon: <Layers className="w-4 h-4" /> },
+          { to: '/test-series', shortLabel: 'GATE/JEE', icon: <GraduationCap className="w-4 h-4" /> },
+          { to: '/skills', shortLabel: 'Skills', icon: <Code2 className="w-4 h-4" /> },
+          { to: '/academics/report-cards', shortLabel: 'Reports', icon: <Award className="w-4 h-4" /> },
+        ]
+      : portal === 'ACADEMICS'
+      ? [
+          { to: '/', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
+          { to: '/academics/test-series', shortLabel: 'Tests', icon: <Layers className="w-4 h-4" /> },
+          { to: '/academics/announcements', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
+          { to: '/skills', shortLabel: 'Skills', icon: <Code2 className="w-4 h-4" /> },
+          { to: '/academics/report-cards', shortLabel: 'Reports', icon: <Award className="w-4 h-4" /> },
+        ]
+      : portal === 'SKILLS'
+      ? [
+          { to: '/', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
+          { to: '/skills', shortLabel: 'Courses', icon: <Code2 className="w-4 h-4" /> },
+          { to: '/skills/dashboard', shortLabel: 'Coding', icon: <FolderGit2 className="w-4 h-4" /> },
+          { to: '/skills/playground', shortLabel: 'IDE', icon: <Terminal className="w-4 h-4" /> },
+          { to: '/academics/test-series', shortLabel: 'Tests', icon: <Layers className="w-4 h-4" /> },
+        ]
+      : [
+          { to: '/', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
+          { to: '/test-series', shortLabel: 'Series', icon: <Layers className="w-4 h-4" /> },
+          { to: '/bloomscroll', shortLabel: 'Bloom', icon: <Flame className="w-4 h-4" /> },
+          { to: '/my-personal-tests', shortLabel: 'My Tests', icon: <BookOpen className="w-4 h-4" /> },
+          { to: '/report-cards', shortLabel: 'Reports', icon: <Award className="w-4 h-4" /> },
+        ];
+
   return (
+    <>
     <nav
       className="bg-white/95 backdrop-blur-sm border-b border-slate-200 sticky top-0 z-50 shadow-xs w-full max-w-full overflow-visible min-w-0"
       style={{ zIndex: 50, overflow: 'visible' }}
     >
-      <div className="max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-8 w-full max-w-full min-w-0 overflow-visible">
-        <div className="flex items-center justify-between h-16 sm:h-[68px] gap-2 sm:gap-4 w-full max-w-full min-w-0">
-          {/* Logo & Brand */}
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0 shrink-0">
+      <div className="max-w-[1440px] mx-auto px-2.5 sm:px-5 lg:px-8 w-full max-w-full min-w-0 overflow-visible">
+        <div className="flex items-center justify-between h-14 sm:h-[64px] gap-1.5 sm:gap-4 w-full max-w-full min-w-0">
+          {/* Logo & 1-Tap Track Switcher Pill */}
+          <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 shrink-0">
             <Link
               to="/"
-              className="flex items-center gap-2 sm:gap-2.5 text-slate-900 hover:text-teal-700 transition-colors group shrink-0"
+              className="flex items-center gap-2 text-slate-900 hover:text-teal-700 transition-colors group shrink-0"
             >
               <img
                 src="/abhiyantra-logo.png"
                 alt="Abhiyantra Logo"
-                className="h-7 sm:h-9 w-auto object-contain group-hover:scale-105 transition-transform shrink-0"
+                className="h-6 sm:h-9 w-auto object-contain group-hover:scale-105 transition-transform shrink-0"
               />
-              <div
-                className={`${
-                  portal === 'HUB' ? 'hidden sm:flex' : 'hidden xl:flex'
-                } items-center border-l border-slate-200 pl-2.5`}
-              >
-                <span
-                  className={`inline-flex items-center px-2.5 py-1 rounded-full border text-[11px] uppercase font-bold tracking-wider whitespace-nowrap ${subtitleBadgeClass}`}
-                >
-                  {subtitleLabel}
-                </span>
-              </div>
             </Link>
+
+            <div className={`relative z-50 ${canSwitchCompetitiveTrack ? 'hidden sm:block' : ''}`} ref={trackDropdownRef}>
+              <button
+                type="button"
+                onClick={() => setTrackDropdownOpen((prev) => !prev)}
+                className={`inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-full border text-[11px] font-bold tracking-tight whitespace-nowrap cursor-pointer transition ${subtitleBadgeClass}`}
+                title="Switch portal track in 1 tap"
+              >
+                <span className="sm:hidden">{shortSubtitleLabel}</span>
+                <span className="hidden sm:inline truncate max-w-[140px]">{subtitleLabel}</span>
+                <ChevronDown className="w-3 h-3 opacity-70 shrink-0" />
+              </button>
+
+              {trackDropdownOpen && (
+                <div className="absolute left-0 mt-2 w-56 bg-white rounded-2xl shadow-2xl border border-slate-200 py-1.5 z-50 animate-in fade-in zoom-in-95 duration-100">
+                  <div className="px-3 py-1 text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">
+                    1-Tap Portal Switcher
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTrackDropdownOpen(false);
+                      navigate('/academics/test-series');
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-bold text-slate-800 hover:bg-amber-50 hover:text-amber-800 cursor-pointer"
+                  >
+                    <School className="w-4 h-4 text-amber-600 shrink-0" />
+                    <span>School &amp; College Tests</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTrackDropdownOpen(false);
+                      navigate('/test-series');
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-bold text-slate-800 hover:bg-indigo-50 hover:text-indigo-700 cursor-pointer"
+                  >
+                    <GraduationCap className="w-4 h-4 text-indigo-600 shrink-0" />
+                    <span>GATE / JEE Mock Series</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTrackDropdownOpen(false);
+                      navigate('/skills');
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-bold text-slate-800 hover:bg-emerald-50 hover:text-emerald-700 cursor-pointer"
+                  >
+                    <Code2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span>Skill Courses &amp; Python IDE</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTrackDropdownOpen(false);
+                      navigate('/academics/announcements');
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-bold text-slate-800 hover:bg-amber-50 hover:text-amber-800 border-t border-slate-100 mt-1 pt-2 cursor-pointer"
+                  >
+                    <Megaphone className="w-4 h-4 text-amber-600 shrink-0" />
+                    <span>Upcoming Test Schedule</span>
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
 
           {/* Center Navigation Links (Desktop >= 1024px) */}
@@ -249,8 +368,19 @@ export default function Navbar({ portalOverride }: NavbarProps) {
             </div>
           )}
 
-          {/* Right: Auth State */}
-          <div className="flex items-center gap-2 shrink-0">
+          {/* Right: Quick Finder + Auth State */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setQuickFinderOpen(true)}
+              className="inline-flex items-center justify-center gap-1.5 w-9 h-9 sm:w-auto sm:h-9 sm:px-3 rounded-full bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-200/80 text-xs font-bold transition cursor-pointer shrink-0"
+              title="Quick Jump to Any Test or Course"
+              aria-label="Quick Finder Search"
+            >
+              <Search className="w-4 h-4 shrink-0" />
+              <span className="hidden md:inline whitespace-nowrap">Quick Jump</span>
+            </button>
+
             {loading ? (
               <div className="w-8 h-8 rounded-full bg-slate-100 animate-pulse" />
             ) : user ? (
@@ -693,36 +823,40 @@ export default function Navbar({ portalOverride }: NavbarProps) {
             )}
           </div>
         </div>
-
-        {/* Mobile & Tablet Navigation Bar (< 1024px) */}
-        {links.length > 0 && (
-          <div className="flex lg:hidden items-center justify-between py-2 border-t border-slate-100 overflow-x-auto no-scrollbar gap-1 px-0.5 w-full max-w-full">
-            {links.map((link) => {
-              const isActive = isLinkActive(link.to);
-              const compactMobileFit = links.length <= 5;
-              return (
-                <Link
-                  key={link.to}
-                  to={link.to}
-                  onTouchStart={() => prefetchRouteChunk(link.to)}
-                  className={`flex flex-col items-center justify-center gap-1 text-[10px] sm:text-xs font-semibold py-1.5 rounded-xl transition-colors ${
-                    compactMobileFit
-                      ? 'flex-1 min-w-0 px-1'
-                      : 'shrink-0 min-w-[64px] px-2.5'
-                  } ${
-                    isActive
-                      ? activePillClass
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  {link.icon}
-                  <span className="truncate max-w-full text-center">{link.shortLabel}</span>
-                </Link>
-              );
-            })}
-          </div>
-        )}
       </div>
     </nav>
+
+    {/* Fixed Mobile & Tablet Bottom App Bar (Thumb Zone < 1024px) */}
+    <div
+      className="fixed bottom-0 inset-x-0 z-40 lg:hidden bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-4px_20px_rgba(15,23,42,0.08)]"
+      style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
+    >
+      <nav aria-label="Mobile Primary Navigation" className="flex items-center justify-between px-1 py-1.5 w-full max-w-full">
+        {mobileBottomLinks.map((link) => {
+          const isActive = isLinkActive(link.to);
+          return (
+            <Link
+              key={link.to + link.shortLabel}
+              to={link.to}
+              onTouchStart={() => prefetchRouteChunk(link.to)}
+              className={`flex-1 min-w-0 min-h-[44px] flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold py-1 px-1 rounded-xl transition-colors ${
+                isActive ? activePillClass : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              {link.icon}
+              <span className="truncate max-w-full text-center leading-tight">{link.shortLabel}</span>
+            </Link>
+          );
+        })}
+      </nav>
+    </div>
+
+    <MobileQuickFinder
+      isOpen={quickFinderOpen}
+      onClose={() => setQuickFinderOpen(false)}
+      portal={portal}
+      isTeacherOrAdmin={isTeacherOrAdmin}
+    />
+    </>
   );
 }

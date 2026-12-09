@@ -1765,15 +1765,38 @@ export async function updateTargetExamApi(
   return data;
 }
 
+export interface OfficialTestItem {
+  id: string;
+  title: string;
+  description: string | null;
+  category: string;
+  examCategory?: string;
+  gatePaper?: string | null;
+  subject: string | null;
+  totalQuestions: number;
+  totalMarks: number;
+  durationMinutes: number;
+  creatorRole: string;
+  isOfficial?: boolean;
+  isFree?: boolean;
+  requiresAnswerSheet?: boolean;
+  uploadWindowMinutes?: number;
+  opensAt?: string | null;
+  isTimeLocked?: boolean;
+  _count?: { answerSheetSubmissions: number };
+  createdAt: string;
+  creator?: { name: string; email: string };
+}
+
 const OFFICIAL_TESTS_CACHE_PREFIX = 'abhiyantra_official_tests_v3_';
 
-export function getCachedOfficialTestSeries(examCategory?: string, gatePaper?: string) {
+export function getCachedOfficialTestSeries(examCategory?: string, gatePaper?: string): OfficialTestItem[] | null {
   try {
     const key = `${OFFICIAL_TESTS_CACHE_PREFIX}${examCategory || 'ALL'}_${gatePaper || 'ALL'}`;
     const raw = localStorage.getItem(key);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed?.tests)) return parsed.tests;
+      if (Array.isArray(parsed?.tests)) return parsed.tests as OfficialTestItem[];
     }
   } catch {
     // ignore storage errors
@@ -1795,28 +1818,7 @@ export function invalidateOfficialTestSeriesCache() {
 }
 
 export async function fetchOfficialTestSeriesApi(examCategory?: string, gatePaper?: string): Promise<{
-  tests: Array<{
-    id: string;
-    title: string;
-    description: string | null;
-    category: string;
-    examCategory?: string;
-    gatePaper?: string | null;
-    subject: string | null;
-    totalQuestions: number;
-    totalMarks: number;
-    durationMinutes: number;
-    creatorRole: string;
-    isOfficial?: boolean;
-    isFree?: boolean;
-    requiresAnswerSheet?: boolean;
-    uploadWindowMinutes?: number;
-    opensAt?: string | null;
-    isTimeLocked?: boolean;
-    _count?: { answerSheetSubmissions: number };
-    createdAt: string;
-    creator?: { name: string; email: string };
-  }>;
+  tests: OfficialTestItem[];
 }> {
   const params = new URLSearchParams();
   if (examCategory) params.append('examCategory', examCategory);
