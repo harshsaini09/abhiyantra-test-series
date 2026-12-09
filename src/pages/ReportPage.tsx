@@ -44,6 +44,7 @@ import RichContent from '../components/RichContent';
 import { QuestionImage } from '../components/ImageLightbox';
 import Navbar from '../components/Navbar';
 import AnswerSheetUploader from '../components/AnswerSheetUploader';
+import { exitDocumentFullscreen } from '../utils/fullscreen';
 
 type FilterTab = 'all' | 'correct' | 'incorrect' | 'unattempted';
 
@@ -106,6 +107,11 @@ export default function ReportPage() {
       navigate(to, state ? { state } : undefined);
     }, 60);
   };
+
+  // Ensure normal window mode when arriving on the report screen
+  useEffect(() => {
+    void exitDocumentFullscreen();
+  }, []);
 
   // Load existing bookmarks
   useEffect(() => {

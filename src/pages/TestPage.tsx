@@ -18,6 +18,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 
 import GateCalculator from '../components/GateCalculator';
+import { exitDocumentFullscreen, isDocumentFullscreen } from '../utils/fullscreen';
 import RichContent from '../components/RichContent';
 import { QuestionImage } from '../components/ImageLightbox';
 
@@ -195,10 +196,7 @@ export default function TestPage() {
         (document as any).mozFullScreenEnabled
     );
 
-  const [isFullscreen, setIsFullscreen] = useState(() => {
-    const doc = typeof document !== 'undefined' ? (document as any) : null;
-    return !!(doc?.fullscreenElement || doc?.webkitFullscreenElement || doc?.mozFullScreenElement || doc?.msFullscreenElement);
-  });
+  const [isFullscreen, setIsFullscreen] = useState(() => isDocumentFullscreen());
   const [showFullscreenModal, setShowFullscreenModal] = useState(mode === 'exam' && canUseFullscreen);
 
   const [strikeCount, setStrikeCount] = useState<number>(() => {
@@ -238,8 +236,7 @@ export default function TestPage() {
   // Monitor fullscreen changes
   useEffect(() => {
     const checkFs = () => {
-      const doc = document as any;
-      const isFs = !!(doc.fullscreenElement || doc.webkitFullscreenElement || doc.mozFullScreenElement || doc.msFullscreenElement);
+      const isFs = isDocumentFullscreen();
       setIsFullscreen(isFs);
       if (mode === 'exam' && !isSubmittedRef.current && !isFs) {
         setShowFullscreenModal(true);
@@ -255,6 +252,13 @@ export default function TestPage() {
       document.removeEventListener('webkitfullscreenchange', checkFs);
     };
   }, [mode]);
+
+  // Automatically exit fullscreen if the user leaves the test screen
+  useEffect(() => {
+    return () => {
+      void exitDocumentFullscreen();
+    };
+  }, []);
 
   // Section groups (Dynamic: supports custom sections from JSON or GATE GA vs Core Subject)
   const sections = useMemo(() => {
@@ -368,6 +372,7 @@ export default function TestPage() {
     flushCurrentQuestionTime();
     setIsSubmitted(true);
     isSubmittedRef.current = true;
+    setShowFullscreenModal(false);
     clearTestState(testData.title);
     const strikeKey = `cbt_strikes_${encodeURIComponent(testData.title)}`;
     const sessionKey = `cbt_sess_${encodeURIComponent(testData.title)}`;
@@ -388,6 +393,7 @@ export default function TestPage() {
     }
     // Persist report card and obtain server upload deadline if written answer sheet is enabled
     const savedReportCard = await saveReportCardApi(results).catch(() => null);
+    await exitDocumentFullscreen();
     const activePortal =
       ((location.state as any)?.portalMode as 'COMPETITIVE' | 'ACADEMICS' | undefined) ||
       (testData.examCategory === 'OTHER' ? 'ACADEMICS' : 'COMPETITIVE');
