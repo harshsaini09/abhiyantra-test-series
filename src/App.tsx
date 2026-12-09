@@ -1,7 +1,9 @@
-import { Component, Suspense, lazy, useLayoutEffect, type ErrorInfo, type ReactNode } from 'react';
+import { Component, Suspense, lazy, useEffect, useLayoutEffect, useState, type ErrorInfo, type ReactNode } from 'react';
 import { Link, Routes, Route, useLocation } from 'react-router-dom';
 import ExamOnboardingModal from './components/ExamOnboardingModal';
 import { RequireAuthView } from './components/AuthGate';
+import { isLowBandwidthOrSaveData } from './utils/networkCache';
+import { syncLocalReportCardsToCloud } from './utils/api';
 
 function ScrollToTop() {
   const { pathname, hash } = useLocation();
@@ -117,6 +119,7 @@ const MyPersonalTestsPage = lazy(() => import('./pages/MyPersonalTestsPage'));
 const MobileUploadSheetPage = lazy(() => import('./pages/MobileUploadSheetPage'));
 
 export function prefetchRouteChunk(path: string) {
+  if (isLowBandwidthOrSaveData()) return;
   if (path === '/' || path === '') void import('./pages/HomeHubPage');
   else if (path === '/competitive' || path === '/exams') void import('./pages/LandingPage');
   else if (path === '/academics' || path === '/school-college') void import('./pages/AcademicsHubPage');
@@ -154,10 +157,41 @@ function PageLoaderFallback() {
   );
 }
 
+function NetworkResilienceBar() {
+  const [isOffline, setIsOffline] = useState(() =>
+    typeof navigator !== 'undefined' ? !navigator.onLine : false
+  );
+
+  useEffect(() => {
+    const handleOffline = () => setIsOffline(true);
+    const handleOnline = () => {
+      setIsOffline(false);
+      void syncLocalReportCardsToCloud().catch(() => {});
+    };
+    window.addEventListener('offline', handleOffline);
+    window.addEventListener('online', handleOnline);
+    return () => {
+      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener('online', handleOnline);
+    };
+  }, []);
+
+  if (!isOffline) return null;
+  return (
+    <div
+      role="status"
+      className="bg-amber-600 text-white text-xs font-bold text-center py-1.5 px-3 sticky top-0 z-[120]"
+    >
+      Offline Mode — Showing cached pages. Submitted attempts will sync once reconnected.
+    </div>
+  );
+}
+
 export default function App() {
   return (
     <div className="min-h-screen bg-slate-50 w-full max-w-full overflow-x-clip">
       <ScrollToTop />
+      <NetworkResilienceBar />
       <ExamOnboardingModal />
       <AppErrorBoundary>
         <Suspense fallback={<PageLoaderFallback />}>

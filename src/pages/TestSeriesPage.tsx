@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import { AuthGateModal } from '../components/AuthGate';
 import { ActionButtonLoadingContent } from '../components/ActionWaveLoader';
+import { TestCardsSkeleton } from '../components/MobileSkeletons';
 import QuickStartSheet from '../components/QuickStartSheet';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -1312,10 +1313,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
 
         {/* Test Cards Grid */}
         {loading ? (
-          <div className="bg-white rounded-3xl p-16 border border-slate-200/80 flex flex-col items-center justify-center gap-3">
-            <Loader2 className="w-8 h-8 animate-spin text-indigo-600" />
-            <p className="text-xs font-bold text-slate-600">Loading official teacher-made test series...</p>
-          </div>
+          <TestCardsSkeleton count={6} />
         ) : filteredTests.length === 0 ? (
           <div className="bg-white rounded-3xl border border-slate-200/80 p-10 sm:p-14 text-center shadow-xs space-y-6">
             <div className="w-20 h-20 rounded-3xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto border border-indigo-100 shadow-inner">

@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
+import { CourseCardsSkeleton } from '../components/MobileSkeletons';
 import { useAuth } from '../context/AuthContext';
 import {
   createCourseApi,
@@ -20,6 +21,7 @@ import {
   createModuleApi,
   fetchCourseBySlugApi,
   fetchCoursesApi,
+  getCachedCourses,
   updateLessonApi,
   type CourseSummary,
   type FullCourseDetail,
@@ -32,8 +34,8 @@ export default function SkillCoursesPage() {
     user?.role === 'TEACHER' ||
     ['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(user?.email?.toLowerCase() || '');
 
-  const [courses, setCourses] = useState<CourseSummary[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [courses, setCourses] = useState<CourseSummary[]>(() => getCachedCourses('SKILL') || []);
+  const [loading, setLoading] = useState(() => !(getCachedCourses('SKILL')?.length));
   const [showBuilder, setShowBuilder] = useState(false);
 
   // Admin Course Builder State
@@ -56,11 +58,11 @@ export default function SkillCoursesPage() {
 
   const loadCourses = async () => {
     try {
-      setLoading(true);
+      if (courses.length === 0) setLoading(true);
       const list = await fetchCoursesApi('SKILL', isTeacherOrAdmin);
       setCourses(list);
     } catch {
-      setCourses([]);
+      if (courses.length === 0) setCourses([]);
     } finally {
       setLoading(false);
     }
@@ -440,10 +442,7 @@ export default function SkillCoursesPage() {
           </div>
 
           {loading ? (
-            <div className="bg-white rounded-2xl border border-slate-200 p-10 flex items-center justify-center gap-2 text-sm text-slate-500">
-              <Loader2 className="w-5 h-5 animate-spin text-emerald-600" />
-              <span>Loading courses...</span>
-            </div>
+            <CourseCardsSkeleton count={3} />
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
               {skillCourses.map((course) => {

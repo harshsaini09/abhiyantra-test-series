@@ -261,14 +261,15 @@ export default function ReportPage() {
           {/* Official Abhiyantra Brand Logo */}
           <div className="flex items-center justify-center gap-2.5 sm:gap-3 min-w-0">
             <img
-              src="/logo.png"
+              src="/logo.avif"
               onError={(e) => {
                 const target = e.currentTarget;
-                if (!target.src.endsWith('/logo.avif')) {
-                  target.src = '/logo.avif';
+                if (!target.src.endsWith('/favicon.svg')) {
+                  target.src = '/favicon.svg';
                 }
               }}
               alt="Abhiyantra Logo"
+              decoding="async"
               className="w-10 h-10 sm:w-12 sm:h-12 object-contain rounded-xl bg-white/10 print:bg-slate-100 p-1.5 shadow-md border border-white/20 print:border-slate-300 shrink-0"
             />
             <div className="text-left min-w-0 flex-1 sm:flex-initial">

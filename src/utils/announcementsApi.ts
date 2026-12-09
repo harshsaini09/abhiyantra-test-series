@@ -1,4 +1,22 @@
 import { getAuthHeaders } from './api';
+import {
+  dedupedMemoryFetch,
+  invalidateMemoryCachePrefix,
+  readLocalSwrCache,
+  removeLocalSwrPrefix,
+  writeLocalSwrCache,
+} from './networkCache';
+
+const ANNOUNCEMENTS_CACHE_PREFIX = 'abhiyantra_announcements_v1_';
+
+export function getCachedAnnouncements(): AcademicAnnouncementItem[] | null {
+  return readLocalSwrCache<AcademicAnnouncementItem[]>(`${ANNOUNCEMENTS_CACHE_PREFIX}ALL`);
+}
+
+export function invalidateAnnouncementsCache() {
+  invalidateMemoryCachePrefix('announcements_');
+  removeLocalSwrPrefix(ANNOUNCEMENTS_CACHE_PREFIX);
+}
 
 export type AnnouncementCategory = 'PROCTORED_TEST' | 'MOCK_TEST' | 'PLAN' | 'NOTICE';
 
@@ -56,13 +74,21 @@ export async function fetchAnnouncementsApi(params?: {
   if (params?.category && params.category !== 'ALL') qs.set('category', params.category);
   if (params?.targetClass && params.targetClass !== 'All') qs.set('targetClass', params.targetClass);
   const query = qs.toString();
-  const res = await fetch(`/api/announcements${query ? `?${query}` : ''}`, {
-    credentials: 'include',
-    headers: getAuthHeaders(),
+  const dedupeKey = `announcements_${query || 'ALL'}`;
+
+  return dedupedMemoryFetch(dedupeKey, async () => {
+    const res = await fetch(`/api/announcements${query ? `?${query}` : ''}`, {
+      credentials: 'include',
+      headers: getAuthHeaders(),
+    });
+    if (!res.ok) throw new Error('Failed to load announcements');
+    const data = await res.json();
+    const list: AcademicAnnouncementItem[] = Array.isArray(data.announcements) ? data.announcements : [];
+    if (!query) {
+      writeLocalSwrCache(`${ANNOUNCEMENTS_CACHE_PREFIX}ALL`, list);
+    }
+    return list;
   });
-  if (!res.ok) throw new Error('Failed to load announcements');
-  const data = await res.json();
-  return Array.isArray(data.announcements) ? data.announcements : [];
 }
 
 export async function createAnnouncementApi(
@@ -79,6 +105,7 @@ export async function createAnnouncementApi(
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || 'Failed to publish announcement');
+  invalidateAnnouncementsCache();
   return data.announcement;
 }
 
@@ -97,6 +124,7 @@ export async function updateAnnouncementApi(
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || 'Failed to update announcement');
+  invalidateAnnouncementsCache();
   return data.announcement;
 }
 
@@ -108,4 +136,5 @@ export async function deleteAnnouncementApi(id: string): Promise<void> {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || 'Failed to delete announcement');
+  invalidateAnnouncementsCache();
 }

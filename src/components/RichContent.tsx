@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import katex from 'katex';
+import 'katex/dist/katex.min.css';
+import 'prismjs/themes/prism-tomorrow.css';
 import {
   ensurePrismLanguages,
   escapeHtmlForCode,

@@ -65,6 +65,7 @@ router.get('/', async (req: Request, res: Response) => {
       },
     });
 
+    res.setHeader('Cache-Control', 'public, max-age=30, stale-while-revalidate=120');
     return res.json({ announcements, serverNow: new Date().toISOString() });
   } catch (err) {
     console.error('GET /api/announcements error:', err);

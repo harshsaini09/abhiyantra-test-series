@@ -5,7 +5,6 @@ import {
   ArrowRight,
   Calendar,
   Clock,
-  Loader2,
   Lock,
   Megaphone,
   Pencil,
@@ -18,6 +17,7 @@ import {
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import { ActionButtonLoadingContent } from '../components/ActionWaveLoader';
+import { AnnouncementListSkeleton } from '../components/MobileSkeletons';
 import QuickStartSheet from '../components/QuickStartSheet';
 import { AuthGateModal } from '../components/AuthGate';
 import { useAuth } from '../context/AuthContext';
@@ -26,6 +26,7 @@ import {
   createAnnouncementApi,
   deleteAnnouncementApi,
   fetchAnnouncementsApi,
+  getCachedAnnouncements,
   updateAnnouncementApi,
   type AcademicAnnouncementItem,
   type AnnouncementCategory,
@@ -106,8 +107,10 @@ export default function AcademicAnnouncementsPage() {
   const isTeacherOrAdmin = user?.role === 'ADMIN' || user?.role === 'TEACHER';
   const canCreateAnnouncement = Boolean(user);
 
-  const [announcements, setAnnouncements] = useState<AcademicAnnouncementItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [announcements, setAnnouncements] = useState<AcademicAnnouncementItem[]>(
+    () => getCachedAnnouncements() || []
+  );
+  const [loading, setLoading] = useState(() => !(getCachedAnnouncements()?.length));
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
   const [classFilter, setClassFilter] = useState<string>('All');
   const [showCreateForm, setShowCreateForm] = useState(false);
@@ -138,11 +141,11 @@ export default function AcademicAnnouncementsPage() {
 
   const loadAnnouncements = async () => {
     try {
-      setLoading(true);
+      if (announcements.length === 0) setLoading(true);
       const list = await fetchAnnouncementsApi();
       setAnnouncements(list);
     } catch {
-      setAnnouncements([]);
+      if (announcements.length === 0) setAnnouncements([]);
     } finally {
       setLoading(false);
     }
@@ -566,10 +569,7 @@ export default function AcademicAnnouncementsPage() {
 
         {/* Announcements List */}
         {loading ? (
-          <div className="bg-white rounded-2xl border border-slate-200 p-10 flex items-center justify-center gap-2 text-sm text-slate-500">
-            <Loader2 className="w-4 h-4 animate-spin text-amber-600" />
-            <span>Loading upcoming schedule &amp; announcements...</span>
-          </div>
+          <AnnouncementListSkeleton count={4} />
         ) : filteredAnnouncements.length === 0 ? (
           <div className="bg-white rounded-2xl border border-dashed border-amber-300 p-10 text-center space-y-2.5">
             <Megaphone className="w-8 h-8 text-amber-500 mx-auto" />

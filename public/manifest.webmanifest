@@ -1,0 +1,25 @@
+{
+  "name": "Abhiyantra Learning & Mock Test Platform",
+  "short_name": "Abhiyantra",
+  "description": "Mobile-first GATE, JEE Mains, Board Exams, Video Courses & In-Browser Python IDE platform.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f8fafc",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/logo.avif",
+      "sizes": "512x512",
+      "type": "image/avif",
+      "purpose": "any"
+    }
+  ]
+}

@@ -19,6 +19,31 @@ import {
 } from '../utils/api';
 import type { PricingPlan } from '../types';
 
+function loadRazorpayCheckoutScript(): Promise<void> {
+  if (typeof window === 'undefined') return Promise.resolve();
+  if ((window as any).Razorpay) return Promise.resolve();
+
+  return new Promise((resolve, reject) => {
+    const existing = document.querySelector('script[src="https://checkout.razorpay.com/v1/checkout.js"]') as HTMLScriptElement | null;
+    if (existing) {
+      if ((window as any).Razorpay) {
+        resolve();
+        return;
+      }
+      existing.addEventListener('load', () => resolve(), { once: true });
+      existing.addEventListener('error', () => reject(new Error('Failed to load Razorpay SDK')), { once: true });
+      return;
+    }
+
+    const script = document.createElement('script');
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    script.async = true;
+    script.onload = () => resolve();
+    script.onerror = () => reject(new Error('Network error loading payment gateway. Check internet connection.'));
+    document.head.appendChild(script);
+  });
+}
+
 interface PaymentModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -98,7 +123,9 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
       setIsSuccess(false);
       setVerifiedPaymentId('');
       setLoadingRazorpay(false);
+      return;
     }
+    void loadRazorpayCheckoutScript().catch(() => {});
   }, [isOpen]);
 
   if (!isOpen) return null;
@@ -118,6 +145,8 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
     setErrorMessage('');
 
     try {
+      await loadRazorpayCheckoutScript();
+
       // 1. Minimum amount validation (100 paise = ₹1)
       const amountInPaise = Math.round(plan.price * 100);
       if (amountInPaise < 100) {

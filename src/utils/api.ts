@@ -1765,6 +1765,8 @@ export async function updateTargetExamApi(
   return data;
 }
 
+import { dedupedMemoryFetch, invalidateMemoryCachePrefix } from './networkCache';
+
 export interface OfficialTestItem {
   id: string;
   title: string;
@@ -1805,6 +1807,7 @@ export function getCachedOfficialTestSeries(examCategory?: string, gatePaper?: s
 }
 
 export function invalidateOfficialTestSeriesCache() {
+  invalidateMemoryCachePrefix('official_tests_');
   try {
     const keysToRemove: string[] = [];
     for (let i = 0; i < localStorage.length; i++) {
@@ -1824,22 +1827,26 @@ export async function fetchOfficialTestSeriesApi(examCategory?: string, gatePape
   if (examCategory) params.append('examCategory', examCategory);
   if (gatePaper) params.append('gatePaper', gatePaper);
   const url = `${API_BASE}/test-series/official${params.toString() ? `?${params.toString()}` : ''}`;
-  const res = await fetch(url, {
-    headers: { ...getAuthHeaders() },
-    credentials: 'include',
+  const dedupeKey = `official_tests_${examCategory || 'ALL'}_${gatePaper || 'ALL'}`;
+
+  return dedupedMemoryFetch(dedupeKey, async () => {
+    const res = await fetch(url, {
+      headers: { ...getAuthHeaders() },
+      credentials: 'include',
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.error || 'Failed to fetch official test series.');
+    }
+    const data = await res.json();
+    try {
+      const key = `${OFFICIAL_TESTS_CACHE_PREFIX}${examCategory || 'ALL'}_${gatePaper || 'ALL'}`;
+      localStorage.setItem(key, JSON.stringify({ tests: data.tests || [], ts: Date.now() }));
+    } catch {
+      // ignore quota errors
+    }
+    return data;
   });
-  if (!res.ok) {
-    const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'Failed to fetch official test series.');
-  }
-  const data = await res.json();
-  try {
-    const key = `${OFFICIAL_TESTS_CACHE_PREFIX}${examCategory || 'ALL'}_${gatePaper || 'ALL'}`;
-    localStorage.setItem(key, JSON.stringify({ tests: data.tests || [], ts: Date.now() }));
-  } catch {
-    // ignore quota errors
-  }
-  return data;
 }
 
 export async function fetchOfficialTestByIdApi(id: string): Promise<{ test: any }> {

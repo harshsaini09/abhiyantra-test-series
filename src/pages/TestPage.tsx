@@ -67,6 +67,7 @@ export default function TestPage() {
   const { user, targetExam } = useAuth();
 
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const [questionFontScale, setQuestionFontScale] = useState<'sm' | 'base' | 'lg'>('base');
   const savedOnMount = useMemo(() => loadTestState(), []);
   const stateData = (location.state ?? {}) as {
     testData?: TestData;
@@ -920,6 +921,30 @@ export default function TestPage() {
                 {question.topic}
               </span>
             )}
+            <div className="ml-auto inline-flex items-center rounded-lg border border-slate-200 bg-white overflow-hidden shadow-2xs shrink-0">
+              <button
+                type="button"
+                onClick={() =>
+                  setQuestionFontScale((prev) => (prev === 'lg' ? 'base' : 'sm'))
+                }
+                disabled={questionFontScale === 'sm'}
+                className="px-2 py-1 text-[11px] font-bold text-slate-600 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
+                title="Decrease question text size"
+              >
+                A-
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setQuestionFontScale((prev) => (prev === 'sm' ? 'base' : 'lg'))
+                }
+                disabled={questionFontScale === 'lg'}
+                className="px-2 py-1 text-[11px] font-bold text-slate-700 border-l border-slate-200 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
+                title="Increase question text size"
+              >
+                A+
+              </button>
+            </div>
           </div>
 
           {/* Question Visuals: Image */}
@@ -930,7 +955,15 @@ export default function TestPage() {
           )}
 
           {/* question text with LaTeX Math & Code syntax highlighting */}
-          <div className="mb-6 text-base sm:text-lg leading-relaxed text-slate-800">
+          <div
+            className={`mb-6 leading-relaxed text-slate-800 ${
+              questionFontScale === 'sm'
+                ? 'text-sm sm:text-base'
+                : questionFontScale === 'lg'
+                ? 'text-lg sm:text-xl'
+                : 'text-base sm:text-lg'
+            }`}
+          >
             <RichContent content={question.question} />
           </div>
 

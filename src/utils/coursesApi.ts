@@ -1,4 +1,15 @@
 import { getAuthHeaders } from './api';
+import {
+  dedupedMemoryFetch,
+  readLocalSwrCache,
+  writeLocalSwrCache,
+} from './networkCache';
+
+const COURSES_CACHE_PREFIX = 'abhiyantra_courses_v1_';
+
+export function getCachedCourses(track?: 'SKILL' | 'SCHOOL_COLLEGE'): CourseSummary[] | null {
+  return readLocalSwrCache<CourseSummary[]>(`${COURSES_CACHE_PREFIX}${track || 'ALL'}`);
+}
 
 export interface StarterCodeFile {
   path: string;
@@ -136,12 +147,20 @@ export async function fetchCoursesApi(
   if (track) params.set('track', track);
   if (includeDrafts) params.set('includeDrafts', 'true');
   const qs = params.toString();
-  const res = await fetch(`/api/courses${qs ? `?${qs}` : ''}`, {
-    headers: getAuthHeaders(),
-    credentials: 'include',
+  const dedupeKey = `courses_${qs || 'ALL'}`;
+
+  return dedupedMemoryFetch(dedupeKey, async () => {
+    const res = await fetch(`/api/courses${qs ? `?${qs}` : ''}`, {
+      headers: getAuthHeaders(),
+      credentials: 'include',
+    });
+    const data = await handleApiResponse<{ courses: CourseSummary[] }>(res);
+    const list = data.courses || [];
+    if (!includeDrafts) {
+      writeLocalSwrCache(`${COURSES_CACHE_PREFIX}${track || 'ALL'}`, list);
+    }
+    return list;
   });
-  const data = await handleApiResponse<{ courses: CourseSummary[] }>(res);
-  return data.courses || [];
 }
 
 export async function fetchCourseBySlugApi(slug: string): Promise<{

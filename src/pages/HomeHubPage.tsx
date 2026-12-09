@@ -345,10 +345,12 @@ export default function HomeHubPage() {
         <div className="absolute -bottom-28 -right-28 w-72 h-72 bg-emerald-500/5 rounded-full blur-3xl pointer-events-none" />
 
         <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col items-center text-center relative z-10">
-          <div className="mb-3">
+          <div className="mb-3 hidden lg:block">
             <img
-              src="/abhiyantra-logo.png"
+              src="/logo.avif"
               alt="Abhiyantra Logo"
+              loading="lazy"
+              decoding="async"
               className="h-14 sm:h-20 md:h-24 w-auto object-contain mx-auto drop-shadow-xs"
             />
           </div>

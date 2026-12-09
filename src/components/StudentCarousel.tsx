@@ -100,7 +100,7 @@ export default function StudentCarousel() {
                 decoding="async"
                 onError={(e) => {
                   // Fallback if image path differs
-                  (e.target as HTMLImageElement).src = '/logo.png';
+                  (e.target as HTMLImageElement).src = '/logo.avif';
                 }}
               />
             </div>

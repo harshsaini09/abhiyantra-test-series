@@ -266,8 +266,9 @@ export default function Navbar({ portalOverride }: NavbarProps) {
               className="flex items-center gap-2 text-slate-900 hover:text-teal-700 transition-colors group shrink-0"
             >
               <img
-                src="/abhiyantra-logo.png"
+                src="/logo.avif"
                 alt="Abhiyantra Logo"
+                decoding="async"
                 className="h-6 sm:h-9 w-auto object-contain group-hover:scale-105 transition-transform shrink-0"
               />
             </Link>
