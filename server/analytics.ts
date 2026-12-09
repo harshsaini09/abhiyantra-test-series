@@ -42,7 +42,12 @@ router.get('/summary', async (req: AuthenticatedRequest, res: Response): Promise
     }
 
     const reportCards = await prisma.reportCard.findMany({
-      where: { userId: dbUser.id },
+      where: {
+        userId: dbUser.id,
+        ...(!isTeacherOrAdminUser(user) && user.role === 'STUDENT' && user.targetExam
+          ? { examCategory: user.targetExam }
+          : {}),
+      },
       orderBy: { submittedAt: 'asc' },
     });
 
@@ -100,10 +105,11 @@ router.get('/summary', async (req: AuthenticatedRequest, res: Response): Promise
 
       const reviews = Array.isArray(rc.detailedReviewJson) ? (rc.detailedReviewJson as any[]) : [];
       reviews.forEach((qr) => {
+        if (!qr || typeof qr !== 'object') return;
         const subName = qr.question?.subject || 'General / Unassigned';
         const topName = qr.question?.topic || 'General';
-        const isAttempted = qr.isAttempted;
-        const isCorrect = qr.isCorrect;
+        const isAttempted = Boolean(qr.isAttempted);
+        const isCorrect = Boolean(qr.isCorrect);
         const timeSpent = Number(qr.timeSpentSeconds) || 0;
 
         if (!subjectMap.has(subName)) {

@@ -349,11 +349,7 @@ export default function App() {
           />
           <Route
             path="/upload-sheet"
-            element={
-              <RequireAuthView title="Sign in to Upload Answer Sheet" backTo="/academics" backLabel="Back to Academics Hub">
-                <MobileUploadSheetPage />
-              </RequireAuthView>
-            }
+            element={<MobileUploadSheetPage />}
           />
           <Route path="*" element={<NotFoundView />} />
         </Routes>

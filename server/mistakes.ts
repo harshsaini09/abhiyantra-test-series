@@ -60,10 +60,15 @@ router.patch('/:id', async (req: AuthenticatedRequest, res: Response): Promise<v
       return;
     }
 
+    if (status !== 'MASTERED' && status !== 'NEEDS_REVIEW') {
+      res.status(400).json({ error: 'Invalid mistake status. Expected MASTERED or NEEDS_REVIEW.' });
+      return;
+    }
+
     const updated = await prisma.mistakeEntry.update({
       where: { id },
       data: {
-        status: status === 'MASTERED' ? 'MASTERED' : 'NEEDS_REVIEW',
+        status,
         masteredAt: status === 'MASTERED' ? new Date() : null,
       },
     });

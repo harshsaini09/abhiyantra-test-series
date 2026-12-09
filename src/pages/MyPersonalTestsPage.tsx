@@ -18,7 +18,6 @@ import {
   Hash,
   List,
   Calculator,
-  Database,
   Layers,
   Wrench,
   Trash2,
@@ -63,9 +62,6 @@ export default function MyPersonalTestsPage({ portalMode = 'COMPETITIVE' }: { po
   const [launchingId, setLaunchingId] = useState<string | null>(null);
   const [launchingAction, setLaunchingAction] = useState<{ id: string; mode: TestMode } | null>(null);
   const [startingValidated, setStartingValidated] = useState(false);
-
-  // Ingest status (Teachers/Admins only)
-  const [ingestStatus, setIngestStatus] = useState<string | null>(null);
 
   // JSON input
   const [activeTab, setActiveTab] = useState<InputTab>('paste');
@@ -209,22 +205,9 @@ export default function MyPersonalTestsPage({ portalMode = 'COMPETITIVE' }: { po
     URL.revokeObjectURL(url);
   };
 
-  // Only Teachers & Admins auto-ingest validated JSON into the shared Question Bank
-  useEffect(() => {
-    if (validatedData && isTeacherOrAdmin) {
-      ingestTestData(validatedData)
-        .then((res) => {
-          setIngestStatus(res.message);
-        })
-        .catch(() => {});
-    } else {
-      setIngestStatus(null);
-    }
-  }, [validatedData, isTeacherOrAdmin]);
-
   // Try sample test
   const handleTrySample = () => {
-    navigate('/test-instructions', { state: { testData: sampleTestData, mode } });
+    navigate('/test-instructions', { state: { testData: sampleTestData, mode, portalMode } });
   };
 
   // Start test
@@ -242,7 +225,7 @@ export default function MyPersonalTestsPage({ portalMode = 'COMPETITIVE' }: { po
       ingestTestData(validatedData).catch(() => {});
     }
     window.setTimeout(() => {
-      navigate('/test-instructions', { state: { testData: validatedData, mode } });
+      navigate('/test-instructions', { state: { testData: validatedData, mode, portalMode } });
     }, 60);
   };
 
@@ -821,13 +804,6 @@ export default function MyPersonalTestsPage({ portalMode = 'COMPETITIVE' }: { po
                   <CheckCircle className="w-5 h-5" />
                   Valid — Ready to Start
                 </div>
-
-                {ingestStatus && (
-                  <div className="mb-3 p-2.5 bg-indigo-50 border border-indigo-200 rounded-lg text-xs font-semibold text-indigo-700 flex items-center gap-2">
-                    <Database className="w-4 h-4 shrink-0" />
-                    <span>{ingestStatus}</span>
-                  </div>
-                )}
 
                 <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
                   <SummaryCard

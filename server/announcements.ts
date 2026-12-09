@@ -1,6 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { prisma, isDbConfigured } from './db.js';
-import { AuthenticatedRequest, isTeacherOrAdminUser, requireAuth } from './auth.js';
+import { AuthenticatedRequest, isTeacherOrAdminUser, requireTeacherOrAdmin } from './auth.js';
 import { clearOfficialTestsCache } from './testSeries.js';
 
 const router = Router();
@@ -73,7 +73,7 @@ router.get('/', async (req: Request, res: Response) => {
   }
 });
 
-router.post('/', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+router.post('/', requireTeacherOrAdmin, async (req: AuthenticatedRequest, res: Response) => {
   try {
     if (!isDbConfigured) {
       return res.status(503).json({ error: 'Database is not configured.' });
@@ -162,7 +162,7 @@ router.post('/', requireAuth, async (req: AuthenticatedRequest, res: Response) =
   }
 });
 
-router.patch('/:id', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+router.patch('/:id', requireTeacherOrAdmin, async (req: AuthenticatedRequest, res: Response) => {
   try {
     if (!isDbConfigured) {
       return res.status(503).json({ error: 'Database is not configured.' });
@@ -176,9 +176,9 @@ router.patch('/:id', requireAuth, async (req: AuthenticatedRequest, res: Respons
     if (!existing) {
       return res.status(404).json({ error: 'Announcement not found.' });
     }
-    const isPrivileged = isTeacherOrAdminUser(req.user);
-    if (!isPrivileged && existing.createdById !== req.user!.id) {
-      return res.status(403).json({ error: 'You can only edit your own announcements.' });
+    const isAdmin = req.user?.role === 'ADMIN';
+    if (!isAdmin && existing.createdById !== req.user!.id) {
+      return res.status(403).json({ error: 'You can only edit announcements you created.' });
     }
 
     const sanitizeActionUrl = (raw: unknown): string | null => {
@@ -201,8 +201,8 @@ router.patch('/:id', requireAuth, async (req: AuthenticatedRequest, res: Respons
     if (req.body?.targetClass !== undefined) data.targetClass = String(req.body.targetClass).trim().slice(0, 60) || 'All';
     if (req.body?.scheduledDate !== undefined) data.scheduledDate = parseScheduledDate(req.body.scheduledDate);
     if (req.body?.timeSlot !== undefined) data.timeSlot = req.body.timeSlot ? String(req.body.timeSlot).trim().slice(0, 80) : null;
-    if (isPrivileged && req.body?.actionUrl !== undefined) data.actionUrl = sanitizeActionUrl(req.body.actionUrl);
-    if (isPrivileged && req.body?.linkedTestId !== undefined) {
+    if (req.body?.actionUrl !== undefined) data.actionUrl = sanitizeActionUrl(req.body.actionUrl);
+    if (req.body?.linkedTestId !== undefined) {
       const rawLinked = req.body.linkedTestId ? String(req.body.linkedTestId).trim() : null;
       if (rawLinked) {
         const foundTest = await prisma.publishedTest.findFirst({ where: { id: rawLinked, isOfficial: true }, select: { id: true } });
@@ -212,7 +212,7 @@ router.patch('/:id', requireAuth, async (req: AuthenticatedRequest, res: Respons
         data.linkedTestId = null;
       }
     }
-    if (isPrivileged && req.body?.isPinned !== undefined) data.isPinned = Boolean(req.body.isPinned);
+    if (req.body?.isPinned !== undefined) data.isPinned = Boolean(req.body.isPinned);
 
     const targetLinkedTestId =
       req.body?.linkedTestId !== undefined
@@ -221,9 +221,9 @@ router.patch('/:id', requireAuth, async (req: AuthenticatedRequest, res: Respons
           : null
         : existing.linkedTestId;
 
-    if (isPrivileged && targetLinkedTestId && req.body?.opensAt !== undefined) {
+    if (targetLinkedTestId && req.body?.opensAt !== undefined) {
       await prisma.publishedTest.updateMany({
-        where: { id: targetLinkedTestId },
+        where: isAdmin ? { id: targetLinkedTestId } : { id: targetLinkedTestId, creatorId: req.user!.id },
         data: { opensAt: parseScheduledDate(req.body.opensAt) },
       });
       clearOfficialTestsCache();
@@ -255,7 +255,7 @@ router.patch('/:id', requireAuth, async (req: AuthenticatedRequest, res: Respons
   }
 });
 
-router.delete('/:id', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+router.delete('/:id', requireTeacherOrAdmin, async (req: AuthenticatedRequest, res: Response) => {
   try {
     if (!isDbConfigured) {
       return res.status(503).json({ error: 'Database is not configured.' });
@@ -269,8 +269,8 @@ router.delete('/:id', requireAuth, async (req: AuthenticatedRequest, res: Respon
     if (!existing) {
       return res.status(404).json({ error: 'Announcement not found.' });
     }
-    if (!isTeacherOrAdminUser(req.user) && existing.createdById !== req.user!.id) {
-      return res.status(403).json({ error: 'You can only delete your own announcements.' });
+    if (req.user?.role !== 'ADMIN' && existing.createdById !== req.user!.id) {
+      return res.status(403).json({ error: 'You can only delete announcements you created.' });
     }
 
     await prisma.academicAnnouncement.delete({ where: { id } });

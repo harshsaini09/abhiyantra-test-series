@@ -167,6 +167,8 @@ export async function fetchCourseBySlugApi(slug: string): Promise<{
   course: FullCourseDetail;
   enrollment: any;
   progressByLesson: Record<string, LessonProgressRecord>;
+  requiresEnrollment?: boolean;
+  requiresSubscription?: boolean;
 }> {
   const res = await fetch(`/api/courses/${encodeURIComponent(slug)}`, {
     headers: getAuthHeaders(),

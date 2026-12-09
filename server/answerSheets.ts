@@ -104,7 +104,8 @@ async function ensureAnswerSheetsBranch(
 async function uploadToGitHubAnswerSheets(
   submissionId: string,
   safeFileName: string,
-  buffer: Buffer
+  buffer: Buffer,
+  fileKey?: string
 ): Promise<{ ok: boolean; githubPath?: string; githubBranch?: string }> {
   const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
   if (!token) return { ok: false };
@@ -116,7 +117,8 @@ async function uploadToGitHubAnswerSheets(
   const branchReady = await ensureAnswerSheetsBranch(owner, repo, branch, token);
   if (!branchReady) return { ok: false };
 
-  const githubPath = `submissions/${submissionId}/${safeFileName}`;
+  const safeSuffix = String(fileKey || crypto.randomUUID().slice(0, 8)).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 24);
+  const githubPath = `submissions/${submissionId}/${safeSuffix}_${safeFileName}`;
   const ghApiUrl = `https://api.github.com/repos/${owner}/${repo}/contents/${githubPath}`;
 
   try {
@@ -356,7 +358,7 @@ router.post('/init', requireAuth, async (req: AuthenticatedRequest, res: Respons
 
     if (reportCard.answerSheetSubmission) {
       const existing = reportCard.answerSheetSubmission;
-      if (existing.status === 'PENDING' && Date.now() > existing.uploadDeadlineAt.getTime()) {
+      if (existing.status === 'PENDING' && Date.now() > existing.uploadDeadlineAt.getTime() + FINALIZE_GRACE_SECONDS * 1000) {
         await prisma.answerSheetSubmission.update({
           where: { id: existing.id },
           data: { status: 'EXPIRED' },
@@ -397,11 +399,17 @@ router.post('/init', requireAuth, async (req: AuthenticatedRequest, res: Respons
 
     const windowMinutes = Math.max(1, Math.min(120, linkedTest.uploadWindowMinutes || 10));
     const uploadDeadlineAt = new Date(reportCard.submittedAt.getTime() + windowMinutes * 60_000);
-    const initialStatus = Date.now() > uploadDeadlineAt.getTime() ? 'EXPIRED' : 'PENDING';
+    const initialStatus = Date.now() > uploadDeadlineAt.getTime() + FINALIZE_GRACE_SECONDS * 1000 ? 'EXPIRED' : 'PENDING';
 
     const parsedAttemptStart = attemptStartedAt ? new Date(attemptStartedAt) : null;
+    const maxReasonableStart = new Date(
+      reportCard.submittedAt.getTime() - (Math.max(reportCard.allocatedSeconds || reportCard.timeTakenSeconds || 0, 0) + 600) * 1000
+    );
     const safeAttemptStart =
-      parsedAttemptStart && !Number.isNaN(parsedAttemptStart.getTime())
+      parsedAttemptStart &&
+      !Number.isNaN(parsedAttemptStart.getTime()) &&
+      parsedAttemptStart >= maxReasonableStart &&
+      parsedAttemptStart <= reportCard.submittedAt
         ? parsedAttemptStart
         : new Date(reportCard.submittedAt.getTime() - reportCard.timeTakenSeconds * 1000);
 
@@ -652,9 +660,9 @@ router.post('/:id/upload-part', requireStudentOrHandoff, async (req: HandoffRequ
         fileKey: String(fileKey),
         fileName: safeName,
         mimeType,
-        pageOrder: Number(pageOrder) || 0,
-        chunkIndex: Number(chunkIndex),
-        totalChunks: Number(totalChunks),
+        pageOrder: parsedPageOrder,
+        chunkIndex: parsedChunkIndex,
+        totalChunks: parsedTotalChunks,
         data: buffer,
       },
     });
@@ -768,7 +776,7 @@ router.post('/:id/finalize', requireStudentOrHandoff, async (req: HandoffRequest
         }
       }
 
-      const ghUpload = await uploadToGitHubAnswerSheets(submission.id, sorted[0].fileName, fullBuffer);
+      const ghUpload = await uploadToGitHubAnswerSheets(submission.id, sorted[0].fileName, fullBuffer, fileKey);
 
       if (ghUpload.ok && ghUpload.githubPath && ghUpload.githubBranch) {
         storedFiles.push({
@@ -1099,8 +1107,8 @@ router.patch('/:id/review', requireTeacherOrAdmin, async (req: AuthenticatedRequ
     }
 
     const parsedScore = teacherScore !== undefined && teacherScore !== null && teacherScore !== '' ? Number(teacherScore) : null;
-    if (parsedScore !== null && (!Number.isFinite(parsedScore) || parsedScore < 0)) {
-      res.status(400).json({ error: 'Invalid non-negative numeric score required.' });
+    if (parsedScore !== null && (!Number.isFinite(parsedScore) || parsedScore < 0 || parsedScore > 1000)) {
+      res.status(400).json({ error: 'Invalid numeric score (must be between 0 and 1000).' });
       return;
     }
 
@@ -1108,7 +1116,7 @@ router.patch('/:id/review', requireTeacherOrAdmin, async (req: AuthenticatedRequ
       where: { id: sub.id },
       data: {
         teacherScore: parsedScore,
-        teacherRemarks: teacherRemarks !== undefined ? String(teacherRemarks).trim() || null : sub.teacherRemarks,
+        teacherRemarks: teacherRemarks !== undefined ? String(teacherRemarks).trim().slice(0, 1000) || null : sub.teacherRemarks,
         reviewedById: reviewer.id,
         reviewedAt: new Date(),
       },

@@ -70,7 +70,7 @@ export default function SkillCoursesPage() {
 
   useEffect(() => {
     void loadCourses();
-  }, [isTeacherOrAdmin]);
+  }, [isTeacherOrAdmin, user?.id]);
 
   const openManageCourse = async (slug: string) => {
     try {

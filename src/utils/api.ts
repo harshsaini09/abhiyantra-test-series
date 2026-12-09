@@ -18,6 +18,12 @@ import type {
   AnswerSheetSubmissionSummary,
   AnswerSheetFileMeta,
 } from '../types';
+import {
+  clearAllMemoryCache,
+  dedupedMemoryFetch,
+  invalidateMemoryCachePrefix,
+  removeLocalSwrPrefix,
+} from './networkCache';
 
 const API_BASE = '/api';
 const LOCAL_STORAGE_KEY = 'abhiyantra-local-question-bank';
@@ -27,6 +33,43 @@ const SAVED_REPORTS_KEY = 'abhiyantra_saved_report_cards';
 const SAVED_MISTAKES_KEY = 'abhiyantra_saved_mistakes';
 const SAVED_BOOKMARKS_KEY = 'abhiyantra_saved_bookmarks';
 const AUTH_TOKEN_KEY = 'abhiyantra_auth_token';
+
+const USER_SCOPED_STORAGE_KEYS = [
+  SAVED_REPORTS_KEY,
+  SAVED_MISTAKES_KEY,
+  SAVED_BOOKMARKS_KEY,
+  HIERARCHY_CACHE_KEY,
+  STATS_CACHE_KEY,
+  LOCAL_STORAGE_KEY,
+  'gate-mock-test-state',
+  'abhiyantra_active_exam',
+  'abhiyantra_active_gate_subject',
+  'abhiyantra_pending_test_results',
+];
+
+export function clearUserScopedCaches(): void {
+  clearAllMemoryCache();
+  removeLocalSwrPrefix('abhiyantra_courses_v1_');
+  removeLocalSwrPrefix('abhiyantra_official_tests_v3_');
+  removeLocalSwrPrefix('abhiyantra_announcements_');
+  removeLocalSwrPrefix('cbt_');
+  try {
+    USER_SCOPED_STORAGE_KEYS.forEach((k) => localStorage.removeItem(k));
+  } catch {
+    // ignore
+  }
+  try {
+    USER_SCOPED_STORAGE_KEYS.forEach((k) => sessionStorage.removeItem(k));
+    const sessionToRemove: string[] = [];
+    for (let i = 0; i < sessionStorage.length; i++) {
+      const k = sessionStorage.key(i);
+      if (k && k.startsWith('cbt_')) sessionToRemove.push(k);
+    }
+    sessionToRemove.forEach((k) => sessionStorage.removeItem(k));
+  } catch {
+    // ignore
+  }
+}
 
 export function getStoredAuthToken(): string | null {
   try {
@@ -491,6 +534,7 @@ export interface CustomTestPayload {
     count: number;
   }>;
   examCategory?: 'GATE' | 'JEE_MAINS' | string;
+  gatePaper?: string;
 }
 
 export async function generateCustomTest(payload: CustomTestPayload): Promise<TestData> {
@@ -570,17 +614,22 @@ export async function fetchCurrentUser(): Promise<UserProfile | null> {
     if (res.ok) {
       const data = await res.json();
       if (data && data.user) {
+        if (localUser?.id && localUser.id !== data.user.id) {
+          clearUserScopedCaches();
+        }
         localStorage.setItem('abhiyantra_user_profile', JSON.stringify(data.user));
         return data.user;
       }
-      // Server explicitly confirmed signed out — clear stale cached session
+      // Server explicitly confirmed signed out — clear stale cached session & caches
       localStorage.removeItem('abhiyantra_user_profile');
       setStoredAuthToken(null);
+      clearUserScopedCaches();
       return null;
     }
     if (res.status === 401 || res.status === 403) {
       localStorage.removeItem('abhiyantra_user_profile');
       setStoredAuthToken(null);
+      clearUserScopedCaches();
       return null;
     }
   } catch {
@@ -601,6 +650,16 @@ export async function loginWithGoogleApi(credential: string): Promise<UserProfil
 
     if (res.ok) {
       const data = await res.json();
+      let prevUserId: string | null = null;
+      try {
+        const prevRaw = localStorage.getItem('abhiyantra_user_profile');
+        prevUserId = prevRaw ? JSON.parse(prevRaw)?.id || null : null;
+      } catch {}
+      if (data.user && prevUserId && prevUserId !== data.user.id) {
+        clearUserScopedCaches();
+      } else if (data.user) {
+        clearAllMemoryCache();
+      }
       if (data.token) {
         setStoredAuthToken(data.token);
       }
@@ -628,6 +687,7 @@ export async function logoutUserApi(): Promise<void> {
   }
   setStoredAuthToken(null);
   localStorage.removeItem('abhiyantra_user_profile');
+  clearUserScopedCaches();
 }
 
 // ─── Report Cards API Functions ───
@@ -738,14 +798,28 @@ export async function saveReportCardApi(results: TestResults): Promise<SavedRepo
     detailedReviewJson: results.questionResults,
   };
 
-  // 1. Immediately guarantee local persistence
+  // 1. Immediately guarantee local persistence (tagged by active userId to prevent cross-account leaks)
+  let currentUserId: string | undefined;
+  let userEmail: string | undefined;
+  let userName: string | undefined;
+  try {
+    const userProfileRaw = localStorage.getItem('abhiyantra_user_profile');
+    if (userProfileRaw) {
+      const u = JSON.parse(userProfileRaw);
+      currentUserId = u?.id;
+      userEmail = u?.email;
+      userName = u?.name;
+    }
+  } catch {}
+
   const localId = `local_rc_${Date.now()}`;
   const localRc: SavedReportCard = {
     id: localId,
     ...payload,
+    ...(currentUserId ? { userId: currentUserId } : {}),
     mode: payload.mode as 'EXAM' | 'PRACTICE',
     submittedAt: new Date().toISOString(),
-  };
+  } as SavedReportCard;
   saveLocalReportCard(localRc);
 
   // Auto-sync into local mistake notebook
@@ -753,16 +827,6 @@ export async function saveReportCardApi(results: TestResults): Promise<SavedRepo
 
   // 2. Synchronize with remote server/PostgreSQL if available
   try {
-    const userProfileRaw = localStorage.getItem('abhiyantra_user_profile');
-    let userEmail: string | undefined = undefined;
-    let userName: string | undefined = undefined;
-    if (userProfileRaw) {
-      try {
-        const u = JSON.parse(userProfileRaw);
-        userEmail = u?.email;
-        userName = u?.name;
-      } catch {}
-    }
 
     const res = await fetch(`${API_BASE}/report-cards`, {
       method: 'POST',
@@ -796,12 +860,14 @@ export async function saveReportCardApi(results: TestResults): Promise<SavedRepo
 
 export async function syncLocalReportCardsToCloud(): Promise<void> {
   const token = getStoredAuthToken();
+  let currentUserId: string | undefined = undefined;
   let userEmail: string | undefined = undefined;
   let userName: string | undefined = undefined;
   try {
     const raw = localStorage.getItem('abhiyantra_user_profile');
     if (raw) {
       const u = JSON.parse(raw);
+      currentUserId = u?.id;
       userEmail = u?.email;
       userName = u?.name;
     }
@@ -811,7 +877,11 @@ export async function syncLocalReportCardsToCloud(): Promise<void> {
   if (!token && !userEmail) return;
 
   const localCards = getLocalReportCards();
-  const unsynced = localCards.filter((c) => String(c.id).startsWith('local_'));
+  const unsynced = localCards.filter((c) => {
+    if (!String(c.id).startsWith('local_')) return false;
+    const stampedId = (c as any).userId;
+    return !stampedId || (currentUserId && stampedId === currentUserId);
+  });
   if (unsynced.length === 0) return;
 
   try {
@@ -1765,8 +1835,6 @@ export async function updateTargetExamApi(
   return data;
 }
 
-import { dedupedMemoryFetch, invalidateMemoryCachePrefix } from './networkCache';
-
 export interface OfficialTestItem {
   id: string;
   title: string;
@@ -1955,6 +2023,7 @@ export async function savePersonalTestSeriesApi(payload: {
   description?: string;
   category?: string;
   examCategory?: 'GATE' | 'JEE_MAINS' | 'OTHER' | string;
+  gatePaper?: string | null;
   subject?: string;
   testData: any;
 }): Promise<{ success: boolean; message: string; test: any; qbResult?: any }> {

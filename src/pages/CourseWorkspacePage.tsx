@@ -55,6 +55,10 @@ export default function CourseWorkspacePage() {
 
   // Course Mode State
   const [course, setCourse] = useState<FullCourseDetail | null>(null);
+  const [enrollment, setEnrollment] = useState<any>(null);
+  const [requiresEnrollment, setRequiresEnrollment] = useState(false);
+  const [requiresSubscription, setRequiresSubscription] = useState(false);
+  const [enrolling, setEnrolling] = useState(false);
   const [progressByLesson, setProgressByLesson] = useState<Record<string, LessonProgressRecord>>({});
   const [activeLessonId, setActiveLessonId] = useState<string | null>(null);
   const [lessonNotes, setLessonNotes] = useState('');
@@ -98,7 +102,18 @@ export default function CourseWorkspacePage() {
         if (slug) {
           const data = await fetchCourseBySlugApi(slug);
           if (!mounted) return;
+          if (data.course.track === 'SCHOOL_COLLEGE' && !isAcademicsCourse) {
+            navigate(`/academics/course/${slug}`, { replace: true });
+            return;
+          }
+          if (data.course.track === 'SKILL' && isAcademicsCourse) {
+            navigate(`/skills/course/${slug}`, { replace: true });
+            return;
+          }
           setCourse(data.course);
+          setEnrollment(data.enrollment || null);
+          setRequiresEnrollment(Boolean(data.requiresEnrollment));
+          setRequiresSubscription(Boolean(data.requiresSubscription));
           setProgressByLesson(data.progressByLesson || {});
           const allLessons = data.course.modules.flatMap((m) => m.lessons);
           const initialLesson =
@@ -115,9 +130,6 @@ export default function CourseWorkspacePage() {
                 ? saved.savedCodeJson
                 : initialLesson.starterCodeJson) || DEFAULT_PLAYGROUND_FILES;
             setFiles(initFiles);
-          }
-          if (user && !data.enrollment) {
-            void enrollInCourseApi(data.course.id).catch(() => {});
           }
         } else if (projectId) {
           const res = await fetchProjectByIdApi(projectId);
@@ -148,6 +160,54 @@ export default function CourseWorkspacePage() {
       mounted = false;
     };
   }, [slug, projectId, user?.id]);
+
+  const isStaff =
+    user?.role === 'ADMIN' ||
+    user?.role === 'TEACHER' ||
+    ['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(user?.email?.toLowerCase() || '');
+
+  const isCourseLockedForStudent = Boolean(
+    isCourseMode &&
+      course &&
+      user &&
+      !isStaff &&
+      (requiresEnrollment || !enrollment || requiresSubscription)
+  );
+
+  const handleExplicitEnroll = async () => {
+    if (!course || !slug) return;
+    if (requiresSubscription) {
+      navigate('/pricing');
+      return;
+    }
+    try {
+      setEnrolling(true);
+      setError(null);
+      await enrollInCourseApi(course.id);
+      const refreshed = await fetchCourseBySlugApi(slug);
+      setCourse(refreshed.course);
+      setEnrollment(refreshed.enrollment || null);
+      setRequiresEnrollment(Boolean(refreshed.requiresEnrollment));
+      setRequiresSubscription(Boolean(refreshed.requiresSubscription));
+      setProgressByLesson(refreshed.progressByLesson || {});
+      const allLessons = refreshed.course.modules.flatMap((m) => m.lessons);
+      const currentTarget = allLessons.find((l) => l.id === activeLessonId) || allLessons[0] || null;
+      if (currentTarget) {
+        const saved = refreshed.progressByLesson?.[currentTarget.id];
+        setLessonNotes(saved?.notes || '');
+        setFiles(
+          (saved?.savedCodeJson && saved.savedCodeJson.length > 0
+            ? saved.savedCodeJson
+            : currentTarget.starterCodeJson) || DEFAULT_PLAYGROUND_FILES
+        );
+      }
+      setStatusMessage('Enrolled successfully! All lectures, quizzes, and workspace files are now unlocked.');
+    } catch (err: any) {
+      setError(err?.message || 'Could not complete course enrollment.');
+    } finally {
+      setEnrolling(false);
+    }
+  };
 
   // Switch active lesson cleanly
   const selectLesson = (lesson: CourseLessonItem) => {
@@ -363,6 +423,44 @@ export default function CourseWorkspacePage() {
                     />
                   </div>
                 </div>
+              ) : isCourseLockedForStudent ? (
+                <div className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 text-center space-y-4 shadow-xs">
+                  <div className="w-12 h-12 rounded-2xl bg-indigo-50 border border-indigo-200 text-indigo-700 flex items-center justify-center mx-auto">
+                    <Lock className="w-6 h-6" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <span className="inline-block px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-extrabold uppercase tracking-wider">
+                      {requiresSubscription ? 'Pro Course • Subscription Required' : course.isFree ? 'Free Course • Enrollment Required' : 'Enrollment Required'}
+                    </span>
+                    <h2 className="text-lg font-black text-slate-900">
+                      {requiresSubscription
+                        ? 'Upgrade to Unlock Course Lectures & Practice'
+                        : 'Enroll to Unlock Video Lectures & Coding Lab'}
+                    </h2>
+                    <p className="text-xs sm:text-sm text-slate-600 max-w-md mx-auto">
+                      {requiresSubscription
+                        ? 'You can preview the full syllabus below. Activate a Pro Pass to access lectures, quizzes, and saved workspaces in this course.'
+                        : 'Enroll in this course to unlock video streams, lesson quizzes, starter code, and cloud progress tracking.'}
+                    </p>
+                  </div>
+                  <div className="flex justify-center pt-1">
+                    <button
+                      type="button"
+                      disabled={enrolling}
+                      onClick={() => void handleExplicitEnroll()}
+                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold shadow-md shadow-indigo-600/20 transition cursor-pointer disabled:opacity-60"
+                    >
+                      {enrolling && <Loader2 className="w-4 h-4 animate-spin" />}
+                      <span>
+                        {enrolling
+                          ? 'Enrolling...'
+                          : requiresSubscription
+                          ? 'View Pro Plans & Unlock'
+                          : 'Enroll Now to Unlock'}
+                      </span>
+                    </button>
+                  </div>
+                </div>
               ) : (
                 <>
                   <VideoLessonPlayer
@@ -488,6 +586,18 @@ export default function CourseWorkspacePage() {
                   </h3>
                   <p className="text-xs sm:text-sm text-slate-300 max-w-sm mx-auto">
                     Sign in with your Google email ID to unlock starter code files, run Python in your browser, and save your work to the cloud.
+                  </p>
+                </div>
+              ) : isCourseLockedForStudent ? (
+                <div className="bg-slate-900 rounded-2xl border border-slate-800 p-8 text-center space-y-4 text-white">
+                  <div className="w-12 h-12 rounded-2xl bg-indigo-500/15 border border-indigo-400/30 text-indigo-300 flex items-center justify-center mx-auto">
+                    <Lock className="w-6 h-6" />
+                  </div>
+                  <h3 className="text-base sm:text-lg font-black">
+                    Enroll to Unlock Starter Code &amp; Cloud IDE
+                  </h3>
+                  <p className="text-xs sm:text-sm text-slate-300 max-w-sm mx-auto">
+                    Click &ldquo;Enroll Now to Unlock&rdquo; to access this course&rsquo;s Python starter notebooks, save progress, and sync projects.
                   </p>
                 </div>
               ) : (

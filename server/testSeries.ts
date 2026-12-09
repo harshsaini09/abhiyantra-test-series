@@ -1,6 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { prisma, isDbConfigured } from './db.js';
-import { requireAuth, requireTeacherOrAdmin, AuthenticatedRequest, verifyUserToken, resolveLiveAuthUser } from './auth.js';
+import { requireAuth, requireTeacherOrAdmin, AuthenticatedRequest, verifyUserToken, resolveLiveAuthUser, isStaffUser } from './auth.js';
 import { ingestQuestions } from './ingest.js';
 import { inferSubjectFromContext } from './syllabusNormalizer.js';
 import { computeContentHash } from './contentHash.js';
@@ -10,8 +10,18 @@ const router = Router();
 // In-memory TTL cache for official test series listings (invalidated on mutations)
 const officialTestsCache = new Map<string, { tests: any[]; ts: number }>();
 const OFFICIAL_TESTS_CACHE_TTL_MS = 30 * 1000;
+const MAX_OFFICIAL_TESTS_CACHE_ENTRIES = 200;
 export function clearOfficialTestsCache() {
   officialTestsCache.clear();
+}
+function setOfficialTestsCache(key: string, value: { tests: any[]; ts: number }) {
+  if (officialTestsCache.size >= MAX_OFFICIAL_TESTS_CACHE_ENTRIES) {
+    const oldestKey = officialTestsCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      officialTestsCache.delete(oldestKey);
+    }
+  }
+  officialTestsCache.set(key, value);
 }
 
 function parseOptionalDate(val: unknown): Date | null {
@@ -138,44 +148,64 @@ router.get('/official', async (req: Request, res: Response): Promise<void> => {
     const user = await resolveLiveAuthUser(token ? verifyUserToken(token) : null);
 
     const { examCategory, gatePaper } = req.query;
+    const reqCategory = typeof examCategory === 'string' ? examCategory.toUpperCase() : undefined;
     const whereClause: any = { isOfficial: true };
 
-    const isTeacherOrAdmin = user && (user.role === 'ADMIN' || user.role === 'TEACHER' || ['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(user.email.toLowerCase()));
+    const isTeacherOrAdmin = isStaffUser(user);
 
-    // Strict Track & Branch Isolation for Student Accounts:
-    // Enrolled students can ONLY view their enrolled track and open OTHER category.
-    // For GATE students with a gateSubject (e.g. DA or AE), they only see their branch's tests and common tests.
+    // Strict Track & Branch Isolation for Student Accounts & Unauthenticated Guests:
     if (user && user.role === 'STUDENT' && !isTeacherOrAdmin) {
-      if (examCategory === 'OTHER') {
+      if (user.targetExam === 'OTHER') {
+        whereClause.examCategory = 'OTHER';
+      } else if (reqCategory === 'OTHER') {
         whereClause.examCategory = 'OTHER';
       } else if (user.targetExam === 'GATE') {
         whereClause.examCategory = 'GATE';
         if (user.gateSubject) {
+          const paper = user.gateSubject.toUpperCase();
           whereClause.OR = [
-            { gatePaper: user.gateSubject },
-            { gatePaper: null },
+            { gatePaper: paper },
             { gatePaper: 'ALL' },
-            { gatePaper: 'ENG_MATH' },
-            { subject: { contains: 'Engineering Mathematics', mode: 'insensitive' } },
-            { title: { contains: 'Engineering Mathematics', mode: 'insensitive' } },
+            ...(paper !== 'DA' ? [{ gatePaper: 'ENG_MATH' }] : []),
           ];
+        } else {
+          whereClause.gatePaper = { in: ['ENG_MATH', 'ALL'] };
         }
       } else if (user.targetExam === 'JEE_MAINS') {
         whereClause.examCategory = 'JEE_MAINS';
-      } else if (user.targetExam) {
-        whereClause.examCategory = user.targetExam;
       } else {
+        // Un-onboarded student: only free previews or School/College
+        if (reqCategory === 'GATE' || reqCategory === 'JEE_MAINS') {
+          whereClause.examCategory = reqCategory;
+          whereClause.isFree = true;
+        } else if (reqCategory === 'COMPETITIVE') {
+          whereClause.examCategory = { in: ['GATE', 'JEE_MAINS'] };
+          whereClause.isFree = true;
+        } else {
+          whereClause.OR = [{ examCategory: 'OTHER' }, { isFree: true }];
+        }
+      }
+    } else if (!user) {
+      if (reqCategory === 'OTHER') {
+        whereClause.examCategory = 'OTHER';
+      } else if (reqCategory === 'GATE' || reqCategory === 'JEE_MAINS') {
+        whereClause.examCategory = reqCategory;
+        whereClause.isFree = true;
+      } else if (reqCategory === 'COMPETITIVE') {
         whereClause.examCategory = { in: ['GATE', 'JEE_MAINS'] };
+        whereClause.isFree = true;
+      } else {
+        whereClause.OR = [{ examCategory: 'OTHER' }, { isFree: true }];
       }
     } else {
-      // Faculty, Admin, or Guest view
-      if (examCategory === 'COMPETITIVE') {
+      // Faculty or Admin view
+      if (reqCategory === 'COMPETITIVE') {
         whereClause.examCategory = { in: ['GATE', 'JEE_MAINS'] };
-      } else if (examCategory && examCategory !== 'ALL') {
-        whereClause.examCategory = examCategory;
+      } else if (reqCategory && reqCategory !== 'ALL') {
+        whereClause.examCategory = reqCategory;
       }
-      if (gatePaper && gatePaper !== 'ALL') {
-        whereClause.gatePaper = gatePaper;
+      if (gatePaper && typeof gatePaper === 'string' && gatePaper !== 'ALL') {
+        whereClause.gatePaper = gatePaper.toUpperCase();
       }
     }
 
@@ -183,7 +213,7 @@ router.get('/official', async (req: Request, res: Response): Promise<void> => {
       role: isTeacherOrAdmin ? 'STAFF' : user?.role || 'GUEST',
       targetExam: user?.targetExam || null,
       gateSubject: user?.gateSubject || null,
-      examCategory: examCategory || 'ALL',
+      examCategory: reqCategory || 'ALL',
       gatePaper: gatePaper || 'ALL',
     });
     const cachedEntry = officialTestsCache.get(cacheKey);
@@ -220,9 +250,13 @@ router.get('/official', async (req: Request, res: Response): Promise<void> => {
         uploadWindowMinutes: true,
         opensAt: true,
         createdAt: true,
-        _count: {
-          select: { answerSheetSubmissions: true },
-        },
+        ...(isTeacherOrAdmin
+          ? {
+              _count: {
+                select: { answerSheetSubmissions: true },
+              },
+            }
+          : {}),
         creator: {
           select: {
             name: true,
@@ -233,14 +267,14 @@ router.get('/official', async (req: Request, res: Response): Promise<void> => {
     });
 
     const currentMs = Date.now();
-    const sanitizedTests = tests.map((t) => ({
+    const sanitizedTests = tests.map((t: any) => ({
       ...t,
       opensAt: t.opensAt ? t.opensAt.toISOString() : null,
       isTimeLocked: !isTeacherOrAdmin && Boolean(t.opensAt && currentMs < t.opensAt.getTime()),
       subject: t.subject || inferSubjectFromTitle(t.title, t.examCategory),
     }));
 
-    officialTestsCache.set(cacheKey, { tests: sanitizedTests, ts: currentMs });
+    setOfficialTestsCache(cacheKey, { tests: sanitizedTests, ts: currentMs });
     res.json({ tests: sanitizedTests, serverNow: new Date(currentMs).toISOString() });
   } catch (err: any) {
     console.error('Error fetching official test series:', err);
@@ -273,8 +307,7 @@ router.get('/official/:id', requireAuth, async (req: AuthenticatedRequest, res: 
 
     // Enforce track isolation for student accounts
     const user = req.user;
-    const masterAdminEmail = (process.env.MASTER_ADMIN_EMAIL || 'harshsaini0912@gmail.com').toLowerCase().trim();
-    const isTeacherOrAdmin = user && (user.role === 'ADMIN' || user.role === 'TEACHER' || user.email.toLowerCase().trim() === masterAdminEmail);
+    const isTeacherOrAdmin = isStaffUser(user);
 
     // Strict time-gate enforcement: block students until opensAt
     if (!isTeacherOrAdmin && test.opensAt && Date.now() < test.opensAt.getTime()) {
@@ -294,6 +327,18 @@ router.get('/official/:id', requireAuth, async (req: AuthenticatedRequest, res: 
       return;
     }
     if (user && user.role === 'STUDENT' && !isTeacherOrAdmin) {
+      if (!user.targetExam && test.examCategory !== 'OTHER') {
+        res.status(403).json({
+          error: 'Please complete your exam track selection before opening competitive test papers.',
+        });
+        return;
+      }
+      if (user.targetExam === 'OTHER' && test.examCategory !== 'OTHER') {
+        res.status(403).json({
+          error: 'Access restricted. Your account is enrolled in the School & College track and cannot open competitive GATE or JEE papers.',
+        });
+        return;
+      }
       // 'OTHER' category exams can be accessed by all students; GATE & JEE_MAINS require matching track
       if (user.targetExam && test.examCategory !== 'OTHER' && test.examCategory !== user.targetExam) {
         res.status(403).json({
@@ -301,15 +346,22 @@ router.get('/official/:id', requireAuth, async (req: AuthenticatedRequest, res: 
         });
         return;
       }
-      // Branch-level isolation for GATE students (Engineering Mathematics is open to all GATE branches)
-      const isEngMathTest =
-        test.gatePaper === 'ENG_MATH' ||
-        (test.subject || '').toLowerCase().includes('engineering mathematics') ||
-        (test.title || '').toLowerCase().includes('engineering mathematics');
-      if (user.targetExam === 'GATE' && test.examCategory === 'GATE' && user.gateSubject && !isEngMathTest) {
-        if (test.gatePaper && test.gatePaper !== 'ALL' && test.gatePaper !== user.gateSubject) {
+      // Strict Branch-level isolation for GATE students
+      if (user.targetExam === 'GATE' && test.examCategory === 'GATE') {
+        if (!user.gateSubject) {
           res.status(403).json({
-            error: `Access restricted. This paper is specifically curated for GATE ${test.gatePaper}. Your enrolled track is GATE ${user.gateSubject}.`,
+            error: 'Please select your enrolled GATE branch before opening GATE test papers.',
+          });
+          return;
+        }
+        const studentPaper = user.gateSubject.toUpperCase();
+        const allowedForBranch =
+          test.gatePaper === studentPaper ||
+          test.gatePaper === 'ALL' ||
+          (test.gatePaper === 'ENG_MATH' && studentPaper !== 'DA');
+        if (!allowedForBranch) {
+          res.status(403).json({
+            error: `Access restricted. This paper is specifically curated for GATE ${test.gatePaper || 'another branch'}. Your enrolled track is GATE ${studentPaper}.`,
           });
           return;
         }
@@ -343,7 +395,13 @@ router.get('/official/:id', requireAuth, async (req: AuthenticatedRequest, res: 
       return;
     }
 
-    const rawQuestions = JSON.parse(test.questionsJson);
+    let rawQuestions: any[] = [];
+    try {
+      rawQuestions = JSON.parse(test.questionsJson);
+    } catch {
+      res.status(500).json({ error: 'Test paper data is corrupted. Please contact an administrator.' });
+      return;
+    }
     const parsedQuestions = Array.isArray(rawQuestions)
       ? rawQuestions.map((q: any, idx: number) => {
           const sol = (q.solution || q.explanation || q.detailedSolution || q.solutionText || q.rationale || '').toString().trim();
@@ -584,7 +642,13 @@ router.get('/my-personal/:id', requireAuth, async (req: AuthenticatedRequest, re
       return;
     }
 
-    const rawQuestions = JSON.parse(test.questionsJson);
+    let rawQuestions: any[] = [];
+    try {
+      rawQuestions = JSON.parse(test.questionsJson);
+    } catch {
+      res.status(500).json({ error: 'Test paper data is corrupted. Please contact an administrator.' });
+      return;
+    }
     const parsedQuestions = Array.isArray(rawQuestions)
       ? rawQuestions.map((q: any, idx: number) => {
           const sol = (q.solution || q.explanation || q.detailedSolution || q.solutionText || q.rationale || '').toString().trim();
@@ -631,7 +695,7 @@ router.post('/save-personal', requireAuth, async (req: AuthenticatedRequest, res
     }
 
     // Must have ₹59 Pro Pass or be Teacher/Admin
-    const isTeacherOrAdmin = user.role === 'ADMIN' || user.role === 'TEACHER' || ['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(user.email.toLowerCase());
+    const isTeacherOrAdmin = isStaffUser(user);
     const BOOSTER_TIERS = new Set(['gate-booster-pass', 'jee-booster-pass', 'subject-booster-pass']);
     const isProPassHolder = Boolean(user.isSubscribed) && !BOOSTER_TIERS.has(user.subscriptionTier || '');
 
@@ -642,9 +706,27 @@ router.post('/save-personal', requireAuth, async (req: AuthenticatedRequest, res
       return;
     }
 
-    const { title, description, category = 'PERSONAL', examCategory = 'GATE', subject, testData } = req.body;
+    const { title, description, category = 'PERSONAL', examCategory = 'GATE', gatePaper, subject, testData } = req.body;
+    const requestedExamCategory = examCategory === 'JEE_MAINS' || examCategory === 'OTHER' ? examCategory : 'GATE';
+    const enforcedExamCategory =
+      !isTeacherOrAdmin && user.role === 'STUDENT' && user.targetExam
+        ? user.targetExam === 'OTHER'
+          ? 'OTHER'
+          : requestedExamCategory === 'OTHER'
+          ? 'OTHER'
+          : user.targetExam
+        : requestedExamCategory;
+    const enforcedGatePaper =
+      enforcedExamCategory === 'GATE'
+        ? !isTeacherOrAdmin && user.role === 'STUDENT' && user.gateSubject
+          ? user.gateSubject.toUpperCase()
+          : typeof gatePaper === 'string' && gatePaper.trim()
+          ? gatePaper.trim().toUpperCase()
+          : null
+        : null;
+
     const rawData = testData || req.body;
-    const sanitized = sanitizeTestData(rawData, title || 'My Custom Test Paper');
+    const sanitized = sanitizeTestData(rawData, title || 'My Custom Test Paper', enforcedExamCategory);
 
     if (!sanitized.questions || sanitized.questions.length === 0) {
       res.status(400).json({ error: 'Cannot save empty test. Please select at least 1 question.' });
@@ -661,7 +743,8 @@ router.post('/save-personal', requireAuth, async (req: AuthenticatedRequest, res
         title: title || sanitized.title,
         description: description || sanitized.description,
         category,
-        examCategory: (examCategory === 'JEE_MAINS' || examCategory === 'OTHER') ? examCategory : 'GATE',
+        examCategory: enforcedExamCategory,
+        gatePaper: enforcedGatePaper,
         subject: subject || (sanitized.questions[0]?.subject || 'Custom Mix'),
         totalQuestions: sanitized.totalQuestions,
         totalMarks: sanitized.totalMarks,
@@ -818,19 +901,30 @@ router.put('/:id', requireTeacherOrAdmin, async (req: AuthenticatedRequest, res:
       }
     }
     if (opensAt !== undefined) {
-      updateData.opensAt = parseOptionalDate(opensAt);
+      if (opensAt === null || String(opensAt).trim() === '') {
+        updateData.opensAt = null;
+      } else {
+        const parsedOpensAt = parseOptionalDate(opensAt);
+        if (!parsedOpensAt) {
+          res.status(400).json({ error: 'Invalid opensAt timestamp format.' });
+          return;
+        }
+        updateData.opensAt = parsedOpensAt;
+      }
     }
 
     if (Array.isArray(questions)) {
+      const targetCategory = updateData.examCategory || test.examCategory;
+      const defaultPerQMarks = targetCategory === 'JEE_MAINS' ? 4 : 1;
       const sanitizedUpdate = sanitizeTestData(
         { questions, title: updateData.title || test.title, description: updateData.description || test.description },
         updateData.title || test.title,
-        updateData.examCategory || test.examCategory
+        targetCategory
       );
       updateData.questionsJson = JSON.stringify(sanitizedUpdate.questions);
       updateData.totalQuestions = sanitizedUpdate.questions.length;
       if (totalMarks === undefined) {
-        updateData.totalMarks = sanitizedUpdate.questions.reduce((sum: number, q: any) => sum + (Number(q.marks) || 1), 0);
+        updateData.totalMarks = sanitizedUpdate.questions.reduce((sum: number, q: any) => sum + (Number(q.marks) || defaultPerQMarks), 0);
       }
     }
 

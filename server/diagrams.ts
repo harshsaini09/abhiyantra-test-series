@@ -122,7 +122,7 @@ router.post('/upload', requireTeacherOrAdmin, async (req: Request, res: Response
           },
           body: JSON.stringify({
             message: `feat(diagram): upload question diagram ${cleanFilename}`,
-            content: rawBase64,
+            content: buffer.toString('base64'),
             branch,
           }),
         });

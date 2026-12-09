@@ -75,22 +75,38 @@ export default function HomeHubPage() {
         // optional preview badge
       });
 
-    fetchOfficialTestSeriesApi('ALL')
+    const scope = !isTeacherOrAdmin && user?.targetExam === 'OTHER' ? 'OTHER' : 'ALL';
+    fetchOfficialTestSeriesApi(scope)
       .then((res) => {
-        if (!active || !res?.tests?.length) return;
+        if (!active || !res?.tests?.length) {
+          if (active) setFeaturedLiveTest(null);
+          return;
+        }
         const now = Date.now();
-        const unlockedBoard = res.tests.find(
+        const allowedTests = res.tests.filter((t) => {
+          if (isTeacherOrAdmin) return true;
+          if (!user || !user.targetExam) return t.examCategory === 'OTHER' || Boolean(t.isFree);
+          if (user.targetExam === 'OTHER') return t.examCategory === 'OTHER';
+          if (t.examCategory === 'OTHER') return true;
+          if (t.examCategory !== user.targetExam) return false;
+          if (user.targetExam === 'GATE' && user.gateSubject) {
+            const p = user.gateSubject.toUpperCase();
+            return t.gatePaper === p || t.gatePaper === 'ALL' || (t.gatePaper === 'ENG_MATH' && p !== 'DA');
+          }
+          return true;
+        });
+        const unlockedBoard = allowedTests.find(
           (t) => t.examCategory === 'OTHER' && (!t.opensAt || new Date(t.opensAt).getTime() <= now)
         );
-        const unlockedAny = res.tests.find((t) => !t.opensAt || new Date(t.opensAt).getTime() <= now);
-        setFeaturedLiveTest(unlockedBoard || unlockedAny || res.tests[0]);
+        const unlockedAny = allowedTests.find((t) => !t.opensAt || new Date(t.opensAt).getTime() <= now);
+        setFeaturedLiveTest(unlockedBoard || unlockedAny || allowedTests[0] || null);
       })
       .catch(() => {});
 
     return () => {
       active = false;
     };
-  }, []);
+  }, [isTeacherOrAdmin, user?.id, user?.targetExam, user?.gateSubject]);
 
   const handleQuickStartFeatured = async (item: OfficialTestItem) => {
     if (!user) {
@@ -100,6 +116,10 @@ export default function HomeHubPage() {
     const opensAtMs = item.opensAt ? new Date(item.opensAt).getTime() : 0;
     if (!isTeacherOrAdmin && opensAtMs > Date.now()) {
       navigate('/academics/announcements');
+      return;
+    }
+    if (!isTeacherOrAdmin && item.examCategory !== 'OTHER' && !item.isFree && !user.isSubscribed) {
+      navigate('/pricing');
       return;
     }
     try {

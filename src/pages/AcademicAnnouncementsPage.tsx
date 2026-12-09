@@ -104,8 +104,11 @@ export default function AcademicAnnouncementsPage() {
   const [openingAnnouncementId, setOpeningAnnouncementId] = useState<string | null>(null);
   const [quickStartTest, setQuickStartTest] = useState<any | null>(null);
   const [pendingAnnouncementLaunch, setPendingAnnouncementLaunch] = useState<{ announcementId: string; testId: string } | null>(null);
-  const isTeacherOrAdmin = user?.role === 'ADMIN' || user?.role === 'TEACHER';
-  const canCreateAnnouncement = Boolean(user);
+  const isTeacherOrAdmin =
+    user?.role === 'ADMIN' ||
+    user?.role === 'TEACHER' ||
+    ['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(user?.email?.toLowerCase() || '');
+  const canCreateAnnouncement = Boolean(isTeacherOrAdmin);
 
   const [announcements, setAnnouncements] = useState<AcademicAnnouncementItem[]>(
     () => getCachedAnnouncements() || []
@@ -251,20 +254,22 @@ export default function AcademicAnnouncementsPage() {
   };
 
   const handleTogglePin = async (item: AcademicAnnouncementItem) => {
+    setErrorMsg(null);
     try {
       const updated = await updateAnnouncementApi(item.id, { isPinned: !item.isPinned });
       setAnnouncements((prev) => prev.map((a) => (a.id === item.id ? updated : a)));
-    } catch {
-      // ignore transient error
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Failed to update pin state.');
     }
   };
 
   const handleDelete = async (id: string) => {
+    setErrorMsg(null);
     try {
       await deleteAnnouncementApi(id);
       setAnnouncements((prev) => prev.filter((a) => a.id !== id));
-    } catch {
-      // ignore transient error
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Failed to delete announcement.');
     }
   };
 
@@ -303,7 +308,7 @@ export default function AcademicAnnouncementsPage() {
               </button>
             ) : (
               <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 border border-white/20 text-amber-100 text-xs font-semibold">
-                Sign in from top bar to add announcements
+                Faculty &amp; Admin Schedule Notice Board
               </span>
             )}
           </div>

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -28,6 +28,11 @@ const EXAM_ONBOARDING_PATHS = [
   '/bloomscroll',
   '/my-personal-tests',
   '/pricing',
+  '/test',
+  '/test-instructions',
+  '/instructions',
+  '/report',
+  '/report-cards',
 ];
 
 export const ExamOnboardingModal: React.FC = () => {
@@ -38,11 +43,34 @@ export const ExamOnboardingModal: React.FC = () => {
   const [savingExam, setSavingExam] = useState<'GATE' | 'JEE_MAINS' | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
 
-  // Only prompt target exam selection when inside exam routes, not on the main hub or skill courses
-  const isExamRoute = EXAM_ONBOARDING_PATHS.some((p) => location.pathname.startsWith(p));
-  const shouldShow = Boolean(
-    isExamRoute && user && (user.targetExam === null || user.targetExam === undefined)
-  );
+  useEffect(() => {
+    setSaveError(null);
+    setSavingExam(null);
+    setSelectedGateSubject(user?.gateSubject || 'DA');
+    setStep(user?.targetExam === 'GATE' && !user?.gateSubject ? 'GATE_BRANCH_SELECT' : 'EXAM_SELECT');
+  }, [user?.id, user?.targetExam, user?.gateSubject]);
+
+  const routeState = (location.state as any) || {};
+  const isAcademicsFlow =
+    location.pathname.startsWith('/academics') ||
+    routeState.portalMode === 'ACADEMICS' ||
+    routeState.testData?.examCategory === 'OTHER' ||
+    routeState.results?.examCategory === 'OTHER';
+
+  const isStaff =
+    user?.role === 'ADMIN' ||
+    user?.role === 'TEACHER' ||
+    ['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(user?.email?.toLowerCase() || '');
+
+  // Only prompt target exam selection when inside competitive exam routes for student accounts
+  const isExamRoute = !isAcademicsFlow && EXAM_ONBOARDING_PATHS.some((p) => location.pathname.startsWith(p));
+  const needsTrackOrBranch =
+    user &&
+    !isStaff &&
+    user.role === 'STUDENT' &&
+    (user.targetExam === null || user.targetExam === undefined || (user.targetExam === 'GATE' && !user.gateSubject));
+
+  const shouldShow = Boolean(isExamRoute && needsTrackOrBranch);
 
   if (!shouldShow) return null;
 

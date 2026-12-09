@@ -62,14 +62,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         localStorage.setItem('abhiyantra_active_exam', user.targetExam);
       } catch {}
+    } else if (user) {
+      setTargetExamState('GATE');
+      try {
+        localStorage.removeItem('abhiyantra_active_exam');
+      } catch {}
     }
     if (user?.gateSubject) {
       setGateSubjectState(user.gateSubject);
       try {
         localStorage.setItem('abhiyantra_active_gate_subject', user.gateSubject);
       } catch {}
+    } else if (user) {
+      setGateSubjectState(null);
+      try {
+        localStorage.removeItem('abhiyantra_active_gate_subject');
+      } catch {}
     }
-  }, [user?.targetExam, user?.gateSubject]);
+  }, [user?.id, user?.targetExam, user?.gateSubject]);
 
   const setTargetExam = async (exam: 'GATE' | 'JEE_MAINS' | 'OTHER', gateSubject?: string | null) => {
     // Prevent switching once a student has already selected an exam track
@@ -188,12 +198,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = async () => {
     await logoutUserApi();
+    clearPendingResults();
     setUser(null);
+    setTargetExamState('GATE');
     setGateSubjectState(null);
-    try {
-      localStorage.removeItem('abhiyantra_active_exam');
-      localStorage.removeItem('abhiyantra_active_gate_subject');
-    } catch {}
   };
 
   return (

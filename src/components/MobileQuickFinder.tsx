@@ -71,7 +71,9 @@ export default function MobileQuickFinder({
     }
     setNowMs(Date.now());
     let active = true;
-    const cached = getCachedOfficialTestSeries('ALL');
+    const isOtherStudent = !isTeacherOrAdmin && user?.role === 'STUDENT' && user?.targetExam === 'OTHER';
+    const targetSeriesScope = isOtherStudent ? 'OTHER' : 'ALL';
+    const cached = getCachedOfficialTestSeries(targetSeriesScope);
     if (cached && cached.length > 0) {
       setTests(cached);
     } else {
@@ -79,12 +81,14 @@ export default function MobileQuickFinder({
     }
 
     Promise.all([
-      fetchOfficialTestSeriesApi('ALL').catch(() => null),
+      fetchOfficialTestSeriesApi(targetSeriesScope).catch(() => null),
       fetchCoursesApi(undefined, isTeacherOrAdmin).catch(() => []),
     ]).then(([testsRes, courseList]) => {
       if (!active) return;
       if (testsRes?.tests) {
         setTests(testsRes.tests);
+      } else {
+        setTests([]);
       }
       if (Array.isArray(courseList)) {
         setCourses(courseList);
@@ -102,7 +106,7 @@ export default function MobileQuickFinder({
       active = false;
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [isOpen, isTeacherOrAdmin, onClose, quickStartData]);
+  }, [isOpen, isTeacherOrAdmin, user?.id, user?.targetExam, user?.gateSubject, onClose, quickStartData]);
 
   const pageShortcuts: QuickDestination[] = useMemo(() => {
     const base: QuickDestination[] = [
@@ -175,20 +179,43 @@ export default function MobileQuickFinder({
     return base;
   }, [isTeacherOrAdmin]);
 
+  const visibleTests = useMemo(() => {
+    return tests.filter((t) => {
+      if (isTeacherOrAdmin) return true;
+      if (!user) return t.examCategory === 'OTHER' || Boolean(t.isFree);
+      if (user.targetExam === 'OTHER') return t.examCategory === 'OTHER';
+      if (!user.targetExam) return t.examCategory === 'OTHER' || Boolean(t.isFree);
+      if (t.examCategory === 'OTHER') return true;
+      if (t.examCategory !== user.targetExam) return false;
+      if (user.targetExam === 'GATE' && t.examCategory === 'GATE') {
+        if (!user.gateSubject) return t.gatePaper === 'ENG_MATH' || t.gatePaper === 'ALL';
+        const paper = user.gateSubject.toUpperCase();
+        return t.gatePaper === paper || t.gatePaper === 'ALL' || (t.gatePaper === 'ENG_MATH' && paper !== 'DA');
+      }
+      return true;
+    });
+  }, [tests, isTeacherOrAdmin, user]);
+
   const todaysLiveTest = useMemo(() => {
-    const unlockedOther = tests.find((t) => {
+    const unlockedOther = visibleTests.find((t) => {
       const opensMs = t.opensAt ? new Date(t.opensAt).getTime() : 0;
       const unlocked = !opensMs || nowMs >= opensMs;
       return t.examCategory === 'OTHER' && unlocked;
     });
     if (unlockedOther) return unlockedOther;
-    return tests.find((t) => !t.opensAt || nowMs >= new Date(t.opensAt).getTime()) || null;
-  }, [tests, nowMs]);
+    return visibleTests.find((t) => !t.opensAt || nowMs >= new Date(t.opensAt).getTime()) || null;
+  }, [visibleTests, nowMs]);
 
   const launchTestDirectly = async (item: OfficialTestItem) => {
     if (!user) {
       setPendingTestLaunch(item);
       setShowAuthModal(true);
+      return;
+    }
+
+    if (!isTeacherOrAdmin && !user.targetExam && item.examCategory !== 'OTHER') {
+      onClose();
+      navigate('/test-series');
       return;
     }
 
@@ -230,7 +257,11 @@ export default function MobileQuickFinder({
       badge: 'Course',
       kind: 'COURSE',
     }));
-    const merged = [...courseEntries, ...pageShortcuts];
+    const scopedPages =
+      !isTeacherOrAdmin && user?.targetExam === 'OTHER'
+        ? pageShortcuts.filter((p) => p.badge !== 'Competitive' && p.badge !== 'Quick Play')
+        : pageShortcuts;
+    const merged = [...courseEntries, ...scopedPages];
     if (!normalizedQ) return merged.slice(0, 6);
     return merged.filter(
       (p) =>
@@ -238,10 +269,10 @@ export default function MobileQuickFinder({
         p.subtitle.toLowerCase().includes(normalizedQ) ||
         p.badge.toLowerCase().includes(normalizedQ)
     );
-  }, [courses, pageShortcuts, normalizedQ]);
+  }, [courses, pageShortcuts, normalizedQ, isTeacherOrAdmin, user?.targetExam]);
 
   const filteredTests = useMemo(() => {
-    const list = tests.filter((t) => {
+    const list = visibleTests.filter((t) => {
       if (!normalizedQ) return true;
       return (
         t.title.toLowerCase().includes(normalizedQ) ||
@@ -255,7 +286,7 @@ export default function MobileQuickFinder({
       const bLocked = !isTeacherOrAdmin && b.opensAt && new Date(b.opensAt).getTime() > nowMs ? 1 : 0;
       return aLocked - bLocked;
     }).slice(0, normalizedQ ? 12 : 6);
-  }, [tests, normalizedQ, isTeacherOrAdmin, nowMs]);
+  }, [visibleTests, normalizedQ, isTeacherOrAdmin, nowMs]);
 
   if (!isOpen && !quickStartData && !showAuthModal) return null;
 

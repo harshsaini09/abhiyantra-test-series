@@ -57,6 +57,8 @@ export default function CustomTestBuilderPage() {
   const setHierarchy = hierarchyState[1];
   const [allQuestions, setAllQuestions] = useState<QuestionBankItem[]>([]);
 
+  const isOtherStudent = !isTeacherOrAdmin && user?.role === 'STUDENT' && user?.targetExam === 'OTHER';
+
   // Students are strictly locked to their enrolled track; faculty can toggle
   const effectiveExam: 'GATE' | 'JEE_MAINS' = isTeacherOrAdmin ? selectedExam : (targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : 'GATE');
 
@@ -73,11 +75,15 @@ export default function CustomTestBuilderPage() {
       );
       if (cat !== effectiveExam) return false;
 
-      // For enrolled GATE students, restrict subject pool to their selected branch & common subjects
+      // For enrolled GATE students, restrict subject pool to their selected branch & allowed shared subjects
       if (effectiveExam === 'GATE' && !isTeacherOrAdmin && user?.gateSubject) {
-        if (s.gatePaper && s.gatePaper !== user.gateSubject) {
-          return false;
-        }
+        const studentBranch = user.gateSubject.toUpperCase();
+        const subjPaper = (s.gatePaper || '').toUpperCase();
+        const subjName = (s.name || '').trim();
+        if (subjPaper === studentBranch) return true;
+        if (!s.gatePaper && subjName === 'General Aptitude') return true;
+        if (studentBranch !== 'DA' && !s.gatePaper && subjName === 'Engineering Mathematics') return true;
+        return false;
       }
       return true;
     });
@@ -124,17 +130,17 @@ export default function CustomTestBuilderPage() {
   // ─── GATE Full Mock Bucket Calculations (65 Qs / 100 Marks) ───
   const gateEligibleQuestions = useMemo(() => {
     return allQuestions.filter((q) => {
-      if (q.subject?.examCategory && q.subject.examCategory !== 'GATE') return false;
+      if (q.subject?.examCategory !== 'GATE') return false;
       if (!isTeacherOrAdmin && user?.gateSubject) {
-        const paper = q.gatePaper || q.subject?.gatePaper;
-        const subLower = (q.subject?.name || '').toLowerCase();
+        const branch = user.gateSubject.toUpperCase();
+        const paper = (q.gatePaper || q.subject?.gatePaper || '').toUpperCase();
+        const subjName = (q.subject?.name || '').trim();
         const isCommon =
-          subLower.includes('general aptitude') ||
-          subLower.includes('engineering mathematics') ||
-          subLower.includes('linear algebra') ||
-          subLower.includes('calculus and optimization') ||
-          subLower.includes('probability and statistics');
-        if (!isCommon && paper && paper !== user.gateSubject) return false;
+          subjName === 'General Aptitude' ||
+          (branch !== 'DA' && subjName === 'Engineering Mathematics');
+        if (paper === branch) return true;
+        if (!q.gatePaper && isCommon) return true;
+        return false;
       }
       return true;
     });
@@ -170,11 +176,9 @@ export default function CustomTestBuilderPage() {
   // Official NTA JEE Pattern: 25 Physics (20 MCQ + 5 NAT), 25 Chemistry (20 MCQ + 5 NAT), 25 Math (20 MCQ + 5 NAT)
   const jeePhysicsQuestions = useMemo(() => {
     return allQuestions.filter((q) => {
+      if ((q.subject as any)?.examCategory !== 'JEE_MAINS') return false;
       const name = q.subject.name.toLowerCase();
-      const isPhy =
-        q.section === 'PHYSICS' ||
-        name.includes('physic') ||
-        ((q.subject as any).examCategory === 'JEE_MAINS' && name.includes('phys'));
+      const isPhy = q.section === 'PHYSICS' || name.includes('physic');
       if (!isPhy) return false;
       if (mockSubjectId) return q.subjectId === mockSubjectId;
       return true;
@@ -183,11 +187,9 @@ export default function CustomTestBuilderPage() {
 
   const jeeChemistryQuestions = useMemo(() => {
     return allQuestions.filter((q) => {
+      if ((q.subject as any)?.examCategory !== 'JEE_MAINS') return false;
       const name = q.subject.name.toLowerCase();
-      const isChem =
-        q.section === 'CHEMISTRY' ||
-        name.includes('chemist') ||
-        ((q.subject as any).examCategory === 'JEE_MAINS' && name.includes('chem'));
+      const isChem = q.section === 'CHEMISTRY' || name.includes('chemist');
       if (!isChem) return false;
       if (mockSubjectId) return q.subjectId === mockSubjectId;
       return true;
@@ -196,11 +198,9 @@ export default function CustomTestBuilderPage() {
 
   const jeeMathQuestions = useMemo(() => {
     return allQuestions.filter((q) => {
+      if ((q.subject as any)?.examCategory !== 'JEE_MAINS') return false;
       const name = q.subject.name.toLowerCase();
-      const isMath =
-        q.section === 'MATHEMATICS' ||
-        (name.includes('math') && !name.includes('gate') && !name.includes('engineering')) ||
-        ((q.subject as any).examCategory === 'JEE_MAINS' && name.includes('math'));
+      const isMath = q.section === 'MATHEMATICS' || (name.includes('math') && !name.includes('gate') && !name.includes('engineering'));
       if (!isMath) return false;
       if (mockSubjectId) return q.subjectId === mockSubjectId;
       return true;
@@ -225,22 +225,32 @@ export default function CustomTestBuilderPage() {
   const [generating, setGenerating] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
-  // Load question bank questions & hierarchy
+  const isProPassHolder = Boolean(user?.isSubscribed);
+  const hasBuilderAccess = isTeacherOrAdmin || isProPassHolder;
+
+  // Load question bank questions & hierarchy (only once user has access and is not OTHER student)
   useEffect(() => {
+    if (!hasBuilderAccess || isOtherStudent) return;
+    let active = true;
     async function init() {
       try {
+        const paperFilter = effectiveExam === 'GATE' && !isTeacherOrAdmin ? user?.gateSubject || undefined : undefined;
         const [hier, qs] = await Promise.all([
-          fetchHierarchy(),
-          fetchQuestions({ includeArchived: false }),
+          fetchHierarchy(effectiveExam, paperFilter),
+          fetchQuestions({ examCategory: effectiveExam, gatePaper: paperFilter, includeArchived: false }),
         ]);
+        if (!active) return;
         setHierarchy(hier);
         setAllQuestions(qs);
       } catch (err) {
         console.error('Failed to load builder data:', err);
       }
     }
-    init();
-  }, []);
+    void init();
+    return () => {
+      active = false;
+    };
+  }, [hasBuilderAccess, isOtherStudent, effectiveExam, isTeacherOrAdmin, user?.id, user?.gateSubject]);
 
   // Rules Mode Metrics
   const totalRuleQuestions = useMemo(() => {
@@ -413,6 +423,7 @@ export default function CustomTestBuilderPage() {
         title: testTitle.trim() || `Abhiyantra ${effectiveExam === 'JEE_MAINS' ? 'JEE Mains' : 'GATE'} Mock Test`,
         description: testDesc.trim(),
         examCategory: effectiveExam,
+        gatePaper: effectiveExam === 'GATE' && !isTeacherOrAdmin ? user?.gateSubject || undefined : undefined,
         rules: rules.map((r) => ({
           subjectId: r.subjectId,
           topicId: r.topicId,
@@ -491,6 +502,7 @@ export default function CustomTestBuilderPage() {
         description: testDesc || 'Custom test paper saved in My Personal Test Series',
         category: builderMode === 'full-mock' ? 'FULL_MOCK' : 'PERSONAL',
         examCategory: effectiveExam,
+        gatePaper: effectiveExam === 'GATE' && !isTeacherOrAdmin ? user?.gateSubject || null : null,
         subject: builderMode === 'full-mock' && mockSubjectId ? filteredHierarchy.find(s => s.id === mockSubjectId)?.name : 'Custom Mix',
         testData: { ...testData, examCategory: effectiveExam },
       });
@@ -504,9 +516,6 @@ export default function CustomTestBuilderPage() {
     }
   };
 
-  const isProPassHolder = Boolean(user?.isSubscribed);
-  const hasBuilderAccess = isTeacherOrAdmin || isProPassHolder;
-
   if (authLoading) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center">
@@ -515,10 +524,26 @@ export default function CustomTestBuilderPage() {
     );
   }
 
-  if (!hasBuilderAccess) {
-    return (
-      <div className="min-h-screen bg-slate-50 flex flex-col">
-        <Navbar />
+  return (
+    <div className="min-h-screen bg-slate-50 flex flex-col">
+      <Navbar />
+
+      {isOtherStudent ? (
+        <div className="flex-1 flex items-center justify-center p-4">
+          <div className="max-w-md w-full bg-white rounded-3xl p-8 border border-slate-200 shadow-xl text-center space-y-4">
+            <h2 className="text-xl font-black text-slate-900">School &amp; College Track Account</h2>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              Your account is enrolled in Section 03 (School &amp; College). Competitive GATE &amp; JEE Custom Test Builder is restricted to competitive exam track accounts.
+            </p>
+            <button
+              onClick={() => navigate('/academics')}
+              className="w-full py-3 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-xl text-xs transition cursor-pointer"
+            >
+              Go to School &amp; College Hub
+            </button>
+          </div>
+        </div>
+      ) : !hasBuilderAccess ? (
         <div className="flex-1 flex items-center justify-center p-4">
           <div className="max-w-md w-full bg-white rounded-3xl p-8 border border-slate-200 shadow-xl text-center space-y-4">
             <div className="w-16 h-16 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center mx-auto">
@@ -545,21 +570,10 @@ export default function CustomTestBuilderPage() {
             </div>
           </div>
         </div>
-        <PaymentModal
-          isOpen={showPaymentModal}
-          onClose={() => setShowPaymentModal(false)}
-          onSuccess={() => setShowPaymentModal(false)}
-        />
-      </div>
-    );
-  }
-
-  return (
-    <div className="min-h-screen bg-slate-50 flex flex-col">
-      <Navbar />
-
-      {/* ─── Hero / Header ─── */}
-      <header className="bg-gradient-to-r from-indigo-900 via-indigo-800 to-blue-900 text-white py-8 px-4 sm:px-6 lg:px-8 shadow-md">
+      ) : (
+        <>
+          {/* ─── Hero / Header ─── */}
+          <header className="bg-gradient-to-r from-indigo-900 via-indigo-800 to-blue-900 text-white py-8 px-4 sm:px-6 lg:px-8 shadow-md">
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div className="flex items-center gap-4">
             <img
@@ -1280,6 +1294,8 @@ export default function CustomTestBuilderPage() {
           </div>
         </aside>
       </div>
+        </>
+      )}
 
       {/* 0% Fee UPI Paywall Modal */}
       <PaymentModal

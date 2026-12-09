@@ -17,8 +17,15 @@ const JWT_SECRET =
     .update('abhiyantra-jwt-key-v2')
     .digest('hex');
 const MASTER_ADMIN_EMAIL = (process.env.MASTER_ADMIN_EMAIL || 'harshsaini0912@gmail.com').toLowerCase().trim();
-const isMasterAdminEmail = (email?: string | null): boolean =>
-  Boolean(email && email.toLowerCase().trim() === MASTER_ADMIN_EMAIL);
+export const isMasterAdminEmail = (email?: string | null): boolean => {
+  if (!email) return false;
+  const clean = email.toLowerCase().trim();
+  return clean === MASTER_ADMIN_EMAIL || clean === 'harshsaini0912@gmail.com';
+};
+export function isStaffUser(user?: Pick<AuthUser, 'role' | 'email'> | null): boolean {
+  if (!user) return false;
+  return user.role === 'ADMIN' || user.role === 'TEACHER' || isMasterAdminEmail(user.email);
+}
 const ALLOWED_GATE_PAPERS = new Set(['DA', 'AE', 'CE', 'CS', 'ME', 'EE', 'EC', 'PI', 'XE']);
 const oauthClient = new OAuth2Client(GOOGLE_CLIENT_ID);
 
@@ -180,7 +187,7 @@ export function isTeacherOrAdminUser(user?: AuthUser | null): boolean {
   return (
     user.role === 'ADMIN' ||
     user.role === 'TEACHER' ||
-    ['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(user.email.toLowerCase().trim())
+    isMasterAdminEmail(user.email)
   );
 }
 
@@ -241,7 +248,7 @@ router.post('/google', async (req: Request, res: Response): Promise<void> => {
     let user: AuthUser;
 
     // Upsert user in PostgreSQL if database is connected
-    const isAdminUser = ['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(email);
+    const isAdminUser = isMasterAdminEmail(email);
 
     if (isDbConfigured && prisma) {
       try {
@@ -352,7 +359,7 @@ router.get('/me', async (req: Request, res: Response): Promise<void> => {
             email: dbUser.email,
             name: dbUser.name,
             avatarUrl: dbUser.avatarUrl,
-            role: dbUser.role || (isAdminUser ? 'ADMIN' : 'STUDENT'),
+            role: isAdminUser ? 'ADMIN' : (dbUser.role || 'STUDENT'),
             targetExam: (dbUser as any).targetExam || null,
             gateSubject: (dbUser as any).gateSubject || null,
             isSubscribed: isSubActive,
@@ -385,8 +392,8 @@ router.post('/logout', (_req: Request, res: Response): void => {
   res.json({ success: true, message: 'Logged out successfully.' });
 });
 
-// ─── 4. Update Target Examination (POST /api/auth/target-exam) ───
-router.post('/target-exam', requireAuth, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+// ─── 4. Update Target Examination (POST & PATCH /api/auth/target-exam) ───
+const handleUpdateTargetExam = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     const user = req.user;
     if (!user || !user.email) {
@@ -431,6 +438,10 @@ router.post('/target-exam', requireAuth, async (req: AuthenticatedRequest, res: 
         if (targetExam === 'GATE' && !resolvedGateSubject && existingBranch) {
           resolvedGateSubject = existingBranch;
         }
+        if (targetExam === 'GATE' && !resolvedGateSubject && !isStaff) {
+          res.status(400).json({ error: 'Please select your enrolled GATE paper branch (e.g. DA, AE, CE).' });
+          return;
+        }
 
         const updateData: any = { targetExam };
         if (targetExam === 'GATE' && resolvedGateSubject) {
@@ -444,6 +455,9 @@ router.post('/target-exam', requireAuth, async (req: AuthenticatedRequest, res: 
           data: updateData,
         });
       }
+    } else if (targetExam === 'GATE' && !resolvedGateSubject && !isTeacherOrAdminUser(user)) {
+      res.status(400).json({ error: 'Please select your enrolled GATE paper branch.' });
+      return;
     }
 
     const updatedToken = signUserToken({
@@ -471,7 +485,9 @@ router.post('/target-exam', requireAuth, async (req: AuthenticatedRequest, res: 
     console.error('Update targetExam error:', err);
     res.status(500).json({ error: err.message || 'Failed to update target exam.' });
   }
-});
+};
+router.post('/target-exam', requireAuth, handleUpdateTargetExam);
+router.patch('/target-exam', requireAuth, handleUpdateTargetExam);
 
 // ─── 4. Admin: Get All Users & Roles (GET /api/auth/admin/users) ───
 router.get('/admin/users', requireAdmin, async (_req: AuthenticatedRequest, res: Response): Promise<void> => {

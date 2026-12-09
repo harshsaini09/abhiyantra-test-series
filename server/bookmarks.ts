@@ -100,11 +100,21 @@ router.post('/toggle', async (req: AuthenticatedRequest, res: Response): Promise
       return;
     }
 
+    let parsedSnapshot = questionSnapshot;
+    if (typeof questionSnapshot === 'string') {
+      try {
+        parsedSnapshot = JSON.parse(questionSnapshot);
+      } catch {
+        res.status(400).json({ error: 'Invalid questionSnapshot JSON.' });
+        return;
+      }
+    }
+
     const newBookmark = await prisma.bookmark.create({
       data: {
         userId: dbUserId,
         questionHash,
-        questionSnapshotJson: typeof questionSnapshot === 'string' ? JSON.parse(questionSnapshot) : questionSnapshot,
+        questionSnapshotJson: parsedSnapshot,
         subject: resolvedSubject,
         topic: resolvedTopic,
         note: note || null,

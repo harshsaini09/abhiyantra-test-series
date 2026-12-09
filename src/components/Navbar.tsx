@@ -273,7 +273,7 @@ export default function Navbar({ portalOverride }: NavbarProps) {
               />
             </Link>
 
-            <div className={`relative z-50 ${canSwitchCompetitiveTrack ? 'hidden sm:block' : ''}`} ref={trackDropdownRef}>
+            <div className="relative z-50" ref={trackDropdownRef}>
               <button
                 type="button"
                 onClick={() => setTrackDropdownOpen((prev) => !prev)}
@@ -334,6 +334,43 @@ export default function Navbar({ portalOverride }: NavbarProps) {
                     <Megaphone className="w-4 h-4 text-amber-600 shrink-0" />
                     <span>Upcoming Test Schedule</span>
                   </button>
+                  {canSwitchCompetitiveTrack && (
+                    <div className="sm:hidden border-t border-slate-100 mt-1 pt-1.5 px-3 pb-1">
+                      <div className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-1">
+                        Exam Preview Track
+                      </div>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setTargetExam('GATE');
+                            setTrackDropdownOpen(false);
+                          }}
+                          className={`py-1.5 px-2 rounded-lg text-[11px] font-bold cursor-pointer ${
+                            competitiveExam === 'GATE'
+                              ? 'bg-indigo-600 text-white'
+                              : 'bg-slate-100 text-slate-700'
+                          }`}
+                        >
+                          GATE
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setTargetExam('JEE_MAINS');
+                            setTrackDropdownOpen(false);
+                          }}
+                          className={`py-1.5 px-2 rounded-lg text-[11px] font-bold cursor-pointer ${
+                            competitiveExam === 'JEE_MAINS'
+                              ? 'bg-cyan-600 text-white'
+                              : 'bg-slate-100 text-slate-700'
+                          }`}
+                        >
+                          JEE Mains
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -540,6 +577,11 @@ export default function Navbar({ portalOverride }: NavbarProps) {
                                 <Atom className="w-4 h-4 text-cyan-600 shrink-0" />
                                 <span>JEE Mains Examination</span>
                               </>
+                            ) : user?.targetExam === 'OTHER' ? (
+                              <>
+                                <School className="w-4 h-4 text-amber-600 shrink-0" />
+                                <span>School &amp; College Track</span>
+                              </>
                             ) : (
                               <>
                                 <GraduationCap className="w-4 h-4 text-indigo-600 shrink-0" />
@@ -732,10 +774,10 @@ export default function Navbar({ portalOverride }: NavbarProps) {
                 )}
               </div>
             ) : (
-              /* Signed Out: Show Exam Target Switcher ONLY in Competitive Portal */
-              <div className="flex items-center gap-2 shrink-0">
+              /* Signed Out: Show Exam Target Switcher ONLY in Competitive Portal (sm+ inline, mobile inside portal pill) */
+              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                 {canSwitchCompetitiveTrack && (
-                  <div className="relative shrink-0 z-50" ref={examDropdownRef} style={{ zIndex: 50 }}>
+                  <div className="hidden sm:block relative shrink-0 z-50" ref={examDropdownRef} style={{ zIndex: 50 }}>
                     <button
                       type="button"
                       onClick={() => setExamDropdownOpen(!examDropdownOpen)}

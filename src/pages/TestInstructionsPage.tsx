@@ -204,7 +204,29 @@ export const TestInstructionsPage: React.FC = () => {
     };
   }, [testData, isJEE]);
 
-  // Guard: if no testData passed, navigate back to test series
+  const isStaff =
+    user?.role === 'ADMIN' ||
+    user?.role === 'TEACHER' ||
+    ['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(user?.email?.toLowerCase() || '');
+  const resolvedTestCategory = testData?.examCategory || 'GATE';
+  const trackRestricted = Boolean(
+    testData &&
+      user &&
+      !isStaff &&
+      user.role === 'STUDENT' &&
+      (
+        (user.targetExam === 'OTHER' && resolvedTestCategory !== 'OTHER') ||
+        (user.targetExam && resolvedTestCategory !== 'OTHER' && resolvedTestCategory !== user.targetExam) ||
+        (user.targetExam === 'GATE' &&
+          resolvedTestCategory === 'GATE' &&
+          (testData as any)?.gatePaper &&
+          (testData as any).gatePaper !== 'ALL' &&
+          (testData as any).gatePaper !== user.gateSubject &&
+          !((testData as any).gatePaper === 'ENG_MATH' && user.gateSubject !== 'DA'))
+      )
+  );
+
+  // Guard: if no testData passed or restricted by student track/branch, block cleanly
   if (!testData) {
     return (
       <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4">
@@ -219,6 +241,36 @@ export const TestInstructionsPage: React.FC = () => {
             className="w-full py-3 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold transition shadow-sm cursor-pointer"
           >
             Go to Test Series
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (trackRestricted) {
+    return (
+      <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4">
+        <div className="max-w-md w-full bg-slate-800 p-8 rounded-3xl border border-slate-700 text-center space-y-4 shadow-2xl text-white">
+          <AlertTriangle className="w-12 h-12 text-rose-400 mx-auto" />
+          <h2 className="text-xl font-bold">Track Access Restricted</h2>
+          <p className="text-xs text-slate-300 leading-relaxed">
+            Your student account is enrolled in the{' '}
+            <strong>
+              {user?.targetExam === 'JEE_MAINS'
+                ? 'JEE Mains'
+                : user?.targetExam === 'OTHER'
+                ? 'School & College'
+                : user?.gateSubject
+                ? `GATE ${user.gateSubject}`
+                : 'GATE'}
+            </strong>{' '}
+            track. You cannot open mismatched test papers.
+          </p>
+          <button
+            onClick={() => navigate(user?.targetExam === 'OTHER' ? '/academics/test-series' : '/test-series')}
+            className="w-full py-3 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold transition shadow-sm cursor-pointer"
+          >
+            Return to My Test Series
           </button>
         </div>
       </div>

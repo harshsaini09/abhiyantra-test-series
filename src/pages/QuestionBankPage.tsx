@@ -115,12 +115,13 @@ export default function QuestionBankPage() {
   const [bookmarkedHashes, setBookmarkedHashes] = useState<Set<string>>(new Set());
 
   useEffect(() => {
+    if (authLoading || !isTeacherOrAdmin) return;
     fetchBookmarksApi()
       .then((items) => {
         setBookmarkedHashes(new Set(items.map((b) => b.questionHash)));
       })
       .catch(() => {});
-  }, []);
+  }, [authLoading, isTeacherOrAdmin]);
 
   const toQuestionObj = (q: QuestionBankItem): Question => ({
     id: q.id,
@@ -163,6 +164,8 @@ export default function QuestionBankPage() {
   const [modalError, setModalError] = useState('');
 
   // Form fields for Add Question
+  const [formExamCategory, setFormExamCategory] = useState<'GATE' | 'JEE_MAINS' | 'OTHER'>('GATE');
+  const [formGatePaper, setFormGatePaper] = useState<string>('DA');
   const [formSubject, setFormSubject] = useState('');
   const [formTopic, setFormTopic] = useState('');
   const [formType, setFormType] = useState<QuestionType>('MCQ');
@@ -221,6 +224,7 @@ export default function QuestionBankPage() {
 
   // Load initial data with background revalidation & sequence cancellation
   const loadData = useCallback(async (queryText: string = searchQueryRef.current) => {
+    if (authLoading || !isTeacherOrAdmin) return;
     const reqId = ++loadSeqRef.current;
     try {
       setLoading((prev) => prev || questions.length === 0);
@@ -253,7 +257,7 @@ export default function QuestionBankPage() {
     } finally {
       if (reqId === loadSeqRef.current) setLoading(false);
     }
-  }, [selectedSubjectId, selectedTopicId, selectedType, selectedMarks, includeArchived, selectedExamTab, selectedGateBranch, isTeacherOrAdmin, user?.gateSubject]);
+  }, [selectedSubjectId, selectedTopicId, selectedType, selectedMarks, includeArchived, selectedExamTab, selectedGateBranch, isTeacherOrAdmin, user?.gateSubject, authLoading]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -365,6 +369,8 @@ export default function QuestionBankPage() {
         solution: formSolution.trim(),
         imageUrl: formImageUrl.trim() || undefined,
         solutionImageUrl: formSolutionImageUrl.trim() || undefined,
+        examCategory: formExamCategory,
+        gatePaper: formExamCategory === 'GATE' ? formGatePaper || null : null,
       });
       setShowAddModal(false);
       // Reset form
@@ -1234,6 +1240,42 @@ export default function QuestionBankPage() {
                 </div>
               </div>
 
+              {/* Exam Category & GATE Branch */}
+              <div className="grid sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Exam Track *</label>
+                  <select
+                    value={formExamCategory}
+                    onChange={(e) => {
+                      const next = e.target.value as 'GATE' | 'JEE_MAINS' | 'OTHER';
+                      setFormExamCategory(next);
+                      if (next === 'JEE_MAINS') setFormMarks(4 as MarkValue);
+                      else if (formMarks === 4) setFormMarks(1);
+                    }}
+                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-400 focus:outline-none"
+                  >
+                    <option value="GATE">GATE Examination</option>
+                    <option value="JEE_MAINS">JEE Mains</option>
+                    <option value="OTHER">School &amp; College (Other)</option>
+                  </select>
+                </div>
+                {formExamCategory === 'GATE' && (
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">GATE Paper / Branch</label>
+                    <select
+                      value={formGatePaper}
+                      onChange={(e) => setFormGatePaper(e.target.value)}
+                      className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-400 focus:outline-none"
+                    >
+                      <option value="DA">DA (Data Science &amp; AI)</option>
+                      <option value="AE">AE (Aerospace)</option>
+                      <option value="CE">CE (Civil)</option>
+                      <option value="">Common (General Aptitude / Shared Math)</option>
+                    </select>
+                  </div>
+                )}
+              </div>
+
               {/* Type and Marks */}
               <div className="grid sm:grid-cols-2 gap-3">
                 <div>
@@ -1257,6 +1299,7 @@ export default function QuestionBankPage() {
                   >
                     <option value="1">1 Mark</option>
                     <option value="2">2 Marks</option>
+                    <option value="4">4 Marks (JEE Mains)</option>
                   </select>
                 </div>
               </div>

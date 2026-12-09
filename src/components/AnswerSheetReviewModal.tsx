@@ -194,7 +194,7 @@ export default function AnswerSheetReviewModal({
     const loadAllFiles = async () => {
       for (const f of activeFiles) {
         const cacheKey = `${activeSub.id}:${f.fileKey}`;
-        if (blobCache[cacheKey]) continue;
+        if (blobCacheRef.current[cacheKey]) continue;
         try {
           setLoadingFileKey(cacheKey);
           const { blobUrl, mimeType } = await fetchAnswerSheetBlobUrlApi(activeSub.id, f.fileKey);
@@ -215,7 +215,7 @@ export default function AnswerSheetReviewModal({
     return () => {
       cancelled = true;
     };
-  }, [isOpen, activeSub?.id, activeSub?.status, activeFiles, blobCache]);
+  }, [isOpen, activeSub?.id, activeSub?.status, activeFiles]);
 
   // Revoke object URLs on unmount to avoid memory leaks (uses existing blobCacheRef)
   useEffect(() => {

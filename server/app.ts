@@ -4,14 +4,14 @@ import cookieParser from 'cookie-parser';
 import { prisma, isDbConfigured } from './db.js';
 import { ingestQuestions, IngestTestInput } from './ingest.js';
 import { computeContentHash } from './contentHash.js';
-import authRouter, { verifyUserToken, resolveLiveAuthUser, requireAuth, requireAdmin, requireTeacherOrAdmin } from './auth.js';
+import authRouter, { verifyUserToken, resolveLiveAuthUser, requireAuth, requireAdmin, requireTeacherOrAdmin, isStaffUser } from './auth.js';
 import reportCardsRouter from './reportCards.js';
 import mistakesRouter from './mistakes.js';
 import bookmarksRouter from './bookmarks.js';
 import analyticsRouter from './analytics.js';
 import paymentsRouter from './payments.js';
 import razorpayRouter from './razorpay.js';
-import testSeriesRouter from './testSeries.js';
+import testSeriesRouter, { clearOfficialTestsCache } from './testSeries.js';
 import diagramsRouter from './diagrams.js';
 import answerSheetsRouter from './answerSheets.js';
 import coursesRouter from './courses.js';
@@ -193,8 +193,42 @@ export function invalidateQuestionBankCache() {
   cachedHierarchy = null;
 }
 
+const MATH_SUBJECT_NAMES = [
+  'Engineering Mathematics',
+  'Linear Algebra',
+  'Calculus and Optimization',
+  'Probability and Statistics',
+];
+
+function buildGateBranchOrCondition(targetPaper: string) {
+  const upper = targetPaper.toUpperCase();
+  const clauses: any[] = [
+    { gatePaper: upper },
+    { gatePaper: null, subject: { examCategory: 'GATE', gatePaper: upper } },
+    { gatePaper: null, subject: { examCategory: 'GATE', name: 'General Aptitude' } },
+  ];
+  if (upper !== 'DA') {
+    clauses.push({ gatePaper: null, subject: { examCategory: 'GATE', name: 'Engineering Mathematics' } });
+  }
+  return clauses;
+}
+
+function isQuestionAllowedForGateBranch(
+  qGatePaper: string | null | undefined,
+  subj: { name?: string | null; gatePaper?: string | null; examCategory?: string | null },
+  studentBranch: string
+): boolean {
+  const upper = studentBranch.toUpperCase();
+  const effectivePaper = (qGatePaper || subj.gatePaper || '').toUpperCase();
+  if (effectivePaper === upper || effectivePaper === 'ALL') return true;
+  if (!qGatePaper && subj.name === 'General Aptitude') return true;
+  if (!qGatePaper && upper !== 'DA' && subj.name === 'Engineering Mathematics') return true;
+  if (effectivePaper === 'ENG_MATH' && upper !== 'DA') return true;
+  return false;
+}
+
 // ─── 3. Overview Statistics ───
-const handleStats = async (_req: Request, res: Response) => {
+const handleStats = async (req: Request, res: Response) => {
   if (!isDbConfigured || !prisma) {
     res.status(200).json({
       fallback: true,
@@ -202,20 +236,39 @@ const handleStats = async (_req: Request, res: Response) => {
       totalSubjects: 0,
       totalTopics: 0,
       byType: { MCQ: 0, MSQ: 0, NAT: 0, DESCRIPTIVE: 0 },
-      byMarks: { '1-Mark': 0, '2-Mark': 0 },
+      byMarks: { '1-Mark': 0, '2-Mark': 0, '4-Mark': 0 },
       archivedCount: 0,
     });
     return;
   }
 
-  // Instant In-Memory Cache Hit (< 2ms response time)
-  if (cachedStats && Date.now() - cachedStats.timestamp < CACHE_TTL_MS) {
+  const token =
+    req.cookies?.token ||
+    (req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.slice(7) : null);
+  const liveUser = await resolveLiveAuthUser(token ? verifyUserToken(token) : null);
+  const isStaff = isStaffUser(liveUser);
+  const isUnscopedRequest = !liveUser || isStaff || !liveUser.targetExam;
+
+  // Instant In-Memory Cache Hit only for unscoped global view
+  if (isUnscopedRequest && cachedStats && Date.now() - cachedStats.timestamp < CACHE_TTL_MS) {
     res.setHeader('Cache-Control', 'no-cache');
     res.json(cachedStats.data);
     return;
   }
 
   try {
+    const qWhere: any = { isArchived: false };
+    const subjWhere: any = {};
+    const topicWhere: any = {};
+    if (liveUser && !isStaff && liveUser.role === 'STUDENT' && liveUser.targetExam) {
+      qWhere.subject = { examCategory: liveUser.targetExam };
+      subjWhere.examCategory = liveUser.targetExam;
+      topicWhere.subject = { examCategory: liveUser.targetExam };
+      if (liveUser.targetExam === 'GATE' && liveUser.gateSubject) {
+        qWhere.OR = buildGateBranchOrCondition(liveUser.gateSubject);
+      }
+    }
+
     const [
       totalQuestions,
       totalSubjects,
@@ -224,20 +277,20 @@ const handleStats = async (_req: Request, res: Response) => {
       markCounts,
       archivedCount,
     ] = await Promise.all([
-      prisma.question.count({ where: { isArchived: false } }),
-      prisma.subject.count(),
-      prisma.topic.count(),
+      prisma.question.count({ where: qWhere }),
+      prisma.subject.count({ where: subjWhere }),
+      prisma.topic.count({ where: topicWhere }),
       prisma.question.groupBy({
         by: ['type'],
-        where: { isArchived: false },
+        where: qWhere,
         _count: { _all: true },
       }),
       prisma.question.groupBy({
         by: ['marks'],
-        where: { isArchived: false },
+        where: qWhere,
         _count: { _all: true },
       }),
-      prisma.question.count({ where: { isArchived: true } }),
+      isStaff ? prisma.question.count({ where: { isArchived: true } }) : Promise.resolve(0),
     ]);
 
     const byType: Record<string, number> = { MCQ: 0, MSQ: 0, NAT: 0, DESCRIPTIVE: 0 };
@@ -247,10 +300,9 @@ const handleStats = async (_req: Request, res: Response) => {
       }
     }
 
-    const byMarks: Record<string, number> = { '1-Mark': 0, '2-Mark': 0 };
+    const byMarks: Record<string, number> = { '1-Mark': 0, '2-Mark': 0, '4-Mark': 0 };
     for (const item of markCounts) {
-      if (item.marks === 1) byMarks['1-Mark'] = item._count._all;
-      else if (item.marks === 2) byMarks['2-Mark'] = item._count._all;
+      byMarks[`${item.marks}-Mark`] = item._count._all;
     }
 
     const result = {
@@ -262,7 +314,9 @@ const handleStats = async (_req: Request, res: Response) => {
       archivedCount,
     };
 
-    cachedStats = { data: result, timestamp: Date.now() };
+    if (isUnscopedRequest) {
+      cachedStats = { data: result, timestamp: Date.now() };
+    }
     res.setHeader('Cache-Control', 'no-cache');
     res.json(result);
   } catch (error) {
@@ -273,7 +327,7 @@ const handleStats = async (_req: Request, res: Response) => {
       totalSubjects: 0,
       totalTopics: 0,
       byType: { MCQ: 0, MSQ: 0, NAT: 0, DESCRIPTIVE: 0 },
-      byMarks: { '1-Mark': 0, '2-Mark': 0 },
+      byMarks: { '1-Mark': 0, '2-Mark': 0, '4-Mark': 0 },
       archivedCount: 0,
     });
   }
@@ -321,21 +375,52 @@ const handleHierarchy = async (req: Request, res: Response) => {
     }
   }
 
-  let result = allSubjects;
-  if (examCategory && typeof examCategory === 'string' && ['GATE', 'JEE_MAINS', 'OTHER'].includes(examCategory.toUpperCase())) {
-    const target = examCategory.toUpperCase();
-    result = result.filter((s: any) => s.examCategory === target);
+  const token =
+    req.cookies?.token ||
+    (req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.slice(7) : null);
+  const liveUser = await resolveLiveAuthUser(token ? verifyUserToken(token) : null);
+  const isStaff = isStaffUser(liveUser);
+
+  if (liveUser && liveUser.role === 'STUDENT' && !isStaff && !liveUser.targetExam) {
+    res.setHeader('Cache-Control', 'no-cache');
+    res.json([]);
+    return;
   }
 
-  if (gatePaper && typeof gatePaper === 'string' && gatePaper !== 'ALL') {
-    const targetPaper = gatePaper.toUpperCase();
-    const mathNames = ['engineering mathematics', 'linear algebra', 'calculus and optimization', 'probability and statistics'];
-    result = result.filter(
-      (s: any) =>
-        s.gatePaper === targetPaper ||
-        !s.gatePaper ||
-        mathNames.some((m) => (s.name || '').toLowerCase().includes(m))
-    );
+  let result = allSubjects;
+  const effectiveCategory =
+    liveUser && liveUser.role === 'STUDENT' && !isStaff && liveUser.targetExam
+      ? liveUser.targetExam
+      : examCategory && typeof examCategory === 'string' && ['GATE', 'JEE_MAINS', 'OTHER'].includes(examCategory.toUpperCase())
+      ? examCategory.toUpperCase()
+      : null;
+
+  if (effectiveCategory) {
+    result = result.filter((s: any) => s.examCategory === effectiveCategory);
+  }
+
+  const effectivePaper =
+    liveUser && liveUser.role === 'STUDENT' && !isStaff && liveUser.targetExam === 'GATE'
+      ? (liveUser.gateSubject || '').toUpperCase()
+      : gatePaper && typeof gatePaper === 'string' && gatePaper !== 'ALL'
+      ? gatePaper.toUpperCase()
+      : null;
+
+  if (liveUser && liveUser.role === 'STUDENT' && !isStaff && liveUser.targetExam === 'GATE' && !effectivePaper) {
+    res.setHeader('Cache-Control', 'no-cache');
+    res.json([]);
+    return;
+  }
+
+  if (effectivePaper) {
+    result = result.filter((s: any) => {
+      const subjPaper = (s.gatePaper || '').toUpperCase();
+      const subjName = (s.name || '').trim();
+      if (subjPaper === effectivePaper) return true;
+      if (!s.gatePaper && subjName === 'General Aptitude') return true;
+      if (effectivePaper !== 'DA' && !s.gatePaper && subjName === 'Engineering Mathematics') return true;
+      return false;
+    });
   }
 
   res.setHeader('Cache-Control', 'no-cache');
@@ -355,12 +440,22 @@ const handleQuestions = async (req: Request, res: Response) => {
       req.cookies?.token ||
       (req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.slice(7) : null);
     const liveUser = await resolveLiveAuthUser(token ? verifyUserToken(token) : null);
-    const isStaff = Boolean(
-      liveUser &&
-        (liveUser.role === 'ADMIN' ||
-          liveUser.role === 'TEACHER' ||
-          ['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(liveUser.email.toLowerCase()))
-    );
+    const isStaff = isStaffUser(liveUser);
+
+    if (!isStaff) {
+      if (!liveUser?.targetExam) {
+        res.status(403).json({ error: 'Please complete your exam track onboarding before browsing the Question Bank.' });
+        return;
+      }
+      if (liveUser.targetExam !== 'OTHER' && !liveUser.isSubscribed) {
+        res.status(403).json({ error: 'Subscription required to browse the Question Bank.', requiresSubscription: true });
+        return;
+      }
+      if (liveUser.targetExam === 'GATE' && !liveUser.gateSubject) {
+        res.status(403).json({ error: 'Please select your enrolled GATE branch before browsing the Question Bank.' });
+        return;
+      }
+    }
 
     const { subjectId, topicId, type, marks, search, includeArchived, examCategory, gatePaper, limit, offset } = req.query;
 
@@ -408,13 +503,7 @@ const handleQuestions = async (req: Request, res: Response) => {
         : null;
 
     if (enforcedGatePaper) {
-      const targetPaper = enforcedGatePaper;
-      where.OR = [
-        { gatePaper: targetPaper },
-        { gatePaper: null, subject: { gatePaper: targetPaper } },
-        { subject: { name: { in: ['Engineering Mathematics', 'Linear Algebra', 'Calculus and Optimization', 'Probability and Statistics'] } } },
-        { gatePaper: null, subject: { name: 'General Aptitude' } },
-      ];
+      where.OR = buildGateBranchOrCondition(enforcedGatePaper);
     }
 
     if (search && typeof search === 'string' && search.trim()) {
@@ -433,8 +522,10 @@ const handleQuestions = async (req: Request, res: Response) => {
       }
     }
 
-    const take = limit && !isNaN(Number(limit)) ? Math.min(500, Math.max(1, Number(limit))) : undefined;
-    const skip = offset && !isNaN(Number(offset)) ? Math.max(0, Number(offset)) : undefined;
+    const parsedTake = Number(limit);
+    const parsedSkip = Number(offset);
+    const take = limit && Number.isFinite(parsedTake) ? Math.min(500, Math.max(1, Math.trunc(parsedTake))) : undefined;
+    const skip = offset && Number.isFinite(parsedSkip) ? Math.max(0, Math.trunc(parsedSkip)) : undefined;
 
     const questions = await prisma.question.findMany({
       where,
@@ -473,14 +564,22 @@ const handleQuestionFeed = async (req: Request, res: Response) => {
       req.cookies?.token ||
       (req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.slice(7) : null);
     const user = await resolveLiveAuthUser(token ? verifyUserToken(token) : null);
-    const isTeacherOrAdmin =
-      user &&
-      (user.role === 'ADMIN' ||
-        user.role === 'TEACHER' ||
-        ['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(user.email.toLowerCase()));
+    const isTeacherOrAdmin = isStaffUser(user);
+
+    if (!isTeacherOrAdmin) {
+      if (!user?.targetExam) {
+        res.status(403).json({ error: 'Please complete your exam track onboarding first.' });
+        return;
+      }
+      if (user.targetExam === 'GATE' && !user.gateSubject) {
+        res.status(403).json({ error: 'Please select your enrolled GATE branch before opening Bloomscroll.' });
+        return;
+      }
+    }
 
     const { examCategory, gatePaper, subjectId, topicId, sectionMode, excludeIds, limit } = req.query;
-    const take = limit && !isNaN(Number(limit)) ? Math.min(30, Math.max(1, Number(limit))) : 15;
+    const parsedLimit = Number(limit);
+    const take = limit && Number.isFinite(parsedLimit) ? Math.min(30, Math.max(1, Math.trunc(parsedLimit))) : 15;
 
     const where: Record<string, unknown> = { isArchived: false };
 
@@ -489,17 +588,16 @@ const handleQuestionFeed = async (req: Request, res: Response) => {
     let resolvedGatePaper: string | null =
       typeof gatePaper === 'string' && gatePaper !== 'ALL' ? gatePaper.toUpperCase() : null;
 
-    if (user && user.role === 'STUDENT' && !isTeacherOrAdmin && user.targetExam) {
+    if (!isTeacherOrAdmin && user?.targetExam) {
       if (user.targetExam === 'JEE_MAINS') {
         resolvedExam = 'JEE_MAINS';
         resolvedGatePaper = null;
       } else if (user.targetExam === 'GATE') {
         resolvedExam = 'GATE';
-        if (user.gateSubject) {
-          resolvedGatePaper = user.gateSubject.toUpperCase();
-        }
+        resolvedGatePaper = (user.gateSubject || '').toUpperCase() || null;
       } else {
         resolvedExam = user.targetExam;
+        resolvedGatePaper = null;
       }
     }
 
@@ -508,12 +606,6 @@ const handleQuestionFeed = async (req: Request, res: Response) => {
     } else if (resolvedExam === 'OTHER') {
       where.subject = { examCategory: 'OTHER' };
     } else if (resolvedExam === 'GATE') {
-      const MATH_SUBJECT_NAMES = [
-        'Engineering Mathematics',
-        'Linear Algebra',
-        'Calculus and Optimization',
-        'Probability and Statistics',
-      ];
       const mode = typeof sectionMode === 'string' ? sectionMode.toUpperCase() : 'ALL';
       if (mode === 'MATH') {
         where.subject = { examCategory: 'GATE', name: { in: MATH_SUBJECT_NAMES } };
@@ -522,21 +614,16 @@ const handleQuestionFeed = async (req: Request, res: Response) => {
           mode === 'CORE'
             ? { examCategory: 'GATE', name: { notIn: MATH_SUBJECT_NAMES } }
             : { examCategory: 'GATE' };
-        if (resolvedGatePaper) {
-          where.OR =
-            mode === 'CORE'
-              ? [
-                  { gatePaper: resolvedGatePaper },
-                  { gatePaper: null, subject: { examCategory: 'GATE', gatePaper: resolvedGatePaper } },
-                  { gatePaper: null, subject: { examCategory: 'GATE', name: 'General Aptitude' } },
-                ]
-              : [
-                  { gatePaper: resolvedGatePaper },
-                  { gatePaper: null, subject: { examCategory: 'GATE', gatePaper: resolvedGatePaper } },
-                  { subject: { examCategory: 'GATE', name: { in: MATH_SUBJECT_NAMES } } },
-                  { gatePaper: null, subject: { examCategory: 'GATE', name: 'General Aptitude' } },
-                ];
-        }
+      }
+      if (resolvedGatePaper) {
+        where.OR =
+          mode === 'CORE'
+            ? [
+                { gatePaper: resolvedGatePaper },
+                { gatePaper: null, subject: { examCategory: 'GATE', gatePaper: resolvedGatePaper } },
+                { gatePaper: null, subject: { examCategory: 'GATE', name: 'General Aptitude' } },
+              ]
+            : buildGateBranchOrCondition(resolvedGatePaper);
       }
     }
 
@@ -599,8 +686,8 @@ const handleQuestionFeed = async (req: Request, res: Response) => {
       .filter((r): r is NonNullable<typeof r> => Boolean(r))
       .map((q) => ({
         ...q,
-        options: q.optionsJson ? JSON.parse(q.optionsJson) : undefined,
-        answer: JSON.parse(q.answerJson),
+        options: safeJsonParse<string[] | undefined>(q.optionsJson, undefined),
+        answer: safeJsonParse<unknown>(q.answerJson, 0),
       }));
 
     res.json({
@@ -628,12 +715,7 @@ const handleQuestionById = async (req: Request, res: Response) => {
       req.cookies?.token ||
       (req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.slice(7) : null);
     const liveUser = await resolveLiveAuthUser(token ? verifyUserToken(token) : null);
-    const isStaff = Boolean(
-      liveUser &&
-        (liveUser.role === 'ADMIN' ||
-          liveUser.role === 'TEACHER' ||
-          liveUser.email.toLowerCase().trim() === (process.env.MASTER_ADMIN_EMAIL || 'harshsaini0912@gmail.com').toLowerCase().trim())
-    );
+    const isStaff = isStaffUser(liveUser);
 
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id <= 0) {
@@ -654,9 +736,19 @@ const handleQuestionById = async (req: Request, res: Response) => {
     }
 
     if (!isStaff && liveUser) {
-      if (liveUser.targetExam && question.subject.examCategory !== liveUser.targetExam && question.subject.examCategory !== 'OTHER') {
+      if (!liveUser.targetExam) {
+        res.status(403).json({ error: 'Please complete your exam track onboarding first.' });
+        return;
+      }
+      if (question.subject.examCategory !== liveUser.targetExam) {
         res.status(403).json({ error: 'Access restricted to your enrolled exam track.' });
         return;
+      }
+      if (liveUser.targetExam === 'GATE' && question.subject.examCategory === 'GATE') {
+        if (!liveUser.gateSubject || !isQuestionAllowedForGateBranch(question.gatePaper, question.subject, liveUser.gateSubject)) {
+          res.status(403).json({ error: 'Access restricted to your enrolled GATE branch.' });
+          return;
+        }
       }
       if (question.subject.examCategory !== 'OTHER' && !liveUser.isSubscribed) {
         res.status(403).json({ error: 'Subscription required to access individual Question Bank items.' });
@@ -884,20 +976,31 @@ const handleCustomTest = async (req: Request, res: Response) => {
       req.cookies?.token ||
       (req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.slice(7) : null);
     const liveUser = await resolveLiveAuthUser(token ? verifyUserToken(token) : null);
-    const isStaff = Boolean(
-      liveUser &&
-        (liveUser.role === 'ADMIN' ||
-          liveUser.role === 'TEACHER' ||
-          ['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(liveUser.email.toLowerCase()))
-    );
+    const isStaff = isStaffUser(liveUser);
+
+    if (!isStaff) {
+      if (!liveUser?.targetExam) {
+        res.status(403).json({ error: 'Please complete your exam track onboarding first.' });
+        return;
+      }
+      if (liveUser.targetExam !== 'OTHER' && !liveUser.isSubscribed) {
+        res.status(403).json({ error: 'Subscription required to generate custom tests.', requiresSubscription: true });
+        return;
+      }
+      if (liveUser.targetExam === 'GATE' && !liveUser.gateSubject) {
+        res.status(403).json({ error: 'Please select your enrolled GATE branch before generating custom tests.' });
+        return;
+      }
+    }
+
     const effectiveTrack =
-      liveUser && liveUser.role === 'STUDENT' && !isStaff && liveUser.targetExam
+      !isStaff && liveUser?.targetExam
         ? liveUser.targetExam
         : examCategory && ['GATE', 'JEE_MAINS', 'OTHER'].includes(String(examCategory).toUpperCase())
         ? String(examCategory).toUpperCase()
         : null;
     const studentGatePaper =
-      liveUser && liveUser.role === 'STUDENT' && !isStaff && effectiveTrack === 'GATE' && liveUser.gateSubject
+      !isStaff && effectiveTrack === 'GATE' && liveUser?.gateSubject
         ? liveUser.gateSubject.toUpperCase()
         : null;
 
@@ -908,12 +1011,7 @@ const handleCustomTest = async (req: Request, res: Response) => {
       const qWhere: Record<string, unknown> = { id: { in: cleanIds }, isArchived: false };
       if (effectiveTrack) qWhere.subject = { examCategory: effectiveTrack };
       if (studentGatePaper) {
-        qWhere.OR = [
-          { gatePaper: studentGatePaper },
-          { gatePaper: null, subject: { gatePaper: studentGatePaper } },
-          { subject: { name: { in: ['Engineering Mathematics', 'Linear Algebra', 'Calculus and Optimization', 'Probability and Statistics'] } } },
-          { gatePaper: null, subject: { name: 'General Aptitude' } },
-        ];
+        qWhere.OR = buildGateBranchOrCondition(studentGatePaper);
       }
       const questions = await prisma.question.findMany({
         where: qWhere,
@@ -941,12 +1039,7 @@ const handleCustomTest = async (req: Request, res: Response) => {
           where.subject = { examCategory: effectiveTrack };
         }
         if (studentGatePaper) {
-          where.OR = [
-            { gatePaper: studentGatePaper },
-            { gatePaper: null, subject: { gatePaper: studentGatePaper } },
-            { subject: { name: { in: ['Engineering Mathematics', 'Linear Algebra', 'Calculus and Optimization', 'Probability and Statistics'] } } },
-            { gatePaper: null, subject: { name: 'General Aptitude' } },
-          ];
+          where.OR = buildGateBranchOrCondition(studentGatePaper);
         }
         if (rule.topicId && Number.isInteger(Number(rule.topicId))) where.topicId = Number(rule.topicId);
         if (rule.type && typeof rule.type === 'string') where.type = rule.type.toUpperCase();
@@ -1045,6 +1138,7 @@ const handleClearData = async (req: Request, res: Response) => {
     }
 
     invalidateQuestionBankCache();
+    clearOfficialTestsCache();
     res.json({
       success: true,
       message: 'Question bank and report cards cleared successfully. Users preserved.',
@@ -1061,7 +1155,9 @@ app.post('/admin/clear-data', requireAdmin, handleClearData);
 app.use((err: any, _req: Request, res: Response, _next: any) => {
   console.error('[Global Express Handler Error]:', err);
   if (!res.headersSent) {
-    res.status(500).json({ error: err?.message || 'Internal Server Error' });
+    const safeError =
+      process.env.NODE_ENV === 'production' ? 'Internal Server Error' : err?.message || 'Internal Server Error';
+    res.status(500).json({ error: safeError });
   }
 });
 

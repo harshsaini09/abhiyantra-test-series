@@ -43,8 +43,15 @@ const GATE_MATH_SUBJECTS = [
   'probability and statistics',
 ];
 
-const isGateMathSubject = (name?: string | null) =>
-  GATE_MATH_SUBJECTS.some((m) => (name || '').toLowerCase().includes(m));
+const isGateMathForBranch = (name?: string | null, branch?: string | null) => {
+  const clean = (name || '').trim().toLowerCase();
+  if ((branch || '').toUpperCase() === 'DA') {
+    return GATE_MATH_SUBJECTS.some((m) => clean.includes(m));
+  }
+  return clean === 'engineering mathematics';
+};
+
+type FeedQuestionItem = QuestionBankItem & { _instanceKey: string };
 
 export default function BloomscrollPage() {
   const navigate = useNavigate();
@@ -58,22 +65,35 @@ export default function BloomscrollPage() {
 
   // Strictly lock students to their enrolled track & branch
   const isStudentLocked = Boolean(user && user.role === 'STUDENT' && !isTeacherOrAdmin && user.targetExam);
-  const studentLockedExam: 'GATE' | 'JEE_MAINS' =
-    user?.targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : 'GATE';
+  const studentLockedExam: 'GATE' | 'JEE_MAINS' | 'OTHER' =
+    user?.targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : user?.targetExam === 'OTHER' ? 'OTHER' : 'GATE';
   const studentLockedPaper: string | null =
     studentLockedExam === 'GATE' ? (user?.gateSubject || null) : null;
 
-  // Faculty/Guest preview controls (students cannot override)
-  const [previewExam, setPreviewExam] = useState<'GATE' | 'JEE_MAINS'>(
+  // Faculty preview controls (students cannot override)
+  const [previewExam, setPreviewExam] = useState<'GATE' | 'JEE_MAINS' | 'OTHER'>(
     isStudentLocked
       ? studentLockedExam
       : targetExam === 'JEE_MAINS'
       ? 'JEE_MAINS'
+      : targetExam === 'OTHER'
+      ? 'OTHER'
       : 'GATE'
   );
   const [previewGatePaper, setPreviewGatePaper] = useState<'DA' | 'AE' | 'CE'>(
     user?.gateSubject === 'AE' ? 'AE' : user?.gateSubject === 'CE' ? 'CE' : 'DA'
   );
+
+  useEffect(() => {
+    if (user) {
+      if (user.targetExam === 'JEE_MAINS' || user.targetExam === 'OTHER' || user.targetExam === 'GATE') {
+        setPreviewExam(user.targetExam);
+      }
+      if (user.gateSubject === 'AE' || user.gateSubject === 'CE' || user.gateSubject === 'DA') {
+        setPreviewGatePaper(user.gateSubject);
+      }
+    }
+  }, [user?.id, user?.targetExam, user?.gateSubject]);
 
   const effectiveExam = isStudentLocked ? studentLockedExam : previewExam;
   const effectiveGatePaper =
@@ -88,12 +108,12 @@ export default function BloomscrollPage() {
   const [selectedTopicId, setSelectedTopicId] = useState<number | undefined>(undefined);
   const [subjects, setSubjects] = useState<SubjectWithTopics[]>([]);
 
-  const [questions, setQuestions] = useState<QuestionBankItem[]>([]);
+  const [questions, setQuestions] = useState<FeedQuestionItem[]>([]);
   const [loadingInitial, setLoadingInitial] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [currentIndex, setCurrentIndex] = useState(0);
 
-  const [answerStates, setAnswerStates] = useState<Record<number, CardAnswerState>>({});
+  const [answerStates, setAnswerStates] = useState<Record<string, CardAnswerState>>({});
   const [streak, setStreak] = useState(0);
   const [solvedCount, setSolvedCount] = useState(0);
   const [correctCount, setCorrectCount] = useState(0);
@@ -101,10 +121,13 @@ export default function BloomscrollPage() {
 
   const feedContainerRef = useRef<HTMLDivElement>(null);
   const seenIdsRef = useRef<Set<number>>(new Set());
+  const slideSeqRef = useRef(0);
   const isFetchingMoreRef = useRef(false);
 
   // Sync subject list strictly for active track & branch
   useEffect(() => {
+    if (!isTeacherOrAdmin && user?.role === 'STUDENT' && !user?.targetExam) return;
+    if (effectiveExam === 'GATE' && !effectiveGatePaper) return;
     setSelectedSubjectId(undefined);
     setSelectedTopicId(undefined);
     setGateSectionMode('ALL');
@@ -113,14 +136,19 @@ export default function BloomscrollPage() {
         const strictlyFiltered = list.filter((s) => {
           if (s.examCategory && s.examCategory !== effectiveExam) return false;
           if (effectiveExam === 'GATE' && effectiveGatePaper) {
-            return s.gatePaper === effectiveGatePaper || !s.gatePaper || isGateMathSubject(s.name);
+            const branch = effectiveGatePaper.toUpperCase();
+            const sp = (s.gatePaper || '').toUpperCase();
+            if (sp === branch) return true;
+            if (!s.gatePaper && s.name === 'General Aptitude') return true;
+            if (branch !== 'DA' && !s.gatePaper && s.name === 'Engineering Mathematics') return true;
+            return false;
           }
           return true;
         });
         setSubjects(strictlyFiltered);
       })
       .catch(() => setSubjects([]));
-  }, [effectiveExam, effectiveGatePaper]);
+  }, [effectiveExam, effectiveGatePaper, isTeacherOrAdmin, user?.role, user?.targetExam]);
 
   // Load user bookmarks
   useEffect(() => {
@@ -141,9 +169,12 @@ export default function BloomscrollPage() {
         const qExam = q.subject?.examCategory || 'GATE';
         if (qExam !== effectiveExam) return false;
         if (effectiveExam === 'GATE' && effectiveGatePaper) {
-          const qPaper = q.gatePaper || q.subject?.gatePaper;
-          const isEngMath = isGateMathSubject(q.subject?.name);
-          if (!isEngMath && qPaper && qPaper !== effectiveGatePaper) return false;
+          const branch = effectiveGatePaper.toUpperCase();
+          const qPaper = (q.gatePaper || q.subject?.gatePaper || '').toUpperCase();
+          if (qPaper === branch || qPaper === 'ALL') return true;
+          if (!q.gatePaper && q.subject?.name === 'General Aptitude') return true;
+          if (branch !== 'DA' && !q.gatePaper && q.subject?.name === 'Engineering Mathematics') return true;
+          return false;
         }
         return true;
       });
@@ -154,7 +185,7 @@ export default function BloomscrollPage() {
   const displayedSubjects = subjects.filter((s) => {
     if (s._count && s._count.questions === 0) return false;
     if (effectiveExam !== 'GATE' || gateSectionMode === 'ALL') return true;
-    const isEngMath = isGateMathSubject(s.name);
+    const isEngMath = isGateMathForBranch(s.name, effectiveGatePaper);
     return gateSectionMode === 'MATH' ? isEngMath : !isEngMath;
   });
 
@@ -163,6 +194,14 @@ export default function BloomscrollPage() {
 
   // Initial feed load whenever track/branch/section/subject/topic changes
   const loadInitialFeed = useCallback(async () => {
+    if (!isTeacherOrAdmin && user?.role === 'STUDENT' && !user?.targetExam) {
+      setLoadingInitial(false);
+      return;
+    }
+    if (effectiveExam === 'GATE' && !effectiveGatePaper) {
+      setLoadingInitial(false);
+      return;
+    }
     setLoadingInitial(true);
     seenIdsRef.current = new Set();
     setQuestions([]);
@@ -177,15 +216,18 @@ export default function BloomscrollPage() {
         sectionMode: effectiveExam === 'GATE' ? gateSectionMode : undefined,
         limit: 15,
       });
-      const safe = filterStrictlyForTrack(res.questions || []);
-      safe.forEach((q) => seenIdsRef.current.add(q.id));
+      const safe = filterStrictlyForTrack(res.questions || []).map((q) => {
+        slideSeqRef.current += 1;
+        seenIdsRef.current.add(q.id);
+        return { ...q, _instanceKey: `${q.id}_${slideSeqRef.current}` };
+      });
       setQuestions(safe);
     } catch (err) {
       console.error('Failed to load Bloomscroll feed:', err);
     } finally {
       setLoadingInitial(false);
     }
-  }, [effectiveExam, effectiveGatePaper, gateSectionMode, selectedSubjectId, selectedTopicId, filterStrictlyForTrack]);
+  }, [effectiveExam, effectiveGatePaper, gateSectionMode, selectedSubjectId, selectedTopicId, filterStrictlyForTrack, isTeacherOrAdmin, user?.role, user?.targetExam]);
 
   useEffect(() => {
     loadInitialFeed();
@@ -210,7 +252,7 @@ export default function BloomscrollPage() {
 
       let safe = filterStrictlyForTrack(res.questions || []);
 
-      // If all unique questions in this pool have been seen, loop seamlessly with a fresh shuffle
+      // If all unique questions in this pool have been seen, loop seamlessly with fresh instance keys
       if (safe.length === 0 && excludeList.length > 0) {
         seenIdsRef.current = new Set();
         res = await fetchBloomscrollFeedApi({
@@ -222,21 +264,15 @@ export default function BloomscrollPage() {
           limit: 15,
         });
         safe = filterStrictlyForTrack(res.questions || []);
-        if (safe.length > 0) {
-          setAnswerStates((prev) => {
-            const next = { ...prev };
-            safe.forEach((q) => {
-              delete next[q.id];
-            });
-            return next;
-          });
-        }
       }
 
       if (safe.length > 0) {
-        // Assign unique render key suffix if looped
-        safe.forEach((q) => seenIdsRef.current.add(q.id));
-        setQuestions((prev) => [...prev, ...safe]);
+        const stamped: FeedQuestionItem[] = safe.map((q) => {
+          slideSeqRef.current += 1;
+          seenIdsRef.current.add(q.id);
+          return { ...q, _instanceKey: `${q.id}_${slideSeqRef.current}` };
+        });
+        setQuestions((prev) => [...prev, ...stamped]);
       }
     } catch (err) {
       console.warn('Bloomscroll append error:', err);
@@ -285,8 +321,8 @@ export default function BloomscrollPage() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [currentIndex, scrollToSlide]);
 
-  const getState = (qId: number): CardAnswerState =>
-    answerStates[qId] || {
+  const getState = (instanceKey: string): CardAnswerState =>
+    answerStates[instanceKey] || {
       selectedOptions: [],
       natInput: '',
       checked: false,
@@ -314,13 +350,13 @@ export default function BloomscrollPage() {
     return Math.abs(val - target) <= 0.01;
   };
 
-  const handleMcqTap = (q: QuestionBankItem, optIdx: number) => {
-    const prev = getState(q.id);
+  const handleMcqTap = (q: FeedQuestionItem, optIdx: number) => {
+    const prev = getState(q._instanceKey);
     if (prev.checked) return;
     const isCorrect = gradeQuestion(q, [optIdx], '');
     setAnswerStates((s) => ({
       ...s,
-      [q.id]: { ...prev, selectedOptions: [optIdx], checked: true, isCorrect, showSolution: true },
+      [q._instanceKey]: { ...prev, selectedOptions: [optIdx], checked: true, isCorrect, showSolution: true },
     }));
     setSolvedCount((c) => c + 1);
     if (isCorrect) {
@@ -331,8 +367,8 @@ export default function BloomscrollPage() {
     }
   };
 
-  const handleMsqToggle = (qId: number, optIdx: number) => {
-    const prev = getState(qId);
+  const handleMsqToggle = (instanceKey: string, optIdx: number) => {
+    const prev = getState(instanceKey);
     if (prev.checked) return;
     const exists = prev.selectedOptions.includes(optIdx);
     const nextSel = exists
@@ -340,17 +376,17 @@ export default function BloomscrollPage() {
       : [...prev.selectedOptions, optIdx];
     setAnswerStates((s) => ({
       ...s,
-      [qId]: { ...prev, selectedOptions: nextSel },
+      [instanceKey]: { ...prev, selectedOptions: nextSel },
     }));
   };
 
-  const handleCheckSubmit = (q: QuestionBankItem) => {
-    const prev = getState(q.id);
+  const handleCheckSubmit = (q: FeedQuestionItem) => {
+    const prev = getState(q._instanceKey);
     if (prev.checked) return;
     const isCorrect = gradeQuestion(q, prev.selectedOptions, prev.natInput);
     setAnswerStates((s) => ({
       ...s,
-      [q.id]: { ...prev, checked: true, isCorrect, showSolution: true },
+      [q._instanceKey]: { ...prev, checked: true, isCorrect, showSolution: true },
     }));
     setSolvedCount((c) => c + 1);
     if (isCorrect) {
@@ -361,12 +397,12 @@ export default function BloomscrollPage() {
     }
   };
 
-  const toggleSolution = (qId: number) => {
-    const prev = getState(qId);
+  const toggleSolution = (instanceKey: string) => {
+    const prev = getState(instanceKey);
     if (!prev.checked) return;
     setAnswerStates((s) => ({
       ...s,
-      [qId]: { ...prev, showSolution: !prev.showSolution },
+      [instanceKey]: { ...prev, showSolution: !prev.showSolution },
     }));
   };
 
@@ -411,6 +447,8 @@ export default function BloomscrollPage() {
   const trackBadge =
     effectiveExam === 'JEE_MAINS'
       ? { emoji: '⚛️', label: 'JEE Mains', cls: 'bg-cyan-500/20 text-cyan-200 border-cyan-400/30' }
+      : effectiveExam === 'OTHER'
+      ? { emoji: '📚', label: 'School & College', cls: 'bg-amber-500/20 text-amber-200 border-amber-400/30' }
       : {
           emoji: getGatePaperBadge(effectiveGatePaper).emoji,
           label: getGatePaperBadge(effectiveGatePaper).label,
@@ -542,7 +580,7 @@ export default function BloomscrollPage() {
                       setGateSectionMode(tab.id);
                       if (tab.id === 'MATH') {
                         const mathSubs = subjects.filter(
-                          (s) => isGateMathSubject(s.name) && (!s._count || s._count.questions > 0)
+                          (s) => isGateMathForBranch(s.name, effectiveGatePaper) && (!s._count || s._count.questions > 0)
                         );
                         setSelectedSubjectId(mathSubs.length === 1 ? mathSubs[0].id : undefined);
                       } else {
@@ -657,13 +695,13 @@ export default function BloomscrollPage() {
           className="flex-1 overflow-y-scroll snap-y snap-mandatory scroll-smooth no-scrollbar"
         >
           {questions.map((q, idx) => {
-            const st = getState(q.id);
+            const st = getState(q._instanceKey);
             const isBookmarked = bookmarkedHashes.has(q.contentHash);
             const hasSolution = Boolean((q.solution || q.explanation || '').trim());
 
             return (
               <section
-                key={`${q.id}-${idx}`}
+                key={q._instanceKey}
                 className="w-full min-h-full h-full snap-start snap-always flex flex-col justify-between px-3 sm:px-6 py-4 sm:py-6 max-w-3xl mx-auto"
               >
                 {/* Card Body (Scrollable inside slide if question + solution is tall) */}
@@ -732,7 +770,7 @@ export default function BloomscrollPage() {
                               const val = e.target.value;
                               setAnswerStates((s) => ({
                                 ...s,
-                                [q.id]: { ...getState(q.id), natInput: val },
+                                [q._instanceKey]: { ...getState(q._instanceKey), natInput: val },
                               }));
                             }}
                             onKeyDown={(e) => {
@@ -806,7 +844,7 @@ export default function BloomscrollPage() {
                               type="button"
                               disabled={st.checked}
                               onClick={() =>
-                                q.type === 'MCQ' ? handleMcqTap(q, optIdx) : handleMsqToggle(q.id, optIdx)
+                                q.type === 'MCQ' ? handleMcqTap(q, optIdx) : handleMsqToggle(q._instanceKey, optIdx)
                               }
                               className={`w-full text-left px-3.5 py-2.5 sm:py-3 rounded-2xl border text-xs sm:text-sm transition flex items-start gap-2.5 cursor-pointer disabled:cursor-default ${cardCls}`}
                             >
@@ -851,7 +889,7 @@ export default function BloomscrollPage() {
                           <>
                             <button
                               type="button"
-                              onClick={() => toggleSolution(q.id)}
+                              onClick={() => toggleSolution(q._instanceKey)}
                               className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-600 hover:text-indigo-800 transition cursor-pointer"
                             >
                               <Lightbulb className="w-3.5 h-3.5 text-amber-500" />

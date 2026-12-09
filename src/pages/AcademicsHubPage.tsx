@@ -24,7 +24,10 @@ import {
   type AcademicAnnouncementItem,
 } from '../utils/announcementsApi';
 
+import { useAuth } from '../context/AuthContext';
+
 export default function AcademicsHubPage() {
+  const { user } = useAuth();
   const [courses, setCourses] = useState<CourseSummary[]>(() => getCachedCourses('SCHOOL_COLLEGE') || []);
   const [loading, setLoading] = useState(() => !(getCachedCourses('SCHOOL_COLLEGE')?.length));
   const [announcements, setAnnouncements] = useState<AcademicAnnouncementItem[]>(() =>
@@ -55,7 +58,7 @@ export default function AcademicsHubPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [user?.id]);
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-amber-50/40 via-white to-slate-100 flex flex-col">

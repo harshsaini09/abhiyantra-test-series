@@ -49,7 +49,7 @@ export default function MobileUploadSheetPage() {
             <ShieldCheck className="w-5 h-5 text-indigo-600" />
             <span>Abhiyantra Mobile Sheet Upload</span>
           </div>
-          <Link to="/report-cards" className="text-xs font-bold text-indigo-600 hover:underline">
+          <Link to="/academics/report-cards" className="text-xs font-bold text-indigo-600 hover:underline">
             Dashboard
           </Link>
         </div>

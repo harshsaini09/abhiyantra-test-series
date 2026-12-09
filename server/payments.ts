@@ -483,7 +483,11 @@ router.post('/admin/verify', requireAuth, async (req: AuthenticatedRequest, res:
         });
       }
     } else if (status === 'VERIFIED') {
-      const plan = ALL_KNOWN_PLANS.find((p) => p.id === payment.planId) || PLANS[0];
+      const plan = ALL_KNOWN_PLANS.find((p) => p.id === payment.planId);
+      if (!plan) {
+        res.status(400).json({ error: `Unknown subscription planId "${payment.planId}" on payment record.` });
+        return;
+      }
       const newExpiry = new Date(Date.now() + plan.durationDays * 24 * 60 * 60 * 1000);
       const targetUser = await prisma.user.findUnique({
         where: { id: payment.userId },
@@ -493,10 +497,12 @@ router.post('/admin/verify', requireAuth, async (req: AuthenticatedRequest, res:
         targetUser?.isSubscribed && targetUser.subscriptionUntil && new Date(targetUser.subscriptionUntil) > new Date()
           ? new Date(targetUser.subscriptionUntil)
           : null;
+      const PRO_TIER_IDS = new Set(['complete-pro-pass', 'gate-complete-pass', 'jee-complete-pass']);
       const keepPro =
         existingUntil &&
-        targetUser?.subscriptionTier === 'complete-pro-pass' &&
-        plan.id !== 'complete-pro-pass';
+        targetUser?.subscriptionTier &&
+        PRO_TIER_IDS.has(targetUser.subscriptionTier) &&
+        !PRO_TIER_IDS.has(plan.id);
 
       await prisma.user.update({
         where: { id: payment.userId },

@@ -58,6 +58,11 @@ export function invalidateMemoryCachePrefix(prefix: string): void {
   }
 }
 
+export function clearAllMemoryCache(): void {
+  memoryCache.clear();
+  inflightRequests.clear();
+}
+
 export function readLocalSwrCache<T>(storageKey: string): T | null {
   try {
     const raw = localStorage.getItem(storageKey);

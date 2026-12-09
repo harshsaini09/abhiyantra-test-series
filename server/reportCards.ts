@@ -17,6 +17,52 @@ function safeParseJson<T>(raw: unknown, fallback: T): T {
   }
 }
 
+function validateLinkedTestForStudent(
+  user: AuthenticatedRequest['user'],
+  linkedTest: {
+    examCategory: string;
+    gatePaper?: string | null;
+    category?: string | null;
+    isFree: boolean;
+    opensAt: Date | null;
+  }
+): string | null {
+  if (!user) return 'Authentication required.';
+  if (linkedTest.opensAt && Date.now() < linkedTest.opensAt.getTime()) {
+    return 'Cannot submit report card before the scheduled test opening time.';
+  }
+  if (user.targetExam && linkedTest.examCategory !== 'OTHER' && linkedTest.examCategory !== user.targetExam) {
+    return 'Access restricted to your enrolled exam track.';
+  }
+  if (user.targetExam === 'GATE' && linkedTest.examCategory === 'GATE') {
+    if (!user.gateSubject) {
+      return 'Please select your enrolled GATE branch before submitting GATE tests.';
+    }
+    const studentPaper = user.gateSubject.toUpperCase();
+    const allowed =
+      linkedTest.gatePaper === studentPaper ||
+      linkedTest.gatePaper === 'ALL' ||
+      (linkedTest.gatePaper === 'ENG_MATH' && studentPaper !== 'DA');
+    if (!allowed) {
+      return 'Access restricted to your enrolled GATE branch.';
+    }
+  }
+  if (linkedTest.examCategory !== 'OTHER' && !linkedTest.isFree && !user.isSubscribed) {
+    return 'Active subscription required for this test series paper.';
+  }
+  const BOOSTER_TIERS = new Set(['gate-booster-pass', 'jee-booster-pass', 'subject-booster-pass']);
+  if (
+    linkedTest.examCategory !== 'OTHER' &&
+    !linkedTest.isFree &&
+    linkedTest.category === 'FULL_MOCK' &&
+    user.subscriptionTier &&
+    BOOSTER_TIERS.has(user.subscriptionTier)
+  ) {
+    return 'Full-length Mock papers require the ₹59 Complete Pro Pass.';
+  }
+  return null;
+}
+
 // ─── 1. Save Completed Report Card (POST /api/report-cards) ───
 router.post('/', async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   if (!isDbConfigured || !prisma) {
@@ -87,15 +133,15 @@ router.post('/', async (req: AuthenticatedRequest, res: Response): Promise<void>
     const parsedTotalQ = safeInt(totalQuestions, reviewsArray.length);
     const parsedScore = safeNum(score, 0);
 
-    // ─── Deduplication Guard: Check for identical submission within 2 minutes ───
-    const twoMinutesAgo = new Date(Date.now() - 2 * 60 * 1000);
+    // ─── Deduplication Guard: Check for identical double-click submission within 15 seconds ───
+    const fifteenSecondsAgo = new Date(Date.now() - 15 * 1000);
     const existingDuplicate = await prisma.reportCard.findFirst({
       where: {
         userId: dbUserId,
-        testTitle: String(testTitle).trim(),
+        ...(publishedTestId ? { publishedTestId: String(publishedTestId) } : { testTitle: String(testTitle).trim() }),
         mode: String(mode || 'EXAM').toUpperCase(),
         totalQuestions: parsedTotalQ,
-        submittedAt: { gte: twoMinutesAgo },
+        submittedAt: { gte: fifteenSecondsAgo },
       },
     });
 
@@ -123,13 +169,15 @@ router.post('/', async (req: AuthenticatedRequest, res: Response): Promise<void>
       return;
     }
 
-    // Resolve Official PublishedTest if available and enforce time-lock + track/subscription access server-side
+    // Resolve Official PublishedTest if available and enforce time-lock + track/branch/tier access server-side
     const linkedTest = publishedTestId
       ? await prisma.publishedTest.findUnique({
           where: { id: String(publishedTestId) },
           select: {
             id: true,
             examCategory: true,
+            gatePaper: true,
+            category: true,
             isFree: true,
             opensAt: true,
             totalMarks: true,
@@ -142,6 +190,8 @@ router.post('/', async (req: AuthenticatedRequest, res: Response): Promise<void>
           select: {
             id: true,
             examCategory: true,
+            gatePaper: true,
+            category: true,
             isFree: true,
             opensAt: true,
             totalMarks: true,
@@ -151,22 +201,28 @@ router.post('/', async (req: AuthenticatedRequest, res: Response): Promise<void>
         });
 
     if (linkedTest) {
-      if (linkedTest.opensAt && Date.now() < linkedTest.opensAt.getTime()) {
-        res.status(403).json({ error: 'Cannot submit report card before the scheduled test opening time.' });
-        return;
-      }
-      if (linkedTest.examCategory !== 'OTHER' && !linkedTest.isFree && !user.isSubscribed) {
-        res.status(403).json({ error: 'Active subscription required for this test series paper.' });
+      const accessError = validateLinkedTestForStudent(user, linkedTest);
+      if (accessError) {
+        res.status(403).json({ error: accessError });
         return;
       }
     }
+
+    const sanitizedExamCat =
+      user.targetExam && examCategory !== 'OTHER'
+        ? user.targetExam
+        : examCategory === 'JEE_MAINS'
+        ? 'JEE_MAINS'
+        : examCategory === 'OTHER'
+        ? 'OTHER'
+        : 'GATE';
 
     const reportCard = await prisma.reportCard.create({
       data: {
         userId: dbUserId,
         publishedTestId: linkedTest?.id || null,
         testTitle: String(testTitle).trim().slice(0, 200),
-        examCategory: examCategory === 'JEE_MAINS' ? 'JEE_MAINS' : examCategory === 'OTHER' ? 'OTHER' : 'GATE',
+        examCategory: linkedTest ? linkedTest.examCategory : sanitizedExamCat,
         mode: String(mode || 'EXAM').toUpperCase(),
         totalQuestions: parsedTotalQ,
         maxMarks: safeNum(maxMarks, linkedTest?.totalMarks || 0),
@@ -363,11 +419,21 @@ router.post('/sync', async (req: AuthenticatedRequest, res: Response): Promise<v
 
       const sInt = (v: unknown) => (Number.isFinite(Number(v)) ? Math.max(0, Math.round(Number(v))) : 0);
       const sNum = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+      const cardExamCat =
+        user.targetExam === 'OTHER'
+          ? 'OTHER'
+          : user.targetExam && card.examCategory !== 'OTHER'
+          ? user.targetExam
+          : card.examCategory === 'JEE_MAINS'
+          ? 'JEE_MAINS'
+          : card.examCategory === 'OTHER'
+          ? 'OTHER'
+          : 'GATE';
       await prisma.reportCard.create({
         data: {
           userId: dbUserId,
           testTitle: cardTitle,
-          examCategory: card.examCategory === 'JEE_MAINS' ? 'JEE_MAINS' : card.examCategory === 'OTHER' ? 'OTHER' : 'GATE',
+          examCategory: cardExamCat,
           mode: cardMode,
           totalQuestions: sInt(card.totalQuestions),
           maxMarks: sNum(card.maxMarks),
@@ -504,7 +570,15 @@ router.get('/', async (req: AuthenticatedRequest, res: Response): Promise<void> 
       studentId && typeof studentId === 'string' && isTeacherOrAdminUser(user)
         ? { userId: studentId }
         : { user: { email: user.email } };
-    if (examCategory && (examCategory === 'GATE' || examCategory === 'JEE_MAINS' || examCategory === 'OTHER')) {
+    if (!isTeacherOrAdminUser(user) && user.role === 'STUDENT' && user.targetExam) {
+      if (user.targetExam === 'OTHER') {
+        whereClause.examCategory = 'OTHER';
+      } else if (examCategory === 'OTHER') {
+        whereClause.examCategory = 'OTHER';
+      } else {
+        whereClause.examCategory = user.targetExam;
+      }
+    } else if (examCategory && (examCategory === 'GATE' || examCategory === 'JEE_MAINS' || examCategory === 'OTHER')) {
       whereClause.examCategory = examCategory;
     }
 
@@ -551,15 +625,16 @@ router.get('/', async (req: AuthenticatedRequest, res: Response): Promise<void> 
       },
     });
 
-    // Deduplicate any accidental duplicate rows
+    // Deduplicate identical double-click rows within 15 seconds on same test
     const deduplicated: typeof reportCards = [];
     for (const rc of reportCards) {
       const isDupe = deduplicated.some((d) => {
+        if (d.publishedTestId && rc.publishedTestId && d.publishedTestId !== rc.publishedTestId) return false;
         if (d.testTitle !== rc.testTitle) return false;
         if (d.mode !== rc.mode) return false;
         if (Math.abs(d.score - rc.score) > 0.01) return false;
         const diff = Math.abs(new Date(d.submittedAt).getTime() - new Date(rc.submittedAt).getTime());
-        return diff < 120000; // within 2 minutes
+        return diff < 15000;
       });
       if (!isDupe) {
         deduplicated.push(rc);

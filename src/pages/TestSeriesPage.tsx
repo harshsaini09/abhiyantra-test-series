@@ -529,8 +529,16 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
   // Fetch official tests with Stale-While-Revalidate caching
   const loadOfficialTests = async (forceRefresh = false) => {
     const queryFilter = isAcademics ? 'OTHER' : examFilter === 'ALL' ? 'COMPETITIVE' : examFilter;
+    const queryGatePaper =
+      !isAcademics && examFilter === 'GATE'
+        ? isTeacherOrAdmin
+          ? gateBranchFilter !== 'ALL'
+            ? gateBranchFilter
+            : undefined
+          : user?.gateSubject || undefined
+        : undefined;
     try {
-      const cached = !forceRefresh ? getCachedOfficialTestSeries(queryFilter) : null;
+      const cached = !forceRefresh ? getCachedOfficialTestSeries(queryFilter, queryGatePaper) : null;
       if (cached && cached.length > 0) {
         setTests(cached);
         setLoading(false);
@@ -538,7 +546,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
         setTests([]);
         setLoading(true);
       }
-      const res = await fetchOfficialTestSeriesApi(queryFilter);
+      const res = await fetchOfficialTestSeriesApi(queryFilter, queryGatePaper);
       setTests(res.tests || []);
     } catch (err) {
       console.warn('Failed to load official test series:', err);
@@ -549,7 +557,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
 
   useEffect(() => {
     loadOfficialTests();
-  }, [examFilter, user?.id, user?.targetExam, user?.gateSubject]);
+  }, [examFilter, gateBranchFilter, user?.id, user?.targetExam, user?.gateSubject]);
 
   useEffect(() => {
     if (!highlightedTestId || loading || tests.length === 0) return;
@@ -931,6 +939,10 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
       alert(`This test is locked until ${formatIstUnlockLabel(targetTest.opensAt)} IST.`);
       return;
     }
+    if (!isTeacherOrAdmin && targetTest && targetTest.examCategory !== 'OTHER' && !targetTest.isFree && !user.isSubscribed) {
+      setIsPaymentModalOpen(true);
+      return;
+    }
     try {
       setLaunchingId(testId);
       setLaunchingAction({ testId, mode });
@@ -978,24 +990,29 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
       const isAllowedExam =
         isTeacherOrAdmin ||
         !user?.targetExam ||
-        user.targetExam === 'OTHER' ||
         t.examCategory === user.targetExam;
       if (!isAllowedExam) return false;
     }
 
-    const isEngineeringMath = (item: OfficialTestItem) =>
-      item.gatePaper === 'ENG_MATH' ||
-      (item.subject || '').toLowerCase().includes('engineering mathematics') ||
-      (item.title || '').toLowerCase().includes('engineering mathematics');
-
-    // Strict GATE Branch Isolation (Engineering Mathematics is open to all GATE branches)
+    // Strict GATE Branch Isolation
     if (examFilter === 'GATE' || t.examCategory === 'GATE') {
-      if (!isTeacherOrAdmin && user?.targetExam === 'GATE' && user?.gateSubject) {
-        // Enrolled GATE students access their branch's tests, common tests, and all Engineering Mathematics tests
-        const isBranchMatch = isEngineeringMath(t) || !t.gatePaper || t.gatePaper === 'ALL' || t.gatePaper === user.gateSubject;
+      if (!isTeacherOrAdmin && user?.targetExam === 'GATE') {
+        if (!user.gateSubject) {
+          return t.gatePaper === 'ENG_MATH' || t.gatePaper === 'ALL';
+        }
+        const studentPaper = user.gateSubject.toUpperCase();
+        const isBranchMatch =
+          t.gatePaper === studentPaper ||
+          t.gatePaper === 'ALL' ||
+          (t.gatePaper === 'ENG_MATH' && studentPaper !== 'DA');
         if (!isBranchMatch) return false;
       } else if (isTeacherOrAdmin && examFilter === 'GATE' && gateBranchFilter !== 'ALL') {
-        const isBranchMatch = isEngineeringMath(t) || !t.gatePaper || t.gatePaper === 'ALL' || t.gatePaper === gateBranchFilter;
+        const branchPaper = gateBranchFilter.toUpperCase();
+        const isBranchMatch =
+          !t.gatePaper ||
+          t.gatePaper === 'ALL' ||
+          t.gatePaper === branchPaper ||
+          (t.gatePaper === 'ENG_MATH' && branchPaper !== 'DA');
         if (!isBranchMatch) return false;
       }
     }

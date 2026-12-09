@@ -64,7 +64,7 @@ const typeBadgeColors: Record<string, string> = {
 export default function TestPage() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, targetExam } = useAuth();
+  const { user } = useAuth();
 
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const [questionFontScale, setQuestionFontScale] = useState<'sm' | 'base' | 'lg'>('base');
@@ -92,15 +92,28 @@ export default function TestPage() {
       }),
     };
   }, [rawTestData]);
+  const isStaff =
+    user?.role === 'ADMIN' ||
+    user?.role === 'TEACHER' ||
+    ['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(user?.email?.toLowerCase() || '');
+
   const rawMode = stateData.mode || (savedOnMount && !savedOnMount.isSubmitted ? savedOnMount.mode : 'exam');
   const mode: TestMode = String(rawMode).toLowerCase() === 'practice' ? 'practice' : 'exam';
+  const resolvedTestCategory = testData?.examCategory || 'GATE';
   const trackRestricted = Boolean(
-    user?.role === 'STUDENT' &&
-      testData?.examCategory &&
-      testData.examCategory !== 'OTHER' &&
-      targetExam &&
-      targetExam !== 'OTHER' &&
-      testData.examCategory !== targetExam
+    user &&
+      !isStaff &&
+      user.role === 'STUDENT' &&
+      (
+        (user.targetExam === 'OTHER' && resolvedTestCategory !== 'OTHER') ||
+        (user.targetExam && resolvedTestCategory !== 'OTHER' && resolvedTestCategory !== user.targetExam) ||
+        (user.targetExam === 'GATE' &&
+          resolvedTestCategory === 'GATE' &&
+          (testData as any)?.gatePaper &&
+          (testData as any).gatePaper !== 'ALL' &&
+          (testData as any).gatePaper !== user.gateSubject &&
+          !((testData as any).gatePaper === 'ENG_MATH' && user.gateSubject !== 'DA'))
+      )
   );
   const safeTitle = testData?.title || '';
   const safeQuestions = testData?.questions || [];
@@ -563,17 +576,25 @@ export default function TestPage() {
             <h2 className="text-xl font-bold">Track Access Restricted</h2>
             <p className="text-xs text-slate-300 leading-relaxed">
               Your student account is enrolled in the{' '}
-              <strong className="text-white font-bold">{targetExam === 'JEE_MAINS' ? 'JEE Mains' : 'GATE'}</strong> track.
-              You cannot access or attempt {testData.examCategory === 'JEE_MAINS' ? 'JEE Mains' : 'GATE'} mock papers.
+              <strong className="text-white font-bold">
+                {user?.targetExam === 'JEE_MAINS'
+                  ? 'JEE Mains'
+                  : user?.targetExam === 'OTHER'
+                  ? 'School & College'
+                  : user?.gateSubject
+                  ? `GATE ${user.gateSubject}`
+                  : 'GATE'}
+              </strong> track.
+              You cannot access or attempt mismatched test papers.
             </p>
           </div>
           <button
             onClick={() =>
-              navigate(testData.examCategory === 'OTHER' ? '/academics/test-series' : '/test-series')
+              navigate(user?.targetExam === 'OTHER' ? '/academics/test-series' : '/test-series')
             }
             className="w-full py-3 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold transition shadow-sm cursor-pointer"
           >
-            Return to My {targetExam === 'JEE_MAINS' ? 'JEE Mains' : 'GATE'} Test Series
+            Return to My {user?.targetExam === 'OTHER' ? 'School & College' : user?.targetExam === 'JEE_MAINS' ? 'JEE Mains' : 'GATE'} Test Series
           </button>
         </div>
       </div>
@@ -788,7 +809,7 @@ export default function TestPage() {
               </button>
             )}
 
-            {testData.examCategory !== 'JEE_MAINS' && (
+            {testData.examCategory !== 'JEE_MAINS' && testData.examCategory !== 'OTHER' && (
               <button
                 onClick={() => setShowCalculator((prev) => !prev)}
                 className="flex items-center justify-center gap-1 rounded-lg sm:rounded-xl border border-indigo-200 bg-indigo-50/90 p-1.5 sm:px-3 sm:py-2 text-xs sm:text-sm font-semibold text-indigo-700 hover:bg-indigo-100 transition shadow-xs active:scale-95"

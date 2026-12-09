@@ -35,12 +35,14 @@ async function ensureUserAndActivateSub(
   const userName = name || normalizedEmail.split('@')[0];
   const resolvedPlan = resolveKnownPlan(planId) || ALL_KNOWN_PLANS[0];
   const newExpiry = new Date(Date.now() + resolvedPlan.durationDays * 24 * 60 * 60 * 1000);
+  const PRO_TIER_IDS = new Set(['complete-pro-pass', 'gate-complete-pass', 'jee-complete-pass']);
 
   let user = await prisma.user.findUnique({ where: { email: normalizedEmail } });
   if (!user) {
+    const emailHash = crypto.createHash('sha256').update(normalizedEmail).digest('hex').slice(0, 24);
     user = await prisma.user.create({
       data: {
-        googleId: `google_pending_${normalizedEmail.replace(/[^a-zA-Z0-9]/g, '_')}`,
+        googleId: `google_pending_${emailHash}`,
         email: normalizedEmail,
         name: userName,
         role: 'STUDENT',
@@ -56,8 +58,9 @@ async function ensureUserAndActivateSub(
         : null;
     const isDowngradeTier =
       existingActiveUntil &&
-      user.subscriptionTier === 'complete-pro-pass' &&
-      resolvedPlan.id !== 'complete-pro-pass';
+      user.subscriptionTier &&
+      PRO_TIER_IDS.has(user.subscriptionTier) &&
+      !PRO_TIER_IDS.has(resolvedPlan.id);
     const nextExpiry =
       existingActiveUntil && existingActiveUntil > newExpiry ? existingActiveUntil : newExpiry;
     const nextTier = isDowngradeTier ? user.subscriptionTier : resolvedPlan.id;
@@ -110,7 +113,7 @@ export async function handleCreateOrder(req: AuthenticatedRequest, res: Response
     }
 
     const razorpay = getRazorpayClient();
-    const safeNotes = notes && typeof notes === 'object' ? { ...notes } : {};
+    const safeNotes = notes && typeof notes === 'object' && !Array.isArray(notes) ? { ...notes } : {};
     const orderOptions = {
       amount: parsedAmount,
       currency: 'INR',
@@ -374,7 +377,7 @@ export async function handleSyncRazorpay(req: AuthenticatedRequest, res: Respons
       if (p.status !== 'captured' || String(p.currency || 'INR').toUpperCase() !== 'INR') continue;
 
       const paymentId = p.id;
-      const email = (p.email || p.notes?.userEmail || '').toLowerCase().trim();
+      const email = (p.notes?.userEmail || p.email || '').toLowerCase().trim();
       const name = p.notes?.userName || (email ? email.split('@')[0] : 'Student');
       const amountPaise = typeof p.amount === 'number' ? p.amount : 0;
       const amount = amountPaise / 100;
@@ -390,13 +393,18 @@ export async function handleSyncRazorpay(req: AuthenticatedRequest, res: Respons
         where: { utrNumber: paymentId },
       });
 
-      if (!existing && email) {
+      if ((!existing || existing.status !== 'VERIFIED') && email) {
         // Ensure user exists and is subscribed
         const userId = await ensureUserAndActivateSub(email, name, planId);
 
         if (userId) {
-          await prisma.paymentRecord.create({
-            data: {
+          await prisma.paymentRecord.upsert({
+            where: { utrNumber: paymentId },
+            update: {
+              status: 'VERIFIED',
+              verifiedAt: new Date((p.created_at || Date.now() / 1000) * 1000),
+            },
+            create: {
               userId,
               planId,
               planName,
@@ -458,7 +466,7 @@ export async function handleRazorpayWebhook(req: Request, res: Response): Promis
 
     if (payment && (event === 'payment.captured' || event === 'order.paid')) {
       const paymentId = payment.id;
-      const email = (payment.email || payment.notes?.userEmail || '').toLowerCase().trim();
+      const email = (payment.notes?.userEmail || payment.email || '').toLowerCase().trim();
       const name = payment.notes?.userName || (email ? email.split('@')[0] : 'Student');
       const currencyOk = String(payment.currency || 'INR').toUpperCase() === 'INR';
       const amountPaise = typeof payment.amount === 'number' ? payment.amount : 0;

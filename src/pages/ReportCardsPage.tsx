@@ -127,7 +127,7 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
     if (!user) return;
     try {
       setLoadingPersonal(true);
-      const res = await fetchPersonalTestSeriesApi(targetExam);
+      const res = await fetchPersonalTestSeriesApi(isAcademics ? 'OTHER' : targetExam);
       setPersonalTests(res.tests || []);
     } catch (err) {
       console.warn('Failed to load personal test series:', err);
@@ -140,7 +140,7 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
     if (activeTab === 'personal-series') {
       loadPersonalTests();
     }
-  }, [activeTab, user, targetExam]);
+  }, [activeTab, user, targetExam, isAcademics]);
 
   const handleLaunchPersonalTest = async (testId: string, mode: 'exam' | 'practice') => {
     try {
@@ -148,7 +148,7 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
       setLaunchingPersonalAction({ id: testId, mode });
       const res = await fetchPersonalTestByIdApi(testId);
       if (res && res.test) {
-        navigate('/test-instructions', { state: { testData: res.test, mode } });
+        navigate('/test-instructions', { state: { testData: res.test, mode, portalMode } });
       }
     } catch (err: any) {
       alert(err.message || 'Failed to launch personal test.');
@@ -264,16 +264,24 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
     const loadStudentData = async () => {
       try {
         const [cards, mList, bList, aSummary] = await Promise.all([
-          fetchReportCardsApi(),
+          fetchReportCardsApi(undefined, isAcademics ? 'OTHER' : undefined),
           fetchMistakesApi(),
           fetchBookmarksApi(),
           fetchAnalyticsSummaryApi(),
         ]);
         if (mounted) {
           setReportCards(cards);
-          setMistakes(mList);
+          const scopedMistakes = isAcademics
+            ? mList
+            : mList;
+          setMistakes(scopedMistakes);
           setBookmarks(bList);
-          setAnalytics(aSummary);
+          if (isAcademics) {
+            const otherCards = cards.filter((rc) => rc.examCategory === 'OTHER');
+            setAnalytics(computeLocalAnalyticsSummary(otherCards));
+          } else {
+            setAnalytics(aSummary);
+          }
           setLoading(false);
         }
       } catch (err) {
@@ -287,7 +295,7 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
     return () => {
       mounted = false;
     };
-  }, [user, isTeacherOrAdmin]);
+  }, [user, isTeacherOrAdmin, isAcademics]);
 
   // Faculty/Admin: Load selected student's report cards, analytics, and mistakes
   useEffect(() => {
@@ -427,13 +435,14 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
 
     const testData: TestData = {
       title: `Mistake Retest (${questions.length} Questions)`,
+      examCategory: isAcademics ? 'OTHER' : targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : 'GATE',
       subject: mistakesToTest[0]?.subject || 'Mistake Retest',
       topic: 'Adaptive Revision',
       duration: Math.max(10, Math.round((questions.length * 162) / 60)), // ~2.7 min per question in minutes
       questions,
     };
 
-    navigate('/test', { state: { testData, mode: 'exam' } });
+    navigate('/test', { state: { testData, mode: 'exam', portalMode } });
   };
 
   // Retest Full Test from Report Card
@@ -492,14 +501,20 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
 
       const testData: TestData = {
         title: rc.testTitle,
-        examCategory: rc.examCategory as any,
+        examCategory: (rc.examCategory || (isAcademics ? 'OTHER' : targetExam)) as any,
         subject: questions[0]?.subject || (targetExam === 'JEE_MAINS' ? 'JEE Mains Test' : 'GATE Test'),
         topic: questions[0]?.topic || 'Retest',
         duration: rc.allocatedSeconds ? Math.max(1, Math.round(rc.allocatedSeconds / 60)) : Math.max(10, Math.round((questions.length * 162) / 60)),
         questions,
       };
 
-      navigate('/test', { state: { testData, mode: String(rc.mode || 'exam').toLowerCase() === 'practice' ? 'practice' : 'exam' } });
+      navigate('/test', {
+        state: {
+          testData,
+          mode: String(rc.mode || 'exam').toLowerCase() === 'practice' ? 'practice' : 'exam',
+          portalMode: rc.examCategory === 'OTHER' ? 'ACADEMICS' : portalMode,
+        },
+      });
     } finally {
       setLoadingRetestId(null);
     }
@@ -517,13 +532,14 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
 
     const testData: TestData = {
       title: `Bookmarked Questions Practice (${questions.length} Qs)`,
+      examCategory: isAcademics ? 'OTHER' : targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : 'GATE',
       subject: bookmarksToTest[0]?.subject || 'Bookmarks',
       topic: 'Saved Review',
       duration: Math.max(10, Math.round((questions.length * 162) / 60)),
       questions,
     };
 
-    navigate('/test', { state: { testData, mode: 'practice' } });
+    navigate('/test', { state: { testData, mode: 'practice', portalMode } });
   };
 
   // Practice a specific topic
@@ -552,13 +568,14 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
 
     const testData: TestData = {
       title: `Targeted Practice: ${topicName}`,
+      examCategory: isAcademics ? 'OTHER' : targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : 'GATE',
       subject: subjectName,
       topic: topicName,
       duration: Math.max(10, Math.round((matchingQuestions.length * 162) / 60)),
       questions: matchingQuestions,
     };
 
-    navigate('/test', { state: { testData, mode: 'practice' } });
+    navigate('/test', { state: { testData, mode: 'practice', portalMode } });
   };
 
   // Deduplicate identical submissions within 2 minutes
