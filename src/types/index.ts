@@ -223,6 +223,7 @@ export interface ValidationError {
 
 // ─── Authentication & Report Card Types ───
 export type TargetExamTrack = 'GATE' | 'JEE_MAINS' | 'OTHER' | 'SKILLS';
+export type AcademicClassCode = 'CLASS_8' | 'CLASS_9' | 'CLASS_10' | 'CLASS_11' | 'CLASS_12' | 'BTECH';
 
 export interface UserProfile {
   id: string;
@@ -231,7 +232,8 @@ export interface UserProfile {
   avatarUrl?: string | null;
   role?: 'STUDENT' | 'TEACHER' | 'ADMIN';
   targetExam?: TargetExamTrack | null;
-  gateSubject?: string | null; // e.g. "DA" | "AE"
+  gateSubject?: string | null; // e.g. "DA" | "AE" | "CE"
+  academicClass?: AcademicClassCode | null;
   isSubscribed?: boolean;
   subscriptionTier?: string | null;
   subscriptionUntil?: string | null;
@@ -245,6 +247,7 @@ export interface PlatformUser {
   role: 'STUDENT' | 'TEACHER' | 'ADMIN';
   targetExam?: TargetExamTrack | null;
   gateSubject?: string | null;
+  academicClass?: AcademicClassCode | null;
   isSubscribed?: boolean;
   subscriptionTier?: string | null;
   subscriptionUntil?: string | null;
@@ -437,9 +440,11 @@ export interface DashboardHomePayload {
   isStaff: boolean;
   targetExam: TargetExamTrack | null;
   gateSubject: string | null;
+  academicClass: AcademicClassCode | null;
   activeTracks: DashboardTrack[];
   needsTrackPicker: boolean;
   boards?: {
+    academicClass?: AcademicClassCode | null;
     pendingUpload: {
       id: string;
       reportCardId: string;

@@ -24,7 +24,8 @@ const AttachDiagramsModal = lazy(() => import('../components/AttachDiagramsModal
 const TestPaperPreviewModal = lazy(() => import('../components/TestPaperPreviewModal').then((m) => ({ default: m.TestPaperPreviewModal })));
 const AnswerSheetReviewModal = lazy(() => import('../components/AnswerSheetReviewModal'));
 import type { PreviewTestPayload } from '../components/TestPaperPreviewModal';
-import type { PricingPlan } from '../types';
+import type { AcademicClassCode, PricingPlan } from '../types';
+import { ACADEMIC_CLASS_OPTIONS, formatAcademicClassLabel } from '../utils/academicClasses';
 import {
   Layers,
   Sparkles,
@@ -64,6 +65,7 @@ interface OfficialTestItem {
   category: string;
   examCategory?: string;
   gatePaper?: string | null;
+  academicClass?: string | null;
   subject: string | null;
   totalQuestions: number;
   totalMarks: number;
@@ -257,6 +259,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
   const [uploadExamCategory, setUploadExamCategory] = useState<'GATE' | 'JEE_MAINS' | 'OTHER'>(
     isAcademics ? 'OTHER' : targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : 'GATE'
   );
+  const [uploadAcademicClass, setUploadAcademicClass] = useState<AcademicClassCode>('CLASS_12');
   const [uploadCategory, setUploadCategory] = useState<'FULL_MOCK' | 'SUBJECT_PACK' | 'TOPIC_TEST'>('FULL_MOCK');
   const [uploadSubject, setUploadSubject] = useState('');
   const [uploadIsFree, setUploadIsFree] = useState<boolean>(isAcademics);
@@ -397,6 +400,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
   const [editTitle, setEditTitle] = useState('');
   const [editDescription, setEditDescription] = useState('');
   const [editExamCategory, setEditExamCategory] = useState<'GATE' | 'JEE_MAINS' | 'OTHER'>('GATE');
+  const [editAcademicClass, setEditAcademicClass] = useState<AcademicClassCode>('CLASS_12');
   const [editCategory, setEditCategory] = useState<'FULL_MOCK' | 'SUBJECT_PACK' | 'TOPIC_TEST'>('FULL_MOCK');
   const [editSubject, setEditSubject] = useState('');
   const [editDuration, setEditDuration] = useState(180);
@@ -424,6 +428,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
     setEditTitle(test.title || '');
     setEditDescription(test.description || '');
     setEditExamCategory(test.examCategory === 'JEE_MAINS' ? 'JEE_MAINS' : test.examCategory === 'OTHER' ? 'OTHER' : 'GATE');
+    setEditAcademicClass((test.academicClass as AcademicClassCode) || 'CLASS_12');
     setEditGatePaper(
       test.gatePaper === 'ENG_MATH' || test.gatePaper === 'ALL' || !test.gatePaper
         ? 'ENG_MATH'
@@ -502,6 +507,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
         category: editCategory,
         examCategory: editExamCategory,
         gatePaper: editExamCategory === 'GATE' ? editGatePaper : null,
+        academicClass: editExamCategory === 'OTHER' ? editAcademicClass : null,
         subject: editSubject.trim() || undefined,
         durationMinutes: Number(editDuration) || 180,
         totalMarks: Number(editTotalMarks) || 100,
@@ -557,7 +563,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
 
   useEffect(() => {
     loadOfficialTests();
-  }, [examFilter, gateBranchFilter, user?.id, user?.targetExam, user?.gateSubject]);
+  }, [examFilter, gateBranchFilter, user?.id, user?.targetExam, user?.gateSubject, user?.academicClass]);
 
   useEffect(() => {
     if (!highlightedTestId || loading || tests.length === 0) return;
@@ -880,6 +886,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
         category: uploadCategory,
         examCategory: uploadExamCategory,
         gatePaper: uploadExamCategory === 'GATE' ? uploadGatePaper : null,
+        academicClass: uploadExamCategory === 'OTHER' ? uploadAcademicClass : null,
         subject: uploadSubject.trim() || undefined,
         isFree: uploadIsFree,
         requiresAnswerSheet: uploadRequiresAnswerSheet,
@@ -982,6 +989,11 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
   const filteredTests = tests.filter((t) => {
     if (isAcademics) {
       if (t.examCategory !== 'OTHER') return false;
+      if (!isTeacherOrAdmin && user?.role === 'STUDENT' && user.academicClass) {
+        if (t.academicClass && t.academicClass !== 'ALL' && t.academicClass !== user.academicClass) {
+          return false;
+        }
+      }
     } else {
       if (t.examCategory === 'OTHER') return false;
       if (examFilter !== 'ALL' && t.examCategory !== examFilter) {
@@ -1459,7 +1471,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                     ) : test.examCategory === 'OTHER' ? (
                       <span className="px-2.5 py-1 rounded-lg text-[11px] font-extrabold tracking-wide border bg-amber-50 text-amber-800 border-amber-200 whitespace-nowrap inline-flex items-center gap-1">
                         <span>📚</span>
-                        <span>Other</span>
+                        <span>{test.academicClass ? formatAcademicClassLabel(test.academicClass) : 'Boards'}</span>
                       </span>
                     ) : (
                       <span className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold tracking-wide border whitespace-nowrap inline-flex items-center gap-1 ${getGatePaperBadge(test.gatePaper).badgeClass}`}>
@@ -1923,6 +1935,26 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                   </select>
                 </div>
 
+                {/* Target Class / Level Selector (Only for OTHER / School & College) */}
+                {uploadExamCategory === 'OTHER' && (
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Target Class / Level (Student Isolation) *
+                    </label>
+                    <select
+                      value={uploadAcademicClass}
+                      onChange={(e) => setUploadAcademicClass(e.target.value as AcademicClassCode)}
+                      className="w-full px-3 py-2 text-xs rounded-xl border border-amber-300 bg-amber-50/40 focus:outline-none focus:ring-2 focus:ring-amber-500 font-semibold text-slate-800"
+                    >
+                      {ACADEMIC_CLASS_OPTIONS.map((cls) => (
+                        <option key={cls.code} value={cls.code}>
+                          {cls.label} — {cls.subtitle}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
                 {/* Test Title */}
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
@@ -1983,6 +2015,26 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                     />
                   </div>
                 </div>
+
+                {/* Target Class / Level Selector (Only for OTHER / School & College) */}
+                {editExamCategory === 'OTHER' && (
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Target Class / Level (Student Isolation) *
+                    </label>
+                    <select
+                      value={editAcademicClass}
+                      onChange={(e) => setEditAcademicClass(e.target.value as AcademicClassCode)}
+                      className="w-full px-3 py-2 text-xs rounded-xl border border-amber-300 bg-amber-50/40 focus:outline-none focus:ring-2 focus:ring-amber-500 font-semibold text-slate-800"
+                    >
+                      {ACADEMIC_CLASS_OPTIONS.map((cls) => (
+                        <option key={cls.code} value={cls.code}>
+                          {cls.label} — {cls.subtitle}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
 
                 {/* GATE Paper Branch Selector (Only for GATE) */}
                 {uploadExamCategory === 'GATE' && (
@@ -2381,6 +2433,46 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                     )}
                   </select>
                 </div>
+
+                {/* Target Class / Level Selector (Only for OTHER / School & College) */}
+                {uploadExamCategory === 'OTHER' && (
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Target Class / Level (Student Isolation) *
+                    </label>
+                    <select
+                      value={uploadAcademicClass}
+                      onChange={(e) => setUploadAcademicClass(e.target.value as AcademicClassCode)}
+                      className="w-full px-3 py-2 text-xs rounded-xl border border-amber-300 bg-amber-50/40 focus:outline-none focus:ring-2 focus:ring-amber-500 font-semibold text-slate-800"
+                    >
+                      {ACADEMIC_CLASS_OPTIONS.map((cls) => (
+                        <option key={cls.code} value={cls.code}>
+                          {cls.label} — {cls.subtitle}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                {/* Target Class / Level Selector (Only for OTHER / School & College) */}
+                {editExamCategory === 'OTHER' && (
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Target Class / Level (Student Isolation) *
+                    </label>
+                    <select
+                      value={editAcademicClass}
+                      onChange={(e) => setEditAcademicClass(e.target.value as AcademicClassCode)}
+                      className="w-full px-3 py-2 text-xs rounded-xl border border-amber-300 bg-amber-50/40 focus:outline-none focus:ring-2 focus:ring-amber-500 font-semibold text-slate-800"
+                    >
+                      {ACADEMIC_CLASS_OPTIONS.map((cls) => (
+                        <option key={cls.code} value={cls.code}>
+                          {cls.label} — {cls.subtitle}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
 
                 {/* GATE Paper Branch Selector (Only for GATE) */}
                 {editExamCategory === 'GATE' && (

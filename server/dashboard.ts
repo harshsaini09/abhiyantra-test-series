@@ -1,6 +1,7 @@
 import { Router, Response } from 'express';
 import { prisma, isDbConfigured } from './db.js';
 import { AuthenticatedRequest, isTeacherOrAdminUser, requireAuth } from './auth.js';
+import { announcementMatchesStudentClass } from './academicClasses.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -19,8 +20,9 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
         isStaff,
         targetExam: authUser.targetExam ?? null,
         gateSubject: authUser.gateSubject ?? null,
+        academicClass: authUser.academicClass ?? null,
         activeTracks: isStaff ? (['BOARDS', 'SKILLS', 'COMPETITIVE'] as DashboardTrack[]) : [],
-        needsTrackPicker: !isStaff && !authUser.targetExam,
+        needsTrackPicker: !isStaff && !authUser.targetExam && !authUser.academicClass,
       });
       return;
     }
@@ -32,6 +34,7 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
         role: true,
         targetExam: true,
         gateSubject: true,
+        academicClass: true,
         isSubscribed: true,
         githubStudentRepo: true,
       },
@@ -44,6 +47,7 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
 
     const targetExam = dbUser.targetExam ?? null;
     const gateSubject = dbUser.gateSubject ?? null;
+    const academicClass = dbUser.academicClass ?? null;
 
     // Fetch enrollments upfront (lightweight) so SKILLS track activates automatically when user joins any course
     const enrollments = await prisma.courseEnrollment.findMany({
@@ -86,9 +90,10 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
       tracksSet.add('SKILLS');
       tracksSet.add('COMPETITIVE');
     } else {
-      if (targetExam === 'OTHER') {
+      if (targetExam === 'OTHER' || Boolean(academicClass)) {
         tracksSet.add('BOARDS');
-      } else if (targetExam === 'GATE' || targetExam === 'JEE_MAINS') {
+      }
+      if (targetExam === 'GATE' || targetExam === 'JEE_MAINS') {
         tracksSet.add('COMPETITIVE');
       } else if (targetExam === 'SKILLS') {
         tracksSet.add('SKILLS');
@@ -134,7 +139,7 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
               }),
               prisma.academicAnnouncement.findMany({
                 orderBy: [{ isPinned: 'desc' }, { scheduledDate: 'asc' }, { createdAt: 'desc' }],
-                take: 4,
+                take: 25,
                 select: {
                   id: true,
                   title: true,
@@ -148,6 +153,7 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
                     select: {
                       id: true,
                       title: true,
+                      academicClass: true,
                       totalQuestions: true,
                       totalMarks: true,
                       durationMinutes: true,
@@ -196,14 +202,26 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
                   )
                 : 0;
 
+            const filteredAnnouncements = (isStaff || !academicClass
+              ? announcements
+              : announcements.filter((a) => {
+                  if (!announcementMatchesStudentClass(a.targetClass, academicClass)) return false;
+                  if (a.linkedTest?.academicClass && a.linkedTest.academicClass !== 'ALL' && a.linkedTest.academicClass !== academicClass) {
+                    return false;
+                  }
+                  return true;
+                })
+            ).slice(0, 4);
+
             return {
+              academicClass,
               pendingUpload: pendingUpload
                 ? {
                     ...pendingUpload,
                     uploadDeadlineAt: pendingUpload.uploadDeadlineAt.toISOString(),
                   }
                 : null,
-              announcements: announcements.map((a) => ({
+              announcements: filteredAnnouncements.map((a) => ({
                 id: a.id,
                 title: a.title,
                 description: a.description,
@@ -453,6 +471,7 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
       isStaff,
       targetExam,
       gateSubject,
+      academicClass,
       activeTracks,
       needsTrackPicker,
       boards: boardsSlice,

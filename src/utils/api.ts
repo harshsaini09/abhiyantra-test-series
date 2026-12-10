@@ -1801,22 +1801,29 @@ export async function syncRazorpayPaymentsApi(): Promise<{
 
 // ─── Test Series APIs (Official Teacher Series & Personal Series) ───
 
-export async function updateTargetExamApi(
-  targetExam: import('../types').TargetExamTrack,
-  gateSubject?: string | null
-): Promise<{ success: boolean; targetExam: string; gateSubject?: string | null }> {
-  const res = await fetch(`${API_BASE}/auth/target-exam`, {
+export async function saveStudentOnboardingApi(payload: {
+  targetExam?: import('../types').TargetExamTrack | null;
+  gateSubject?: string | null;
+  academicClass?: import('../types').AcademicClassCode | null;
+  includeSkills?: boolean;
+}): Promise<{
+  success: boolean;
+  targetExam: string | null;
+  gateSubject?: string | null;
+  academicClass?: import('../types').AcademicClassCode | null;
+}> {
+  const res = await fetch(`${API_BASE}/auth/onboarding`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       ...getAuthHeaders(),
     },
     credentials: 'include',
-    body: JSON.stringify({ targetExam, gateSubject }),
+    body: JSON.stringify(payload),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data.error || 'Failed to update target examination.');
+    throw new Error(data.error || 'Failed to save student focus preferences.');
   }
   if (data.token) {
     try {
@@ -1827,13 +1834,22 @@ export async function updateTargetExamApi(
     const raw = localStorage.getItem('abhiyantra_user_profile');
     if (raw) {
       const u = JSON.parse(raw);
-      u.targetExam = data.targetExam || targetExam;
-      u.gateSubject = data.gateSubject !== undefined ? data.gateSubject : gateSubject || null;
+      u.targetExam = data.targetExam ?? u.targetExam ?? null;
+      u.gateSubject = data.gateSubject ?? null;
+      u.academicClass = data.academicClass ?? u.academicClass ?? null;
       localStorage.setItem('abhiyantra_user_profile', JSON.stringify(u));
     }
   } catch {}
   invalidateOfficialTestSeriesCache();
+  clearDashboardHomeCache();
   return data;
+}
+
+export async function updateTargetExamApi(
+  targetExam: import('../types').TargetExamTrack,
+  gateSubject?: string | null
+): Promise<{ success: boolean; targetExam: string | null; gateSubject?: string | null }> {
+  return await saveStudentOnboardingApi({ targetExam, gateSubject });
 }
 
 export interface OfficialTestItem {
@@ -1843,6 +1859,7 @@ export interface OfficialTestItem {
   category: string;
   examCategory?: string;
   gatePaper?: string | null;
+  academicClass?: import('../types').AcademicClassCode | string | null;
   subject: string | null;
   totalQuestions: number;
   totalMarks: number;
@@ -1859,11 +1876,22 @@ export interface OfficialTestItem {
   creator?: { name: string; email: string };
 }
 
-const OFFICIAL_TESTS_CACHE_PREFIX = 'abhiyantra_official_tests_v3_';
+const OFFICIAL_TESTS_CACHE_PREFIX = 'abhiyantra_official_tests_v4_';
 
-export function getCachedOfficialTestSeries(examCategory?: string, gatePaper?: string): OfficialTestItem[] | null {
+function getUserScopeForTestsCache(): string {
   try {
-    const key = `${OFFICIAL_TESTS_CACHE_PREFIX}${examCategory || 'ALL'}_${gatePaper || 'ALL'}`;
+    const raw = localStorage.getItem('abhiyantra_user_profile');
+    if (!raw) return 'guest';
+    const u = JSON.parse(raw);
+    return `${u.id || 'u'}_${u.targetExam || 'none'}_${u.academicClass || 'noclass'}`;
+  } catch {
+    return 'guest';
+  }
+}
+
+export function getCachedOfficialTestSeries(examCategory?: string, gatePaper?: string, academicClass?: string): OfficialTestItem[] | null {
+  try {
+    const key = `${OFFICIAL_TESTS_CACHE_PREFIX}${getUserScopeForTestsCache()}_${examCategory || 'ALL'}_${gatePaper || 'ALL'}_${academicClass || 'ALL'}`;
     const raw = localStorage.getItem(key);
     if (raw) {
       const parsed = JSON.parse(raw);
@@ -1889,14 +1917,20 @@ export function invalidateOfficialTestSeriesCache() {
   }
 }
 
-export async function fetchOfficialTestSeriesApi(examCategory?: string, gatePaper?: string): Promise<{
+export async function fetchOfficialTestSeriesApi(
+  examCategory?: string,
+  gatePaper?: string,
+  academicClass?: string
+): Promise<{
   tests: OfficialTestItem[];
 }> {
   const params = new URLSearchParams();
   if (examCategory) params.append('examCategory', examCategory);
   if (gatePaper) params.append('gatePaper', gatePaper);
+  if (academicClass) params.append('academicClass', academicClass);
   const url = `${API_BASE}/test-series/official${params.toString() ? `?${params.toString()}` : ''}`;
-  const dedupeKey = `official_tests_${examCategory || 'ALL'}_${gatePaper || 'ALL'}`;
+  const scope = getUserScopeForTestsCache();
+  const dedupeKey = `official_tests_${scope}_${examCategory || 'ALL'}_${gatePaper || 'ALL'}_${academicClass || 'ALL'}`;
 
   return dedupedMemoryFetch(dedupeKey, async () => {
     const res = await fetch(url, {
@@ -1909,7 +1943,7 @@ export async function fetchOfficialTestSeriesApi(examCategory?: string, gatePape
     }
     const data = await res.json();
     try {
-      const key = `${OFFICIAL_TESTS_CACHE_PREFIX}${examCategory || 'ALL'}_${gatePaper || 'ALL'}`;
+      const key = `${OFFICIAL_TESTS_CACHE_PREFIX}${scope}_${examCategory || 'ALL'}_${gatePaper || 'ALL'}_${academicClass || 'ALL'}`;
       localStorage.setItem(key, JSON.stringify({ tests: data.tests || [], ts: Date.now() }));
     } catch {
       // ignore quota errors
@@ -1936,6 +1970,7 @@ export async function uploadOfficialTestSeriesApi(payload: {
   category?: string;
   examCategory?: 'GATE' | 'JEE_MAINS' | 'OTHER' | string;
   gatePaper?: string | null;
+  academicClass?: import('../types').AcademicClassCode | null;
   subject?: string;
   isFree?: boolean;
   requiresAnswerSheet?: boolean;
@@ -2025,6 +2060,7 @@ export async function savePersonalTestSeriesApi(payload: {
   category?: string;
   examCategory?: 'GATE' | 'JEE_MAINS' | 'OTHER' | string;
   gatePaper?: string | null;
+  academicClass?: import('../types').AcademicClassCode | null;
   subject?: string;
   testData: any;
 }): Promise<{ success: boolean; message: string; test: any; qbResult?: any }> {
@@ -2118,6 +2154,7 @@ export async function updateTestSeriesApi(
     category?: string;
     examCategory?: 'GATE' | 'JEE_MAINS' | 'OTHER' | string;
     gatePaper?: string | null;
+    academicClass?: import('../types').AcademicClassCode | null;
     subject?: string;
     duration?: number;
     durationMinutes?: number;

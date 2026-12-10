@@ -4,6 +4,7 @@ import { requireAuth, requireTeacherOrAdmin, AuthenticatedRequest, verifyUserTok
 import { ingestQuestions } from './ingest.js';
 import { inferSubjectFromContext } from './syllabusNormalizer.js';
 import { computeContentHash } from './contentHash.js';
+import { normalizeAcademicClass } from './academicClasses.js';
 
 const router = Router();
 
@@ -147,18 +148,28 @@ router.get('/official', async (req: Request, res: Response): Promise<void> => {
     const token = req.cookies?.token || (req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.slice(7) : null);
     const user = await resolveLiveAuthUser(token ? verifyUserToken(token) : null);
 
-    const { examCategory, gatePaper } = req.query;
+    const { examCategory, gatePaper, academicClass: rawClassFilter } = req.query;
     const reqCategory = typeof examCategory === 'string' ? examCategory.toUpperCase() : undefined;
+    const reqClassFilter = normalizeAcademicClass(rawClassFilter, true);
     const whereClause: any = { isOfficial: true };
 
     const isTeacherOrAdmin = isStaffUser(user);
 
-    // Strict Track & Branch Isolation for Student Accounts & Unauthenticated Guests:
+    // Strict Track, Branch & Class Segregation for Student Accounts & Unauthenticated Guests:
     if (user && user.role === 'STUDENT' && !isTeacherOrAdmin) {
-      if (user.targetExam === 'OTHER') {
+      if (reqCategory === 'OTHER' || (user.targetExam === 'OTHER' && !reqCategory)) {
         whereClause.examCategory = 'OTHER';
-      } else if (reqCategory === 'OTHER') {
-        whereClause.examCategory = 'OTHER';
+        if (user.academicClass) {
+          // Strict class isolation: student ONLY sees papers matching their enrolled class
+          whereClause.academicClass = user.academicClass;
+        } else if (user.targetExam === 'OTHER') {
+          // Legacy un-classed Board student sees common/unspecified until class is set
+          whereClause.academicClass = { in: ['CLASS_12', 'ALL'] };
+        } else {
+          // Enrolled only in Competitive/Skills without selecting a school class: do not show another class's papers
+          res.json({ tests: [], serverNow: new Date().toISOString() });
+          return;
+        }
       } else if (user.targetExam === 'GATE') {
         whereClause.examCategory = 'GATE';
         if (user.gateSubject) {
@@ -173,8 +184,13 @@ router.get('/official', async (req: Request, res: Response): Promise<void> => {
         }
       } else if (user.targetExam === 'JEE_MAINS') {
         whereClause.examCategory = 'JEE_MAINS';
+      } else if (user.targetExam === 'OTHER') {
+        whereClause.examCategory = 'OTHER';
+        if (user.academicClass) {
+          whereClause.academicClass = user.academicClass;
+        }
       } else {
-        // Un-onboarded student: only free previews or School/College
+        // Un-onboarded student: only free previews
         if (reqCategory === 'GATE' || reqCategory === 'JEE_MAINS') {
           whereClause.examCategory = reqCategory;
           whereClause.isFree = true;
@@ -182,12 +198,15 @@ router.get('/official', async (req: Request, res: Response): Promise<void> => {
           whereClause.examCategory = { in: ['GATE', 'JEE_MAINS'] };
           whereClause.isFree = true;
         } else {
-          whereClause.OR = [{ examCategory: 'OTHER' }, { isFree: true }];
+          whereClause.isFree = true;
         }
       }
     } else if (!user) {
       if (reqCategory === 'OTHER') {
         whereClause.examCategory = 'OTHER';
+        if (reqClassFilter && reqClassFilter !== 'ALL') {
+          whereClause.academicClass = reqClassFilter;
+        }
       } else if (reqCategory === 'GATE' || reqCategory === 'JEE_MAINS') {
         whereClause.examCategory = reqCategory;
         whereClause.isFree = true;
@@ -207,12 +226,16 @@ router.get('/official', async (req: Request, res: Response): Promise<void> => {
       if (gatePaper && typeof gatePaper === 'string' && gatePaper !== 'ALL') {
         whereClause.gatePaper = gatePaper.toUpperCase();
       }
+      if (reqClassFilter && reqClassFilter !== 'ALL') {
+        whereClause.academicClass = reqClassFilter;
+      }
     }
 
     const cacheKey = JSON.stringify({
       role: isTeacherOrAdmin ? 'STAFF' : user?.role || 'GUEST',
       targetExam: user?.targetExam || null,
       gateSubject: user?.gateSubject || null,
+      academicClass: user?.academicClass || reqClassFilter || null,
       examCategory: reqCategory || 'ALL',
       gatePaper: gatePaper || 'ALL',
     });
@@ -239,6 +262,7 @@ router.get('/official', async (req: Request, res: Response): Promise<void> => {
         category: true,
         examCategory: true,
         gatePaper: true,
+        academicClass: true,
         subject: true,
         totalQuestions: true,
         totalMarks: true,
@@ -327,15 +351,29 @@ router.get('/official/:id', requireAuth, async (req: AuthenticatedRequest, res: 
       return;
     }
     if (user && user.role === 'STUDENT' && !isTeacherOrAdmin) {
+      if (test.examCategory === 'OTHER') {
+        if (!user.academicClass) {
+          res.status(403).json({
+            error: 'Please select your School / College class before opening Board or College tests.',
+          });
+          return;
+        }
+        if (test.academicClass && test.academicClass !== 'ALL' && test.academicClass !== user.academicClass) {
+          res.status(403).json({
+            error: `Access restricted. This paper belongs to another class and your account is enrolled in ${user.academicClass.replace('_', ' ')}.`,
+          });
+          return;
+        }
+      }
       if (!user.targetExam && test.examCategory !== 'OTHER') {
         res.status(403).json({
           error: 'Please complete your exam track selection before opening competitive test papers.',
         });
         return;
       }
-      if (user.targetExam === 'OTHER' && test.examCategory !== 'OTHER') {
+      if ((user.targetExam === 'OTHER' || user.targetExam === 'SKILLS') && test.examCategory !== 'OTHER') {
         res.status(403).json({
-          error: 'Access restricted. Your account is enrolled in the School & College track and cannot open competitive GATE or JEE papers.',
+          error: 'Access restricted. Your account is not enrolled in a competitive GATE or JEE track.',
         });
         return;
       }
@@ -457,6 +495,7 @@ router.post('/upload', requireTeacherOrAdmin, async (req: AuthenticatedRequest, 
       category,
       examCategory = 'GATE',
       gatePaper,
+      academicClass: rawAcademicClass,
       subject,
       isFree,
       requiresAnswerSheet,
@@ -486,6 +525,10 @@ router.post('/upload', requireTeacherOrAdmin, async (req: AuthenticatedRequest, 
           ? rawPaper
           : inferGatePaperFromTitle(title || sanitized.title) || null)
       : null;
+    const effectiveAcademicClass =
+      effectiveExamCategory === 'OTHER'
+        ? normalizeAcademicClass(rawAcademicClass, false) || 'CLASS_12'
+        : null;
 
     const effectiveRequiresAnswerSheet =
       requiresAnswerSheet !== undefined ? Boolean(requiresAnswerSheet) : effectiveExamCategory === 'OTHER';
@@ -500,6 +543,7 @@ router.post('/upload', requireTeacherOrAdmin, async (req: AuthenticatedRequest, 
         category: category || (sanitized.totalQuestions >= 50 ? 'FULL_MOCK' : 'SUBJECT_PACK'),
         examCategory: effectiveExamCategory,
         gatePaper: effectiveGatePaper,
+        academicClass: effectiveAcademicClass,
         subject: subject || sanitized.questions[0]?.subject || inferSubjectFromTitle(title || sanitized.title, examCategory),
         totalQuestions: sanitized.totalQuestions,
         totalMarks: sanitized.totalMarks,
@@ -828,6 +872,7 @@ router.put('/:id', requireTeacherOrAdmin, async (req: AuthenticatedRequest, res:
       category,
       examCategory,
       gatePaper,
+      academicClass,
       subject,
       duration,
       durationMinutes,
@@ -873,6 +918,9 @@ router.put('/:id', requireTeacherOrAdmin, async (req: AuthenticatedRequest, res:
     if (gatePaper !== undefined) {
       const upper = gatePaper ? String(gatePaper).trim().toUpperCase() : '';
       updateData.gatePaper = upper && upper !== 'ALL' ? upper : null;
+    }
+    if (academicClass !== undefined) {
+      updateData.academicClass = academicClass ? normalizeAcademicClass(academicClass, false) : null;
     }
     if (subject !== undefined) updateData.subject = String(subject).trim() || null;
 

@@ -22,6 +22,7 @@ import QuickStartSheet from '../components/QuickStartSheet';
 import { AuthGateModal } from '../components/AuthGate';
 import { useAuth } from '../context/AuthContext';
 import { fetchOfficialTestByIdApi, fetchOfficialTestSeriesApi } from '../utils/api';
+import { ACADEMIC_CLASS_OPTIONS, formatAcademicClassLabel } from '../utils/academicClasses';
 import {
   createAnnouncementApi,
   deleteAnnouncementApi,
@@ -58,7 +59,7 @@ const CATEGORY_META: Record<
   },
 };
 
-const TARGET_CLASSES = ['All', 'Class 8–10', 'Class 11–12', 'B.Tech'];
+const TARGET_CLASSES = ['ALL', ...ACADEMIC_CLASS_OPTIONS.map((c) => c.code)];
 
 function formatCalendarBadge(dateStr?: string | null): { day: string; month: string } | null {
   if (!dateStr) return null;
@@ -115,7 +116,7 @@ export default function AcademicAnnouncementsPage() {
   );
   const [loading, setLoading] = useState(() => !(getCachedAnnouncements()?.length));
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
-  const [classFilter, setClassFilter] = useState<string>('All');
+  const [classFilter, setClassFilter] = useState<string>('ALL');
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -124,7 +125,7 @@ export default function AcademicAnnouncementsPage() {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState<AnnouncementCategory>('PROCTORED_TEST');
-  const [targetClass, setTargetClass] = useState('Class 11–12');
+  const [targetClass, setTargetClass] = useState('CLASS_12');
   const [scheduledDate, setScheduledDate] = useState('');
   const [timeSlot, setTimeSlot] = useState('10:00 AM – 11:30 AM');
   const [linkedTestId, setLinkedTestId] = useState('');
@@ -179,7 +180,12 @@ export default function AcademicAnnouncementsPage() {
   const filteredAnnouncements = useMemo(() => {
     return announcements.filter((item) => {
       if (categoryFilter !== 'ALL' && item.category !== categoryFilter) return false;
-      if (classFilter !== 'All' && item.targetClass !== 'All' && item.targetClass !== classFilter) {
+      if (
+        classFilter !== 'ALL' &&
+        item.targetClass &&
+        item.targetClass.toUpperCase() !== 'ALL' &&
+        item.targetClass !== classFilter
+      ) {
         return false;
       }
       return true;
@@ -191,7 +197,7 @@ export default function AcademicAnnouncementsPage() {
     setTitle('');
     setDescription('');
     setCategory('PROCTORED_TEST');
-    setTargetClass('Class 11–12');
+    setTargetClass('CLASS_12');
     setScheduledDate('');
     setTimeSlot('Opens at 2:00 PM IST');
     setLinkedTestId('');
@@ -205,7 +211,7 @@ export default function AcademicAnnouncementsPage() {
     setTitle(item.title);
     setDescription(item.description);
     setCategory((item.category as AnnouncementCategory) || 'MOCK_TEST');
-    setTargetClass(item.targetClass || 'All');
+    setTargetClass(item.targetClass || 'ALL');
     setScheduledDate(item.scheduledDate ? item.scheduledDate.slice(0, 10) : '');
     setTimeSlot(item.timeSlot || '');
     setLinkedTestId(item.linkedTestId || '');
@@ -393,7 +399,7 @@ export default function AcademicAnnouncementsPage() {
                 >
                   {TARGET_CLASSES.map((c) => (
                     <option key={c} value={c}>
-                      {c}
+                      {formatAcademicClassLabel(c)}
                     </option>
                   ))}
                 </select>
@@ -554,22 +560,28 @@ export default function AcademicAnnouncementsPage() {
             ))}
           </div>
 
-          <div className="flex items-center gap-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              Class:
+          {(!user || isTeacherOrAdmin || !user.academicClass) ? (
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                Class:
+              </span>
+              <select
+                value={classFilter}
+                onChange={(e) => setClassFilter(e.target.value)}
+                className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-500"
+              >
+                {TARGET_CLASSES.map((c) => (
+                  <option key={c} value={c}>
+                    {formatAcademicClassLabel(c)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : (
+            <span className="px-3 py-1.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-xs font-extrabold">
+              Showing: {formatAcademicClassLabel(user.academicClass)}
             </span>
-            <select
-              value={classFilter}
-              onChange={(e) => setClassFilter(e.target.value)}
-              className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-500"
-            >
-              {TARGET_CLASSES.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-          </div>
+          )}
         </div>
 
         {/* Announcements List */}
@@ -640,7 +652,7 @@ export default function AcademicAnnouncementsPage() {
                           {meta.label}
                         </span>
                         <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[11px] font-bold">
-                          {item.targetClass}
+                          {formatAcademicClassLabel(item.targetClass)}
                         </span>
                         {item.timeSlot && (
                           <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500">

@@ -3,6 +3,7 @@ import { OAuth2Client } from 'google-auth-library';
 import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
 import { prisma, isDbConfigured } from './db.js';
+import { normalizeAcademicClass } from './academicClasses.js';
 
 const router = Router();
 
@@ -37,6 +38,7 @@ export interface AuthUser {
   role?: 'STUDENT' | 'TEACHER' | 'ADMIN' | string;
   targetExam?: 'GATE' | 'JEE_MAINS' | 'OTHER' | 'SKILLS' | null;
   gateSubject?: string | null;
+  academicClass?: string | null;
   isSubscribed?: boolean;
   subscriptionTier?: string | null;
   subscriptionUntil?: string | null;
@@ -57,6 +59,7 @@ export function signUserToken(user: AuthUser): string {
       role: user.role || (isMasterAdminEmail(user.email) ? 'ADMIN' : 'STUDENT'),
       targetExam: user.targetExam || null,
       gateSubject: user.gateSubject || null,
+      academicClass: user.academicClass || null,
     },
     JWT_SECRET,
     { expiresIn: '30d' }
@@ -74,6 +77,7 @@ export async function resolveLiveAuthUser(tokenUser: AuthUser | null): Promise<A
           role: true,
           targetExam: true,
           gateSubject: true,
+          academicClass: true,
           isSubscribed: true,
           subscriptionTier: true,
           subscriptionUntil: true,
@@ -90,6 +94,7 @@ export async function resolveLiveAuthUser(tokenUser: AuthUser | null): Promise<A
           role: (dbUser.role as any) || tokenUser.role,
           targetExam: (dbUser.targetExam as any) || null,
           gateSubject: dbUser.gateSubject || null,
+          academicClass: dbUser.academicClass || null,
           isSubscribed: isSubActive,
           subscriptionTier: dbUser.subscriptionTier,
           subscriptionUntil: dbUser.subscriptionUntil?.toISOString() || null,
@@ -280,6 +285,7 @@ router.post('/google', async (req: Request, res: Response): Promise<void> => {
           role: dbUser.role || (isAdminUser ? 'ADMIN' : 'STUDENT'),
           targetExam: (dbUser as any).targetExam || null,
           gateSubject: (dbUser as any).gateSubject || null,
+          academicClass: (dbUser as any).academicClass || null,
           isSubscribed: isSubActive,
           subscriptionTier: dbUser.subscriptionTier,
           subscriptionUntil: dbUser.subscriptionUntil?.toISOString() || null,
@@ -362,6 +368,7 @@ router.get('/me', async (req: Request, res: Response): Promise<void> => {
             role: isAdminUser ? 'ADMIN' : (dbUser.role || 'STUDENT'),
             targetExam: (dbUser as any).targetExam || null,
             gateSubject: (dbUser as any).gateSubject || null,
+            academicClass: (dbUser as any).academicClass || null,
             isSubscribed: isSubActive,
             subscriptionTier: dbUser.subscriptionTier,
             subscriptionUntil: dbUser.subscriptionUntil?.toISOString() || null,
@@ -392,7 +399,9 @@ router.post('/logout', (_req: Request, res: Response): void => {
   res.json({ success: true, message: 'Logged out successfully.' });
 });
 
-// ─── 4. Update Target Examination (POST & PATCH /api/auth/target-exam) ───
+// ─── 4. Update Target Examination & Academic Class Onboarding ───
+const ALLOWED_TARGET_EXAMS = new Set(['GATE', 'JEE_MAINS', 'OTHER', 'SKILLS']);
+
 const handleUpdateTargetExam = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     const user = req.user;
@@ -401,69 +410,142 @@ const handleUpdateTargetExam = async (req: AuthenticatedRequest, res: Response):
       return;
     }
 
-    const { targetExam, gateSubject } = req.body;
-    if (targetExam !== 'GATE' && targetExam !== 'JEE_MAINS' && targetExam !== 'OTHER' && targetExam !== 'SKILLS') {
-      res.status(400).json({ error: 'Invalid targetExam. Must be "GATE", "JEE_MAINS", "OTHER", or "SKILLS".' });
-      return;
+    const { targetExam, gateSubject, academicClass: rawAcademicClass, includeSkills } = req.body || {};
+
+    let requestedExam: 'GATE' | 'JEE_MAINS' | 'OTHER' | 'SKILLS' | undefined;
+    if (targetExam !== undefined && targetExam !== null && targetExam !== '') {
+      if (!ALLOWED_TARGET_EXAMS.has(String(targetExam))) {
+        res.status(400).json({ error: 'Invalid targetExam. Must be "GATE", "JEE_MAINS", "OTHER", or "SKILLS".' });
+        return;
+      }
+      requestedExam = targetExam as 'GATE' | 'JEE_MAINS' | 'OTHER' | 'SKILLS';
     }
 
-    let resolvedGateSubject = targetExam === 'GATE' && gateSubject ? String(gateSubject).trim().toUpperCase() : null;
+    let requestedClass: string | null = null;
+    if (rawAcademicClass !== undefined && rawAcademicClass !== null && rawAcademicClass !== '') {
+      requestedClass = normalizeAcademicClass(rawAcademicClass, false);
+      if (!requestedClass) {
+        res.status(400).json({ error: 'Invalid academicClass. Select Class 8–12 or B.Tech.' });
+        return;
+      }
+    }
+
+    let resolvedGateSubject =
+      requestedExam === 'GATE' && gateSubject ? String(gateSubject).trim().toUpperCase() : null;
     if (resolvedGateSubject && !ALLOWED_GATE_PAPERS.has(resolvedGateSubject)) {
       res.status(400).json({ error: 'Invalid GATE paper code.' });
       return;
     }
 
+    let finalTargetExam: any = requestedExam ?? user.targetExam ?? null;
+    let finalGateSubject: string | null = resolvedGateSubject ?? user.gateSubject ?? null;
+    let finalAcademicClass: string | null = requestedClass ?? user.academicClass ?? null;
+
     if (isDbConfigured && prisma) {
       const existingUser = await prisma.user.findUnique({ where: { email: user.email } });
       if (existingUser) {
-        // Enforce 1-time selection: Students cannot switch track or branch once set
         const isStaff = existingUser.role === 'ADMIN' || existingUser.role === 'TEACHER' || isMasterAdminEmail(user.email);
-        if (!isStaff && existingUser.targetExam && existingUser.targetExam !== targetExam) {
-          res.status(403).json({
-            error: `Your target examination is locked to ${existingUser.targetExam}. Students cannot switch between tracks.`,
-            targetExam: existingUser.targetExam,
-            gateSubject: (existingUser as any).gateSubject || null,
-          });
-          return;
+
+        // Lock 1: Competitive exam & GATE branch isolation for students
+        // Allow 1-time upgrade from OTHER/SKILLS -> GATE/JEE_MAINS (so Board-only users can add JEE later),
+        // but strictly forbid switching GATE <-> JEE_MAINS or changing GATE branches.
+        if (requestedExam) {
+          const prevExam = existingUser.targetExam;
+          const isCompetitiveSwitch =
+            (prevExam === 'GATE' || prevExam === 'JEE_MAINS') && prevExam !== requestedExam;
+          const isLockedNonCompetitiveChange =
+            prevExam &&
+            prevExam !== requestedExam &&
+            prevExam !== 'OTHER' &&
+            prevExam !== 'SKILLS';
+          if (!isStaff && (isCompetitiveSwitch || isLockedNonCompetitiveChange)) {
+            res.status(403).json({
+              error: `Your target examination is locked to ${prevExam}. Students cannot switch competitive exam tracks.`,
+              targetExam: prevExam,
+              gateSubject: existingUser.gateSubject || null,
+            });
+            return;
+          }
+          // Prevent downgrading competitive lock back to OTHER/SKILLS if competitive already set
+          if (!isStaff && (prevExam === 'GATE' || prevExam === 'JEE_MAINS') && (requestedExam === 'OTHER' || requestedExam === 'SKILLS')) {
+            res.status(403).json({
+              error: `Your competitive track is locked to ${prevExam}. Use academicClass to add your School/College class.`,
+            });
+            return;
+          }
+          finalTargetExam = requestedExam;
+        } else {
+          finalTargetExam = existingUser.targetExam || (requestedClass ? 'OTHER' : includeSkills ? 'SKILLS' : null);
         }
-        const existingBranch = (existingUser as any).gateSubject || null;
-        if (!isStaff && targetExam === 'GATE' && existingBranch && resolvedGateSubject && existingBranch !== resolvedGateSubject) {
+
+        const existingBranch = existingUser.gateSubject || null;
+        if (!isStaff && finalTargetExam === 'GATE' && existingBranch && resolvedGateSubject && existingBranch !== resolvedGateSubject) {
           res.status(403).json({
             error: `Your GATE paper is locked to ${existingBranch}. Students cannot switch GATE branches.`,
-            targetExam: existingUser.targetExam,
+            targetExam: finalTargetExam,
             gateSubject: existingBranch,
           });
           return;
         }
-        if (targetExam === 'GATE' && !resolvedGateSubject && existingBranch) {
-          resolvedGateSubject = existingBranch;
-        }
-        if (targetExam === 'GATE' && !resolvedGateSubject && !isStaff) {
-          res.status(400).json({ error: 'Please select your enrolled GATE paper branch (e.g. DA, AE, CE).' });
-          return;
+        if (finalTargetExam === 'GATE') {
+          finalGateSubject = resolvedGateSubject || existingBranch;
+          if (!finalGateSubject && !isStaff) {
+            res.status(400).json({ error: 'Please select your enrolled GATE paper branch (e.g. DA, AE, CE).' });
+            return;
+          }
+        } else {
+          finalGateSubject = null;
         }
 
-        const updateData: any = { targetExam };
-        if (targetExam === 'GATE' && resolvedGateSubject) {
-          updateData.gateSubject = resolvedGateSubject;
-        } else if (targetExam !== 'GATE') {
-          updateData.gateSubject = null;
+        // Lock 2: Academic Class segregation lock for students (1-time selection)
+        const existingClass = existingUser.academicClass || null;
+        if (!isStaff && existingClass && requestedClass && existingClass !== requestedClass) {
+          res.status(403).json({
+            error: `Your School/College class is locked to ${existingClass}. Students cannot switch classes.`,
+            academicClass: existingClass,
+          });
+          return;
+        }
+        finalAcademicClass = requestedClass || existingClass;
+
+        if (!finalTargetExam && !finalAcademicClass && !includeSkills) {
+          res.status(400).json({ error: 'Please select at least one study track or class.' });
+          return;
         }
 
         await prisma.user.update({
           where: { email: user.email },
-          data: updateData,
+          data: {
+            targetExam: finalTargetExam,
+            gateSubject: finalGateSubject,
+            academicClass: finalAcademicClass,
+          },
         });
+
+        // If student opted into Skill Courses alongside School/Competitive, auto-enroll in default Python course
+        if (includeSkills) {
+          const starterCourse =
+            (await prisma.course.findFirst({ where: { slug: 'python-basic', isPublished: true }, select: { id: true } })) ||
+            (await prisma.course.findFirst({ where: { track: 'SKILL', isPublished: true }, select: { id: true } }));
+          if (starterCourse) {
+            await prisma.courseEnrollment.upsert({
+              where: { userId_courseId: { userId: existingUser.id, courseId: starterCourse.id } },
+              update: {},
+              create: { userId: existingUser.id, courseId: starterCourse.id },
+            });
+          }
+        }
       }
-    } else if (targetExam === 'GATE' && !resolvedGateSubject && !isTeacherOrAdminUser(user)) {
+    } else if (finalTargetExam === 'GATE' && !finalGateSubject && !isTeacherOrAdminUser(user)) {
       res.status(400).json({ error: 'Please select your enrolled GATE paper branch.' });
       return;
     }
 
     const updatedToken = signUserToken({
       ...user,
-      targetExam,
-      gateSubject: resolvedGateSubject,
+      targetExam: finalTargetExam,
+      gateSubject: finalGateSubject,
+      academicClass: finalAcademicClass,
     });
     res.cookie('token', updatedToken, {
       httpOnly: true,
@@ -476,18 +558,20 @@ const handleUpdateTargetExam = async (req: AuthenticatedRequest, res: Response):
 
     res.json({
       success: true,
-      message: `Target exam set to ${targetExam}`,
-      targetExam,
-      gateSubject: resolvedGateSubject,
+      message: 'Student focus preferences saved.',
+      targetExam: finalTargetExam,
+      gateSubject: finalGateSubject,
+      academicClass: finalAcademicClass,
       token: updatedToken,
     });
   } catch (err: any) {
-    console.error('Update targetExam error:', err);
-    res.status(500).json({ error: err.message || 'Failed to update target exam.' });
+    console.error('Update targetExam/onboarding error:', err);
+    res.status(500).json({ error: err.message || 'Failed to save onboarding preferences.' });
   }
 };
 router.post('/target-exam', requireAuth, handleUpdateTargetExam);
 router.patch('/target-exam', requireAuth, handleUpdateTargetExam);
+router.post('/onboarding', requireAuth, handleUpdateTargetExam);
 
 // ─── 4. Admin: Get All Users & Roles (GET /api/auth/admin/users) ───
 router.get('/admin/users', requireAdmin, async (_req: AuthenticatedRequest, res: Response): Promise<void> => {

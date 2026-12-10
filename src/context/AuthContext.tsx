@@ -1,14 +1,29 @@
 import { createContext, useCallback, useContext, useState, useEffect } from 'react';
 import type { ReactNode } from 'react';
-import type { UserProfile, TestResults, TargetExamTrack } from '../types';
-import { clearDashboardHomeCache, fetchCurrentUser, loginWithGoogleApi, logoutUserApi, saveReportCardApi, updateTargetExamApi } from '../utils/api';
+import type { UserProfile, TestResults, TargetExamTrack, AcademicClassCode } from '../types';
+import {
+  clearDashboardHomeCache,
+  fetchCurrentUser,
+  invalidateOfficialTestSeriesCache,
+  loginWithGoogleApi,
+  logoutUserApi,
+  saveReportCardApi,
+  saveStudentOnboardingApi,
+} from '../utils/api';
 
 interface AuthContextType {
   user: UserProfile | null;
   loading: boolean;
   targetExam: TargetExamTrack;
   gateSubject: string | null;
+  academicClass: AcademicClassCode | null;
   setTargetExam: (exam: TargetExamTrack, gateSubject?: string | null) => Promise<void>;
+  saveOnboarding: (payload: {
+    targetExam?: TargetExamTrack | null;
+    gateSubject?: string | null;
+    academicClass?: AcademicClassCode | null;
+    includeSkills?: boolean;
+  }) => Promise<void>;
   login: (credential: string) => Promise<boolean>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<UserProfile | null>;
@@ -82,8 +97,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [user?.id, user?.targetExam, user?.gateSubject]);
 
   const setTargetExam = async (exam: TargetExamTrack, gateSubject?: string | null) => {
-    // Prevent switching once a student has already selected an exam track
-    if (user && user.role === 'STUDENT' && user.targetExam && user.targetExam !== exam) {
+    const isStaff = user?.role === 'ADMIN' || user?.role === 'TEACHER';
+    const isCompetitiveSwitch =
+      user &&
+      !isStaff &&
+      (user.targetExam === 'GATE' || user.targetExam === 'JEE_MAINS') &&
+      user.targetExam !== exam;
+    if (isCompetitiveSwitch) {
       console.warn(`Target exam is locked to ${user.targetExam} for student accounts.`);
       return;
     }
@@ -104,17 +124,49 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       localStorage.setItem('abhiyantra_active_exam', exam);
     } catch {}
     if (user) {
-      await updateTargetExamApi(exam, gateSubject);
+      const saved = await saveStudentOnboardingApi({ targetExam: exam, gateSubject });
       setUser((prev) =>
         prev
           ? {
               ...prev,
-              targetExam: exam,
-              gateSubject: exam === 'GATE' ? (gateSubject ? gateSubject.toUpperCase() : prev.gateSubject) : null,
+              targetExam: (saved.targetExam as TargetExamTrack) || exam,
+              gateSubject: saved.gateSubject ?? null,
+              academicClass: saved.academicClass ?? prev.academicClass ?? null,
             }
           : null
       );
     }
+  };
+
+  const saveOnboarding = async (payload: {
+    targetExam?: TargetExamTrack | null;
+    gateSubject?: string | null;
+    academicClass?: AcademicClassCode | null;
+    includeSkills?: boolean;
+  }) => {
+    const saved = await saveStudentOnboardingApi(payload);
+    if (saved.targetExam) {
+      setTargetExamState(saved.targetExam as TargetExamTrack);
+      try {
+        localStorage.setItem('abhiyantra_active_exam', saved.targetExam);
+      } catch {}
+    }
+    if (saved.gateSubject) {
+      setGateSubjectState(saved.gateSubject);
+      try {
+        localStorage.setItem('abhiyantra_active_gate_subject', saved.gateSubject);
+      } catch {}
+    }
+    setUser((prev) =>
+      prev
+        ? {
+            ...prev,
+            targetExam: (saved.targetExam as TargetExamTrack) ?? prev.targetExam ?? null,
+            gateSubject: saved.gateSubject ?? prev.gateSubject ?? null,
+            academicClass: saved.academicClass ?? prev.academicClass ?? null,
+          }
+        : null
+    );
   };
 
   // Load user session on mount
@@ -198,6 +250,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = async () => {
     await logoutUserApi();
+    invalidateOfficialTestSeriesCache();
     clearDashboardHomeCache();
     clearPendingResults();
     setUser(null);
@@ -212,7 +265,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         loading,
         targetExam,
         gateSubject: user?.gateSubject || gateSubjectState,
+        academicClass: user?.academicClass || null,
         setTargetExam,
+        saveOnboarding,
         login,
         logout,
         refreshUser,

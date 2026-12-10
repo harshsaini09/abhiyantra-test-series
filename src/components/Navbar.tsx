@@ -26,6 +26,7 @@ import {
 import { GoogleLogin } from '@react-oauth/google';
 import { useAuth } from '../context/AuthContext';
 import { formatGatePaperLabel } from '../utils/gatePapers';
+import { formatAcademicClassLabel } from '../utils/academicClasses';
 import { prefetchRouteChunk } from '../App';
 import { resolvePortalFromRoute, type PortalMode } from '../utils/portalContext';
 import MobileQuickFinder from './MobileQuickFinder';
@@ -154,14 +155,24 @@ export default function Navbar({ portalOverride }: NavbarProps) {
     : competitiveBaseLinks;
 
   const studentTrack = user && !isTeacherOrAdmin ? user.targetExam ?? null : null;
+  const studentHasBoards = Boolean(user && !isTeacherOrAdmin && (user.academicClass || studentTrack === 'OTHER'));
+  const studentHasComp = Boolean(studentTrack === 'GATE' || studentTrack === 'JEE_MAINS');
 
   const links =
     portal === 'HUB'
-      ? studentTrack === 'OTHER'
+      ? studentHasBoards && studentHasComp
+        ? [
+            { to: '/', label: 'Home', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
+            { to: '/academics/test-series', label: 'Board Tests', shortLabel: 'Boards', icon: <School className="w-4 h-4" /> },
+            { to: '/academics/announcements', label: 'Schedule', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
+            { to: '/test-series', label: competitiveExam === 'JEE_MAINS' ? 'JEE Mocks' : 'GATE Mocks', shortLabel: competitiveExam === 'JEE_MAINS' ? 'JEE' : 'GATE', icon: <GraduationCap className="w-4 h-4" /> },
+            { to: '/report-cards', label: 'Reports', shortLabel: 'Reports', icon: <Award className="w-4 h-4" /> },
+          ]
+        : studentTrack === 'OTHER' || studentHasBoards
         ? academicsLinks
         : studentTrack === 'SKILLS'
         ? skillsLinks
-        : studentTrack === 'GATE' || studentTrack === 'JEE_MAINS'
+        : studentHasComp
         ? competitiveNavLinks
         : []
       : portal === 'SKILLS'
@@ -185,11 +196,17 @@ export default function Navbar({ portalOverride }: NavbarProps) {
 
   const subtitleLabel =
     portal === 'HUB'
-      ? 'Learning Hub'
+      ? studentHasBoards && studentHasComp && user?.academicClass
+        ? `${formatAcademicClassLabel(user.academicClass)} + ${competitiveExam === 'JEE_MAINS' ? 'JEE' : user.gateSubject ? `GATE ${user.gateSubject}` : 'GATE'}`
+        : user?.academicClass && studentTrack === 'OTHER'
+        ? formatAcademicClassLabel(user.academicClass)
+        : 'Learning Hub'
       : portal === 'SKILLS'
       ? 'Skills Lab'
       : portal === 'ACADEMICS'
-      ? 'School & College'
+      ? user?.academicClass && !isTeacherOrAdmin
+        ? formatAcademicClassLabel(user.academicClass)
+        : 'School & College'
       : competitiveExam === 'JEE_MAINS'
       ? 'JEE Mains'
       : user?.gateSubject
@@ -230,7 +247,15 @@ export default function Navbar({ portalOverride }: NavbarProps) {
 
   const mobileBottomLinks =
     portal === 'HUB'
-      ? studentTrack === 'OTHER'
+      ? studentHasBoards && studentHasComp
+        ? [
+            { to: '/', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
+            { to: '/academics/test-series', shortLabel: 'Boards', icon: <School className="w-4 h-4" /> },
+            { to: '/test-series', shortLabel: competitiveExam === 'JEE_MAINS' ? 'JEE' : 'GATE', icon: <GraduationCap className="w-4 h-4" /> },
+            { to: '/academics/announcements', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
+            { to: '/report-cards', shortLabel: 'Reports', icon: <Award className="w-4 h-4" /> },
+          ]
+        : studentTrack === 'OTHER' || studentHasBoards
         ? [
             { to: '/', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
             { to: '/academics/test-series', shortLabel: 'Tests', icon: <Layers className="w-4 h-4" /> },
@@ -245,7 +270,7 @@ export default function Navbar({ portalOverride }: NavbarProps) {
             { to: '/skills/dashboard', shortLabel: 'Coding', icon: <FolderGit2 className="w-4 h-4" /> },
             { to: '/skills/playground', shortLabel: 'IDE', icon: <Terminal className="w-4 h-4" /> },
           ]
-        : studentTrack === 'GATE' || studentTrack === 'JEE_MAINS'
+        : studentHasComp
         ? [
             { to: '/', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
             { to: '/test-series', shortLabel: 'Series', icon: <Layers className="w-4 h-4" /> },

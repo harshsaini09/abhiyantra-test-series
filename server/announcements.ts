@@ -1,6 +1,13 @@
 import { Router, Request, Response } from 'express';
 import { prisma, isDbConfigured } from './db.js';
-import { AuthenticatedRequest, isTeacherOrAdminUser, requireTeacherOrAdmin } from './auth.js';
+import {
+  AuthenticatedRequest,
+  isTeacherOrAdminUser,
+  requireTeacherOrAdmin,
+  resolveLiveAuthUser,
+  verifyUserToken,
+} from './auth.js';
+import { announcementMatchesStudentClass, normalizeAcademicClass } from './academicClasses.js';
 import { clearOfficialTestsCache } from './testSeries.js';
 
 const router = Router();
@@ -26,8 +33,14 @@ router.get('/', async (req: Request, res: Response) => {
       return res.json({ announcements: [] });
     }
 
+    const token =
+      req.cookies?.token ||
+      (req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.slice(7) : null);
+    const liveUser = await resolveLiveAuthUser(token ? verifyUserToken(token) : null);
+    const isStaff = isTeacherOrAdminUser(liveUser);
+
     const category = typeof req.query.category === 'string' ? req.query.category.trim().toUpperCase() : '';
-    const targetClass = typeof req.query.targetClass === 'string' ? req.query.targetClass.trim() : '';
+    const targetClassRaw = typeof req.query.targetClass === 'string' ? req.query.targetClass.trim() : '';
     const limitRaw = typeof req.query.limit === 'string' ? Number(req.query.limit) : 0;
     const limit = Number.isFinite(limitRaw) && limitRaw > 0 ? Math.min(Math.floor(limitRaw), 100) : undefined;
 
@@ -35,18 +48,20 @@ router.get('/', async (req: Request, res: Response) => {
     if (category && VALID_CATEGORIES.has(category)) {
       where.category = category;
     }
-    if (targetClass && targetClass !== 'All') {
-      where.targetClass = targetClass;
+    if (isStaff && targetClassRaw && targetClassRaw.toUpperCase() !== 'ALL') {
+      where.targetClass = normalizeAcademicClass(targetClassRaw, true) || targetClassRaw;
+    } else if (!liveUser && targetClassRaw && targetClassRaw.toUpperCase() !== 'ALL') {
+      where.targetClass = normalizeAcademicClass(targetClassRaw, true) || targetClassRaw;
     }
 
-    const announcements = await prisma.academicAnnouncement.findMany({
+    const rawAnnouncements = await prisma.academicAnnouncement.findMany({
       where,
       orderBy: [
         { isPinned: 'desc' },
         { scheduledDate: 'asc' },
         { createdAt: 'desc' },
       ],
-      ...(limit ? { take: limit } : {}),
+      ...(!liveUser && limit ? { take: limit } : {}),
       include: {
         createdBy: {
           select: { name: true, role: true },
@@ -59,13 +74,37 @@ router.get('/', async (req: Request, res: Response) => {
             totalMarks: true,
             isFree: true,
             examCategory: true,
+            academicClass: true,
             opensAt: true,
           },
         },
       },
     });
 
-    res.setHeader('Cache-Control', 'public, max-age=30, stale-while-revalidate=120');
+    // Strict Student Class Isolation: Student with enrolled academicClass ONLY sees matching class (or ALL)
+    const studentClass = !isStaff && liveUser?.role === 'STUDENT' ? liveUser.academicClass || null : null;
+    let announcements = rawAnnouncements;
+    if (studentClass) {
+      announcements = rawAnnouncements.filter((a) => {
+        if (!announcementMatchesStudentClass(a.targetClass, studentClass)) return false;
+        if (a.linkedTest?.academicClass && a.linkedTest.academicClass !== 'ALL' && a.linkedTest.academicClass !== studentClass) {
+          return false;
+        }
+        return true;
+      });
+    } else if (!isStaff && liveUser?.role === 'STUDENT') {
+      // Student without an enrolled school/college class should not see class-restricted announcements
+      announcements = [];
+    }
+    if (limit && announcements.length > limit) {
+      announcements = announcements.slice(0, limit);
+    }
+
+    if (liveUser) {
+      res.setHeader('Cache-Control', 'private, no-store');
+    } else {
+      res.setHeader('Cache-Control', 'public, max-age=30, stale-while-revalidate=120');
+    }
     return res.json({ announcements, serverNow: new Date().toISOString() });
   } catch (err) {
     console.error('GET /api/announcements error:', err);
@@ -99,7 +138,7 @@ router.post('/', requireTeacherOrAdmin, async (req: AuthenticatedRequest, res: R
 
     const isPrivileged = isTeacherOrAdminUser(req.user);
     const category = normalizeCategory(req.body?.category);
-    const targetClass = String(req.body?.targetClass || 'All').trim().slice(0, 60) || 'All';
+    const targetClass = normalizeAcademicClass(req.body?.targetClass, true) || 'ALL';
     const scheduledDate = parseScheduledDate(req.body?.scheduledDate);
     const timeSlot = req.body?.timeSlot ? String(req.body.timeSlot).trim().slice(0, 80) : null;
     const actionUrl = isPrivileged ? sanitizeActionUrl(req.body?.actionUrl) : null;
@@ -198,7 +237,9 @@ router.patch('/:id', requireTeacherOrAdmin, async (req: AuthenticatedRequest, re
     if (req.body?.title !== undefined) data.title = String(req.body.title).trim().slice(0, 200);
     if (req.body?.description !== undefined) data.description = String(req.body.description).trim().slice(0, 3000);
     if (req.body?.category !== undefined) data.category = normalizeCategory(req.body.category);
-    if (req.body?.targetClass !== undefined) data.targetClass = String(req.body.targetClass).trim().slice(0, 60) || 'All';
+    if (req.body?.targetClass !== undefined) {
+      data.targetClass = normalizeAcademicClass(req.body.targetClass, true) || 'ALL';
+    }
     if (req.body?.scheduledDate !== undefined) data.scheduledDate = parseScheduledDate(req.body.scheduledDate);
     if (req.body?.timeSlot !== undefined) data.timeSlot = req.body.timeSlot ? String(req.body.timeSlot).trim().slice(0, 80) : null;
     if (req.body?.actionUrl !== undefined) data.actionUrl = sanitizeActionUrl(req.body.actionUrl);

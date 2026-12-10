@@ -271,6 +271,9 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
     if (!includeDrafts) {
       where.isPublished = true;
     }
+    if (track === 'SCHOOL_COLLEGE' && user && !isStaff && user.role === 'STUDENT' && user.academicClass) {
+      where.OR = [{ academicClass: user.academicClass }, { academicClass: null }];
+    }
 
     const courses = await prisma.course.findMany({
       where,

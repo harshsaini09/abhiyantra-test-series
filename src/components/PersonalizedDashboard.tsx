@@ -29,11 +29,12 @@ import { useAuth } from '../context/AuthContext';
 import { prefetchRouteChunk } from '../App';
 import { hasInProgressTest } from '../utils/storage';
 import { ACTIVE_GATE_PAPERS, formatGatePaperLabel } from '../utils/gatePapers';
+import { ACADEMIC_CLASS_OPTIONS, formatAcademicClassLabel } from '../utils/academicClasses';
 import {
   clearDashboardHomeCache,
   fetchDashboardHomeApi,
 } from '../utils/api';
-import type { DashboardHomePayload, DashboardTrack, TargetExamTrack } from '../types';
+import type { AcademicClassCode, DashboardHomePayload, DashboardTrack, TargetExamTrack } from '../types';
 
 function formatCountdown(targetIso: string, nowMs: number): string {
   const diffSec = Math.max(0, Math.floor((new Date(targetIso).getTime() - nowMs) / 1000));
@@ -59,7 +60,7 @@ function formatScheduledBadge(iso: string | null): { day: string; month: string 
 
 export const PersonalizedDashboard: React.FC = () => {
   const navigate = useNavigate();
-  const { user, setTargetExam } = useAuth();
+  const { user, saveOnboarding } = useAuth();
   const [data, setData] = useState<DashboardHomePayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -67,11 +68,22 @@ export const PersonalizedDashboard: React.FC = () => {
   const [activeFilter, setActiveFilter] = useState<'ALL' | DashboardTrack>('ALL');
   const [showResumeCbt] = useState(() => hasInProgressTest());
 
-  // First-time Track Picker state
-  const [pickingCompetitive, setPickingCompetitive] = useState<'SELECT' | 'GATE_BRANCH' | null>(null);
+  // Multi-select Combo Track Picker state
+  const [pickSchool, setPickSchool] = useState(false);
+  const [pickedClass, setPickedClass] = useState<AcademicClassCode | null>(null);
+  const [pickComp, setPickComp] = useState<'NONE' | 'JEE_MAINS' | 'GATE'>('NONE');
   const [selectedGatePaper, setSelectedGatePaper] = useState<string>('DA');
-  const [savingTrack, setSavingTrack] = useState<string | null>(null);
+  const [pickSkills, setPickSkills] = useState(false);
+  const [savingOnboarding, setSavingOnboarding] = useState(false);
   const [pickerError, setPickerError] = useState<string | null>(null);
+
+  // One-time Combo Adder for existing single-track users
+  const [comboAddMode, setComboAddMode] = useState<'NONE' | 'ADD_CLASS' | 'ADD_COMPETITIVE'>('NONE');
+  const [comboClassChoice, setComboClassChoice] = useState<AcademicClassCode>('CLASS_12');
+  const [comboCompChoice, setComboCompChoice] = useState<'JEE_MAINS' | 'GATE'>('JEE_MAINS');
+  const [comboGatePaper, setComboGatePaper] = useState<string>('DA');
+  const [savingComboAdd, setSavingComboAdd] = useState(false);
+  const [comboAddError, setComboAddError] = useState<string | null>(null);
 
   const loadDashboard = useCallback(
     async (forceRefresh = false) => {
@@ -109,18 +121,61 @@ export const PersonalizedDashboard: React.FC = () => {
     return () => window.clearInterval(id);
   }, [hasLiveTimer]);
 
-  const handleSelectInitialTrack = async (track: TargetExamTrack, gateSubject?: string | null) => {
+  const handleSaveComboOnboarding = async () => {
+    setPickerError(null);
+    if (!pickSchool && pickComp === 'NONE' && !pickSkills) {
+      setPickerError('Please choose at least one study focus (School/College, Competitive, or Skill Courses).');
+      return;
+    }
+    if (pickSchool && !pickedClass) {
+      setPickerError('Please select your exact School / College class (e.g. Class 10, Class 12, or B.Tech).');
+      return;
+    }
+    const targetExam: TargetExamTrack =
+      pickComp === 'JEE_MAINS'
+        ? 'JEE_MAINS'
+        : pickComp === 'GATE'
+        ? 'GATE'
+        : pickSchool
+        ? 'OTHER'
+        : 'SKILLS';
+
     try {
-      setSavingTrack(track);
-      setPickerError(null);
-      await setTargetExam(track, track === 'GATE' ? gateSubject || selectedGatePaper : null);
+      setSavingOnboarding(true);
+      await saveOnboarding({
+        targetExam,
+        gateSubject: targetExam === 'GATE' ? selectedGatePaper : null,
+        academicClass: pickSchool ? pickedClass : null,
+        includeSkills: pickSkills,
+      });
       clearDashboardHomeCache();
-      setPickingCompetitive(null);
       await loadDashboard(true);
     } catch (err: any) {
-      setPickerError(err?.message || 'Could not save your focus track.');
+      setPickerError(err?.message || 'Could not save your preferences.');
     } finally {
-      setSavingTrack(null);
+      setSavingOnboarding(false);
+    }
+  };
+
+  const handleSaveComboAddition = async () => {
+    setComboAddError(null);
+    try {
+      setSavingComboAdd(true);
+      if (comboAddMode === 'ADD_CLASS') {
+        await saveOnboarding({ academicClass: comboClassChoice });
+      } else if (comboAddMode === 'ADD_COMPETITIVE') {
+        await saveOnboarding({
+          targetExam: comboCompChoice,
+          gateSubject: comboCompChoice === 'GATE' ? comboGatePaper : null,
+        });
+      }
+      setComboAddMode('NONE');
+      clearDashboardHomeCache();
+      await loadDashboard(true);
+    } catch (err: any) {
+      setComboAddError(err?.message || 'Could not update your combo enrollment.');
+    } finally {
+      setSavingComboAdd(false);
     }
   };
 
@@ -137,8 +192,13 @@ export const PersonalizedDashboard: React.FC = () => {
 
   const trackTitle = useMemo(() => {
     if (data?.isStaff) return 'Faculty & Admin Command';
-    if (tracks.length > 1) return 'My Learning Hub';
-    if (tracks[0] === 'BOARDS') return 'School & College Hub';
+    const clsLabel = data?.academicClass ? formatAcademicClassLabel(data.academicClass) : null;
+    if (tracks.length > 1) {
+      return clsLabel && tracks.includes('COMPETITIVE')
+        ? `${clsLabel} + ${data?.competitive?.examCategory === 'JEE_MAINS' ? 'JEE Mains' : `GATE ${data?.competitive?.gatePaper || ''}`.trim()}`
+        : 'My Learning Hub';
+    }
+    if (tracks[0] === 'BOARDS') return clsLabel ? `${clsLabel} Hub` : 'School & College Hub';
     if (tracks[0] === 'SKILLS') return 'Coding & Skills Workspace';
     if (tracks[0] === 'COMPETITIVE') {
       if (data?.competitive?.examCategory === 'JEE_MAINS') return 'JEE Mains Prep Hub';
@@ -188,15 +248,21 @@ export const PersonalizedDashboard: React.FC = () => {
               <span>
                 {data.isStaff
                   ? 'Faculty'
-                  : data.targetExam === 'GATE' && data.gateSubject
-                  ? `GATE ${data.gateSubject}`
-                  : data.targetExam === 'JEE_MAINS'
-                  ? 'JEE Mains'
-                  : data.targetExam === 'OTHER'
-                  ? 'Boards Track'
-                  : tracks.includes('SKILLS')
-                  ? 'Skill Lab'
-                  : 'New Student'}
+                  : [
+                      data.academicClass ? formatAcademicClassLabel(data.academicClass) : null,
+                      data.targetExam === 'GATE' && data.gateSubject
+                        ? `GATE ${data.gateSubject}`
+                        : data.targetExam === 'JEE_MAINS'
+                        ? 'JEE Mains'
+                        : !data.academicClass && data.targetExam === 'OTHER'
+                        ? 'Boards Track'
+                        : null,
+                      !data.academicClass && tracks.includes('SKILLS') && data.targetExam === 'SKILLS'
+                        ? 'Skill Lab'
+                        : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' • ') || 'New Student'}
               </span>
             </span>
           )}
@@ -229,7 +295,7 @@ export const PersonalizedDashboard: React.FC = () => {
           </div>
         )}
 
-        {/* 1-Time Focus Picker when logged-in student has no active track or enrollments yet */}
+        {/* 1-Time Multi-Select Combo Setup when logged-in student has no active track or class yet */}
         {!loading && data?.needsTrackPicker && (
           <section className="p-4 sm:p-6 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-4">
             <div className="text-center space-y-1">
@@ -237,10 +303,10 @@ export const PersonalizedDashboard: React.FC = () => {
                 <Sparkles className="w-3 h-3" /> 1-Time Setup
               </span>
               <h2 className="text-base sm:text-xl font-black text-slate-900">
-                What are you preparing for?
+                What are you studying?
               </h2>
-              <p className="text-xs sm:text-sm text-slate-500 max-w-md mx-auto">
-                Choose your focus so your home screen shows only your relevant tests, schedule, or coding lessons.
+              <p className="text-xs sm:text-sm text-slate-500 max-w-lg mx-auto">
+                Select 1 or combine tracks (for example: <strong>Class 12 + JEE Mains</strong> or <strong>B.Tech + GATE</strong>). Your home screen &amp; tests stay strictly isolated to your choices.
               </p>
             </div>
 
@@ -250,125 +316,311 @@ export const PersonalizedDashboard: React.FC = () => {
               </div>
             )}
 
-            {pickingCompetitive === 'GATE_BRANCH' ? (
-              <div className="space-y-3 pt-1">
-                <p className="text-xs font-extrabold text-slate-700 text-center uppercase tracking-wider">
-                  Select Your GATE Paper Branch
-                </p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {ACTIVE_GATE_PAPERS.map((paper) => (
-                    <button
-                      key={paper.code}
-                      type="button"
-                      onClick={() => setSelectedGatePaper(paper.code)}
-                      className={`p-3 rounded-xl border text-left transition cursor-pointer ${
-                        selectedGatePaper === paper.code
-                          ? 'bg-indigo-50 border-indigo-600 text-indigo-900 font-bold'
-                          : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-                      }`}
-                    >
-                      <span className="text-xs font-black">{paper.code}</span> —{' '}
-                      <span className="text-xs">{formatGatePaperLabel(paper.code)}</span>
-                    </button>
-                  ))}
-                </div>
-                <div className="flex items-center justify-between gap-2 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setPickingCompetitive(null)}
-                    className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 cursor-pointer"
-                  >
-                    ← Back
-                  </button>
-                  <button
-                    type="button"
-                    disabled={savingTrack === 'GATE'}
-                    onClick={() => void handleSelectInitialTrack('GATE', selectedGatePaper)}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black cursor-pointer disabled:opacity-60"
-                  >
-                    {savingTrack === 'GATE' && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                    <span>Save GATE {selectedGatePaper} Workspace</span>
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+            <div className="space-y-3">
+              {/* 1. School / College (Class-segregated) */}
+              <div
+                className={`rounded-2xl border-2 p-4 transition ${
+                  pickSchool ? 'border-amber-500 bg-amber-50/40' : 'border-slate-200 bg-white'
+                }`}
+              >
                 <button
                   type="button"
-                  disabled={Boolean(savingTrack)}
-                  onClick={() => void handleSelectInitialTrack('OTHER')}
-                  className="p-4 rounded-2xl bg-amber-50/70 border-2 border-amber-200 hover:border-amber-500 text-left space-y-2 transition cursor-pointer disabled:opacity-60"
+                  onClick={() => setPickSchool((p) => !p)}
+                  className="w-full flex items-center justify-between gap-3 text-left cursor-pointer"
                 >
-                  <div className="flex items-center justify-between">
-                    <div className="p-2 rounded-xl bg-amber-100 text-amber-800">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="p-2 rounded-xl bg-amber-100 text-amber-800 shrink-0">
                       <School className="w-5 h-5" />
                     </div>
-                    {savingTrack === 'OTHER' ? (
-                      <Loader2 className="w-4 h-4 animate-spin text-amber-700" />
-                    ) : (
-                      <ArrowRight className="w-4 h-4 text-amber-700" />
-                    )}
-                  </div>
-                  <p className="text-sm font-black text-slate-900">School &amp; College</p>
-                  <p className="text-[11px] text-slate-600 leading-relaxed">
-                    Class 8th–12th Board unit tests, 2:00 PM schedule &amp; written sheet scan.
-                  </p>
-                </button>
-
-                <button
-                  type="button"
-                  disabled={Boolean(savingTrack)}
-                  onClick={() => void handleSelectInitialTrack('SKILLS')}
-                  className="p-4 rounded-2xl bg-emerald-50/70 border-2 border-emerald-200 hover:border-emerald-500 text-left space-y-2 transition cursor-pointer disabled:opacity-60"
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="p-2 rounded-xl bg-emerald-100 text-emerald-800">
-                      <Code2 className="w-5 h-5" />
+                    <div className="min-w-0">
+                      <p className="text-sm font-black text-slate-900">School / College</p>
+                      <p className="text-[11px] text-slate-500">
+                        Class 8th–12th Board mocks, 2:00 PM schedule &amp; written sheet scan
+                      </p>
                     </div>
-                    {savingTrack === 'SKILLS' ? (
-                      <Loader2 className="w-4 h-4 animate-spin text-emerald-700" />
-                    ) : (
-                      <ArrowRight className="w-4 h-4 text-emerald-700" />
-                    )}
                   </div>
-                  <p className="text-sm font-black text-slate-900">Skill Courses &amp; Python</p>
-                  <p className="text-[11px] text-slate-600 leading-relaxed">
-                    Video lectures, built-in Python IDE compiler &amp; cloud files.
-                  </p>
+                  <span
+                    className={`px-3 py-1 rounded-full text-[11px] font-black shrink-0 ${
+                      pickSchool ? 'bg-amber-600 text-white' : 'bg-slate-100 text-slate-600'
+                    }`}
+                  >
+                    {pickSchool ? 'Selected ✓' : '+ Add'}
+                  </span>
                 </button>
 
-                <div className="p-4 rounded-2xl bg-indigo-50/70 border-2 border-indigo-200 text-left space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <div className="p-2 rounded-xl bg-indigo-100 text-indigo-800">
+                {pickSchool && (
+                  <div className="mt-3 pt-3 border-t border-amber-200/80 space-y-2">
+                    <p className="text-[11px] font-extrabold text-amber-900 uppercase tracking-wider">
+                      Select Your Exact Class (1-Time Lock):
+                    </p>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      {ACADEMIC_CLASS_OPTIONS.map((cls) => {
+                        const active = pickedClass === cls.code;
+                        return (
+                          <button
+                            key={cls.code}
+                            type="button"
+                            onClick={() => setPickedClass(cls.code)}
+                            className={`p-2.5 rounded-xl border text-left transition cursor-pointer ${
+                              active
+                                ? 'bg-amber-600 border-amber-700 text-white shadow-xs'
+                                : 'bg-white border-amber-200/80 text-slate-800 hover:bg-amber-50'
+                            }`}
+                          >
+                            <p className="text-xs font-black">{cls.label}</p>
+                            <p className={`text-[10px] truncate ${active ? 'text-amber-100' : 'text-slate-500'}`}>
+                              {cls.subtitle}
+                            </p>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* 2. Competitive Exam (GATE / JEE Mains) */}
+              <div
+                className={`rounded-2xl border-2 p-4 transition ${
+                  pickComp !== 'NONE' ? 'border-indigo-600 bg-indigo-50/30' : 'border-slate-200 bg-white'
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="p-2 rounded-xl bg-indigo-100 text-indigo-800 shrink-0">
                       <GraduationCap className="w-5 h-5" />
                     </div>
+                    <div className="min-w-0">
+                      <p className="text-sm font-black text-slate-900">Competitive Exam (Optional)</p>
+                      <p className="text-[11px] text-slate-500">
+                        Combine with Class 11/12/B.Tech or prepare exclusively (strict single-exam lock)
+                      </p>
+                    </div>
                   </div>
-                  <p className="text-sm font-black text-slate-900">Competitive Exams</p>
-                  <p className="text-[11px] text-slate-600 leading-relaxed">
-                    Strict single-exam prep track: choose GATE paper or JEE Mains.
-                  </p>
-                  <div className="flex gap-2 pt-0.5">
+                  <div className="flex items-center gap-1.5 shrink-0">
                     <button
                       type="button"
-                      disabled={Boolean(savingTrack)}
-                      onClick={() => setPickingCompetitive('GATE_BRANCH')}
-                      className="flex-1 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-black cursor-pointer"
+                      onClick={() => setPickComp((prev) => (prev === 'JEE_MAINS' ? 'NONE' : 'JEE_MAINS'))}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-black border transition cursor-pointer ${
+                        pickComp === 'JEE_MAINS'
+                          ? 'bg-cyan-600 border-cyan-700 text-white'
+                          : 'bg-white border-slate-200 text-slate-700 hover:bg-cyan-50'
+                      }`}
+                    >
+                      JEE Mains
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPickComp((prev) => (prev === 'GATE' ? 'NONE' : 'GATE'))}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-black border transition cursor-pointer ${
+                        pickComp === 'GATE'
+                          ? 'bg-indigo-600 border-indigo-700 text-white'
+                          : 'bg-white border-slate-200 text-slate-700 hover:bg-indigo-50'
+                      }`}
                     >
                       GATE
                     </button>
-                    <button
-                      type="button"
-                      disabled={Boolean(savingTrack)}
-                      onClick={() => void handleSelectInitialTrack('JEE_MAINS')}
-                      className="flex-1 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-white text-[11px] font-black cursor-pointer"
-                    >
-                      {savingTrack === 'JEE_MAINS' ? '...' : 'JEE Mains'}
-                    </button>
                   </div>
                 </div>
+
+                {pickComp === 'GATE' && (
+                  <div className="mt-3 pt-3 border-t border-indigo-200/80 space-y-2">
+                    <p className="text-[11px] font-extrabold text-indigo-900 uppercase tracking-wider">
+                      Select Your GATE Core Paper Branch:
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      {ACTIVE_GATE_PAPERS.map((paper) => (
+                        <button
+                          key={paper.code}
+                          type="button"
+                          onClick={() => setSelectedGatePaper(paper.code)}
+                          className={`p-2.5 rounded-xl border text-left transition cursor-pointer ${
+                            selectedGatePaper === paper.code
+                              ? 'bg-indigo-600 border-indigo-700 text-white'
+                              : 'bg-white border-indigo-200 text-slate-800 hover:bg-indigo-50'
+                          }`}
+                        >
+                          <p className="text-xs font-black">
+                            {paper.emoji} {paper.code}
+                          </p>
+                          <p className={`text-[10px] truncate ${selectedGatePaper === paper.code ? 'text-indigo-100' : 'text-slate-500'}`}>
+                            {formatGatePaperLabel(paper.code)}
+                          </p>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* 3. Skill Courses & Python Lab */}
+              <button
+                type="button"
+                onClick={() => setPickSkills((p) => !p)}
+                className={`w-full rounded-2xl border-2 p-4 flex items-center justify-between gap-3 text-left transition cursor-pointer ${
+                  pickSkills ? 'border-emerald-600 bg-emerald-50/40' : 'border-slate-200 bg-white'
+                }`}
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="p-2 rounded-xl bg-emerald-100 text-emerald-800 shrink-0">
+                    <Code2 className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-black text-slate-900">Skill Courses &amp; Python Lab</p>
+                    <p className="text-[11px] text-slate-500">
+                      Video lectures, in-browser Python compiler &amp; GitHub workspace
+                    </p>
+                  </div>
+                </div>
+                <span
+                  className={`px-3 py-1 rounded-full text-[11px] font-black shrink-0 ${
+                    pickSkills ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-600'
+                  }`}
+                >
+                  {pickSkills ? 'Included ✓' : '+ Add'}
+                </span>
+              </button>
+            </div>
+
+            <div className="pt-1 flex justify-end">
+              <button
+                type="button"
+                disabled={savingOnboarding}
+                onClick={() => void handleSaveComboOnboarding()}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-black shadow-md transition cursor-pointer disabled:opacity-60"
+              >
+                {savingOnboarding && <Loader2 className="w-4 h-4 animate-spin" />}
+                <span>Save &amp; Open My Workspace</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+          </section>
+        )}
+
+        {/* 1-Time Combo Helper for Existing Single-Track Students */}
+        {!loading && data && !data.needsTrackPicker && !data.isStaff && (
+          <>
+            {/* Existing Competitive-only student missing a School Class */}
+            {(data.targetExam === 'JEE_MAINS' || data.targetExam === 'GATE') && !data.academicClass && (
+              <div className="p-3 rounded-2xl bg-white border border-amber-200/90 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-bold text-slate-700">
+                    Studying in School / College too (e.g. Class 12 Boards or B.Tech)?
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setComboAddMode((m) => (m === 'ADD_CLASS' ? 'NONE' : 'ADD_CLASS'))}
+                    className="px-3 py-1 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-[11px] font-extrabold cursor-pointer"
+                  >
+                    {comboAddMode === 'ADD_CLASS' ? 'Cancel' : '+ Add My Class (1-Time)'}
+                  </button>
+                </div>
+                {comboAddMode === 'ADD_CLASS' && (
+                  <div className="space-y-2 pt-1 border-t border-slate-100">
+                    {comboAddError && <p className="text-xs font-bold text-rose-600">{comboAddError}</p>}
+                    <div className="flex flex-wrap gap-1.5">
+                      {ACADEMIC_CLASS_OPTIONS.map((cls) => (
+                        <button
+                          key={cls.code}
+                          type="button"
+                          onClick={() => setComboClassChoice(cls.code)}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-bold border cursor-pointer ${
+                            comboClassChoice === cls.code
+                              ? 'bg-amber-600 border-amber-700 text-white'
+                              : 'bg-slate-50 border-slate-200 text-slate-700'
+                          }`}
+                        >
+                          {cls.label}
+                        </button>
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      disabled={savingComboAdd}
+                      onClick={() => void handleSaveComboAddition()}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-black cursor-pointer disabled:opacity-60"
+                    >
+                      {savingComboAdd && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                      <span>Save {formatAcademicClassLabel(comboClassChoice)} Access</span>
+                    </button>
+                  </div>
+                )}
               </div>
             )}
-          </section>
+
+            {/* Existing School/Board student who wants to add JEE Mains / GATE */}
+            {(data.targetExam === 'OTHER' || data.targetExam === 'SKILLS') && (
+              <div className="p-3 rounded-2xl bg-white border border-indigo-200/80 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-bold text-slate-700">
+                    Also preparing for JEE Mains or GATE alongside your studies?
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setComboAddMode((m) => (m === 'ADD_COMPETITIVE' ? 'NONE' : 'ADD_COMPETITIVE'))}
+                    className="px-3 py-1 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-800 text-[11px] font-extrabold cursor-pointer"
+                  >
+                    {comboAddMode === 'ADD_COMPETITIVE' ? 'Cancel' : '+ Add Competitive Exam'}
+                  </button>
+                </div>
+                {comboAddMode === 'ADD_COMPETITIVE' && (
+                  <div className="space-y-2 pt-1 border-t border-slate-100">
+                    {comboAddError && <p className="text-xs font-bold text-rose-600">{comboAddError}</p>}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setComboCompChoice('JEE_MAINS')}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold border cursor-pointer ${
+                          comboCompChoice === 'JEE_MAINS'
+                            ? 'bg-cyan-600 border-cyan-700 text-white'
+                            : 'bg-slate-50 border-slate-200 text-slate-700'
+                        }`}
+                      >
+                        JEE Mains
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setComboCompChoice('GATE')}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold border cursor-pointer ${
+                          comboCompChoice === 'GATE'
+                            ? 'bg-indigo-600 border-indigo-700 text-white'
+                            : 'bg-slate-50 border-slate-200 text-slate-700'
+                        }`}
+                      >
+                        GATE
+                      </button>
+                      {comboCompChoice === 'GATE' &&
+                        ACTIVE_GATE_PAPERS.map((p) => (
+                          <button
+                            key={p.code}
+                            type="button"
+                            onClick={() => setComboGatePaper(p.code)}
+                            className={`px-2.5 py-1 rounded-lg text-[11px] font-black border cursor-pointer ${
+                              comboGatePaper === p.code
+                                ? 'bg-slate-900 border-slate-900 text-white'
+                                : 'bg-white border-slate-200 text-slate-700'
+                            }`}
+                          >
+                            {p.code}
+                          </button>
+                        ))}
+                    </div>
+                    <button
+                      type="button"
+                      disabled={savingComboAdd}
+                      onClick={() => void handleSaveComboAddition()}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-black cursor-pointer disabled:opacity-60"
+                    >
+                      {savingComboAdd && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                      <span>
+                        Lock &amp; Add {comboCompChoice === 'JEE_MAINS' ? 'JEE Mains' : `GATE ${comboGatePaper}`}
+                      </span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </>
         )}
 
         {/* Staff / Admin Quick Control Strip */}
