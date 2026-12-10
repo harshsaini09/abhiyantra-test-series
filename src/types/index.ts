@@ -234,6 +234,7 @@ export interface UserProfile {
   targetExam?: TargetExamTrack | null;
   gateSubject?: string | null; // e.g. "DA" | "AE" | "CE"
   academicClass?: AcademicClassCode | null;
+  hasCompletedTrackOnboarding?: boolean;
   isSubscribed?: boolean;
   subscriptionTier?: string | null;
   subscriptionUntil?: string | null;
@@ -248,6 +249,7 @@ export interface PlatformUser {
   targetExam?: TargetExamTrack | null;
   gateSubject?: string | null;
   academicClass?: AcademicClassCode | null;
+  hasCompletedTrackOnboarding?: boolean;
   isSubscribed?: boolean;
   subscriptionTier?: string | null;
   subscriptionUntil?: string | null;
@@ -438,9 +440,11 @@ export type DashboardTrack = 'BOARDS' | 'SKILLS' | 'COMPETITIVE';
 export interface DashboardHomePayload {
   serverNow: string;
   isStaff: boolean;
+  role?: string;
   targetExam: TargetExamTrack | null;
   gateSubject: string | null;
   academicClass: AcademicClassCode | null;
+  hasCompletedTrackOnboarding?: boolean;
   activeTracks: DashboardTrack[];
   needsTrackPicker: boolean;
   boards?: {

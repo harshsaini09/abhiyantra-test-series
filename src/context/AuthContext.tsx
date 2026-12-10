@@ -132,6 +132,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               targetExam: (saved.targetExam as TargetExamTrack) || exam,
               gateSubject: saved.gateSubject ?? null,
               academicClass: saved.academicClass ?? prev.academicClass ?? null,
+              hasCompletedTrackOnboarding: Boolean(saved.hasCompletedTrackOnboarding ?? true),
             }
           : null
       );
@@ -164,6 +165,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             targetExam: (saved.targetExam as TargetExamTrack) ?? prev.targetExam ?? null,
             gateSubject: saved.gateSubject ?? prev.gateSubject ?? null,
             academicClass: saved.academicClass ?? prev.academicClass ?? null,
+            hasCompletedTrackOnboarding: Boolean(saved.hasCompletedTrackOnboarding ?? true),
           }
         : null
     );
@@ -175,6 +177,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     fetchCurrentUser()
       .then((u) => {
         if (mounted) {
+          if (u && u.role === 'STUDENT' && !u.hasCompletedTrackOnboarding) {
+            clearDashboardHomeCache();
+            invalidateOfficialTestSeriesCache();
+          }
           setUser(u);
           setLoading(false);
         }

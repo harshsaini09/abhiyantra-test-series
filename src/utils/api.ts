@@ -615,8 +615,13 @@ export async function fetchCurrentUser(): Promise<UserProfile | null> {
     if (res.ok) {
       const data = await res.json();
       if (data && data.user) {
-        if (localUser?.id && localUser.id !== data.user.id) {
+        const trackWasReset =
+          Boolean(localUser?.hasCompletedTrackOnboarding && !data.user.hasCompletedTrackOnboarding) ||
+          Boolean(localUser?.targetExam && !data.user.targetExam);
+        if ((localUser?.id && localUser.id !== data.user.id) || trackWasReset) {
           clearUserScopedCaches();
+          clearDashboardHomeCache();
+          invalidateOfficialTestSeriesCache();
         }
         localStorage.setItem('abhiyantra_user_profile', JSON.stringify(data.user));
         return data.user;
@@ -1811,6 +1816,7 @@ export async function saveStudentOnboardingApi(payload: {
   targetExam: string | null;
   gateSubject?: string | null;
   academicClass?: import('../types').AcademicClassCode | null;
+  hasCompletedTrackOnboarding?: boolean;
 }> {
   const res = await fetch(`${API_BASE}/auth/onboarding`, {
     method: 'POST',
@@ -1837,6 +1843,7 @@ export async function saveStudentOnboardingApi(payload: {
       u.targetExam = data.targetExam ?? u.targetExam ?? null;
       u.gateSubject = data.gateSubject ?? null;
       u.academicClass = data.academicClass ?? u.academicClass ?? null;
+      u.hasCompletedTrackOnboarding = Boolean(data.hasCompletedTrackOnboarding ?? true);
       localStorage.setItem('abhiyantra_user_profile', JSON.stringify(u));
     }
   } catch {}

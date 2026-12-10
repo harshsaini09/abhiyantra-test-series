@@ -154,13 +154,18 @@ export default function Navbar({ portalOverride }: NavbarProps) {
       ]
     : competitiveBaseLinks;
 
+  const studentNeedsOnboarding = Boolean(
+    user && !isTeacherOrAdmin && user.role === 'STUDENT' && !user.hasCompletedTrackOnboarding
+  );
   const studentTrack = user && !isTeacherOrAdmin ? user.targetExam ?? null : null;
   const studentHasBoards = Boolean(user && !isTeacherOrAdmin && (user.academicClass || studentTrack === 'OTHER'));
   const studentHasComp = Boolean(studentTrack === 'GATE' || studentTrack === 'JEE_MAINS');
 
   const links =
     portal === 'HUB'
-      ? studentHasBoards && studentHasComp
+      ? studentNeedsOnboarding
+        ? []
+        : studentHasBoards && studentHasComp
         ? [
             { to: '/', label: 'Home', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
             { to: '/academics/test-series', label: 'Board Tests', shortLabel: 'Boards', icon: <School className="w-4 h-4" /> },
@@ -247,7 +252,9 @@ export default function Navbar({ portalOverride }: NavbarProps) {
 
   const mobileBottomLinks =
     portal === 'HUB'
-      ? studentHasBoards && studentHasComp
+      ? studentNeedsOnboarding
+        ? [{ to: '/', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> }]
+        : studentHasBoards && studentHasComp
         ? [
             { to: '/', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
             { to: '/academics/test-series', shortLabel: 'Boards', icon: <School className="w-4 h-4" /> },

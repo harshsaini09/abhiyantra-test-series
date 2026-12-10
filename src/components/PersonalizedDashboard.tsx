@@ -92,7 +92,7 @@ export const PersonalizedDashboard: React.FC = () => {
         setError(null);
         const res = await fetchDashboardHomeApi({
           forceRefresh,
-          cacheKeySuffix: user.id || user.email,
+          cacheKeySuffix: `${user.id || user.email}_${user.hasCompletedTrackOnboarding ? 'on' : 'off'}`,
         });
         setData(res);
       } catch (err: any) {
@@ -295,12 +295,12 @@ export const PersonalizedDashboard: React.FC = () => {
           </div>
         )}
 
-        {/* 1-Time Multi-Select Combo Setup ONLY for Student accounts with no active track or class yet */}
-        {!loading && data?.needsTrackPicker && !data?.isStaff && (!user?.role || user.role === 'STUDENT') && (
+        {/* 1-Time Multi-Select Combo Setup shown ONLY to Students until confirmed */}
+        {!loading && data && !data.isStaff && data.needsTrackPicker && (
           <section className="p-4 sm:p-6 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-4">
             <div className="text-center space-y-1">
               <span className="inline-flex items-center gap-1 px-3 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-extrabold uppercase tracking-wider">
-                <Sparkles className="w-3 h-3" /> 1-Time Setup
+                <Sparkles className="w-3 h-3" /> Student Setup
               </span>
               <h2 className="text-base sm:text-xl font-black text-slate-900">
                 What are you studying for?

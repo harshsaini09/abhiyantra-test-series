@@ -35,6 +35,7 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
         targetExam: true,
         gateSubject: true,
         academicClass: true,
+        hasCompletedTrackOnboarding: true,
         isSubscribed: true,
         githubStudentRepo: true,
       },
@@ -48,6 +49,22 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
     const targetExam = dbUser.targetExam ?? null;
     const gateSubject = dbUser.gateSubject ?? null;
     const academicClass = dbUser.academicClass ?? null;
+    const needsTrackPicker = !isStaff && !dbUser.hasCompletedTrackOnboarding;
+
+    if (needsTrackPicker) {
+      res.json({
+        serverNow: now.toISOString(),
+        isStaff: false,
+        role: dbUser.role,
+        targetExam: null,
+        gateSubject: null,
+        academicClass: null,
+        hasCompletedTrackOnboarding: false,
+        activeTracks: [] as DashboardTrack[],
+        needsTrackPicker: true,
+      });
+      return;
+    }
 
     // Fetch enrollments upfront (lightweight) so SKILLS track activates automatically when user joins any course
     const enrollments = await prisma.courseEnrollment.findMany({
@@ -116,7 +133,6 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
     }
 
     const activeTracks = Array.from(tracksSet);
-    const needsTrackPicker = !isStaff && dbUser.role === 'STUDENT' && activeTracks.length === 0;
 
     // Fetch track slices strictly for activeTracks only
     const [boardsSlice, skillsSlice, competitiveSlice, staffSlice] = await Promise.all([
@@ -469,11 +485,13 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
     res.json({
       serverNow: now.toISOString(),
       isStaff,
+      role: dbUser.role,
       targetExam,
       gateSubject,
       academicClass,
+      hasCompletedTrackOnboarding: true,
       activeTracks,
-      needsTrackPicker,
+      needsTrackPicker: false,
       boards: boardsSlice,
       skills: skillsSlice,
       competitive: competitiveSlice,

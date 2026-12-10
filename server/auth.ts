@@ -39,6 +39,7 @@ export interface AuthUser {
   targetExam?: 'GATE' | 'JEE_MAINS' | 'OTHER' | 'SKILLS' | null;
   gateSubject?: string | null;
   academicClass?: string | null;
+  hasCompletedTrackOnboarding?: boolean;
   isSubscribed?: boolean;
   subscriptionTier?: string | null;
   subscriptionUntil?: string | null;
@@ -60,6 +61,7 @@ export function signUserToken(user: AuthUser): string {
       targetExam: user.targetExam || null,
       gateSubject: user.gateSubject || null,
       academicClass: user.academicClass || null,
+      hasCompletedTrackOnboarding: Boolean(user.hasCompletedTrackOnboarding),
     },
     JWT_SECRET,
     { expiresIn: '30d' }
@@ -78,6 +80,7 @@ export async function resolveLiveAuthUser(tokenUser: AuthUser | null): Promise<A
           targetExam: true,
           gateSubject: true,
           academicClass: true,
+          hasCompletedTrackOnboarding: true,
           isSubscribed: true,
           subscriptionTier: true,
           subscriptionUntil: true,
@@ -95,6 +98,7 @@ export async function resolveLiveAuthUser(tokenUser: AuthUser | null): Promise<A
           targetExam: (dbUser.targetExam as any) || null,
           gateSubject: dbUser.gateSubject || null,
           academicClass: dbUser.academicClass || null,
+          hasCompletedTrackOnboarding: Boolean(dbUser.hasCompletedTrackOnboarding),
           isSubscribed: isSubActive,
           subscriptionTier: dbUser.subscriptionTier,
           subscriptionUntil: dbUser.subscriptionUntil?.toISOString() || null,
@@ -286,6 +290,7 @@ router.post('/google', async (req: Request, res: Response): Promise<void> => {
           targetExam: (dbUser as any).targetExam || null,
           gateSubject: (dbUser as any).gateSubject || null,
           academicClass: (dbUser as any).academicClass || null,
+          hasCompletedTrackOnboarding: Boolean((dbUser as any).hasCompletedTrackOnboarding),
           isSubscribed: isSubActive,
           subscriptionTier: dbUser.subscriptionTier,
           subscriptionUntil: dbUser.subscriptionUntil?.toISOString() || null,
@@ -369,6 +374,7 @@ router.get('/me', async (req: Request, res: Response): Promise<void> => {
             targetExam: (dbUser as any).targetExam || null,
             gateSubject: (dbUser as any).gateSubject || null,
             academicClass: (dbUser as any).academicClass || null,
+            hasCompletedTrackOnboarding: Boolean((dbUser as any).hasCompletedTrackOnboarding),
             isSubscribed: isSubActive,
             subscriptionTier: dbUser.subscriptionTier,
             subscriptionUntil: dbUser.subscriptionUntil?.toISOString() || null,
@@ -519,6 +525,7 @@ const handleUpdateTargetExam = async (req: AuthenticatedRequest, res: Response):
             targetExam: finalTargetExam,
             gateSubject: finalGateSubject,
             academicClass: finalAcademicClass,
+            hasCompletedTrackOnboarding: true,
           },
         });
 
@@ -546,6 +553,7 @@ const handleUpdateTargetExam = async (req: AuthenticatedRequest, res: Response):
       targetExam: finalTargetExam,
       gateSubject: finalGateSubject,
       academicClass: finalAcademicClass,
+      hasCompletedTrackOnboarding: true,
     });
     res.cookie('token', updatedToken, {
       httpOnly: true,
@@ -562,6 +570,7 @@ const handleUpdateTargetExam = async (req: AuthenticatedRequest, res: Response):
       targetExam: finalTargetExam,
       gateSubject: finalGateSubject,
       academicClass: finalAcademicClass,
+      hasCompletedTrackOnboarding: true,
       token: updatedToken,
     });
   } catch (err: any) {

@@ -23,6 +23,7 @@ model User {
   targetExam    String?        // "GATE" | "JEE_MAINS" | "OTHER" | "SKILLS"
   gateSubject   String?        // "DA" | "AE" | "CE" (GATE paper code)
   academicClass String?        // "CLASS_8" | "CLASS_9" | "CLASS_10" | "CLASS_11" | "CLASS_12" | "BTECH"
+  hasCompletedTrackOnboarding Boolean @default(false)
   createdAt   DateTime       @default(now())
   isSubscribed      Boolean         @default(false)
   subscriptionTier  String?         // "GATE_FULL_PASS" | "PREMIUM"
