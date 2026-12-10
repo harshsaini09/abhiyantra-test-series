@@ -1802,7 +1802,7 @@ export async function syncRazorpayPaymentsApi(): Promise<{
 // ─── Test Series APIs (Official Teacher Series & Personal Series) ───
 
 export async function updateTargetExamApi(
-  targetExam: 'GATE' | 'JEE_MAINS' | 'OTHER',
+  targetExam: import('../types').TargetExamTrack,
   gateSubject?: string | null
 ): Promise<{ success: boolean; targetExam: string; gateSubject?: string | null }> {
   const res = await fetch(`${API_BASE}/auth/target-exam`, {
@@ -2338,6 +2338,59 @@ export async function saveAnswerSheetReviewApi(
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || 'Failed to save faculty review.');
   return data;
+}
+
+const DASHBOARD_HOME_CACHE_PREFIX = 'abhiyantra_dashboard_home_';
+
+export async function fetchDashboardHomeApi(options?: {
+  forceRefresh?: boolean;
+  cacheKeySuffix?: string;
+}): Promise<import('../types').DashboardHomePayload> {
+  const cacheKey = `${DASHBOARD_HOME_CACHE_PREFIX}${options?.cacheKeySuffix || 'me'}`;
+  if (!options?.forceRefresh) {
+    try {
+      const cached = sessionStorage.getItem(cacheKey);
+      if (cached) {
+        const parsed = JSON.parse(cached) as {
+          ts: number;
+          data: import('../types').DashboardHomePayload;
+        };
+        if (parsed?.data && Date.now() - parsed.ts < 45_000) {
+          return parsed.data;
+        }
+      }
+    } catch {
+      // ignore cache errors
+    }
+  }
+
+  const res = await fetch(`${API_BASE}/dashboard/home`, {
+    method: 'GET',
+    headers: getAuthHeaders(),
+    credentials: 'include',
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Failed to load dashboard.');
+
+  try {
+    sessionStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), data }));
+  } catch {
+    // ignore storage quota
+  }
+  return data;
+}
+
+export function clearDashboardHomeCache(): void {
+  try {
+    const toDelete: string[] = [];
+    for (let i = 0; i < sessionStorage.length; i++) {
+      const k = sessionStorage.key(i);
+      if (k && k.startsWith(DASHBOARD_HOME_CACHE_PREFIX)) toDelete.push(k);
+    }
+    toDelete.forEach((k) => sessionStorage.removeItem(k));
+  } catch {
+    // ignore
+  }
 }
 
 

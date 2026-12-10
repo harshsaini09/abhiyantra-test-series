@@ -21,19 +21,23 @@ import {
   Megaphone,
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
+import PersonalizedDashboard from '../components/PersonalizedDashboard';
 import StudentCarousel from '../components/StudentCarousel';
+import { useAuth } from '../context/AuthContext';
 import { hasInProgressTest } from '../utils/storage';
 import { prefetchRouteChunk } from '../App';
 import { fetchAnnouncementsApi, type AcademicAnnouncementItem } from '../utils/announcementsApi';
 
 export default function HomeHubPage() {
   const navigate = useNavigate();
+  const { user } = useAuth();
 
   const [showResumeBanner, setShowResumeBanner] = useState(false);
   const [nextAnnouncement, setNextAnnouncement] = useState<AcademicAnnouncementItem | null>(null);
 
   useEffect(() => {
     setShowResumeBanner(hasInProgressTest());
+    if (user) return;
     let active = true;
     fetchAnnouncementsApi({ limit: 1 })
       .then((list) => {
@@ -48,7 +52,11 @@ export default function HomeHubPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [user]);
+
+  if (user) {
+    return <PersonalizedDashboard />;
+  }
 
   const competitiveSubsections = [
     {

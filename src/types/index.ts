@@ -222,13 +222,15 @@ export interface ValidationError {
 
 
 // ─── Authentication & Report Card Types ───
+export type TargetExamTrack = 'GATE' | 'JEE_MAINS' | 'OTHER' | 'SKILLS';
+
 export interface UserProfile {
   id: string;
   email: string;
   name: string;
   avatarUrl?: string | null;
   role?: 'STUDENT' | 'TEACHER' | 'ADMIN';
-  targetExam?: 'GATE' | 'JEE_MAINS' | 'OTHER' | null;
+  targetExam?: TargetExamTrack | null;
   gateSubject?: string | null; // e.g. "DA" | "AE"
   isSubscribed?: boolean;
   subscriptionTier?: string | null;
@@ -241,7 +243,7 @@ export interface PlatformUser {
   name: string;
   avatarUrl?: string | null;
   role: 'STUDENT' | 'TEACHER' | 'ADMIN';
-  targetExam?: 'GATE' | 'JEE_MAINS' | 'OTHER' | null;
+  targetExam?: TargetExamTrack | null;
   gateSubject?: string | null;
   isSubscribed?: boolean;
   subscriptionTier?: string | null;
@@ -425,4 +427,136 @@ export interface AnalyticsSummary {
   trends: AttemptTrendPoint[];
   subjectMastery: SubjectMastery[];
   weakTopics: TopicMastery[];
+}
+
+// ─── Personalized Post-Login Dashboard Types ───
+export type DashboardTrack = 'BOARDS' | 'SKILLS' | 'COMPETITIVE';
+
+export interface DashboardHomePayload {
+  serverNow: string;
+  isStaff: boolean;
+  targetExam: TargetExamTrack | null;
+  gateSubject: string | null;
+  activeTracks: DashboardTrack[];
+  needsTrackPicker: boolean;
+  boards?: {
+    pendingUpload: {
+      id: string;
+      reportCardId: string;
+      testTitle: string;
+      uploadDeadlineAt: string;
+    } | null;
+    announcements: Array<{
+      id: string;
+      title: string;
+      description: string;
+      category: string;
+      targetClass: string;
+      scheduledDate: string | null;
+      timeSlot: string | null;
+      isPinned: boolean;
+      linkedTest: {
+        id: string;
+        title: string;
+        totalQuestions: number;
+        totalMarks: number;
+        durationMinutes: number;
+        opensAt: string | null;
+        requiresAnswerSheet: boolean;
+      } | null;
+    }>;
+    recentReports: Array<{
+      id: string;
+      testTitle: string;
+      totalScore: number;
+      maxScore: number;
+      accuracy: number;
+      submittedAt: string;
+      answerSheet: {
+        id: string;
+        status: string;
+        teacherScore: number | null;
+        teacherRemarks: string | null;
+        reviewedAt: string | null;
+      } | null;
+    }>;
+    stats: {
+      testsAttempted: number;
+      avgScorePercent: number;
+    };
+  };
+  skills?: {
+    enrolledCourses: Array<{
+      courseId: string;
+      slug: string;
+      title: string;
+      track: string;
+      category: string;
+      totalLessons: number;
+      completedLessons: number;
+      percent: number;
+      nextLesson: {
+        id: string;
+        title: string;
+        durationLabel: string | null;
+        moduleTitle: string;
+      } | null;
+    }>;
+    suggestedCourse: {
+      id: string;
+      slug: string;
+      title: string;
+      subtitle: string | null;
+      track: string;
+      category: string;
+      level: string;
+    } | null;
+    recentProjects: Array<{
+      id: string;
+      title: string;
+      slug: string;
+      language: string;
+      githubRepoName: string | null;
+      lastSyncedAt: string | null;
+      updatedAt: string;
+    }>;
+    totalCompletedLessons: number;
+    githubStudentRepo: string | null;
+  };
+  competitive?: {
+    examCategory: 'GATE' | 'JEE_MAINS';
+    gatePaper: string | null;
+    stats: {
+      testsAttempted: number;
+      avgAccuracy: number;
+      avgScorePercent: number;
+      mistakesCount: number;
+      bookmarksCount: number;
+    };
+    recommendedTests: Array<{
+      id: string;
+      title: string;
+      category: string;
+      examCategory: string;
+      gatePaper: string | null;
+      subject: string | null;
+      totalQuestions: number;
+      totalMarks: number;
+      durationMinutes: number;
+      isFree: boolean;
+    }>;
+    recentReports: Array<{
+      id: string;
+      testTitle: string;
+      examCategory: string;
+      totalScore: number;
+      maxScore: number;
+      accuracy: number;
+      submittedAt: string;
+    }>;
+  };
+  staffSummary?: {
+    pendingEvaluationsCount: number;
+    totalPublishedTests: number;
+  };
 }

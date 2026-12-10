@@ -1,14 +1,14 @@
 import { createContext, useCallback, useContext, useState, useEffect } from 'react';
 import type { ReactNode } from 'react';
-import type { UserProfile, TestResults } from '../types';
-import { fetchCurrentUser, loginWithGoogleApi, logoutUserApi, saveReportCardApi, updateTargetExamApi } from '../utils/api';
+import type { UserProfile, TestResults, TargetExamTrack } from '../types';
+import { clearDashboardHomeCache, fetchCurrentUser, loginWithGoogleApi, logoutUserApi, saveReportCardApi, updateTargetExamApi } from '../utils/api';
 
 interface AuthContextType {
   user: UserProfile | null;
   loading: boolean;
-  targetExam: 'GATE' | 'JEE_MAINS' | 'OTHER';
+  targetExam: TargetExamTrack;
   gateSubject: string | null;
-  setTargetExam: (exam: 'GATE' | 'JEE_MAINS' | 'OTHER', gateSubject?: string | null) => Promise<void>;
+  setTargetExam: (exam: TargetExamTrack, gateSubject?: string | null) => Promise<void>;
   login: (credential: string) => Promise<boolean>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<UserProfile | null>;
@@ -40,10 +40,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   });
 
-  const [targetExam, setTargetExamState] = useState<'GATE' | 'JEE_MAINS' | 'OTHER'>(() => {
+  const [targetExam, setTargetExamState] = useState<TargetExamTrack>(() => {
     try {
       const saved = localStorage.getItem('abhiyantra_active_exam');
-      if (saved === 'JEE_MAINS' || saved === 'GATE' || saved === 'OTHER') return saved;
+      if (saved === 'JEE_MAINS' || saved === 'GATE' || saved === 'OTHER' || saved === 'SKILLS') return saved;
     } catch {}
     return 'GATE';
   });
@@ -81,7 +81,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [user?.id, user?.targetExam, user?.gateSubject]);
 
-  const setTargetExam = async (exam: 'GATE' | 'JEE_MAINS' | 'OTHER', gateSubject?: string | null) => {
+  const setTargetExam = async (exam: TargetExamTrack, gateSubject?: string | null) => {
     // Prevent switching once a student has already selected an exam track
     if (user && user.role === 'STUDENT' && user.targetExam && user.targetExam !== exam) {
       console.warn(`Target exam is locked to ${user.targetExam} for student accounts.`);
@@ -198,6 +198,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = async () => {
     await logoutUserApi();
+    clearDashboardHomeCache();
     clearPendingResults();
     setUser(null);
     setTargetExamState('GATE');

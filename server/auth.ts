@@ -35,7 +35,7 @@ export interface AuthUser {
   name: string;
   avatarUrl?: string | null;
   role?: 'STUDENT' | 'TEACHER' | 'ADMIN' | string;
-  targetExam?: 'GATE' | 'JEE_MAINS' | 'OTHER' | null;
+  targetExam?: 'GATE' | 'JEE_MAINS' | 'OTHER' | 'SKILLS' | null;
   gateSubject?: string | null;
   isSubscribed?: boolean;
   subscriptionTier?: string | null;
@@ -402,8 +402,8 @@ const handleUpdateTargetExam = async (req: AuthenticatedRequest, res: Response):
     }
 
     const { targetExam, gateSubject } = req.body;
-    if (targetExam !== 'GATE' && targetExam !== 'JEE_MAINS' && targetExam !== 'OTHER') {
-      res.status(400).json({ error: 'Invalid targetExam. Must be "GATE", "JEE_MAINS", or "OTHER".' });
+    if (targetExam !== 'GATE' && targetExam !== 'JEE_MAINS' && targetExam !== 'OTHER' && targetExam !== 'SKILLS') {
+      res.status(400).json({ error: 'Invalid targetExam. Must be "GATE", "JEE_MAINS", "OTHER", or "SKILLS".' });
       return;
     }
 

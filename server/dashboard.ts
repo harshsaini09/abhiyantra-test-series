@@ -1,0 +1,472 @@
+import { Router, Response } from 'express';
+import { prisma, isDbConfigured } from './db.js';
+import { AuthenticatedRequest, isTeacherOrAdminUser, requireAuth } from './auth.js';
+
+const router = Router();
+router.use(requireAuth);
+
+export type DashboardTrack = 'BOARDS' | 'SKILLS' | 'COMPETITIVE';
+
+router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const authUser = req.user!;
+    const now = new Date();
+    const isStaff = isTeacherOrAdminUser(authUser);
+
+    if (!isDbConfigured || !prisma) {
+      res.json({
+        serverNow: now.toISOString(),
+        isStaff,
+        targetExam: authUser.targetExam ?? null,
+        gateSubject: authUser.gateSubject ?? null,
+        activeTracks: isStaff ? (['BOARDS', 'SKILLS', 'COMPETITIVE'] as DashboardTrack[]) : [],
+        needsTrackPicker: !isStaff && !authUser.targetExam,
+      });
+      return;
+    }
+
+    const dbUser = await prisma.user.findUnique({
+      where: { email: authUser.email },
+      select: {
+        id: true,
+        role: true,
+        targetExam: true,
+        gateSubject: true,
+        isSubscribed: true,
+        githubStudentRepo: true,
+      },
+    });
+
+    if (!dbUser) {
+      res.status(404).json({ error: 'User account not found.' });
+      return;
+    }
+
+    const targetExam = dbUser.targetExam ?? null;
+    const gateSubject = dbUser.gateSubject ?? null;
+
+    // Fetch enrollments upfront (lightweight) so SKILLS track activates automatically when user joins any course
+    const enrollments = await prisma.courseEnrollment.findMany({
+      where: { userId: dbUser.id },
+      orderBy: { updatedAt: 'desc' },
+      include: {
+        course: {
+          select: {
+            id: true,
+            slug: true,
+            title: true,
+            track: true,
+            category: true,
+            level: true,
+            modules: {
+              orderBy: { orderIndex: 'asc' },
+              select: {
+                id: true,
+                title: true,
+                orderIndex: true,
+                lessons: {
+                  orderBy: { orderIndex: 'asc' },
+                  select: {
+                    id: true,
+                    title: true,
+                    durationLabel: true,
+                    orderIndex: true,
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    const tracksSet = new Set<DashboardTrack>();
+    if (isStaff) {
+      tracksSet.add('BOARDS');
+      tracksSet.add('SKILLS');
+      tracksSet.add('COMPETITIVE');
+    } else {
+      if (targetExam === 'OTHER') {
+        tracksSet.add('BOARDS');
+      } else if (targetExam === 'GATE' || targetExam === 'JEE_MAINS') {
+        tracksSet.add('COMPETITIVE');
+      } else if (targetExam === 'SKILLS') {
+        tracksSet.add('SKILLS');
+      }
+
+      if (enrollments.length > 0) {
+        tracksSet.add('SKILLS');
+      }
+
+      // If no targetExam was set yet, inspect existing OTHER submissions/reports so existing Boards users don't get asked again
+      if (!targetExam && tracksSet.size === 0) {
+        const hasBoardActivity = await prisma.reportCard.findFirst({
+          where: { userId: dbUser.id, examCategory: 'OTHER' },
+          select: { id: true },
+        });
+        if (hasBoardActivity) {
+          tracksSet.add('BOARDS');
+        }
+      }
+    }
+
+    const activeTracks = Array.from(tracksSet);
+    const needsTrackPicker = !isStaff && activeTracks.length === 0;
+
+    // Fetch track slices strictly for activeTracks only
+    const [boardsSlice, skillsSlice, competitiveSlice, staffSlice] = await Promise.all([
+      activeTracks.includes('BOARDS')
+        ? (async () => {
+            const [pendingUpload, announcements, boardReports, totalBoardsCount] = await Promise.all([
+              prisma.answerSheetSubmission.findFirst({
+                where: {
+                  userId: dbUser.id,
+                  status: 'PENDING',
+                  uploadDeadlineAt: { gt: now },
+                },
+                orderBy: { uploadDeadlineAt: 'asc' },
+                select: {
+                  id: true,
+                  reportCardId: true,
+                  testTitle: true,
+                  uploadDeadlineAt: true,
+                },
+              }),
+              prisma.academicAnnouncement.findMany({
+                orderBy: [{ isPinned: 'desc' }, { scheduledDate: 'asc' }, { createdAt: 'desc' }],
+                take: 4,
+                select: {
+                  id: true,
+                  title: true,
+                  description: true,
+                  category: true,
+                  targetClass: true,
+                  scheduledDate: true,
+                  timeSlot: true,
+                  isPinned: true,
+                  linkedTest: {
+                    select: {
+                      id: true,
+                      title: true,
+                      totalQuestions: true,
+                      totalMarks: true,
+                      durationMinutes: true,
+                      opensAt: true,
+                      requiresAnswerSheet: true,
+                    },
+                  },
+                },
+              }),
+              prisma.reportCard.findMany({
+                where: { userId: dbUser.id, examCategory: 'OTHER' },
+                orderBy: { submittedAt: 'desc' },
+                take: 3,
+                select: {
+                  id: true,
+                  testTitle: true,
+                  totalScore: true,
+                  maxScore: true,
+                  accuracy: true,
+                  submittedAt: true,
+                  answerSheetSubmission: {
+                    select: {
+                      id: true,
+                      status: true,
+                      teacherScore: true,
+                      teacherRemarks: true,
+                      reviewedAt: true,
+                    },
+                  },
+                },
+              }),
+              prisma.reportCard.count({
+                where: { userId: dbUser.id, examCategory: 'OTHER' },
+              }),
+            ]);
+
+            const avgScorePercent =
+              boardReports.length > 0
+                ? Number(
+                    (
+                      boardReports.reduce(
+                        (sum, r) => sum + (r.maxScore > 0 ? (r.totalScore / r.maxScore) * 100 : 0),
+                        0
+                      ) / boardReports.length
+                    ).toFixed(1)
+                  )
+                : 0;
+
+            return {
+              pendingUpload: pendingUpload
+                ? {
+                    ...pendingUpload,
+                    uploadDeadlineAt: pendingUpload.uploadDeadlineAt.toISOString(),
+                  }
+                : null,
+              announcements: announcements.map((a) => ({
+                id: a.id,
+                title: a.title,
+                description: a.description,
+                category: a.category,
+                targetClass: a.targetClass,
+                scheduledDate: a.scheduledDate ? a.scheduledDate.toISOString() : null,
+                timeSlot: a.timeSlot,
+                isPinned: a.isPinned,
+                linkedTest: a.linkedTest
+                  ? {
+                      ...a.linkedTest,
+                      opensAt: a.linkedTest.opensAt ? a.linkedTest.opensAt.toISOString() : null,
+                    }
+                  : null,
+              })),
+              recentReports: boardReports.map((r) => ({
+                id: r.id,
+                testTitle: r.testTitle,
+                totalScore: r.totalScore,
+                maxScore: r.maxScore,
+                accuracy: r.accuracy,
+                submittedAt: r.submittedAt.toISOString(),
+                answerSheet: r.answerSheetSubmission
+                  ? {
+                      id: r.answerSheetSubmission.id,
+                      status: r.answerSheetSubmission.status,
+                      teacherScore: r.answerSheetSubmission.teacherScore,
+                      teacherRemarks: r.answerSheetSubmission.teacherRemarks,
+                      reviewedAt: r.answerSheetSubmission.reviewedAt
+                        ? r.answerSheetSubmission.reviewedAt.toISOString()
+                        : null,
+                    }
+                  : null,
+              })),
+              stats: {
+                testsAttempted: totalBoardsCount,
+                avgScorePercent,
+              },
+            };
+          })()
+        : Promise.resolve(undefined),
+
+      activeTracks.includes('SKILLS')
+        ? (async () => {
+            const [progressRows, recentProjects, defaultCourse] = await Promise.all([
+              prisma.lessonProgress.findMany({
+                where: { userId: dbUser.id },
+                select: { lessonId: true, completed: true },
+              }),
+              prisma.skillProject.findMany({
+                where: { userId: dbUser.id },
+                orderBy: { updatedAt: 'desc' },
+                take: 3,
+                select: {
+                  id: true,
+                  title: true,
+                  slug: true,
+                  language: true,
+                  githubRepoName: true,
+                  lastSyncedAt: true,
+                  updatedAt: true,
+                },
+              }),
+              enrollments.length === 0
+                ? prisma.course.findFirst({
+                    where: { isPublished: true },
+                    orderBy: { createdAt: 'asc' },
+                    select: {
+                      id: true,
+                      slug: true,
+                      title: true,
+                      subtitle: true,
+                      track: true,
+                      category: true,
+                      level: true,
+                    },
+                  })
+                : Promise.resolve(null),
+            ]);
+
+            const completedSet = new Set(progressRows.filter((p) => p.completed).map((p) => p.lessonId));
+
+            const enrolledCourses = enrollments.slice(0, 4).map((enr) => {
+              const flatLessons = enr.course.modules.flatMap((m) =>
+                m.lessons.map((l) => ({
+                  id: l.id,
+                  title: l.title,
+                  durationLabel: l.durationLabel,
+                  moduleTitle: m.title,
+                }))
+              );
+              const totalLessons = flatLessons.length;
+              const completedLessons = flatLessons.filter((l) => completedSet.has(l.id)).length;
+              const percent = totalLessons > 0 ? Math.round((completedLessons / totalLessons) * 100) : 0;
+              const nextLesson =
+                (enr.lastLessonId ? flatLessons.find((l) => l.id === enr.lastLessonId) : undefined) ||
+                flatLessons.find((l) => !completedSet.has(l.id)) ||
+                flatLessons[0] ||
+                null;
+
+              return {
+                courseId: enr.course.id,
+                slug: enr.course.slug,
+                title: enr.course.title,
+                track: enr.course.track,
+                category: enr.course.category,
+                totalLessons,
+                completedLessons,
+                percent,
+                nextLesson,
+              };
+            });
+
+            return {
+              enrolledCourses,
+              suggestedCourse: defaultCourse,
+              recentProjects: recentProjects.map((proj) => ({
+                id: proj.id,
+                title: proj.title,
+                slug: proj.slug,
+                language: proj.language,
+                githubRepoName: proj.githubRepoName,
+                lastSyncedAt: proj.lastSyncedAt ? proj.lastSyncedAt.toISOString() : null,
+                updatedAt: proj.updatedAt.toISOString(),
+              })),
+              totalCompletedLessons: completedSet.size,
+              githubStudentRepo: dbUser.githubStudentRepo ?? null,
+            };
+          })()
+        : Promise.resolve(undefined),
+
+      activeTracks.includes('COMPETITIVE')
+        ? (async () => {
+            const scopedExam =
+              targetExam === 'JEE_MAINS'
+                ? 'JEE_MAINS'
+                : targetExam === 'GATE'
+                ? 'GATE'
+                : 'GATE';
+            const reportWhere: any = {
+              userId: dbUser.id,
+              examCategory: isStaff ? { in: ['GATE', 'JEE_MAINS'] } : scopedExam,
+            };
+            const testWhere: any = {
+              isOfficial: true,
+              examCategory: isStaff ? { in: ['GATE', 'JEE_MAINS'] } : scopedExam,
+            };
+            if (!isStaff && scopedExam === 'GATE' && gateSubject) {
+              testWhere.OR = [{ gatePaper: gateSubject }, { gatePaper: null }];
+            }
+
+            const [allReports, recommendedTests, mistakesCount, bookmarksCount] = await Promise.all([
+              prisma.reportCard.findMany({
+                where: reportWhere,
+                orderBy: { submittedAt: 'desc' },
+                take: 25,
+                select: {
+                  id: true,
+                  testTitle: true,
+                  examCategory: true,
+                  totalScore: true,
+                  maxScore: true,
+                  accuracy: true,
+                  submittedAt: true,
+                  publishedTestId: true,
+                },
+              }),
+              prisma.publishedTest.findMany({
+                where: testWhere,
+                orderBy: [{ isFree: 'desc' }, { createdAt: 'desc' }],
+                take: 4,
+                select: {
+                  id: true,
+                  title: true,
+                  category: true,
+                  examCategory: true,
+                  gatePaper: true,
+                  subject: true,
+                  totalQuestions: true,
+                  totalMarks: true,
+                  durationMinutes: true,
+                  isFree: true,
+                },
+              }),
+              prisma.mistakeEntry.count({
+                where: {
+                  userId: dbUser.id,
+                  ...(!isStaff ? { question: { subject: { examCategory: scopedExam } } } : {}),
+                },
+              }).catch(() => prisma.mistakeEntry.count({ where: { userId: dbUser.id } })),
+              prisma.bookmark.count({ where: { userId: dbUser.id } }),
+            ]);
+
+            const testsAttempted = allReports.length;
+            const avgAccuracy =
+              testsAttempted > 0
+                ? Number((allReports.reduce((s, r) => s + r.accuracy, 0) / testsAttempted).toFixed(1))
+                : 0;
+            const avgScorePercent =
+              testsAttempted > 0
+                ? Number(
+                    (
+                      allReports.reduce(
+                        (s, r) => s + (r.maxScore > 0 ? (r.totalScore / r.maxScore) * 100 : 0),
+                        0
+                      ) / testsAttempted
+                    ).toFixed(1)
+                  )
+                : 0;
+
+            return {
+              examCategory: scopedExam,
+              gatePaper: gateSubject,
+              stats: {
+                testsAttempted,
+                avgAccuracy,
+                avgScorePercent,
+                mistakesCount,
+                bookmarksCount,
+              },
+              recommendedTests,
+              recentReports: allReports.slice(0, 2).map((r) => ({
+                id: r.id,
+                testTitle: r.testTitle,
+                examCategory: r.examCategory,
+                totalScore: r.totalScore,
+                maxScore: r.maxScore,
+                accuracy: r.accuracy,
+                submittedAt: r.submittedAt.toISOString(),
+              })),
+            };
+          })()
+        : Promise.resolve(undefined),
+
+      isStaff
+        ? (async () => {
+            const [pendingEvaluationsCount, totalPublishedTests] = await Promise.all([
+              prisma.answerSheetSubmission.count({
+                where: { status: 'FINALIZED', reviewedAt: null },
+              }),
+              prisma.publishedTest.count(),
+            ]);
+            return { pendingEvaluationsCount, totalPublishedTests };
+          })()
+        : Promise.resolve(undefined),
+    ]);
+
+    res.json({
+      serverNow: now.toISOString(),
+      isStaff,
+      targetExam,
+      gateSubject,
+      activeTracks,
+      needsTrackPicker,
+      boards: boardsSlice,
+      skills: skillsSlice,
+      competitive: competitiveSlice,
+      staffSummary: staffSlice,
+    });
+  } catch (err: any) {
+    console.error('GET /api/dashboard/home error:', err);
+    res.status(500).json({ error: err?.message || 'Failed to load personalized dashboard.' });
+  }
+});
+
+export default router;

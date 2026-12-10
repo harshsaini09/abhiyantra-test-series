@@ -1,0 +1,975 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import {
+  ArrowRight,
+  Award,
+  BookOpen,
+  Calendar,
+  ChevronRight,
+  Clock,
+  Code2,
+  FileCheck2,
+  Flame,
+  FolderGit2,
+  GraduationCap,
+  Layers,
+  Loader2,
+  Lock,
+  Megaphone,
+  Play,
+  RotateCcw,
+  School,
+  ShieldCheck,
+  Sparkles,
+  Terminal,
+  Wrench,
+} from 'lucide-react';
+import Navbar from './Navbar';
+import { useAuth } from '../context/AuthContext';
+import { prefetchRouteChunk } from '../App';
+import { hasInProgressTest } from '../utils/storage';
+import { ACTIVE_GATE_PAPERS, formatGatePaperLabel } from '../utils/gatePapers';
+import {
+  clearDashboardHomeCache,
+  fetchDashboardHomeApi,
+} from '../utils/api';
+import type { DashboardHomePayload, DashboardTrack, TargetExamTrack } from '../types';
+
+function formatCountdown(targetIso: string, nowMs: number): string {
+  const diffSec = Math.max(0, Math.floor((new Date(targetIso).getTime() - nowMs) / 1000));
+  if (diffSec <= 0) return '00:00';
+  const hrs = Math.floor(diffSec / 3600);
+  const mins = Math.floor((diffSec % 3600) / 60);
+  const secs = diffSec % 60;
+  if (hrs > 0) {
+    return `${hrs}h ${String(mins).padStart(2, '0')}m`;
+  }
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+function formatScheduledBadge(iso: string | null): { day: string; month: string } | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  return {
+    day: d.toLocaleDateString('en-US', { day: '2-digit', timeZone: 'UTC' }),
+    month: d.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' }).toUpperCase(),
+  };
+}
+
+export const PersonalizedDashboard: React.FC = () => {
+  const navigate = useNavigate();
+  const { user, setTargetExam } = useAuth();
+  const [data, setData] = useState<DashboardHomePayload | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [activeFilter, setActiveFilter] = useState<'ALL' | DashboardTrack>('ALL');
+  const [showResumeCbt] = useState(() => hasInProgressTest());
+
+  // First-time Track Picker state
+  const [pickingCompetitive, setPickingCompetitive] = useState<'SELECT' | 'GATE_BRANCH' | null>(null);
+  const [selectedGatePaper, setSelectedGatePaper] = useState<string>('DA');
+  const [savingTrack, setSavingTrack] = useState<string | null>(null);
+  const [pickerError, setPickerError] = useState<string | null>(null);
+
+  const loadDashboard = useCallback(
+    async (forceRefresh = false) => {
+      if (!user) return;
+      try {
+        setError(null);
+        const res = await fetchDashboardHomeApi({
+          forceRefresh,
+          cacheKeySuffix: user.id || user.email,
+        });
+        setData(res);
+      } catch (err: any) {
+        setError(err?.message || 'Could not load your dashboard.');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [user]
+  );
+
+  useEffect(() => {
+    void loadDashboard(false);
+  }, [loadDashboard]);
+
+  // 1-second tick only when a live countdown is visible (pending sheet upload or locked scheduled test)
+  const hasLiveTimer = Boolean(
+    data?.boards?.pendingUpload ||
+      data?.boards?.announcements?.some(
+        (a) => a.linkedTest?.opensAt && new Date(a.linkedTest.opensAt).getTime() > nowMs
+      )
+  );
+  useEffect(() => {
+    if (!hasLiveTimer) return;
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [hasLiveTimer]);
+
+  const handleSelectInitialTrack = async (track: TargetExamTrack, gateSubject?: string | null) => {
+    try {
+      setSavingTrack(track);
+      setPickerError(null);
+      await setTargetExam(track, track === 'GATE' ? gateSubject || selectedGatePaper : null);
+      clearDashboardHomeCache();
+      setPickingCompetitive(null);
+      await loadDashboard(true);
+    } catch (err: any) {
+      setPickerError(err?.message || 'Could not save your focus track.');
+    } finally {
+      setSavingTrack(null);
+    }
+  };
+
+  const firstName = useMemo(() => {
+    const raw = (user?.name || 'Student').trim();
+    return raw.split(/\s+/)[0] || 'Student';
+  }, [user?.name]);
+
+  const tracks = data?.activeTracks || [];
+  const showTrackPills = tracks.length > 1;
+  const shouldShowBoards = tracks.includes('BOARDS') && (activeFilter === 'ALL' || activeFilter === 'BOARDS');
+  const shouldShowSkills = tracks.includes('SKILLS') && (activeFilter === 'ALL' || activeFilter === 'SKILLS');
+  const shouldShowComp = tracks.includes('COMPETITIVE') && (activeFilter === 'ALL' || activeFilter === 'COMPETITIVE');
+
+  const trackTitle = useMemo(() => {
+    if (data?.isStaff) return 'Faculty & Admin Command';
+    if (tracks.length > 1) return 'My Learning Hub';
+    if (tracks[0] === 'BOARDS') return 'School & College Hub';
+    if (tracks[0] === 'SKILLS') return 'Coding & Skills Workspace';
+    if (tracks[0] === 'COMPETITIVE') {
+      if (data?.competitive?.examCategory === 'JEE_MAINS') return 'JEE Mains Prep Hub';
+      if (data?.competitive?.gatePaper) return `GATE ${data.competitive.gatePaper} Command`;
+      return 'Competitive Exam Hub';
+    }
+    return 'Personal Workspace';
+  }, [data, tracks]);
+
+  return (
+    <div className="min-h-screen bg-slate-50 flex flex-col">
+      <Navbar />
+
+      {/* Urgent: In-progress CBT Test */}
+      {showResumeCbt && (
+        <div className="bg-amber-50 border-b border-amber-200 px-3.5 py-2.5">
+          <div className="max-w-5xl mx-auto flex items-center justify-between gap-3 flex-wrap">
+            <div className="flex items-center gap-2 text-amber-900 min-w-0">
+              <RotateCcw className="w-4 h-4 shrink-0" />
+              <span className="text-xs sm:text-sm font-bold truncate">
+                In-progress CBT mock detected — resume from your saved timer.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate('/test')}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold cursor-pointer shrink-0"
+            >
+              Resume Test <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      <main className="flex-1 max-w-5xl w-full mx-auto px-3.5 sm:px-6 py-4 sm:py-6 space-y-4 sm:space-y-5">
+        {/* Greeting Header */}
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-slate-500">Welcome back, {firstName}</p>
+            <h1 className="text-lg sm:text-2xl font-black text-slate-900 tracking-tight truncate">
+              {trackTitle}
+            </h1>
+          </div>
+          {!loading && data && (
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-slate-200 text-[11px] font-extrabold text-slate-700 shrink-0 shadow-2xs">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+              <span>
+                {data.isStaff
+                  ? 'Faculty'
+                  : data.targetExam === 'GATE' && data.gateSubject
+                  ? `GATE ${data.gateSubject}`
+                  : data.targetExam === 'JEE_MAINS'
+                  ? 'JEE Mains'
+                  : data.targetExam === 'OTHER'
+                  ? 'Boards Track'
+                  : tracks.includes('SKILLS')
+                  ? 'Skill Lab'
+                  : 'New Student'}
+              </span>
+            </span>
+          )}
+        </div>
+
+        {/* Loading Skeleton */}
+        {loading && (
+          <div className="space-y-3.5">
+            <div className="h-44 rounded-2xl bg-slate-200/70 animate-pulse" />
+            <div className="grid grid-cols-3 gap-2.5">
+              <div className="h-24 rounded-2xl bg-white border border-slate-200 animate-pulse" />
+              <div className="h-24 rounded-2xl bg-white border border-slate-200 animate-pulse" />
+              <div className="h-24 rounded-2xl bg-white border border-slate-200 animate-pulse" />
+            </div>
+            <div className="h-32 rounded-2xl bg-white border border-slate-200 animate-pulse" />
+          </div>
+        )}
+
+        {/* Error Fallback */}
+        {!loading && error && (
+          <div className="p-5 rounded-2xl bg-white border border-rose-200 text-center space-y-3">
+            <p className="text-sm font-bold text-rose-700">{error}</p>
+            <button
+              type="button"
+              onClick={() => void loadDashboard(true)}
+              className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold cursor-pointer"
+            >
+              Retry
+            </button>
+          </div>
+        )}
+
+        {/* 1-Time Focus Picker when logged-in student has no active track or enrollments yet */}
+        {!loading && data?.needsTrackPicker && (
+          <section className="p-4 sm:p-6 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-4">
+            <div className="text-center space-y-1">
+              <span className="inline-flex items-center gap-1 px-3 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-extrabold uppercase tracking-wider">
+                <Sparkles className="w-3 h-3" /> 1-Time Setup
+              </span>
+              <h2 className="text-base sm:text-xl font-black text-slate-900">
+                What are you preparing for?
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-500 max-w-md mx-auto">
+                Choose your focus so your home screen shows only your relevant tests, schedule, or coding lessons.
+              </p>
+            </div>
+
+            {pickerError && (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-700 text-center">
+                {pickerError}
+              </div>
+            )}
+
+            {pickingCompetitive === 'GATE_BRANCH' ? (
+              <div className="space-y-3 pt-1">
+                <p className="text-xs font-extrabold text-slate-700 text-center uppercase tracking-wider">
+                  Select Your GATE Paper Branch
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {ACTIVE_GATE_PAPERS.map((paper) => (
+                    <button
+                      key={paper.code}
+                      type="button"
+                      onClick={() => setSelectedGatePaper(paper.code)}
+                      className={`p-3 rounded-xl border text-left transition cursor-pointer ${
+                        selectedGatePaper === paper.code
+                          ? 'bg-indigo-50 border-indigo-600 text-indigo-900 font-bold'
+                          : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      <span className="text-xs font-black">{paper.code}</span> —{' '}
+                      <span className="text-xs">{formatGatePaperLabel(paper.code)}</span>
+                    </button>
+                  ))}
+                </div>
+                <div className="flex items-center justify-between gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setPickingCompetitive(null)}
+                    className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 cursor-pointer"
+                  >
+                    ← Back
+                  </button>
+                  <button
+                    type="button"
+                    disabled={savingTrack === 'GATE'}
+                    onClick={() => void handleSelectInitialTrack('GATE', selectedGatePaper)}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black cursor-pointer disabled:opacity-60"
+                  >
+                    {savingTrack === 'GATE' && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                    <span>Save GATE {selectedGatePaper} Workspace</span>
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                <button
+                  type="button"
+                  disabled={Boolean(savingTrack)}
+                  onClick={() => void handleSelectInitialTrack('OTHER')}
+                  className="p-4 rounded-2xl bg-amber-50/70 border-2 border-amber-200 hover:border-amber-500 text-left space-y-2 transition cursor-pointer disabled:opacity-60"
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="p-2 rounded-xl bg-amber-100 text-amber-800">
+                      <School className="w-5 h-5" />
+                    </div>
+                    {savingTrack === 'OTHER' ? (
+                      <Loader2 className="w-4 h-4 animate-spin text-amber-700" />
+                    ) : (
+                      <ArrowRight className="w-4 h-4 text-amber-700" />
+                    )}
+                  </div>
+                  <p className="text-sm font-black text-slate-900">School &amp; College</p>
+                  <p className="text-[11px] text-slate-600 leading-relaxed">
+                    Class 8th–12th Board unit tests, 2:00 PM schedule &amp; written sheet scan.
+                  </p>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={Boolean(savingTrack)}
+                  onClick={() => void handleSelectInitialTrack('SKILLS')}
+                  className="p-4 rounded-2xl bg-emerald-50/70 border-2 border-emerald-200 hover:border-emerald-500 text-left space-y-2 transition cursor-pointer disabled:opacity-60"
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="p-2 rounded-xl bg-emerald-100 text-emerald-800">
+                      <Code2 className="w-5 h-5" />
+                    </div>
+                    {savingTrack === 'SKILLS' ? (
+                      <Loader2 className="w-4 h-4 animate-spin text-emerald-700" />
+                    ) : (
+                      <ArrowRight className="w-4 h-4 text-emerald-700" />
+                    )}
+                  </div>
+                  <p className="text-sm font-black text-slate-900">Skill Courses &amp; Python</p>
+                  <p className="text-[11px] text-slate-600 leading-relaxed">
+                    Video lectures, built-in Python IDE compiler &amp; cloud files.
+                  </p>
+                </button>
+
+                <div className="p-4 rounded-2xl bg-indigo-50/70 border-2 border-indigo-200 text-left space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <div className="p-2 rounded-xl bg-indigo-100 text-indigo-800">
+                      <GraduationCap className="w-5 h-5" />
+                    </div>
+                  </div>
+                  <p className="text-sm font-black text-slate-900">Competitive Exams</p>
+                  <p className="text-[11px] text-slate-600 leading-relaxed">
+                    Strict single-exam prep track: choose GATE paper or JEE Mains.
+                  </p>
+                  <div className="flex gap-2 pt-0.5">
+                    <button
+                      type="button"
+                      disabled={Boolean(savingTrack)}
+                      onClick={() => setPickingCompetitive('GATE_BRANCH')}
+                      className="flex-1 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-black cursor-pointer"
+                    >
+                      GATE
+                    </button>
+                    <button
+                      type="button"
+                      disabled={Boolean(savingTrack)}
+                      onClick={() => void handleSelectInitialTrack('JEE_MAINS')}
+                      className="flex-1 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-white text-[11px] font-black cursor-pointer"
+                    >
+                      {savingTrack === 'JEE_MAINS' ? '...' : 'JEE Mains'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* Staff / Admin Quick Control Strip */}
+        {!loading && data?.isStaff && data.staffSummary && (
+          <section className="p-3.5 rounded-2xl bg-slate-900 text-white flex flex-wrap items-center justify-between gap-3 shadow-sm">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="p-2 rounded-xl bg-amber-500/20 text-amber-300 shrink-0">
+                <FileCheck2 className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-black truncate">
+                  {data.staffSummary.pendingEvaluationsCount} Written Sheet(s) Pending Grading
+                </p>
+                <p className="text-[11px] text-slate-400">
+                  {data.staffSummary.totalPublishedTests} published tests across portals
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <Link
+                to="/academics/test-series"
+                onMouseEnter={() => prefetchRouteChunk('/academics/test-series')}
+                className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black transition"
+              >
+                Grade Sheets
+              </Link>
+              <Link
+                to="/academics/announcements"
+                onMouseEnter={() => prefetchRouteChunk('/academics/announcements')}
+                className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-xs font-bold transition"
+              >
+                Announcements
+              </Link>
+            </div>
+          </section>
+        )}
+
+        {/* Multi-Track Filter Pills (ONLY rendered when user genuinely has > 1 active track) */}
+        {!loading && showTrackPills && (
+          <div className="flex items-center gap-2 overflow-x-auto pb-1">
+            <button
+              type="button"
+              onClick={() => setActiveFilter('ALL')}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition cursor-pointer ${
+                activeFilter === 'ALL'
+                  ? 'bg-slate-900 text-white shadow-xs'
+                  : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
+              }`}
+            >
+              All Active ({tracks.length})
+            </button>
+            {tracks.includes('BOARDS') && (
+              <button
+                type="button"
+                onClick={() => setActiveFilter('BOARDS')}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition cursor-pointer ${
+                  activeFilter === 'BOARDS'
+                    ? 'bg-amber-600 text-white shadow-xs'
+                    : 'bg-white border border-slate-200 text-slate-700 hover:bg-amber-50'
+                }`}
+              >
+                School &amp; College
+              </button>
+            )}
+            {tracks.includes('SKILLS') && (
+              <button
+                type="button"
+                onClick={() => setActiveFilter('SKILLS')}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition cursor-pointer ${
+                  activeFilter === 'SKILLS'
+                    ? 'bg-emerald-600 text-white shadow-xs'
+                    : 'bg-white border border-slate-200 text-slate-700 hover:bg-emerald-50'
+                }`}
+              >
+                Skill Courses
+              </button>
+            )}
+            {tracks.includes('COMPETITIVE') && (
+              <button
+                type="button"
+                onClick={() => setActiveFilter('COMPETITIVE')}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition cursor-pointer ${
+                  activeFilter === 'COMPETITIVE'
+                    ? 'bg-indigo-600 text-white shadow-xs'
+                    : 'bg-white border border-slate-200 text-slate-700 hover:bg-indigo-50'
+                }`}
+              >
+                Competitive
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* ═══════════════ TRACK 1: SCHOOL & COLLEGE BOARDS ═══════════════ */}
+        {!loading && shouldShowBoards && data?.boards && (
+          <section className="space-y-3.5">
+            {/* Urgent Pending Answer Sheet Scan Banner */}
+            {data.boards.pendingUpload && (
+              <div className="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-md flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/20 text-[10px] font-extrabold uppercase tracking-wider">
+                    <Clock className="w-3 h-3" /> Upload Window •{' '}
+                    {formatCountdown(data.boards.pendingUpload.uploadDeadlineAt, nowMs)} left
+                  </span>
+                  <p className="text-xs sm:text-sm font-black mt-1 truncate">
+                    {data.boards.pendingUpload.testTitle}
+                  </p>
+                  <p className="text-[11px] text-amber-50">
+                    Scan &amp; submit handwritten answer sheets question-wise before timer expires
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => navigate('/academics/report-cards')}
+                  className="px-3.5 py-2 rounded-xl bg-white hover:bg-amber-50 text-amber-800 text-xs font-black shrink-0 shadow-sm cursor-pointer"
+                >
+                  Scan Qs →
+                </button>
+              </div>
+            )}
+
+            {/* Primary Board Hero + Upcoming Schedule */}
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5">
+              {/* Featured Announcement / Today's Test */}
+              {(() => {
+                const topAnn = data.boards!.announcements[0];
+                const linked = topAnn?.linkedTest;
+                const opensAtMs = linked?.opensAt ? new Date(linked.opensAt).getTime() : 0;
+                const isLocked = Boolean(opensAtMs && opensAtMs > nowMs && !data.isStaff);
+
+                return (
+                  <div className="md:col-span-7 p-4 sm:p-5 rounded-2xl bg-white border-2 border-amber-200 shadow-2xs flex flex-col justify-between space-y-3">
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <span
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${
+                            isLocked
+                              ? 'bg-amber-50 border border-amber-200 text-amber-800'
+                              : 'bg-emerald-50 border border-emerald-200 text-emerald-700'
+                          }`}
+                        >
+                          {isLocked ? (
+                            <>
+                              <Lock className="w-3 h-3" /> Opens in {formatCountdown(linked!.opensAt!, nowMs)}
+                            </>
+                          ) : (
+                            <span>LIVE SCHEDULE • {topAnn?.timeSlot || 'READY NOW'}</span>
+                          )}
+                        </span>
+                        {linked && (
+                          <span className="text-[11px] font-bold text-slate-500">
+                            {linked.totalMarks} Marks • {linked.durationMinutes}m
+                          </span>
+                        )}
+                      </div>
+
+                      <h2 className="text-base sm:text-lg font-black text-slate-900">
+                        {topAnn ? topAnn.title : 'Board & Semester Unit Tests'}
+                      </h2>
+                      <p className="text-xs text-slate-600 line-clamp-2">
+                        {topAnn
+                          ? topAnn.description
+                          : 'Attempt chapter-wise board tests with live camera handwritten answer evaluation.'}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-2 pt-1">
+                      <Link
+                        to={
+                          linked && !isLocked
+                            ? `/academics/test-series?testId=${encodeURIComponent(linked.id)}`
+                            : '/academics/test-series'
+                        }
+                        onTouchStart={() => prefetchRouteChunk('/academics/test-series')}
+                        className="flex-1 min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black transition"
+                      >
+                        <span>{linked && !isLocked ? 'Go to Test' : 'Browse Board Tests'}</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </Link>
+                      <Link
+                        to="/academics/announcements"
+                        onTouchStart={() => prefetchRouteChunk('/academics/announcements')}
+                        className="min-h-[42px] inline-flex items-center justify-center px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold transition"
+                      >
+                        Schedule
+                      </Link>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* Compact Upcoming 3-Item Schedule */}
+              <div className="md:col-span-5 p-4 rounded-2xl bg-white border border-slate-200 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-xs font-extrabold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
+                    <Megaphone className="w-3.5 h-3.5 text-amber-600" />
+                    Upcoming Plan
+                  </h3>
+                  <Link
+                    to="/academics/announcements"
+                    className="text-[11px] font-bold text-amber-700 hover:underline"
+                  >
+                    Full List →
+                  </Link>
+                </div>
+
+                {data.boards.announcements.length === 0 ? (
+                  <p className="text-xs text-slate-500 py-4 text-center">
+                    No upcoming test announcements posted yet.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {data.boards.announcements.slice(0, 3).map((item) => {
+                      const badge = formatScheduledBadge(item.scheduledDate);
+                      return (
+                        <Link
+                          key={item.id}
+                          to="/academics/announcements"
+                          className="flex items-center gap-2.5 p-2 rounded-xl bg-slate-50 hover:bg-amber-50/60 border border-slate-100 transition"
+                        >
+                          <div className="w-9 h-9 rounded-lg bg-amber-100 text-amber-800 flex flex-col items-center justify-center shrink-0 leading-none">
+                            <span className="text-xs font-black">{badge ? badge.day : '•'}</span>
+                            <span className="text-[9px] font-bold">{badge ? badge.month : 'PLAN'}</span>
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs font-bold text-slate-900 truncate">{item.title}</p>
+                            <p className="text-[11px] text-slate-500 truncate">
+                              {item.timeSlot || item.targetClass}
+                            </p>
+                          </div>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Quick 3 Action Tiles */}
+            <div className="grid grid-cols-3 gap-2.5">
+              <Link
+                to="/academics/test-series"
+                onTouchStart={() => prefetchRouteChunk('/academics/test-series')}
+                className="p-3 sm:p-3.5 rounded-2xl bg-white border border-slate-200 hover:border-amber-300 transition space-y-1 min-h-[76px]"
+              >
+                <Layers className="w-4 h-4 text-amber-600" />
+                <p className="text-xs sm:text-sm font-black text-slate-900">Board Tests</p>
+                <p className="text-[11px] text-slate-500 truncate">All unit papers</p>
+              </Link>
+              <Link
+                to="/academics/my-tests"
+                onTouchStart={() => prefetchRouteChunk('/academics/my-tests')}
+                className="p-3 sm:p-3.5 rounded-2xl bg-white border border-slate-200 hover:border-amber-300 transition space-y-1 min-h-[76px]"
+              >
+                <BookOpen className="w-4 h-4 text-amber-600" />
+                <p className="text-xs sm:text-sm font-black text-slate-900">My Tests</p>
+                <p className="text-[11px] text-slate-500 truncate">Private practice</p>
+              </Link>
+              <Link
+                to="/academics/report-cards"
+                onTouchStart={() => prefetchRouteChunk('/academics/report-cards')}
+                className="p-3 sm:p-3.5 rounded-2xl bg-white border border-slate-200 hover:border-amber-300 transition space-y-1 min-h-[76px]"
+              >
+                <Award className="w-4 h-4 text-amber-600" />
+                <p className="text-xs sm:text-sm font-black text-slate-900">Report Cards</p>
+                <p className="text-[11px] text-slate-500 truncate">
+                  {data.boards.stats.testsAttempted} tests • {data.boards.stats.avgScorePercent}%
+                </p>
+              </Link>
+            </div>
+
+            {/* Latest Recent Board Results */}
+            {data.boards.recentReports.length > 0 && (
+              <div className="p-4 rounded-2xl bg-white border border-slate-200 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-xs font-extrabold text-slate-900 uppercase tracking-wider">
+                    Recent Board Attempts &amp; Evaluations
+                  </h3>
+                  <Link to="/academics/report-cards" className="text-[11px] font-bold text-amber-700">
+                    All Reports →
+                  </Link>
+                </div>
+                <div className="space-y-2">
+                  {data.boards.recentReports.slice(0, 2).map((rep) => (
+                    <Link
+                      key={rep.id}
+                      to="/academics/report-cards"
+                      className="p-2.5 rounded-xl bg-slate-50 hover:bg-slate-100/80 border border-slate-100 flex items-center justify-between gap-3 transition"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-slate-900 truncate">{rep.testTitle}</p>
+                        <p className="text-[11px] text-slate-500 truncate">
+                          Score: {rep.totalScore}/{rep.maxScore}
+                          {rep.answerSheet?.reviewedAt
+                            ? ` • Faculty Checked (${rep.answerSheet.teacherScore ?? '-'})`
+                            : rep.answerSheet
+                            ? ` • Sheet ${rep.answerSheet.status}`
+                            : ''}
+                        </p>
+                      </div>
+                      <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* ═══════════════ TRACK 2: SKILL COURSES & PYTHON LAB ═══════════════ */}
+        {!loading && shouldShowSkills && data?.skills && (
+          <section className="space-y-3.5">
+            {data.skills.enrolledCourses.length > 0 ? (
+              (() => {
+                const primary = data.skills!.enrolledCourses[0];
+                return (
+                  <div className="p-4 sm:p-5 rounded-2xl bg-slate-900 text-white shadow-lg space-y-3">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <span className="px-2.5 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-[10px] font-extrabold uppercase tracking-wider">
+                        Enrolled • {primary.title}
+                      </span>
+                      <span className="text-xs font-black text-emerald-400">
+                        {primary.completedLessons} / {primary.totalLessons} Lessons ({primary.percent}%)
+                      </span>
+                    </div>
+
+                    <div>
+                      <p className="text-[11px] text-slate-400 font-semibold">
+                        {primary.nextLesson?.moduleTitle || primary.category}
+                      </p>
+                      <h2 className="text-base sm:text-lg font-black text-white mt-0.5">
+                        {primary.nextLesson ? primary.nextLesson.title : `Continue ${primary.title}`}
+                      </h2>
+                    </div>
+
+                    <div className="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+                      <div
+                        className="h-full bg-emerald-400 rounded-full transition-all duration-300"
+                        style={{ width: `${primary.percent}%` }}
+                      />
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <Link
+                        to={`/skills/course/${primary.slug}`}
+                        onTouchStart={() => prefetchRouteChunk(`/skills/course/${primary.slug}`)}
+                        className="flex-1 min-w-[160px] min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black transition"
+                      >
+                        <Play className="w-4 h-4 fill-current" />
+                        <span>Resume Lecture</span>
+                      </Link>
+                      <Link
+                        to="/skills/playground"
+                        onTouchStart={() => prefetchRouteChunk('/skills/playground')}
+                        className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-xs font-bold transition"
+                      >
+                        <Terminal className="w-3.5 h-3.5 text-emerald-400" />
+                        <span>Python IDE</span>
+                      </Link>
+                    </div>
+                  </div>
+                );
+              })()
+            ) : data.skills.suggestedCourse ? (
+              <div className="p-4 sm:p-5 rounded-2xl bg-slate-900 text-white shadow-lg space-y-3">
+                <span className="inline-block px-2.5 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-[10px] font-extrabold uppercase tracking-wider">
+                  Recommended Skill Course
+                </span>
+                <div>
+                  <h2 className="text-base sm:text-lg font-black">{data.skills.suggestedCourse.title}</h2>
+                  <p className="text-xs text-slate-300 mt-1 line-clamp-2">
+                    {data.skills.suggestedCourse.subtitle ||
+                      'Start watching video lectures and practicing in the built-in Python IDE.'}
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Link
+                    to={`/skills/course/${data.skills.suggestedCourse.slug}`}
+                    className="flex-1 min-w-[160px] min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black transition"
+                  >
+                    <Play className="w-4 h-4 fill-current" />
+                    <span>Open Course</span>
+                  </Link>
+                  <Link
+                    to="/skills/playground"
+                    className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-xs font-bold transition"
+                  >
+                    <Terminal className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>Python IDE</span>
+                  </Link>
+                </div>
+              </div>
+            ) : null}
+
+            {/* Recent Coding Projects + Quick Skill Shortcuts */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              <div className="p-4 rounded-2xl bg-white border border-slate-200 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-xs font-extrabold text-slate-900 uppercase tracking-wider">
+                    Recent Saved Code
+                  </h3>
+                  <Link to="/skills/dashboard" className="text-[11px] font-bold text-emerald-700">
+                    Coding Hub →
+                  </Link>
+                </div>
+
+                {data.skills.recentProjects.length === 0 ? (
+                  <p className="text-xs text-slate-500 py-3">
+                    No saved Python projects yet. Open the in-browser IDE to save &amp; sync your code.
+                  </p>
+                ) : (
+                  <div className="space-y-1.5">
+                    {data.skills.recentProjects.map((proj) => (
+                      <Link
+                        key={proj.id}
+                        to="/skills/playground"
+                        className="p-2.5 rounded-xl bg-slate-50 hover:bg-emerald-50/60 border border-slate-100 flex items-center justify-between gap-2 transition"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-xs font-mono font-bold text-slate-800 truncate">
+                            {proj.title}
+                          </p>
+                          <p className="text-[10px] text-slate-500">
+                            {proj.language}
+                            {proj.githubRepoName ? ` • GitHub: ${proj.githubRepoName}` : ''}
+                          </p>
+                        </div>
+                        <span className="text-[11px] font-bold text-emerald-700 shrink-0">Open →</span>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <Link
+                  to="/skills"
+                  onTouchStart={() => prefetchRouteChunk('/skills')}
+                  className="p-3.5 rounded-2xl bg-white border border-slate-200 hover:border-emerald-300 transition space-y-1.5 flex flex-col justify-between"
+                >
+                  <Code2 className="w-5 h-5 text-emerald-600" />
+                  <div>
+                    <p className="text-xs sm:text-sm font-black text-slate-900">All Courses</p>
+                    <p className="text-[11px] text-slate-500">
+                      {data.skills.totalCompletedLessons} lessons completed
+                    </p>
+                  </div>
+                </Link>
+                <Link
+                  to="/skills/dashboard"
+                  onTouchStart={() => prefetchRouteChunk('/skills/dashboard')}
+                  className="p-3.5 rounded-2xl bg-white border border-slate-200 hover:border-emerald-300 transition space-y-1.5 flex flex-col justify-between"
+                >
+                  <FolderGit2 className="w-5 h-5 text-emerald-600" />
+                  <div>
+                    <p className="text-xs sm:text-sm font-black text-slate-900">GitHub Workspace</p>
+                    <p className="text-[11px] text-slate-500 truncate">
+                      {data.skills.githubStudentRepo || 'Private student repo'}
+                    </p>
+                  </div>
+                </Link>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* ═══════════════ TRACK 3: COMPETITIVE EXAMS (GATE / JEE) ═══════════════ */}
+        {!loading && shouldShowComp && data?.competitive && (
+          <section className="space-y-3.5">
+            {/* Hero Recommended Mock */}
+            <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-indigo-950 via-indigo-900 to-slate-900 text-white shadow-lg space-y-3">
+              {(() => {
+                const topTest = data.competitive!.recommendedTests[0];
+                return (
+                  <>
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <span className="px-2.5 py-0.5 rounded-full bg-indigo-500/30 border border-indigo-400/30 text-indigo-200 text-[10px] font-extrabold uppercase tracking-wider">
+                        {data.competitive!.examCategory === 'JEE_MAINS'
+                          ? 'JEE Mains Track'
+                          : data.competitive!.gatePaper
+                          ? `GATE ${data.competitive!.gatePaper} Track`
+                          : 'GATE Prep'}
+                      </span>
+                      {topTest && (
+                        <span className="text-[11px] font-bold text-indigo-200">
+                          {topTest.totalQuestions} Qs • {topTest.durationMinutes}m
+                        </span>
+                      )}
+                    </div>
+
+                    <div>
+                      <h2 className="text-base sm:text-lg font-black text-white">
+                        {topTest
+                          ? topTest.title
+                          : `Practice ${data.competitive!.examCategory === 'JEE_MAINS' ? 'JEE Mains' : 'GATE'} Mock Series`}
+                      </h2>
+                      <p className="text-xs text-indigo-200 mt-0.5">
+                        Real CBT exam interface, accuracy analytics &amp; weak-topic review.
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <Link
+                        to="/test-series"
+                        onTouchStart={() => prefetchRouteChunk('/test-series')}
+                        className="flex-1 min-w-[150px] min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-white hover:bg-indigo-50 text-indigo-950 text-xs font-black transition"
+                      >
+                        <Play className="w-4 h-4 fill-current" />
+                        <span>Open Mock Series</span>
+                      </Link>
+                      <Link
+                        to="/bloomscroll"
+                        onTouchStart={() => prefetchRouteChunk('/bloomscroll')}
+                        className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-500 hover:bg-rose-400 text-white text-xs font-black transition"
+                      >
+                        <Flame className="w-3.5 h-3.5" />
+                        <span>Bloomscroll</span>
+                      </Link>
+                    </div>
+                  </>
+                );
+              })()}
+            </div>
+
+            {/* 4 Micro-Analytics Tiles */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div className="p-3.5 rounded-2xl bg-white border border-slate-200">
+                <p className="text-[10px] font-bold text-slate-500 uppercase">Avg Accuracy</p>
+                <p className="text-lg font-black text-indigo-600 mt-0.5">
+                  {data.competitive.stats.avgAccuracy}%
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  Avg score {data.competitive.stats.avgScorePercent}%
+                </p>
+              </div>
+              <div className="p-3.5 rounded-2xl bg-white border border-slate-200">
+                <p className="text-[10px] font-bold text-slate-500 uppercase">Tests Taken</p>
+                <p className="text-lg font-black text-slate-900 mt-0.5">
+                  {data.competitive.stats.testsAttempted}
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  {data.competitive.examCategory === 'JEE_MAINS' ? 'JEE Mains' : 'GATE'} scope
+                </p>
+              </div>
+              <Link
+                to="/report-cards"
+                className="p-3.5 rounded-2xl bg-white border border-slate-200 hover:border-rose-300 transition"
+              >
+                <p className="text-[10px] font-bold text-slate-500 uppercase">Mistakes</p>
+                <p className="text-lg font-black text-rose-600 mt-0.5">
+                  {data.competitive.stats.mistakesCount}
+                </p>
+                <p className="text-[11px] text-rose-600 font-bold">Review Qs →</p>
+              </Link>
+              <Link
+                to="/report-cards"
+                className="p-3.5 rounded-2xl bg-white border border-slate-200 hover:border-amber-300 transition"
+              >
+                <p className="text-[10px] font-bold text-slate-500 uppercase">Bookmarks</p>
+                <p className="text-lg font-black text-amber-600 mt-0.5">
+                  {data.competitive.stats.bookmarksCount}
+                </p>
+                <p className="text-[11px] text-slate-500">Saved items</p>
+              </Link>
+            </div>
+
+            {/* Competitive Quick Launch Row */}
+            <div className="grid grid-cols-3 gap-2.5">
+              <Link
+                to="/custom-builder"
+                onTouchStart={() => prefetchRouteChunk('/custom-builder')}
+                className="p-3 rounded-2xl bg-white border border-slate-200 hover:border-indigo-300 transition space-y-1"
+              >
+                <Wrench className="w-4 h-4 text-indigo-600" />
+                <p className="text-xs sm:text-sm font-black text-slate-900">Builder</p>
+                <p className="text-[11px] text-slate-500 truncate">Custom mock</p>
+              </Link>
+              <Link
+                to="/my-personal-tests"
+                onTouchStart={() => prefetchRouteChunk('/my-personal-tests')}
+                className="p-3 rounded-2xl bg-white border border-slate-200 hover:border-indigo-300 transition space-y-1"
+              >
+                <BookOpen className="w-4 h-4 text-indigo-600" />
+                <p className="text-xs sm:text-sm font-black text-slate-900">My Tests</p>
+                <p className="text-[11px] text-slate-500 truncate">Personal sets</p>
+              </Link>
+              <Link
+                to="/report-cards"
+                onTouchStart={() => prefetchRouteChunk('/report-cards')}
+                className="p-3 rounded-2xl bg-white border border-slate-200 hover:border-indigo-300 transition space-y-1"
+              >
+                <Calendar className="w-4 h-4 text-indigo-600" />
+                <p className="text-xs sm:text-sm font-black text-slate-900">Reports</p>
+                <p className="text-[11px] text-slate-500 truncate">Full analytics</p>
+              </Link>
+            </div>
+          </section>
+        )}
+      </main>
+    </div>
+  );
+};
+
+export default PersonalizedDashboard;

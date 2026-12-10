@@ -135,30 +135,40 @@ export default function Navbar({ portalOverride }: NavbarProps) {
     { to: '/academics/report-cards', label: 'Report Cards', shortLabel: 'Reports', icon: <Award className="w-4 h-4" /> },
   ];
 
+  const competitiveNavLinks = isTeacherOrAdmin
+    ? [
+        competitiveBaseLinks[0],
+        competitiveBaseLinks[1],
+        competitiveBaseLinks[2],
+        ...facultyCompetitiveLinks,
+        ...competitiveBaseLinks.slice(3),
+      ]
+    : isProPassHolder
+    ? [
+        competitiveBaseLinks[0],
+        competitiveBaseLinks[1],
+        competitiveBaseLinks[2],
+        customBuilderLink,
+        ...competitiveBaseLinks.slice(3),
+      ]
+    : competitiveBaseLinks;
+
+  const studentTrack = user && !isTeacherOrAdmin ? user.targetExam ?? null : null;
+
   const links =
     portal === 'HUB'
-      ? []
+      ? studentTrack === 'OTHER'
+        ? academicsLinks
+        : studentTrack === 'SKILLS'
+        ? skillsLinks
+        : studentTrack === 'GATE' || studentTrack === 'JEE_MAINS'
+        ? competitiveNavLinks
+        : []
       : portal === 'SKILLS'
       ? skillsLinks
       : portal === 'ACADEMICS'
       ? academicsLinks
-      : isTeacherOrAdmin
-      ? [
-          competitiveBaseLinks[0],
-          competitiveBaseLinks[1],
-          competitiveBaseLinks[2],
-          ...facultyCompetitiveLinks,
-          ...competitiveBaseLinks.slice(3),
-        ]
-      : isProPassHolder
-      ? [
-          competitiveBaseLinks[0],
-          competitiveBaseLinks[1],
-          competitiveBaseLinks[2],
-          customBuilderLink,
-          ...competitiveBaseLinks.slice(3),
-        ]
-      : competitiveBaseLinks;
+      : competitiveNavLinks;
 
   const isLinkActive = (to: string) => {
     if (to === '/skills' && location.pathname === '/skills') return true;
@@ -220,13 +230,36 @@ export default function Navbar({ portalOverride }: NavbarProps) {
 
   const mobileBottomLinks =
     portal === 'HUB'
-      ? [
-          { to: '/', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
-          { to: '/academics/test-series', shortLabel: 'Boards', icon: <Layers className="w-4 h-4" /> },
-          { to: '/test-series', shortLabel: 'GATE/JEE', icon: <GraduationCap className="w-4 h-4" /> },
-          { to: '/skills', shortLabel: 'Skills', icon: <Code2 className="w-4 h-4" /> },
-          { to: '/academics/report-cards', shortLabel: 'Reports', icon: <Award className="w-4 h-4" /> },
-        ]
+      ? studentTrack === 'OTHER'
+        ? [
+            { to: '/', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
+            { to: '/academics/test-series', shortLabel: 'Tests', icon: <Layers className="w-4 h-4" /> },
+            { to: '/academics/announcements', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
+            { to: '/academics/my-tests', shortLabel: 'My Tests', icon: <BookOpen className="w-4 h-4" /> },
+            { to: '/academics/report-cards', shortLabel: 'Reports', icon: <Award className="w-4 h-4" /> },
+          ]
+        : studentTrack === 'SKILLS'
+        ? [
+            { to: '/', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
+            { to: '/skills', shortLabel: 'Courses', icon: <Code2 className="w-4 h-4" /> },
+            { to: '/skills/dashboard', shortLabel: 'Coding', icon: <FolderGit2 className="w-4 h-4" /> },
+            { to: '/skills/playground', shortLabel: 'IDE', icon: <Terminal className="w-4 h-4" /> },
+          ]
+        : studentTrack === 'GATE' || studentTrack === 'JEE_MAINS'
+        ? [
+            { to: '/', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
+            { to: '/test-series', shortLabel: 'Series', icon: <Layers className="w-4 h-4" /> },
+            { to: '/bloomscroll', shortLabel: 'Bloom', icon: <Flame className="w-4 h-4" /> },
+            { to: '/my-personal-tests', shortLabel: 'My Tests', icon: <BookOpen className="w-4 h-4" /> },
+            { to: '/report-cards', shortLabel: 'Reports', icon: <Award className="w-4 h-4" /> },
+          ]
+        : [
+            { to: '/', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
+            { to: '/academics/test-series', shortLabel: 'Boards', icon: <Layers className="w-4 h-4" /> },
+            { to: '/test-series', shortLabel: 'GATE/JEE', icon: <GraduationCap className="w-4 h-4" /> },
+            { to: '/skills', shortLabel: 'Skills', icon: <Code2 className="w-4 h-4" /> },
+            { to: '/academics/report-cards', shortLabel: 'Reports', icon: <Award className="w-4 h-4" /> },
+          ]
       : portal === 'ACADEMICS'
       ? [
           { to: '/', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
