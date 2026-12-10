@@ -3,7 +3,7 @@
  * Converts dim/shadowed phone photos into crisp PDF-style white-paper scanned pages.
  */
 
-export type ScanFilterMode = 'document' | 'color' | 'original';
+export type ScanFilterMode = 'color' | 'original';
 
 export interface ScannedPageOutput {
   dataUrl: string;
@@ -69,41 +69,8 @@ function applyDocumentScanEnhancement(
   const px = imgData.data;
   const bg = buildIlluminationMap(canvas, w, h);
 
-  if (mode === 'document') {
-    // High-contrast crisp white-paper B&W PDF scan look
-    for (let i = 0; i < px.length; i += 4) {
-      const r = px[i];
-      const g = px[i + 1];
-      const b = px[i + 2];
-      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-
-      let norm = lum;
-      if (bg) {
-        const bgLum = 0.299 * bg[i] + 0.587 * bg[i + 1] + 0.114 * bg[i + 2];
-        // Normalize against local paper brightness (clip dark shadows smoothly)
-        const refBg = Math.max(55, bgLum);
-        norm = Math.min(255, ((lum + 10) / (refBg + 10)) * 238);
-      }
-
-      // Smooth adaptive document tone curve: white paper >= 198 -> 255, ink <= 118 -> dark
-      let out: number;
-      if (norm >= 196) {
-        out = 255;
-      } else if (norm <= 112) {
-        out = Math.max(12, Math.round(norm * 0.42));
-      } else {
-        const t = (norm - 112) / (196 - 112);
-        // Subtle S-curve preserving anti-aliased pen strokes
-        const s = t * t * (3 - 2 * t);
-        out = Math.round(47 + s * (255 - 47));
-      }
-
-      px[i] = out;
-      px[i + 1] = out;
-      px[i + 2] = out;
-    }
-  } else if (mode === 'color') {
-    // Magic Color scan: remove shadows & brighten paper while keeping blue/red/black ink color
+  // Magic Color scan: remove shadows & brighten paper while keeping blue/red/black ink color
+  if (mode === 'color') {
     for (let i = 0; i < px.length; i += 4) {
       const r = px[i];
       const g = px[i + 1];
@@ -145,7 +112,7 @@ function applyDocumentScanEnhancement(
 }
 
 function encodeCanvasCompactJpeg(canvas: HTMLCanvasElement, scanMode: ScanFilterMode): ScannedPageOutput {
-  let quality = scanMode === 'document' ? 0.88 : 0.86;
+  let quality = 0.86;
   let dataUrl = canvas.toDataURL('image/jpeg', quality);
   let sizeBytes = estimateDataUrlBytes(dataUrl);
 
@@ -165,13 +132,13 @@ function encodeCanvasCompactJpeg(canvas: HTMLCanvasElement, scanMode: ScanFilter
 }
 
 /**
- * Captures and enhances an active video frame or HTMLImageElement into a high-resolution PDF-style scan.
+ * Captures and enhances an HTMLImageElement into a high-resolution scanned copy.
  */
 export function scanDrawableToDocument(
-  source: HTMLImageElement | HTMLVideoElement,
+  source: HTMLImageElement,
   naturalW: number,
   naturalH: number,
-  scanMode: ScanFilterMode = 'document'
+  scanMode: ScanFilterMode = 'color'
 ): ScannedPageOutput {
   const scale = Math.min(1, MAX_SCAN_DIMENSION / Math.max(naturalW, naturalH));
   const w = Math.max(1, Math.round(naturalW * scale));
@@ -196,7 +163,7 @@ export function scanDrawableToDocument(
  */
 export async function scanImageFileToDocument(
   file: File,
-  scanMode: ScanFilterMode = 'document'
+  scanMode: ScanFilterMode = 'color'
 ): Promise<ScannedPageOutput> {
   const bitmapUrl = URL.createObjectURL(file);
   try {
