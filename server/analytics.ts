@@ -1,9 +1,20 @@
 import { Router, Response } from 'express';
 import { prisma, isDbConfigured } from './db.js';
 import { requireAuth, isTeacherOrAdminUser, AuthenticatedRequest } from './auth.js';
+import {
+  deduplicateReportCards,
+  computeReportMetrics,
+  parseReportScope,
+  buildPrismaExamCategoryWhere,
+  setNoStoreHeaders,
+} from './lib/reportMetrics.js';
 
 const router = Router();
 router.use(requireAuth);
+router.use((_req, res, next) => {
+  setNoStoreHeaders(res);
+  next();
+});
 
 // ─── Get Aggregated Analytics Summary (GET /api/analytics/summary) ───
 router.get('/summary', async (req: AuthenticatedRequest, res: Response): Promise<void> => {
@@ -23,8 +34,15 @@ router.get('/summary', async (req: AuthenticatedRequest, res: Response): Promise
     }
 
     const studentId = typeof req.query.studentId === 'string' ? req.query.studentId.trim() : '';
+    const isStaffInspector = Boolean(studentId && isTeacherOrAdminUser(user));
+    const scope = parseReportScope(
+      req.query.scope,
+      req.query.examCategory,
+      isStaffInspector ? 'ALL' : 'COMPETITIVE'
+    );
+
     const dbUser = await prisma.user.findUnique({
-      where: studentId && isTeacherOrAdminUser(user) ? { id: studentId } : { email: user.email },
+      where: isStaffInspector ? { id: studentId } : { email: user.email },
       select: { id: true },
     });
 
@@ -41,15 +59,29 @@ router.get('/summary', async (req: AuthenticatedRequest, res: Response): Promise
       return;
     }
 
-    const reportCards = await prisma.reportCard.findMany({
-      where: {
-        userId: dbUser.id,
-        ...(!isTeacherOrAdminUser(user) && user.role === 'STUDENT' && user.targetExam
-          ? { examCategory: user.targetExam }
-          : {}),
-      },
+    const whereClause: any = { userId: dbUser.id };
+    if (isStaffInspector || isTeacherOrAdminUser(user)) {
+      Object.assign(whereClause, buildPrismaExamCategoryWhere(scope));
+    } else if (user.role === 'STUDENT') {
+      if (scope === 'ACADEMICS' || scope === 'OTHER') {
+        whereClause.examCategory = 'OTHER';
+      } else if (scope === 'COMPETITIVE') {
+        whereClause.examCategory =
+          user.targetExam === 'GATE' || user.targetExam === 'JEE_MAINS'
+            ? user.targetExam
+            : { in: ['GATE', 'JEE_MAINS'] };
+      } else {
+        Object.assign(whereClause, buildPrismaExamCategoryWhere(scope));
+      }
+    }
+
+    const rawReportCards = await prisma.reportCard.findMany({
+      where: whereClause,
       orderBy: { submittedAt: 'asc' },
     });
+
+    const reportCards = deduplicateReportCards(rawReportCards);
+    const metrics = computeReportMetrics(reportCards);
 
     if (reportCards.length === 0) {
       res.json({
@@ -212,10 +244,10 @@ router.get('/summary', async (req: AuthenticatedRequest, res: Response): Promise
     weakTopics.sort((a, b) => a.accuracy - b.accuracy || b.totalQuestions - a.totalQuestions);
 
     res.json({
-      totalTests: reportCards.length,
-      avgAccuracy: Number((sumAccuracy / reportCards.length).toFixed(1)),
-      avgScorePercent: Number((sumScorePct / reportCards.length).toFixed(1)),
-      totalTimeSpentSeconds: totalSeconds,
+      totalTests: metrics.totalTests,
+      avgAccuracy: metrics.avgAccuracy,
+      avgScorePercent: metrics.avgScorePercent,
+      totalTimeSpentSeconds: metrics.totalTimeSpentSeconds,
       trends,
       subjectMastery,
       weakTopics,

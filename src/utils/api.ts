@@ -718,31 +718,43 @@ export function computeQuestionHash(q: Question): string {
 
 // ─── Report Cards API Functions ───
 
-export function getLocalReportCards(): SavedReportCard[] {
+function matchesLocalScope(examCategory: string | undefined | null, scope?: string): boolean {
+  if (!scope || scope === 'ALL') return true;
+  const cat = String(examCategory || 'GATE').toUpperCase();
+  if (scope === 'COMPETITIVE') return cat !== 'OTHER';
+  if (scope === 'ACADEMICS' || scope === 'OTHER') return cat === 'OTHER';
+  return cat === scope.toUpperCase();
+}
+
+export function getLocalReportCards(scope?: string): SavedReportCard[] {
   try {
     const raw = localStorage.getItem(SAVED_REPORTS_KEY);
     if (!raw) return [];
     const list: SavedReportCard[] = JSON.parse(raw);
     if (!Array.isArray(list)) return [];
 
-    // Deduplicate: Keep one record per test attempt
-    const seen = new Map<string, SavedReportCard>();
+    // Deduplicate identical double-click submissions (matching backend 15s window)
+    const deduped: SavedReportCard[] = [];
     for (const card of list) {
-      const timeBucket = Math.round(new Date(card.submittedAt).getTime() / 120000);
-      const key = `${card.testTitle}_${card.totalQuestions}_${card.score}_${timeBucket}`;
-      const existing = seen.get(key);
-      if (!existing) {
-        seen.set(key, card);
-      } else {
-        // If current card is a remote ID and existing is local, prefer remote ID
-        if (!String(card.id).startsWith('local_') && String(existing.id).startsWith('local_')) {
-          seen.set(key, card);
+      const cardTime = new Date(card.submittedAt).getTime();
+      const idx = deduped.findIndex((existing) => {
+        if (existing.publishedTestId && card.publishedTestId && existing.publishedTestId !== card.publishedTestId) {
+          return false;
         }
+        if (existing.testTitle !== card.testTitle) return false;
+        if (String(existing.mode || 'EXAM').toUpperCase() !== String(card.mode || 'EXAM').toUpperCase()) return false;
+        if (Math.abs(existing.score - card.score) > 0.01) return false;
+        return Math.abs(new Date(existing.submittedAt).getTime() - cardTime) < 15000;
+      });
+      if (idx === -1) {
+        deduped.push(card);
+      } else if (String(deduped[idx].id).startsWith('local_') && !String(card.id).startsWith('local_')) {
+        deduped[idx] = card;
       }
     }
-    return Array.from(seen.values()).sort(
-      (a, b) => new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime()
-    );
+    return deduped
+      .filter((c) => matchesLocalScope(c.examCategory, scope))
+      .sort((a, b) => new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime());
   } catch {
     return [];
   }
@@ -754,14 +766,14 @@ function saveLocalReportCard(rc: SavedReportCard, replaceLocalId?: string): void
     if (replaceLocalId) {
       list = list.filter((item) => item.id !== replaceLocalId);
     }
-    // Remove if identical test attempt already exists
+    // Remove if identical 15s double-click attempt already exists
     list = list.filter((item) => {
       if (item.id === rc.id) return false;
       const sameTitle = item.testTitle === rc.testTitle;
       const sameTotal = item.totalQuestions === rc.totalQuestions;
       const sameScore = Math.abs(item.score - rc.score) < 0.01;
       const timeDiff = Math.abs(new Date(item.submittedAt).getTime() - new Date(rc.submittedAt).getTime());
-      if (sameTitle && sameTotal && sameScore && timeDiff < 120000) {
+      if (sameTitle && sameTotal && sameScore && timeDiff < 15000) {
         return false;
       }
       return true;
@@ -852,8 +864,9 @@ export async function saveReportCardApi(results: TestResults): Promise<SavedRepo
           answerSheetSubmission: data.answerSheetSubmission || data.reportCard.answerSheetSubmission || null,
           serverNow: data.serverNow,
         };
-        // Replace temporary local ID with remote reportCard ID
+        // Replace temporary local ID with remote reportCard ID and clear dashboard summary cache
         saveLocalReportCard(hydrated, localId);
+        clearDashboardHomeCache();
         return hydrated;
       }
     }
@@ -919,6 +932,15 @@ export async function syncLocalReportCardsToCloud(): Promise<void> {
   }
 }
 
+export interface StudentCategoryCounts {
+  all: number;
+  competitive: number;
+  academics: number;
+  gate: number;
+  jeeMains: number;
+  other: number;
+}
+
 export interface StudentReportSummary {
   id: string;
   name: string;
@@ -926,6 +948,7 @@ export interface StudentReportSummary {
   avatarUrl?: string | null;
   targetExam?: string | null;
   gateSubject?: string | null;
+  academicClass?: string | null;
   isSubscribed: boolean;
   subscriptionTier?: string | null;
   totalTests: number;
@@ -933,13 +956,15 @@ export interface StudentReportSummary {
   avgAccuracy: number;
   bestScore: number;
   mistakeCount: number;
+  categoryCounts?: StudentCategoryCounts;
   lastAttemptAt?: string | null;
 }
 
-export async function fetchStudentsReportSummaryApi(): Promise<StudentReportSummary[]> {
-  const res = await fetch(`${API_BASE}/report-cards/admin/students`, {
+export async function fetchStudentsReportSummaryApi(scope: string = 'ALL'): Promise<StudentReportSummary[]> {
+  const res = await fetch(`${API_BASE}/report-cards/admin/students?scope=${encodeURIComponent(scope)}`, {
     headers: getAuthHeaders(),
     credentials: 'include',
+    cache: 'no-store',
   });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
@@ -949,16 +974,23 @@ export async function fetchStudentsReportSummaryApi(): Promise<StudentReportSumm
   return Array.isArray(data.students) ? data.students : [];
 }
 
-export async function fetchReportCardsApi(studentId?: string, examCategory?: string): Promise<SavedReportCard[]> {
+export async function fetchReportCardsApi(
+  studentId?: string,
+  examCategory?: string,
+  scope?: string
+): Promise<SavedReportCard[]> {
+  const effectiveScope = scope || (examCategory === 'OTHER' ? 'ACADEMICS' : examCategory);
   try {
     const params = new URLSearchParams();
     if (studentId) params.set('studentId', studentId);
     if (examCategory) params.set('examCategory', examCategory);
+    if (scope) params.set('scope', scope);
     const qs = params.toString();
     const url = `${API_BASE}/report-cards${qs ? `?${qs}` : ''}`;
     const res = await fetch(url, {
       headers: getAuthHeaders(),
       credentials: 'include',
+      cache: 'no-store',
     });
     if (res.ok) {
       const authHeader = res.headers.get('x-auth-token');
@@ -966,22 +998,30 @@ export async function fetchReportCardsApi(studentId?: string, examCategory?: str
 
       const data = await res.json();
       if (Array.isArray(data)) {
-        // Deduplicate any duplicates within 2 minutes
+        // Deduplicate rapid 15s double-clicks matching backend rule
         const deduped: SavedReportCard[] = [];
         for (const item of data) {
           const isDupe = deduped.some((d) => {
+            if (d.publishedTestId && item.publishedTestId && d.publishedTestId !== item.publishedTestId) return false;
             if (d.testTitle !== item.testTitle) return false;
             if (d.mode !== item.mode) return false;
             if (Math.abs(d.score - item.score) > 0.01) return false;
             const diff = Math.abs(new Date(d.submittedAt).getTime() - new Date(item.submittedAt).getTime());
-            return diff < 120000;
+            return diff < 15000;
           });
           if (!isDupe) deduped.push(item);
         }
 
-        // Only overwrite localStorage when viewing the signed-in student's own reports
+        // Only update localStorage for signed-in student's own reports (preserving other-scope cached cards)
         if (!studentId) {
-          localStorage.setItem(SAVED_REPORTS_KEY, JSON.stringify(deduped));
+          if (!effectiveScope || effectiveScope === 'ALL') {
+            localStorage.setItem(SAVED_REPORTS_KEY, JSON.stringify(deduped));
+          } else {
+            const otherScopeCards = getLocalReportCards().filter(
+              (c) => !matchesLocalScope(c.examCategory, effectiveScope)
+            );
+            localStorage.setItem(SAVED_REPORTS_KEY, JSON.stringify([...deduped, ...otherScopeCards]));
+          }
         }
         return deduped;
       }
@@ -990,7 +1030,7 @@ export async function fetchReportCardsApi(studentId?: string, examCategory?: str
     // fallback
   }
 
-  return studentId ? [] : getLocalReportCards();
+  return studentId ? [] : getLocalReportCards(effectiveScope);
 }
 
 export async function fetchReportCardDetailApi(id: string): Promise<SavedReportCard | null> {
@@ -998,6 +1038,7 @@ export async function fetchReportCardDetailApi(id: string): Promise<SavedReportC
     const res = await fetch(`${API_BASE}/report-cards/${id}`, {
       headers: getAuthHeaders(),
       credentials: 'include',
+      cache: 'no-store',
     });
     if (res.ok) {
       return await res.json();
@@ -1012,10 +1053,11 @@ export async function fetchReportCardDetailApi(id: string): Promise<SavedReportC
 
 // ─── Mistake Notebook Functions ───
 
-export function getLocalMistakes(): MistakeEntry[] {
+export function getLocalMistakes(scope?: string): MistakeEntry[] {
   try {
     const raw = localStorage.getItem(SAVED_MISTAKES_KEY);
-    return raw ? JSON.parse(raw) : [];
+    const list: MistakeEntry[] = raw ? JSON.parse(raw) : [];
+    return Array.isArray(list) ? list.filter((m) => matchesLocalScope(m.examCategory, scope)) : [];
   } catch {
     return [];
   }
@@ -1033,6 +1075,7 @@ export function syncLocalMistakesFromResults(results: TestResults): void {
   const currentMistakes = getLocalMistakes();
   const mistakeMap = new Map<string, MistakeEntry>();
   currentMistakes.forEach((m) => mistakeMap.set(m.questionHash, m));
+  const resolvedExamCategory = results.testData.examCategory || results.examCategory || 'GATE';
 
   for (const qr of results.questionResults) {
     if (!qr || !qr.question) continue;
@@ -1046,6 +1089,7 @@ export function syncLocalMistakesFromResults(results: TestResults): void {
       if (existing) {
         existing.wrongCount += 1;
         existing.status = 'NEEDS_REVIEW';
+        existing.examCategory = resolvedExamCategory;
         existing.lastWrongAt = new Date().toISOString();
         existing.questionSnapshotJson = q;
         existing.subject = subject;
@@ -1056,6 +1100,7 @@ export function syncLocalMistakesFromResults(results: TestResults): void {
           userId: 'student',
           questionHash: qHash,
           questionSnapshotJson: q,
+          examCategory: resolvedExamCategory,
           subject,
           topic,
           wrongCount: 1,
@@ -1076,26 +1121,31 @@ export function syncLocalMistakesFromResults(results: TestResults): void {
   saveLocalMistakes(Array.from(mistakeMap.values()));
 }
 
-export async function fetchMistakesApi(studentId?: string): Promise<MistakeEntry[]> {
+export async function fetchMistakesApi(studentId?: string, scope?: string): Promise<MistakeEntry[]> {
   try {
-    const url = studentId
-      ? `${API_BASE}/mistakes?studentId=${encodeURIComponent(studentId)}`
-      : `${API_BASE}/mistakes`;
+    const params = new URLSearchParams();
+    if (studentId) params.set('studentId', studentId);
+    if (scope) params.set('scope', scope);
+    const qs = params.toString();
+    const url = `${API_BASE}/mistakes${qs ? `?${qs}` : ''}`;
     const res = await fetch(url, {
       headers: getAuthHeaders(),
       credentials: 'include',
+      cache: 'no-store',
     });
     if (res.ok) {
       const data = await res.json();
       if (Array.isArray(data)) {
-        if (!studentId) saveLocalMistakes(data);
+        if (!studentId && (!scope || scope === 'ALL')) {
+          saveLocalMistakes(data);
+        }
         return data;
       }
     }
   } catch {
     // fallback
   }
-  return studentId ? [] : getLocalMistakes();
+  return studentId ? [] : getLocalMistakes(scope);
 }
 
 export async function updateMistakeStatusApi(
@@ -1142,23 +1192,27 @@ export function saveLocalBookmarks(bookmarks: BookmarkItem[]): void {
   }
 }
 
-export async function fetchBookmarksApi(): Promise<BookmarkItem[]> {
+export async function fetchBookmarksApi(scope?: string): Promise<BookmarkItem[]> {
   try {
-    const res = await fetch(`${API_BASE}/bookmarks`, {
+    const url = scope
+      ? `${API_BASE}/bookmarks?scope=${encodeURIComponent(scope)}`
+      : `${API_BASE}/bookmarks`;
+    const res = await fetch(url, {
       headers: getAuthHeaders(),
       credentials: 'include',
+      cache: 'no-store',
     });
     if (res.ok) {
       const data = await res.json();
       if (Array.isArray(data)) {
-        saveLocalBookmarks(data);
+        if (!scope || scope === 'ALL') saveLocalBookmarks(data);
         return data;
       }
     }
   } catch {
     // fallback
   }
-  return getLocalBookmarks();
+  return getLocalBookmarks().filter((b) => matchesLocalScope(b.examCategory, scope));
 }
 
 export async function toggleBookmarkApi(
@@ -1379,14 +1433,17 @@ export function computeLocalAnalyticsSummary(reportCards: SavedReportCard[]): An
   };
 }
 
-export async function fetchAnalyticsSummaryApi(studentId?: string): Promise<AnalyticsSummary> {
+export async function fetchAnalyticsSummaryApi(studentId?: string, scope?: string): Promise<AnalyticsSummary> {
   try {
-    const url = studentId
-      ? `${API_BASE}/analytics/summary?studentId=${encodeURIComponent(studentId)}`
-      : `${API_BASE}/analytics/summary`;
+    const params = new URLSearchParams();
+    if (studentId) params.set('studentId', studentId);
+    if (scope) params.set('scope', scope);
+    const qs = params.toString();
+    const url = `${API_BASE}/analytics/summary${qs ? `?${qs}` : ''}`;
     const res = await fetch(url, {
       headers: getAuthHeaders(),
       credentials: 'include',
+      cache: 'no-store',
     });
     if (res.ok) {
       const data = await res.json();
@@ -1408,7 +1465,7 @@ export async function fetchAnalyticsSummaryApi(studentId?: string): Promise<Anal
       weakTopics: [],
     };
   }
-  const cards = getLocalReportCards();
+  const cards = getLocalReportCards(scope);
   return computeLocalAnalyticsSummary(cards);
 }
 
@@ -2412,6 +2469,7 @@ export async function fetchDashboardHomeApi(options?: {
     method: 'GET',
     headers: getAuthHeaders(),
     credentials: 'include',
+    cache: 'no-store',
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || 'Failed to load dashboard.');

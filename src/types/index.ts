@@ -223,6 +223,7 @@ export interface ValidationError {
 
 // ─── Authentication & Report Card Types ───
 export type TargetExamTrack = 'GATE' | 'JEE_MAINS' | 'OTHER' | 'SKILLS';
+export type ReportScope = 'ALL' | 'COMPETITIVE' | 'ACADEMICS' | 'GATE' | 'JEE_MAINS' | 'OTHER';
 export type AcademicClassCode = 'CLASS_8' | 'CLASS_9' | 'CLASS_10' | 'CLASS_11' | 'CLASS_12' | 'BTECH';
 
 export interface UserProfile {
@@ -342,6 +343,7 @@ export interface SavedReportCard {
   publishedTestId?: string | null;
   testTitle: string;
   examCategory?: 'GATE' | 'JEE_MAINS' | 'OTHER' | string;
+  gatePaper?: string | null;
   mode: 'EXAM' | 'PRACTICE';
   totalQuestions: number;
   maxMarks: number;
@@ -367,6 +369,7 @@ export interface MistakeEntry {
   userId: string;
   questionHash: string;
   questionSnapshotJson: Question;
+  examCategory?: 'GATE' | 'JEE_MAINS' | 'OTHER' | string;
   subject: string;
   topic: string;
   wrongCount: number;
@@ -381,6 +384,7 @@ export interface BookmarkItem {
   userId: string;
   questionHash: string;
   questionSnapshotJson: Question;
+  examCategory?: 'GATE' | 'JEE_MAINS' | 'OTHER' | string;
   subject: string;
   topic: string;
   note?: string | null;

@@ -2,9 +2,18 @@ import { Router, Response } from 'express';
 import { prisma, isDbConfigured } from './db.js';
 import { AuthenticatedRequest, isTeacherOrAdminUser, requireAuth } from './auth.js';
 import { announcementMatchesStudentClass } from './academicClasses.js';
+import {
+  deduplicateReportCards,
+  computeReportMetrics,
+  setNoStoreHeaders,
+} from './lib/reportMetrics.js';
 
 const router = Router();
 router.use(requireAuth);
+router.use((_req, res, next) => {
+  setNoStoreHeaders(res);
+  next();
+});
 
 export type DashboardTrack = 'BOARDS' | 'SKILLS' | 'COMPETITIVE';
 
@@ -138,7 +147,7 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
     const [boardsSlice, skillsSlice, competitiveSlice, staffSlice] = await Promise.all([
       activeTracks.includes('BOARDS')
         ? (async () => {
-            const [pendingUpload, announcements, boardReports, totalBoardsCount] = await Promise.all([
+            const [pendingUpload, announcements, rawBoardReports] = await Promise.all([
               prisma.answerSheetSubmission.findFirst({
                 where: {
                   userId: dbUser.id,
@@ -182,13 +191,16 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
               prisma.reportCard.findMany({
                 where: { userId: dbUser.id, examCategory: 'OTHER' },
                 orderBy: { submittedAt: 'desc' },
-                take: 3,
                 select: {
                   id: true,
+                  publishedTestId: true,
                   testTitle: true,
+                  examCategory: true,
+                  mode: true,
                   score: true,
                   maxMarks: true,
                   accuracy: true,
+                  timeTakenSeconds: true,
                   submittedAt: true,
                   answerSheetSubmission: {
                     select: {
@@ -201,22 +213,13 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
                   },
                 },
               }),
-              prisma.reportCard.count({
-                where: { userId: dbUser.id, examCategory: 'OTHER' },
-              }),
             ]);
 
-            const avgScorePercent =
-              boardReports.length > 0
-                ? Number(
-                    (
-                      boardReports.reduce(
-                        (sum, r) => sum + (r.maxMarks > 0 ? (r.score / r.maxMarks) * 100 : 0),
-                        0
-                      ) / boardReports.length
-                    ).toFixed(1)
-                  )
-                : 0;
+            const dedupedBoardReports = deduplicateReportCards(rawBoardReports);
+            const boardMetrics = computeReportMetrics(dedupedBoardReports);
+            const boardReports = dedupedBoardReports.slice(0, 3);
+            const totalBoardsCount = boardMetrics.totalTests;
+            const avgScorePercent = boardMetrics.avgScorePercent;
 
             const filteredAnnouncements = (isStaff || !academicClass
               ? announcements
@@ -394,18 +397,19 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
               ];
             }
 
-            const [allReports, recommendedTests, mistakesCount, bookmarksCount] = await Promise.all([
+            const [rawCompReports, recommendedTests, mistakesCount, bookmarksCount] = await Promise.all([
               prisma.reportCard.findMany({
                 where: reportWhere,
                 orderBy: { submittedAt: 'desc' },
-                take: 25,
                 select: {
                   id: true,
                   testTitle: true,
                   examCategory: true,
+                  mode: true,
                   score: true,
                   maxMarks: true,
                   accuracy: true,
+                  timeTakenSeconds: true,
                   submittedAt: true,
                   publishedTestId: true,
                 },
@@ -428,27 +432,25 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
                 },
               }),
               prisma.mistakeEntry.count({
-                where: { userId: dbUser.id, status: 'NEEDS_REVIEW' },
+                where: {
+                  userId: dbUser.id,
+                  status: 'NEEDS_REVIEW',
+                  examCategory: isStaff ? { in: ['GATE', 'JEE_MAINS'] } : scopedExam,
+                },
               }),
-              prisma.bookmark.count({ where: { userId: dbUser.id } }),
+              prisma.bookmark.count({
+                where: {
+                  userId: dbUser.id,
+                  examCategory: isStaff ? { in: ['GATE', 'JEE_MAINS'] } : scopedExam,
+                },
+              }),
             ]);
 
-            const testsAttempted = allReports.length;
-            const avgAccuracy =
-              testsAttempted > 0
-                ? Number((allReports.reduce((s, r) => s + r.accuracy, 0) / testsAttempted).toFixed(1))
-                : 0;
-            const avgScorePercent =
-              testsAttempted > 0
-                ? Number(
-                    (
-                      allReports.reduce(
-                        (s, r) => s + (r.maxMarks > 0 ? (r.score / r.maxMarks) * 100 : 0),
-                        0
-                      ) / testsAttempted
-                    ).toFixed(1)
-                  )
-                : 0;
+            const allReports = deduplicateReportCards(rawCompReports);
+            const compMetrics = computeReportMetrics(allReports);
+            const testsAttempted = compMetrics.totalTests;
+            const avgAccuracy = compMetrics.avgAccuracy;
+            const avgScorePercent = compMetrics.avgScorePercent;
 
             return {
               examCategory: scopedExam,

@@ -65,7 +65,8 @@ model ReportCard {
   userId             String
   user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   testTitle          String
-  examCategory       String   @default("GATE") // "GATE" | "JEE_MAINS"
+  examCategory       String   @default("GATE") // "GATE" | "JEE_MAINS" | "OTHER"
+  gatePaper          String?  // Optional branch metadata ("DA" | "AE" | "CE" | "ALL" | "ENG_MATH")
   mode               String   // "EXAM" | "PRACTICE"
   totalQuestions     Int
   maxMarks           Float
@@ -97,6 +98,7 @@ model MistakeEntry {
   user                 User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   questionHash         String
   questionSnapshotJson Json
+  examCategory         String    @default("GATE") // "GATE" | "JEE_MAINS" | "OTHER"
   subject              String
   topic                String
   wrongCount           Int       @default(1)
@@ -106,6 +108,7 @@ model MistakeEntry {
 
   @@unique([userId, questionHash])
   @@index([userId])
+  @@index([examCategory])
   @@index([status])
   @@index([subject])
 }
@@ -116,6 +119,7 @@ model Bookmark {
   user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   questionHash         String
   questionSnapshotJson Json
+  examCategory         String   @default("GATE") // "GATE" | "JEE_MAINS" | "OTHER"
   subject              String
   topic                String
   note                 String?
@@ -123,6 +127,7 @@ model Bookmark {
 
   @@unique([userId, questionHash])
   @@index([userId])
+  @@index([examCategory])
   @@index([subject])
 }
 

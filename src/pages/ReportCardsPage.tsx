@@ -30,6 +30,7 @@ import {
   FileText,
   Upload,
   X,
+  RefreshCw,
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import ReportCardTestReview from '../components/ReportCardTestReview';
@@ -66,6 +67,7 @@ import type {
   AnalyticsSummary,
   Question,
   TestData,
+  ReportScope,
 } from '../types';
 import { formatDurationHuman } from '../utils/scoring';
 import RichContent from '../components/RichContent';
@@ -109,9 +111,17 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
   const [studentsList, setStudentsList] = useState<StudentReportSummary[]>([]);
   const [loadingStudents, setLoadingStudents] = useState<boolean>(false);
   const [selectedStudentId, setSelectedStudentId] = useState<string>('');
+  const [adminScope, setAdminScope] = useState<'ALL' | 'COMPETITIVE' | 'ACADEMICS'>('ALL');
+  const [refreshNonce, setRefreshNonce] = useState<number>(0);
   const [studentSearchQuery, setStudentSearchQuery] = useState<string>('');
-  const [studentTrackFilter, setStudentTrackFilter] = useState<'ALL' | 'DA' | 'AE' | 'CE' | 'JEE'>('ALL');
+  const [studentTrackFilter, setStudentTrackFilter] = useState<'ALL' | 'DA' | 'AE' | 'CE' | 'JEE' | 'BOARD'>('ALL');
   const [inspectSheetCard, setInspectSheetCard] = useState<SavedReportCard | null>(null);
+
+  const activeScope: ReportScope = isTeacherOrAdmin
+    ? adminScope
+    : isAcademics
+    ? 'ACADEMICS'
+    : 'COMPETITIVE';
 
   // Personal Test Series State
   const [personalTests, setPersonalTests] = useState<any[]>([]);
@@ -170,12 +180,16 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
     }
   };
 
+  const initialLocalScope = isAcademics ? 'ACADEMICS' : 'COMPETITIVE';
+
   // Instant Stale-While-Revalidate initialization (only for Students / Guests, never for Admin/Teacher)
   const [reportCards, setReportCards] = useState<SavedReportCard[]>(() =>
-    isTeacherOrAdmin ? [] : getLocalReportCards()
+    isTeacherOrAdmin ? [] : getLocalReportCards(initialLocalScope)
   );
   const [loading, setLoading] = useState<boolean>(() =>
-    isTeacherOrAdmin ? false : getLocalReportCards().length === 0 && getLocalMistakes().length === 0
+    isTeacherOrAdmin
+      ? false
+      : getLocalReportCards(initialLocalScope).length === 0 && getLocalMistakes(initialLocalScope).length === 0
   );
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedMode, setSelectedMode] = useState<FilterMode>('ALL');
@@ -203,16 +217,16 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
     return () => window.clearInterval(id);
   }, [hasPendingUpload]);
 
-  // Analytics State - immediate local estimate for students
+  // Analytics State - immediate local estimate for students (scoped to active portal)
   const [analytics, setAnalytics] = useState<AnalyticsSummary | null>(() => {
     if (isTeacherOrAdmin) return null;
-    const local = getLocalReportCards();
+    const local = getLocalReportCards(initialLocalScope);
     return local.length > 0 ? computeLocalAnalyticsSummary(local) : null;
   });
 
-  // Mistakes State - instant local cache for students
+  // Mistakes State - instant local cache for students (scoped to active portal)
   const [mistakes, setMistakes] = useState<MistakeEntry[]>(() =>
-    isTeacherOrAdmin ? [] : getLocalMistakes()
+    isTeacherOrAdmin ? [] : getLocalMistakes(initialLocalScope)
   );
   const [mistakeFilter, setMistakeFilter] = useState<MistakeFilter>('NEEDS_REVIEW');
   const [selectedMistakeSubject, setSelectedMistakeSubject] = useState<string>('ALL');
@@ -227,18 +241,27 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
   const [noteDraft, setNoteDraft] = useState<string>('');
 
+  // Auto-refresh on tab/window focus (debounced 5s) so newly submitted student tests appear immediately
+  useEffect(() => {
+    let lastFocusRefresh = Date.now();
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible' && Date.now() - lastFocusRefresh > 5000) {
+        lastFocusRefresh = Date.now();
+        setRefreshNonce((n) => n + 1);
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => document.removeEventListener('visibilitychange', handleVisibility);
+  }, []);
+
   // Initial Data Fetch (Branches cleanly between Student Self-View vs Faculty/Admin Inspector)
   useEffect(() => {
     let mounted = true;
 
     if (isTeacherOrAdmin) {
-      // Load Student Directory for Faculty/Admin Inspector
-      setReportCards([]);
-      setMistakes([]);
-      setBookmarks([]);
-      setAnalytics(null);
+      // Load Student Directory for Faculty/Admin Inspector scoped to active inspector pill
       setLoadingStudents(true);
-      fetchStudentsReportSummaryApi()
+      fetchStudentsReportSummaryApi(adminScope)
         .then((list) => {
           if (mounted) {
             setStudentsList(list);
@@ -256,32 +279,25 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
       };
     }
 
-    // Student / Guest Flow: sync local report cards & load own cloud data
+    // Student / Guest Flow: sync local report cards & load own scoped cloud data
     if (user) {
       syncLocalReportCardsToCloud().catch(() => {});
     }
 
     const loadStudentData = async () => {
       try {
+        const studentScope = isAcademics ? 'ACADEMICS' : 'COMPETITIVE';
         const [cards, mList, bList, aSummary] = await Promise.all([
-          fetchReportCardsApi(undefined, isAcademics ? 'OTHER' : undefined),
-          fetchMistakesApi(),
-          fetchBookmarksApi(),
-          fetchAnalyticsSummaryApi(),
+          fetchReportCardsApi(undefined, isAcademics ? 'OTHER' : undefined, studentScope),
+          fetchMistakesApi(undefined, studentScope),
+          fetchBookmarksApi(studentScope),
+          fetchAnalyticsSummaryApi(undefined, studentScope),
         ]);
         if (mounted) {
           setReportCards(cards);
-          const scopedMistakes = isAcademics
-            ? mList
-            : mList;
-          setMistakes(scopedMistakes);
+          setMistakes(mList);
           setBookmarks(bList);
-          if (isAcademics) {
-            const otherCards = cards.filter((rc) => rc.examCategory === 'OTHER');
-            setAnalytics(computeLocalAnalyticsSummary(otherCards));
-          } else {
-            setAnalytics(aSummary);
-          }
+          setAnalytics(aSummary);
           setLoading(false);
         }
       } catch (err) {
@@ -295,9 +311,9 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
     return () => {
       mounted = false;
     };
-  }, [user, isTeacherOrAdmin, isAcademics]);
+  }, [user, isTeacherOrAdmin, isAcademics, adminScope, refreshNonce]);
 
-  // Faculty/Admin: Load selected student's report cards, analytics, and mistakes
+  // Faculty/Admin: Load selected student's report cards, analytics, and mistakes in exact matching scope
   useEffect(() => {
     if (!isTeacherOrAdmin) return;
     let mounted = true;
@@ -320,9 +336,9 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
 
     setLoading(true);
     Promise.all([
-      fetchReportCardsApi(selectedStudentId),
-      fetchMistakesApi(selectedStudentId),
-      fetchAnalyticsSummaryApi(selectedStudentId),
+      fetchReportCardsApi(selectedStudentId, undefined, adminScope),
+      fetchMistakesApi(selectedStudentId, adminScope),
+      fetchAnalyticsSummaryApi(selectedStudentId, adminScope),
     ])
       .then(([cards, mList, aSummary]) => {
         if (mounted) {
@@ -341,7 +357,7 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
     return () => {
       mounted = false;
     };
-  }, [isTeacherOrAdmin, selectedStudentId]);
+  }, [isTeacherOrAdmin, selectedStudentId, adminScope, refreshNonce]);
 
   const selectedStudent = useMemo(
     () => studentsList.find((s) => s.id === selectedStudentId) || null,
@@ -359,8 +375,10 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
       if (studentTrackFilter !== 'ALL') {
         if (studentTrackFilter === 'JEE') {
           if (s.targetExam !== 'JEE_MAINS') return false;
+        } else if (studentTrackFilter === 'BOARD') {
+          if (s.targetExam !== 'OTHER') return false;
         } else {
-          if (s.targetExam === 'JEE_MAINS' || (s.gateSubject || '').toUpperCase() !== studentTrackFilter) {
+          if (s.targetExam !== 'GATE' || (s.gateSubject || '').toUpperCase() !== studentTrackFilter) {
             return false;
           }
         }
@@ -578,25 +596,39 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
     navigate('/test', { state: { testData, mode: 'practice', portalMode } });
   };
 
-  // Deduplicate identical submissions within 2 minutes
+  // Deduplicate identical submissions within 15 seconds (matching backend metrics rule)
   const uniqueReportCards = useMemo(() => {
     const deduped: SavedReportCard[] = [];
     for (const item of reportCards) {
       const isDupe = deduped.some((d) => {
+        if (d.publishedTestId && item.publishedTestId && d.publishedTestId !== item.publishedTestId) return false;
         if (d.testTitle !== item.testTitle) return false;
         if (d.mode !== item.mode) return false;
         if (Math.abs(d.score - item.score) > 0.01) return false;
         const diff = Math.abs(new Date(d.submittedAt).getTime() - new Date(item.submittedAt).getTime());
-        return diff < 120000;
+        return diff < 15000;
       });
       if (!isDupe) deduped.push(item);
     }
     return deduped;
   }, [reportCards]);
 
+  const matchesActiveScope = (examCategory?: string | null) => {
+    const cat = String(examCategory || 'GATE').toUpperCase();
+    if (activeScope === 'ACADEMICS') return cat === 'OTHER';
+    if (activeScope === 'COMPETITIVE') return cat !== 'OTHER';
+    return true;
+  };
+
+  // Single scoped dataset driving KPI boxes, Test History badge, and history cards
+  const portalReportCards = useMemo(
+    () => uniqueReportCards.filter((rc) => matchesActiveScope(rc.examCategory)),
+    [uniqueReportCards, activeScope]
+  );
+
   // Filtered and sorted report cards
   const filteredReportCards = useMemo(() => {
-    let list = [...uniqueReportCards];
+    let list = [...portalReportCards];
 
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase().trim();
@@ -623,17 +655,12 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
       return 0;
     });
 
-    const matchesPortal = list.filter((rc) =>
-      isAcademics ? rc.examCategory === 'OTHER' : rc.examCategory !== 'OTHER'
-    );
+    return list;
+  }, [portalReportCards, searchQuery, selectedMode, sortBy]);
 
-    return matchesPortal;
-  }, [uniqueReportCards, searchQuery, selectedMode, sortBy, isAcademics]);
-
-  // Overall Performance Statistics (scoped to active portal so Competitive & Academics metrics don't mix)
-  const portalReportCards = useMemo(
-    () => uniqueReportCards.filter((rc) => (isAcademics ? rc.examCategory === 'OTHER' : rc.examCategory !== 'OTHER')),
-    [uniqueReportCards, isAcademics]
+  const activeMistakesCount = useMemo(
+    () => mistakes.filter((m) => m.status === 'NEEDS_REVIEW').length,
+    [mistakes]
   );
 
   const overallStats = useMemo(() => {
@@ -906,6 +933,17 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setRefreshNonce((n) => n + 1)}
+                    disabled={loadingStudents || loading}
+                    title="Refresh live student metrics"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer disabled:opacity-60"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${loadingStudents || loading ? 'animate-spin' : ''}`} />
+                    <span>Refresh</span>
+                  </button>
+
                   {selectedStudent && (
                     <button
                       onClick={() => setSelectedStudentId('')}
@@ -932,44 +970,84 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
               </div>
 
               {selectedStudent ? (
-                <div className="flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-slate-100 bg-slate-50/70 -mx-4 -mb-4 sm:-mx-6 sm:-mb-6 px-4 py-3.5 sm:px-6 rounded-b-2xl sm:rounded-b-3xl">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-full bg-indigo-600 text-white font-extrabold text-sm flex items-center justify-center shrink-0">
-                      {(selectedStudent.name || selectedStudent.email || 'S').charAt(0).toUpperCase()}
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-sm font-extrabold text-slate-900 truncate">
-                          {selectedStudent.name}
-                        </span>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-700">
-                          {selectedStudent.targetExam === 'JEE_MAINS'
-                            ? 'JEE Mains'
-                            : `GATE ${selectedStudent.gateSubject || 'DA'}`}
-                        </span>
-                        {selectedStudent.isSubscribed && (
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">
-                            PRO
-                          </span>
-                        )}
+                <div className="space-y-3 pt-3 border-t border-slate-100 bg-slate-50/70 -mx-4 -mb-4 sm:-mx-6 sm:-mb-6 px-4 py-3.5 sm:px-6 rounded-b-2xl sm:rounded-b-3xl">
+                  <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-10 h-10 rounded-full bg-indigo-600 text-white font-extrabold text-sm flex items-center justify-center shrink-0">
+                        {(selectedStudent.name || selectedStudent.email || 'S').charAt(0).toUpperCase()}
                       </div>
-                      <p className="text-xs text-slate-500 truncate">{selectedStudent.email}</p>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-sm font-extrabold text-slate-900 truncate">
+                            {selectedStudent.name}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-700">
+                            {selectedStudent.targetExam === 'JEE_MAINS'
+                              ? 'JEE Mains'
+                              : selectedStudent.targetExam === 'OTHER'
+                              ? selectedStudent.academicClass?.replace('_', ' ') || 'School / Board'
+                              : selectedStudent.targetExam === 'SKILLS'
+                              ? 'Skills'
+                              : `GATE ${selectedStudent.gateSubject || 'DA'}`}
+                          </span>
+                          {selectedStudent.isSubscribed && (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">
+                              PRO
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-slate-500 truncate">{selectedStudent.email}</p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-4 text-xs font-bold flex-wrap">
+                      <div className="text-slate-600">
+                        Tests: <span className="text-slate-900">{loading ? selectedStudent.totalTests : portalReportCards.length}</span>
+                      </div>
+                      <div className="text-slate-600">
+                        Avg Score: <span className="text-indigo-700">{overallStats ? `${overallStats.avgScorePercent}%` : `${selectedStudent.avgScorePercent}%`}</span>
+                      </div>
+                      <div className="text-slate-600">
+                        Avg Accuracy: <span className="text-emerald-700">{overallStats ? `${overallStats.avgAccuracy}%` : `${selectedStudent.avgAccuracy}%`}</span>
+                      </div>
+                      <div className="text-slate-600">
+                        Active Mistakes: <span className="text-amber-700">{loading ? selectedStudent.mistakeCount : activeMistakesCount}</span>
+                      </div>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-4 text-xs font-bold flex-wrap">
-                    <div className="text-slate-600">
-                      Tests: <span className="text-slate-900">{selectedStudent.totalTests}</span>
-                    </div>
-                    <div className="text-slate-600">
-                      Avg Score: <span className="text-indigo-700">{selectedStudent.avgScorePercent}%</span>
-                    </div>
-                    <div className="text-slate-600">
-                      Avg Accuracy: <span className="text-emerald-700">{selectedStudent.avgAccuracy}%</span>
-                    </div>
-                    <div className="text-slate-600">
-                      Mistakes: <span className="text-amber-700">{selectedStudent.mistakeCount}</span>
-                    </div>
+                  {/* Scope Filter Pills: Every number on the page stays 100% synchronized to the active scope */}
+                  <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-200/70">
+                    <span className="text-[11px] font-bold text-slate-500 mr-1">Exam Scope:</span>
+                    {(
+                      [
+                        {
+                          id: 'ALL',
+                          label: `All Tests (${selectedStudent.categoryCounts?.all ?? portalReportCards.length})`,
+                        },
+                        {
+                          id: 'COMPETITIVE',
+                          label: `Competitive (${selectedStudent.categoryCounts?.competitive ?? 0})`,
+                        },
+                        {
+                          id: 'ACADEMICS',
+                          label: `School & Board (${selectedStudent.categoryCounts?.academics ?? 0})`,
+                        },
+                      ] as const
+                    ).map((pill) => (
+                      <button
+                        key={pill.id}
+                        type="button"
+                        onClick={() => setAdminScope(pill.id)}
+                        className={`px-3 py-1.5 rounded-xl text-[11px] font-extrabold transition cursor-pointer ${
+                          adminScope === pill.id
+                            ? 'bg-indigo-600 text-white shadow-xs'
+                            : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
+                        }`}
+                      >
+                        {pill.label}
+                      </button>
+                    ))}
                   </div>
                 </div>
               ) : (
@@ -986,7 +1064,7 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
                       />
                     </div>
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      {(['ALL', 'DA', 'AE', 'CE', 'JEE'] as const).map((track) => (
+                      {(['ALL', 'DA', 'AE', 'CE', 'JEE', 'BOARD'] as const).map((track) => (
                         <button
                           key={track}
                           onClick={() => setStudentTrackFilter(track)}
@@ -996,10 +1074,40 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
                               : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                           }`}
                         >
-                          {track === 'ALL' ? 'All Tracks' : track === 'JEE' ? 'JEE Mains' : `GATE ${track}`}
+                          {track === 'ALL'
+                            ? 'All Tracks'
+                            : track === 'JEE'
+                            ? 'JEE Mains'
+                            : track === 'BOARD'
+                            ? 'School & Board'
+                            : `GATE ${track}`}
                         </button>
                       ))}
                     </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[11px] font-bold text-slate-500 mr-1">Directory Metric Scope:</span>
+                    {(
+                      [
+                        { id: 'ALL', label: 'All Exams Combined' },
+                        { id: 'COMPETITIVE', label: 'Competitive Only' },
+                        { id: 'ACADEMICS', label: 'School & Board Only' },
+                      ] as const
+                    ).map((sOpt) => (
+                      <button
+                        key={sOpt.id}
+                        type="button"
+                        onClick={() => setAdminScope(sOpt.id)}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                          adminScope === sOpt.id
+                            ? 'bg-slate-900 text-white'
+                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                        }`}
+                      >
+                        {sOpt.label}
+                      </button>
+                    ))}
                   </div>
 
                   {loadingStudents ? (
@@ -1047,7 +1155,13 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
                               <td className="py-3 px-3">
                                 <div className="flex items-center gap-1.5 flex-wrap">
                                   <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-bold text-[10px]">
-                                    {stu.targetExam === 'JEE_MAINS' ? 'JEE' : `GATE ${stu.gateSubject || 'DA'}`}
+                                    {stu.targetExam === 'JEE_MAINS'
+                                      ? 'JEE Mains'
+                                      : stu.targetExam === 'OTHER'
+                                      ? stu.academicClass?.replace('_', ' ') || 'School / Board'
+                                      : stu.targetExam === 'SKILLS'
+                                      ? 'Skills'
+                                      : `GATE ${stu.gateSubject || 'DA'}`}
                                   </span>
                                   {stu.isSubscribed && (
                                     <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 font-extrabold text-[10px]">
@@ -1113,7 +1227,7 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
               }`}
             >
               <Trophy className="w-4 h-4" />
-              <span>Test History ({uniqueReportCards.length})</span>
+              <span>Test History ({portalReportCards.length})</span>
             </button>
 
             <button
@@ -1137,7 +1251,7 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
               }`}
             >
               <Flame className="w-4 h-4 text-amber-400" />
-              <span>Mistake Notebook ({mistakes.filter((m) => m.status === 'NEEDS_REVIEW').length})</span>
+              <span>Mistake Notebook ({activeMistakesCount})</span>
             </button>
 
             {!isTeacherOrAdmin && (

@@ -2,9 +2,19 @@ import { Router, Response } from 'express';
 import { prisma, isDbConfigured } from './db.js';
 import { requireAuth, AuthenticatedRequest } from './auth.js';
 import { computeContentHash } from './contentHash.js';
+import {
+  parseReportScope,
+  buildPrismaExamCategoryWhere,
+  normalizeExamCategory,
+  setNoStoreHeaders,
+} from './lib/reportMetrics.js';
 
 const router = Router();
 router.use(requireAuth);
+router.use((_req, res, next) => {
+  setNoStoreHeaders(res);
+  next();
+});
 
 // ─── 1. Get All Bookmarks for Current User (GET /api/bookmarks) ───
 router.get('/', async (req: AuthenticatedRequest, res: Response): Promise<void> => {
@@ -25,8 +35,14 @@ router.get('/', async (req: AuthenticatedRequest, res: Response): Promise<void> 
       return;
     }
 
+    const scope = parseReportScope(req.query.scope, req.query.examCategory, 'ALL');
+    const whereClause: any = {
+      userId: dbUser.id,
+      ...buildPrismaExamCategoryWhere(scope),
+    };
+
     const bookmarks = await prisma.bookmark.findMany({
-      where: { userId: dbUser.id },
+      where: whereClause,
       orderBy: { createdAt: 'desc' },
     });
 
@@ -41,7 +57,7 @@ router.get('/', async (req: AuthenticatedRequest, res: Response): Promise<void> 
 router.post('/toggle', async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     const user = req.user!;
-    const { questionHash: bodyHash, questionSnapshot: bodySnapshot, question: bodyQuestion, subject, topic, note } = req.body;
+    const { questionHash: bodyHash, questionSnapshot: bodySnapshot, question: bodyQuestion, examCategory: bodyExamCat, subject, topic, note } = req.body;
 
     const resolvedSnapshot = bodySnapshot || bodyQuestion;
     const resolvedHash =
@@ -110,11 +126,16 @@ router.post('/toggle', async (req: AuthenticatedRequest, res: Response): Promise
       }
     }
 
+    const resolvedExamCategory = normalizeExamCategory(
+      bodyExamCat || resolvedSnapshot.examCategory || user.targetExam || 'GATE'
+    );
+
     const newBookmark = await prisma.bookmark.create({
       data: {
         userId: dbUserId,
         questionHash,
         questionSnapshotJson: parsedSnapshot,
+        examCategory: resolvedExamCategory,
         subject: resolvedSubject,
         topic: resolvedTopic,
         note: note || null,

@@ -1,9 +1,18 @@
 import { Router, Response } from 'express';
 import { prisma, isDbConfigured } from './db.js';
 import { requireAuth, isTeacherOrAdminUser, AuthenticatedRequest } from './auth.js';
+import {
+  parseReportScope,
+  buildPrismaExamCategoryWhere,
+  setNoStoreHeaders,
+} from './lib/reportMetrics.js';
 
 const router = Router();
 router.use(requireAuth);
+router.use((_req, res, next) => {
+  setNoStoreHeaders(res);
+  next();
+});
 
 // ─── 1. Get Mistake Notebook Items (GET /api/mistakes) ───
 router.get('/', async (req: AuthenticatedRequest, res: Response): Promise<void> => {
@@ -16,8 +25,15 @@ router.get('/', async (req: AuthenticatedRequest, res: Response): Promise<void> 
 
     // Find target user (Teacher/Admin can inspect a student via ?studentId=)
     const studentId = typeof req.query.studentId === 'string' ? req.query.studentId.trim() : '';
+    const isStaffInspector = Boolean(studentId && isTeacherOrAdminUser(user));
+    const scope = parseReportScope(
+      req.query.scope,
+      req.query.examCategory,
+      isStaffInspector ? 'ALL' : 'ALL'
+    );
+
     const dbUser = await prisma.user.findUnique({
-      where: studentId && isTeacherOrAdminUser(user) ? { id: studentId } : { email: user.email },
+      where: isStaffInspector ? { id: studentId } : { email: user.email },
       select: { id: true },
     });
 
@@ -26,8 +42,24 @@ router.get('/', async (req: AuthenticatedRequest, res: Response): Promise<void> 
       return;
     }
 
+    const whereClause: any = { userId: dbUser.id };
+    if (isStaffInspector || isTeacherOrAdminUser(user)) {
+      Object.assign(whereClause, buildPrismaExamCategoryWhere(scope));
+    } else if (user.role === 'STUDENT') {
+      if (scope === 'ACADEMICS' || scope === 'OTHER') {
+        whereClause.examCategory = 'OTHER';
+      } else if (scope === 'COMPETITIVE') {
+        whereClause.examCategory =
+          user.targetExam === 'GATE' || user.targetExam === 'JEE_MAINS'
+            ? user.targetExam
+            : { in: ['GATE', 'JEE_MAINS'] };
+      } else if (scope !== 'ALL') {
+        Object.assign(whereClause, buildPrismaExamCategoryWhere(scope));
+      }
+    }
+
     const mistakes = await prisma.mistakeEntry.findMany({
-      where: { userId: dbUser.id },
+      where: whereClause,
       orderBy: [{ status: 'asc' }, { wrongCount: 'desc' }, { lastWrongAt: 'desc' }],
     });
 

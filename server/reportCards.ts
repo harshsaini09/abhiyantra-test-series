@@ -2,11 +2,25 @@ import { Router, Response } from 'express';
 import { prisma, isDbConfigured } from './db.js';
 import { requireAuth, requireTeacherOrAdmin, isTeacherOrAdminUser, AuthenticatedRequest } from './auth.js';
 import { computeContentHash } from './contentHash.js';
+import {
+  deduplicateReportCards,
+  computeReportMetrics,
+  computeCategoryCounts,
+  parseReportScope,
+  matchesReportScope,
+  buildPrismaExamCategoryWhere,
+  normalizeExamCategory,
+  setNoStoreHeaders,
+} from './lib/reportMetrics.js';
 
 const router = Router();
 
-// Apply requireAuth to all report card routes
+// Apply requireAuth & strict no-store cache headers to all report card routes
 router.use(requireAuth);
+router.use((_req, res, next) => {
+  setNoStoreHeaders(res);
+  next();
+});
 
 function safeParseJson<T>(raw: unknown, fallback: T): T {
   if (typeof raw !== 'string') return raw !== undefined && raw !== null ? (raw as T) : fallback;
@@ -218,12 +232,17 @@ router.post('/', async (req: AuthenticatedRequest, res: Response): Promise<void>
         ? 'OTHER'
         : 'GATE';
 
+    const finalExamCategory = linkedTest
+      ? normalizeExamCategory(linkedTest.examCategory)
+      : sanitizedExamCat;
+
     const reportCard = await prisma.reportCard.create({
       data: {
         userId: dbUserId,
         publishedTestId: linkedTest?.id || null,
         testTitle: String(testTitle).trim().slice(0, 200),
-        examCategory: linkedTest ? linkedTest.examCategory : sanitizedExamCat,
+        examCategory: finalExamCategory,
+        gatePaper: linkedTest?.gatePaper ?? null,
         mode: String(mode || 'EXAM').toUpperCase(),
         totalQuestions: parsedTotalQ,
         maxMarks: safeNum(maxMarks, linkedTest?.totalMarks || 0),
@@ -301,6 +320,7 @@ router.post('/', async (req: AuthenticatedRequest, res: Response): Promise<void>
               data: {
                 wrongCount: existing.wrongCount + 1,
                 status: 'NEEDS_REVIEW',
+                examCategory: finalExamCategory,
                 lastWrongAt: new Date(),
                 questionSnapshotJson: q,
               },
@@ -311,6 +331,7 @@ router.post('/', async (req: AuthenticatedRequest, res: Response): Promise<void>
                 userId: dbUserId,
                 questionHash: qHash,
                 questionSnapshotJson: q,
+                examCategory: finalExamCategory,
                 subject,
                 topic,
                 wrongCount: 1,
@@ -391,16 +412,29 @@ router.post('/sync', async (req: AuthenticatedRequest, res: Response): Promise<v
       dbUserId = existingUser.id;
     }
 
-    // Pre-fetch user's existing report cards to prevent duplicates
-    const existing = await prisma.reportCard.findMany({
-      where: { userId: dbUserId },
-      select: { testTitle: true, mode: true, score: true, submittedAt: true },
-    });
+    // Pre-fetch user's existing report cards and official tests to link/categorize accurately & prevent duplicates
+    const [existing, allTests] = await Promise.all([
+      prisma.reportCard.findMany({
+        where: { userId: dbUserId },
+        select: { testTitle: true, mode: true, score: true, submittedAt: true },
+      }),
+      prisma.publishedTest.findMany({
+        select: { id: true, title: true, examCategory: true, gatePaper: true, isOfficial: true },
+      }),
+    ]);
+    const testById = new Map(allTests.map((t) => [t.id, t]));
+    const testByNormTitle = new Map<string, (typeof allTests)[number]>();
+    for (const t of allTests) {
+      const k = t.title.trim().toLowerCase();
+      if (!testByNormTitle.has(k) || t.isOfficial) {
+        testByNormTitle.set(k, t);
+      }
+    }
 
     let synced = 0;
     for (const card of reportCards.slice(0, 100)) {
       if (!card || typeof card !== 'object') continue;
-      const cardTitle = String(card.testTitle || 'GATE Mock Test').trim().slice(0, 200);
+      const cardTitle = String(card.testTitle || 'Mock Test').trim().slice(0, 200);
       const cardScore = Number.isFinite(Number(card.score)) ? Number(card.score) : 0;
       const rawSubmitted = card.submittedAt ? new Date(card.submittedAt) : new Date();
       const submittedDate = !Number.isNaN(rawSubmitted.getTime()) && rawSubmitted.getTime() <= Date.now() + 60_000
@@ -418,23 +452,28 @@ router.post('/sync', async (req: AuthenticatedRequest, res: Response): Promise<v
       });
       if (isDupe) continue;
 
+      const matchedTest = card.publishedTestId
+        ? testById.get(String(card.publishedTestId))
+        : testByNormTitle.get(cardTitle.toLowerCase());
+
       const sInt = (v: unknown) => (Number.isFinite(Number(v)) ? Math.max(0, Math.round(Number(v))) : 0);
       const sNum = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
-      const cardExamCat =
-        user.targetExam === 'OTHER'
-          ? 'OTHER'
-          : user.targetExam && card.examCategory !== 'OTHER'
-          ? user.targetExam
-          : card.examCategory === 'JEE_MAINS'
-          ? 'JEE_MAINS'
-          : card.examCategory === 'OTHER'
-          ? 'OTHER'
-          : 'GATE';
+      const cardExamCat = matchedTest
+        ? normalizeExamCategory(matchedTest.examCategory)
+        : card.examCategory === 'OTHER'
+        ? 'OTHER'
+        : card.examCategory === 'JEE_MAINS'
+        ? 'JEE_MAINS'
+        : user.targetExam && user.targetExam !== 'SKILLS'
+        ? normalizeExamCategory(user.targetExam)
+        : 'GATE';
       await prisma.reportCard.create({
         data: {
           userId: dbUserId,
+          publishedTestId: matchedTest?.id ?? null,
           testTitle: cardTitle,
           examCategory: cardExamCat,
+          gatePaper: matchedTest?.gatePaper ?? null,
           mode: cardMode,
           totalQuestions: sInt(card.totalQuestions),
           maxMarks: sNum(card.maxMarks),
@@ -473,12 +512,14 @@ router.post('/sync', async (req: AuthenticatedRequest, res: Response): Promise<v
 });
 
 // ─── 1.8 Admin/Teacher: List All Students & Summary Metrics (GET /api/report-cards/admin/students) ───
-router.get('/admin/students', requireTeacherOrAdmin, async (_req: AuthenticatedRequest, res: Response): Promise<void> => {
+router.get('/admin/students', requireTeacherOrAdmin, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   if (!isDbConfigured || !prisma) {
     res.status(200).json({ students: [] });
     return;
   }
   try {
+    const scope = parseReportScope(req.query.scope, req.query.examCategory, 'ALL');
+
     const students = await prisma.user.findMany({
       where: { role: 'STUDENT' },
       orderBy: [{ name: 'asc' }, { email: 'asc' }],
@@ -489,42 +530,48 @@ router.get('/admin/students', requireTeacherOrAdmin, async (_req: AuthenticatedR
         avatarUrl: true,
         targetExam: true,
         gateSubject: true,
+        academicClass: true,
         isSubscribed: true,
         subscriptionTier: true,
         reportCards: {
           orderBy: { submittedAt: 'desc' },
           select: {
             id: true,
+            publishedTestId: true,
+            testTitle: true,
+            examCategory: true,
+            mode: true,
             score: true,
             maxMarks: true,
             accuracy: true,
+            timeTakenSeconds: true,
             submittedAt: true,
+            answerSheetSubmission: { select: { id: true } },
           },
         },
-        _count: {
-          select: { mistakes: true },
+        mistakes: {
+          where: { status: 'NEEDS_REVIEW' },
+          select: {
+            id: true,
+            examCategory: true,
+          },
         },
       },
     });
 
     const formatted = students.map((s) => {
-      const cards = s.reportCards || [];
-      const totalTests = cards.length;
-      const avgScorePercent =
-        totalTests > 0
-          ? Number(
-              (
-                cards.reduce((acc, c) => acc + (c.maxMarks > 0 ? (c.score / c.maxMarks) * 100 : 0), 0) /
-                totalTests
-              ).toFixed(1)
-            )
-          : 0;
-      const avgAccuracy =
-        totalTests > 0
-          ? Number((cards.reduce((acc, c) => acc + (c.accuracy || 0), 0) / totalTests).toFixed(1))
-          : 0;
-      const bestScore = totalTests > 0 ? Math.max(...cards.map((c) => c.score)) : 0;
-      const lastAttemptAt = cards[0]?.submittedAt?.toISOString() || null;
+      const dedupedAll = deduplicateReportCards(s.reportCards || []);
+      const categoryCounts = computeCategoryCounts(dedupedAll);
+      const scopedCards = dedupedAll.filter((c) => matchesReportScope(c.examCategory, scope));
+      const metrics = computeReportMetrics(scopedCards);
+      const scopedActiveMistakes = (s.mistakes || []).filter((m) =>
+        matchesReportScope(m.examCategory, scope)
+      ).length;
+      const lastAttemptAt = scopedCards[0]?.submittedAt
+        ? new Date(scopedCards[0].submittedAt).toISOString()
+        : dedupedAll[0]?.submittedAt
+        ? new Date(dedupedAll[0].submittedAt).toISOString()
+        : null;
 
       return {
         id: s.id,
@@ -533,24 +580,27 @@ router.get('/admin/students', requireTeacherOrAdmin, async (_req: AuthenticatedR
         avatarUrl: s.avatarUrl,
         targetExam: s.targetExam,
         gateSubject: s.gateSubject,
+        academicClass: s.academicClass,
         isSubscribed: s.isSubscribed,
         subscriptionTier: s.subscriptionTier,
-        totalTests,
-        avgScorePercent,
-        avgAccuracy,
-        bestScore: Number(bestScore.toFixed(2)),
-        mistakeCount: s._count?.mistakes || 0,
+        totalTests: metrics.totalTests,
+        avgScorePercent: metrics.avgScorePercent,
+        avgAccuracy: metrics.avgAccuracy,
+        bestScore: metrics.highestScore,
+        mistakeCount: scopedActiveMistakes,
+        categoryCounts,
         lastAttemptAt,
       };
     });
 
     formatted.sort((a, b) => {
       if (b.totalTests !== a.totalTests) return b.totalTests - a.totalTests;
+      if (b.categoryCounts.all !== a.categoryCounts.all) return b.categoryCounts.all - a.categoryCounts.all;
       if (a.lastAttemptAt && b.lastAttemptAt) return b.lastAttemptAt.localeCompare(a.lastAttemptAt);
       return (a.name || a.email).localeCompare(b.name || b.email);
     });
 
-    res.json({ students: formatted });
+    res.json({ students: formatted, scope });
   } catch (error) {
     console.error('Error listing students for report cards:', error);
     res.status(500).json({ error: 'Failed to load students list.' });
@@ -565,22 +615,32 @@ router.get('/', async (req: AuthenticatedRequest, res: Response): Promise<void> 
   }
   try {
     const user = req.user!;
-    const { examCategory, studentId } = req.query;
+    const { examCategory, studentId, scope: rawScope } = req.query;
+    const isStaffInspector = Boolean(studentId && typeof studentId === 'string' && isTeacherOrAdminUser(user));
+    const scope = parseReportScope(rawScope, examCategory, isStaffInspector ? 'ALL' : 'COMPETITIVE');
 
-    const whereClause: any =
-      studentId && typeof studentId === 'string' && isTeacherOrAdminUser(user)
-        ? { userId: studentId }
-        : { user: { email: user.email } };
-    if (!isTeacherOrAdminUser(user) && user.role === 'STUDENT' && user.targetExam) {
-      if (user.targetExam === 'OTHER') {
+    const whereClause: any = isStaffInspector
+      ? { userId: studentId }
+      : { user: { email: user.email } };
+
+    if (isStaffInspector || isTeacherOrAdminUser(user)) {
+      Object.assign(whereClause, buildPrismaExamCategoryWhere(scope));
+    } else if (user.role === 'STUDENT') {
+      if (scope === 'ACADEMICS' || scope === 'OTHER') {
         whereClause.examCategory = 'OTHER';
-      } else if (examCategory === 'OTHER') {
-        whereClause.examCategory = 'OTHER';
+      } else if (scope === 'COMPETITIVE') {
+        whereClause.examCategory =
+          user.targetExam === 'GATE' || user.targetExam === 'JEE_MAINS'
+            ? user.targetExam
+            : { in: ['GATE', 'JEE_MAINS'] };
+      } else if (scope === 'ALL') {
+        whereClause.examCategory =
+          user.targetExam === 'GATE' || user.targetExam === 'JEE_MAINS'
+            ? { in: [user.targetExam, 'OTHER'] }
+            : { in: ['GATE', 'JEE_MAINS', 'OTHER'] };
       } else {
-        whereClause.examCategory = user.targetExam;
+        Object.assign(whereClause, buildPrismaExamCategoryWhere(scope));
       }
-    } else if (examCategory && (examCategory === 'GATE' || examCategory === 'JEE_MAINS' || examCategory === 'OTHER')) {
-      whereClause.examCategory = examCategory;
     }
 
     // Find all report cards for user by email matching or user ID
@@ -594,6 +654,7 @@ router.get('/', async (req: AuthenticatedRequest, res: Response): Promise<void> 
         publishedTestId: true,
         testTitle: true,
         examCategory: true,
+        gatePaper: true,
         mode: true,
         totalQuestions: true,
         maxMarks: true,
@@ -626,22 +687,7 @@ router.get('/', async (req: AuthenticatedRequest, res: Response): Promise<void> 
       },
     });
 
-    // Deduplicate identical double-click rows within 15 seconds on same test
-    const deduplicated: typeof reportCards = [];
-    for (const rc of reportCards) {
-      const isDupe = deduplicated.some((d) => {
-        if (d.publishedTestId && rc.publishedTestId && d.publishedTestId !== rc.publishedTestId) return false;
-        if (d.testTitle !== rc.testTitle) return false;
-        if (d.mode !== rc.mode) return false;
-        if (Math.abs(d.score - rc.score) > 0.01) return false;
-        const diff = Math.abs(new Date(d.submittedAt).getTime() - new Date(rc.submittedAt).getTime());
-        return diff < 15000;
-      });
-      if (!isDupe) {
-        deduplicated.push(rc);
-      }
-    }
-
+    const deduplicated = deduplicateReportCards(reportCards);
     res.json(deduplicated);
   } catch (error) {
     console.warn('Error fetching report cards (returning empty list):', error);
