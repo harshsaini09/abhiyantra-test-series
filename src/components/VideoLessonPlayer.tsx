@@ -680,8 +680,10 @@ export const VideoLessonPlayer: React.FC<VideoLessonPlayerProps> = ({
       {/* Protected Video Surface */}
       {videoId && !playerError ? (
         <div
-          onMouseMove={() => {
-            if (hasStarted && isPlaying) showHudTemporarily(true);
+          onPointerMove={(e) => {
+            if (e.pointerType === 'mouse' && hasStarted && isPlaying) {
+              showHudTemporarily(true);
+            }
           }}
           className={`relative w-full bg-black overflow-hidden ${isFullscreen ? 'flex-1 min-h-0 h-full' : 'aspect-video'}`}
         >
@@ -691,13 +693,14 @@ export const VideoLessonPlayer: React.FC<VideoLessonPlayerProps> = ({
             className="w-full h-full pointer-events-none [&_iframe]:w-full [&_iframe]:h-full [&_iframe]:border-0 [&_iframe]:pointer-events-none"
           />
 
-          {/* Full-Surface Anti-Copy & HUD Toggle Shield (tap toggles controls only, NEVER pauses video) */}
+          {/* Full-Surface Anti-Copy & HUD Toggle Shield (tap toggles controls only, NEVER pauses video; bg-black/[0.01] guarantees iOS Safari hit-testing over iframe) */}
           <div
             onClick={handleSurfaceTap}
             onContextMenu={blockCopyEvents}
             onDragStart={blockCopyEvents}
             onCopy={blockCopyEvents}
-            className="absolute inset-0 z-10 cursor-pointer select-none"
+            style={{ touchAction: 'manipulation' }}
+            className="absolute inset-0 z-10 bg-black/[0.01] cursor-pointer select-none"
             aria-label={showHud ? 'Hide video controls' : 'Show video controls'}
           />
 
