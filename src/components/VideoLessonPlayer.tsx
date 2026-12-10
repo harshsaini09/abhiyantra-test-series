@@ -246,14 +246,37 @@ export const VideoLessonPlayer: React.FC<VideoLessonPlayerProps> = ({
   const [playbackRate, setPlaybackRate] = useState(1);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isNativeFullscreen, setIsNativeFullscreen] = useState(false);
+  const [controlsVisible, setControlsVisible] = useState(true);
   const settleTimerRef = useRef<number | null>(null);
+  const hudTimerRef = useRef<number | null>(null);
+
+  const clearHudTimer = useCallback(() => {
+    if (hudTimerRef.current) {
+      window.clearTimeout(hudTimerRef.current);
+      hudTimerRef.current = null;
+    }
+  }, []);
+
+  const showHudTemporarily = useCallback(
+    (playingOverride?: boolean) => {
+      setControlsVisible(true);
+      clearHudTimer();
+      const currentlyPlaying = playingOverride ?? isPlaying;
+      if (currentlyPlaying) {
+        hudTimerRef.current = window.setTimeout(() => {
+          setControlsVisible(false);
+        }, 3000);
+      }
+    },
+    [clearHudTimer, isPlaying]
+  );
 
   const triggerTransitionMask = useCallback(() => {
     setTransitionMaskActive(true);
     if (maskTimerRef.current) window.clearTimeout(maskTimerRef.current);
     maskTimerRef.current = window.setTimeout(() => {
       setTransitionMaskActive(false);
-    }, 5500);
+    }, 6500);
   }, []);
 
   const getFullscreenElement = () =>
@@ -353,6 +376,7 @@ export const VideoLessonPlayer: React.FC<VideoLessonPlayerProps> = ({
                 const d = ev.target.getDuration?.() || 0;
                 if (d > 0) setDuration(d);
                 triggerTransitionMask();
+                showHudTemporarily(true);
                 if (settleTimerRef.current) window.clearTimeout(settleTimerRef.current);
                 settleTimerRef.current = window.setTimeout(() => {
                   if (!cancelled) setFrameSettled(true);
@@ -362,6 +386,8 @@ export const VideoLessonPlayer: React.FC<VideoLessonPlayerProps> = ({
                 setIsPlaying(false);
                 setIsBuffering(false);
                 setTransitionMaskActive(true);
+                clearHudTimer();
+                setControlsVisible(true);
               } else if (st === 3) {
                 setIsBuffering(true);
                 triggerTransitionMask();
@@ -372,6 +398,8 @@ export const VideoLessonPlayer: React.FC<VideoLessonPlayerProps> = ({
                 setFrameSettled(false);
                 setHasEnded(true);
                 setTransitionMaskActive(true);
+                clearHudTimer();
+                setControlsVisible(true);
               }
             },
             onError: () => {
@@ -392,6 +420,7 @@ export const VideoLessonPlayer: React.FC<VideoLessonPlayerProps> = ({
       cancelled = true;
       if (maskTimerRef.current) window.clearTimeout(maskTimerRef.current);
       if (settleTimerRef.current) window.clearTimeout(settleTimerRef.current);
+      clearHudTimer();
       try {
         playerRef.current?.destroy();
       } catch {
@@ -399,7 +428,7 @@ export const VideoLessonPlayer: React.FC<VideoLessonPlayerProps> = ({
       }
       playerRef.current = null;
     };
-  }, [videoId, triggerTransitionMask]);
+  }, [videoId, triggerTransitionMask, clearHudTimer]);
 
   // Poll progress cleanly while active
   useEffect(() => {
@@ -426,12 +455,33 @@ export const VideoLessonPlayer: React.FC<VideoLessonPlayerProps> = ({
       if (settleTimerRef.current) window.clearTimeout(settleTimerRef.current);
       setIsPlaying(false);
       setTransitionMaskActive(true);
+      clearHudTimer();
+      setControlsVisible(true);
       p.pauseVideo();
     } else {
       triggerTransitionMask();
+      showHudTemporarily(true);
       p.playVideo();
     }
-  }, [isPlaying, playerReady, triggerTransitionMask]);
+  }, [isPlaying, playerReady, triggerTransitionMask, clearHudTimer, showHudTemporarily]);
+
+  // Tap/click on video surface toggles HUD controls cleanly (YouTube-style), NEVER pausing playback
+  const handleSurfaceTap = useCallback(() => {
+    if (!hasStarted || hasEnded) {
+      togglePlay();
+      return;
+    }
+    setControlsVisible((prev) => {
+      const next = !prev;
+      clearHudTimer();
+      if (next && isPlaying) {
+        hudTimerRef.current = window.setTimeout(() => {
+          setControlsVisible(false);
+        }, 3000);
+      }
+      return next;
+    });
+  }, [hasStarted, hasEnded, isPlaying, togglePlay, clearHudTimer]);
 
   const seekBy = useCallback(
     (deltaSeconds: number) => {
@@ -576,6 +626,7 @@ export const VideoLessonPlayer: React.FC<VideoLessonPlayerProps> = ({
 
   const showFullCurtain = !playerReady || !hasStarted || hasEnded || (!frameSettled && !hasStarted);
   const showPausedOverlay = hasStarted && !hasEnded && !isPlaying;
+  const showHud = !showFullCurtain && (controlsVisible || showPausedOverlay);
   const progressPercent = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
 
   return (
@@ -593,79 +644,72 @@ export const VideoLessonPlayer: React.FC<VideoLessonPlayerProps> = ({
           : 'rounded-2xl border border-slate-800'
       }`}
     >
-      {/* Custom Abhiyantra Lecture Header */}
-      <div
-        className={`px-4 py-2.5 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 ${
-          isFullscreen ? 'pt-[max(0.625rem,env(safe-area-inset-top))]' : ''
-        }`}
-      >
-        <div className="flex items-center gap-2 min-w-0 flex-1">
-          <PlayCircle className="w-4 h-4 text-emerald-400 shrink-0" />
-          <span className="text-xs sm:text-sm font-bold truncate">{title}</span>
+      {/* Inline Lecture Header (hidden in Fullscreen; Fullscreen uses auto-hiding floating HUD instead) */}
+      {!isFullscreen && (
+        <div className="px-4 py-2.5 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2 border-b border-slate-800">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
+            <PlayCircle className="w-4 h-4 text-emerald-400 shrink-0" />
+            <span className="text-xs sm:text-sm font-bold truncate">{title}</span>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            {durationLabel && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 text-[11px] font-semibold">
+                <Clock className="w-3 h-3" />
+                {durationLabel}
+              </span>
+            )}
+            {canMarkComplete && onToggleComplete && (
+              <button
+                type="button"
+                disabled={savingProgress}
+                onClick={onToggleComplete}
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
+                  isCompleted
+                    ? 'bg-emerald-500 text-white hover:bg-emerald-600'
+                    : 'bg-slate-800 text-slate-200 hover:bg-slate-700 border border-slate-700'
+                }`}
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>{isCompleted ? 'Completed' : 'Mark Complete'}</span>
+              </button>
+            )}
+          </div>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
-          {durationLabel && (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 text-[11px] font-semibold">
-              <Clock className="w-3 h-3" />
-              {durationLabel}
-            </span>
-          )}
-          {canMarkComplete && onToggleComplete && !isFullscreen && (
-            <button
-              type="button"
-              disabled={savingProgress}
-              onClick={onToggleComplete}
-              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
-                isCompleted
-                  ? 'bg-emerald-500 text-white hover:bg-emerald-600'
-                  : 'bg-slate-800 text-slate-200 hover:bg-slate-700 border border-slate-700'
-              }`}
-            >
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>{isCompleted ? 'Completed' : 'Mark Complete'}</span>
-            </button>
-          )}
-          {isFullscreen && (
-            <button
-              type="button"
-              onClick={() => void toggleFullscreen()}
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-xs font-bold transition cursor-pointer"
-              title="Exit Fullscreen (Esc / F)"
-            >
-              <Minimize2 className="w-3.5 h-3.5" />
-              <span>Exit Fullscreen</span>
-            </button>
-          )}
-        </div>
-      </div>
+      )}
 
       {/* Protected Video Surface */}
       {videoId && !playerError ? (
-        <>
-          <div className={`relative w-full bg-black overflow-hidden ${isFullscreen ? 'flex-1 min-h-0' : 'aspect-video'}`}>
-            {/* Underlying iframe mounted via YT.Player with controls=0, disablekb=1, fs=0 */}
-            <div
-              ref={playerHostRef}
-              className="w-full h-full pointer-events-none [&_iframe]:w-full [&_iframe]:h-full [&_iframe]:border-0 [&_iframe]:pointer-events-none"
-            />
+        <div
+          onMouseMove={() => {
+            if (hasStarted && isPlaying) showHudTemporarily(true);
+          }}
+          className={`relative w-full bg-black overflow-hidden ${isFullscreen ? 'flex-1 min-h-0 h-full' : 'aspect-video'}`}
+        >
+          {/* Underlying iframe mounted via YT.Player with controls=0, disablekb=1, fs=0 */}
+          <div
+            ref={playerHostRef}
+            className="w-full h-full pointer-events-none [&_iframe]:w-full [&_iframe]:h-full [&_iframe]:border-0 [&_iframe]:pointer-events-none"
+          />
 
-            {/* Full-Surface Anti-Copy & Click Shield (blocks right-click, hover overlays, Share/Copy Link, Channel link) */}
-            <div
-              onClick={togglePlay}
-              onDoubleClick={() => void toggleFullscreen()}
-              onContextMenu={blockCopyEvents}
-              onDragStart={blockCopyEvents}
-              onCopy={blockCopyEvents}
-              className="absolute inset-0 z-10 cursor-pointer select-none"
-              aria-label={isPlaying ? 'Pause lecture video' : 'Play lecture video'}
-            />
+          {/* Full-Surface Anti-Copy & HUD Toggle Shield (tap toggles controls only, NEVER pauses video) */}
+          <div
+            onClick={handleSurfaceTap}
+            onContextMenu={blockCopyEvents}
+            onDragStart={blockCopyEvents}
+            onCopy={blockCopyEvents}
+            className="absolute inset-0 z-10 cursor-pointer select-none"
+            aria-label={showHud ? 'Hide video controls' : 'Show video controls'}
+          />
 
-            {/* Auto-fading Top & Bottom Masks (cover transient title/channel/copy/watch badges on play/pause/seek) */}
-            <div
-              className={`absolute top-0 left-0 right-0 h-16 z-20 px-4 pt-2.5 bg-gradient-to-b from-black via-black/80 to-transparent pointer-events-none transition-opacity duration-300 flex items-start justify-between ${
-                (transitionMaskActive || showPausedOverlay) && !showFullCurtain ? 'opacity-100' : 'opacity-0'
-              }`}
-            >
+          {/* Top Branding Shield: solidly covers YouTube title, channel avatar ("Harsh's Classes") & copy link */}
+          <div
+            className={`absolute top-0 left-0 right-0 h-24 z-20 px-4 pt-2.5 bg-gradient-to-b from-black from-45% via-black/90 via-75% to-transparent pointer-events-none transition-opacity duration-300 flex items-start justify-between ${
+              (transitionMaskActive || showPausedOverlay || (isFullscreen && showHud)) && !showFullCurtain
+                ? 'opacity-100'
+                : 'opacity-0'
+            }`}
+          >
+            {!isFullscreen && (
               <div className="flex items-center gap-2 min-w-0">
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/30 text-[10px] font-extrabold text-emerald-300 uppercase tracking-wider shrink-0">
                   <ShieldCheck className="w-3 h-3" />
@@ -673,95 +717,142 @@ export const VideoLessonPlayer: React.FC<VideoLessonPlayerProps> = ({
                 </span>
                 <span className="text-xs font-bold text-white/95 truncate">{title}</span>
               </div>
-            </div>
-
-            <div
-              className={`absolute bottom-0 left-0 right-0 h-16 z-20 bg-gradient-to-t from-black via-black/80 to-transparent pointer-events-none transition-opacity duration-300 ${
-                (transitionMaskActive || showPausedOverlay) && !showFullCurtain ? 'opacity-100' : 'opacity-0'
-              }`}
-            />
-
-            {/* Subtle Student Deterrent Watermark */}
-            {hasStarted && (
-              <div className="absolute bottom-3 right-3 z-20 pointer-events-none select-none px-2 py-0.5 rounded bg-slate-950/45 text-[10px] font-semibold text-white/45 tracking-wide">
-                Abhiyantra.in{watermarkText ? ` • ${watermarkText}` : ''}
-              </div>
-            )}
-
-            {/* Buffering Spinner */}
-            {playerReady && isBuffering && (
-              <div className="absolute inset-0 z-20 pointer-events-none flex items-center justify-center bg-black/30">
-                <div className="w-11 h-11 rounded-full border-3 border-emerald-400/30 border-t-emerald-400 animate-spin" />
-              </div>
-            )}
-
-            {/* Transparent Pause Overlay: keeps video frame visible on pause (zero purple curtain) */}
-            {showPausedOverlay && !showFullCurtain && (
-              <div
-                onClick={togglePlay}
-                onContextMenu={blockCopyEvents}
-                className="absolute inset-0 z-30 bg-black/20 flex items-center justify-center cursor-pointer transition-colors"
-              >
-                <button
-                  type="button"
-                  disabled={!playerReady}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    togglePlay();
-                  }}
-                  aria-label="Resume lecture"
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-slate-950/85 hover:bg-emerald-500 border border-white/20 hover:border-emerald-300 text-white hover:text-slate-950 font-black text-xs sm:text-sm shadow-xl backdrop-blur-sm transition transform hover:scale-105 cursor-pointer"
-                >
-                  <Play className="w-4 h-4 fill-current" />
-                  <span>Resume</span>
-                </button>
-              </div>
-            )}
-
-            {/* Neutral Charcoal Poster Curtain ONLY when Unstarted or Ended */}
-            {showFullCurtain && (
-              <div
-                onClick={togglePlay}
-                onContextMenu={blockCopyEvents}
-                className="absolute inset-0 z-30 bg-slate-950/95 flex flex-col items-center justify-center p-6 text-center text-white cursor-pointer"
-              >
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[10px] font-extrabold uppercase tracking-wider mb-3">
-                  <ShieldCheck className="w-3.5 h-3.5" />
-                  Abhiyantra Secure Lecture
-                </span>
-                <h3 className="text-sm sm:text-base font-black text-white max-w-lg line-clamp-2 mb-4">
-                  {title}
-                </h3>
-                <button
-                  type="button"
-                  disabled={!playerReady}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    togglePlay();
-                  }}
-                  className="inline-flex items-center gap-2.5 px-5 py-2.5 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs sm:text-sm shadow-lg shadow-emerald-500/25 transition transform hover:scale-105 disabled:opacity-60 cursor-pointer"
-                >
-                  {hasEnded ? (
-                    <>
-                      <RotateCcw className="w-4 h-4" />
-                      <span>Replay Lecture</span>
-                    </>
-                  ) : (
-                    <>
-                      <Play className="w-4 h-4 fill-current" />
-                      <span>{playerReady ? 'Play Lecture' : 'Loading Player...'}</span>
-                    </>
-                  )}
-                </button>
-              </div>
             )}
           </div>
 
-          {/* Custom Abhiyantra Control Bar (always visible & works identically inside custom Fullscreen) */}
+          {/* Bottom Branding Shield: solidly covers YouTube corner watermark & paused "More videos" shelf */}
           <div
-            className={`bg-slate-900 border-t border-slate-800 px-3.5 py-2.5 space-y-2 text-white ${
-              isFullscreen ? 'pb-[max(0.75rem,env(safe-area-inset-bottom))]' : ''
+            className={`absolute bottom-0 left-0 right-0 h-24 z-20 bg-gradient-to-t from-black from-45% via-black/90 via-75% to-transparent pointer-events-none transition-opacity duration-300 ${
+              (transitionMaskActive || showPausedOverlay || showHud) && !showFullCurtain ? 'opacity-100' : 'opacity-0'
             }`}
+          />
+
+          {/* Permanent Bottom-Right Shield over YouTube Watermark Position */}
+          {hasStarted && (
+            <div
+              className={`absolute right-2.5 z-20 pointer-events-none select-none px-2.5 py-1 rounded-md bg-black/90 border border-white/10 text-[10px] font-semibold text-white/65 tracking-wide transition-all duration-200 ${
+                showHud ? 'bottom-20 sm:bottom-24' : 'bottom-2.5'
+              }`}
+            >
+              Abhiyantra.in{watermarkText ? ` • ${watermarkText}` : ''}
+            </div>
+          )}
+
+          {/* Buffering Spinner */}
+          {playerReady && isBuffering && (
+            <div className="absolute inset-0 z-20 pointer-events-none flex items-center justify-center bg-black/25">
+              <div className="w-11 h-11 rounded-full border-3 border-emerald-400/30 border-t-emerald-400 animate-spin" />
+            </div>
+          )}
+
+          {/* Subtle Pause Dim Layer (keeps frame clearly visible without any purple tint) */}
+          {showPausedOverlay && !showFullCurtain && (
+            <div
+              onClick={handleSurfaceTap}
+              onContextMenu={blockCopyEvents}
+              className="absolute inset-0 z-25 bg-black/15 pointer-events-none"
+            />
+          )}
+
+          {/* Center Floating Play / Pause Button (only shown when paused or HUD controls are toggled on) */}
+          {hasStarted && !hasEnded && !showFullCurtain && (
+            <div
+              className={`absolute inset-0 z-30 flex items-center justify-center pointer-events-none transition-opacity duration-200 ${
+                showHud ? 'opacity-100' : 'opacity-0'
+              }`}
+            >
+              <button
+                type="button"
+                disabled={!playerReady}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  togglePlay();
+                }}
+                aria-label={isPlaying ? 'Pause lecture' : 'Resume lecture'}
+                className={`inline-flex items-center gap-2 px-4 py-3 rounded-full bg-slate-950/85 hover:bg-emerald-500 border border-white/25 hover:border-emerald-300 text-white hover:text-slate-950 font-black text-xs sm:text-sm shadow-xl backdrop-blur-sm transition transform hover:scale-105 cursor-pointer ${
+                  showHud ? 'pointer-events-auto' : 'pointer-events-none'
+                }`}
+              >
+                {isPlaying ? (
+                  <Pause className="w-5 h-5 fill-current" />
+                ) : (
+                  <>
+                    <Play className="w-5 h-5 fill-current" />
+                    <span>Resume</span>
+                  </>
+                )}
+              </button>
+            </div>
+          )}
+
+          {/* Neutral Charcoal Poster Curtain ONLY when Unstarted or Ended */}
+          {showFullCurtain && (
+            <div
+              onClick={togglePlay}
+              onContextMenu={blockCopyEvents}
+              className="absolute inset-0 z-40 bg-slate-950/95 flex flex-col items-center justify-center p-6 text-center text-white cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[10px] font-extrabold uppercase tracking-wider mb-3">
+                <ShieldCheck className="w-3.5 h-3.5" />
+                Abhiyantra Secure Lecture
+              </span>
+              <h3 className="text-sm sm:text-base font-black text-white max-w-lg line-clamp-2 mb-4">
+                {title}
+              </h3>
+              <button
+                type="button"
+                disabled={!playerReady}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  togglePlay();
+                }}
+                className="inline-flex items-center gap-2.5 px-5 py-2.5 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs sm:text-sm shadow-lg shadow-emerald-500/25 transition transform hover:scale-105 disabled:opacity-60 cursor-pointer"
+              >
+                {hasEnded ? (
+                  <>
+                    <RotateCcw className="w-4 h-4" />
+                    <span>Replay Lecture</span>
+                  </>
+                ) : (
+                  <>
+                    <Play className="w-4 h-4 fill-current" />
+                    <span>{playerReady ? 'Play Lecture' : 'Loading Player...'}</span>
+                  </>
+                )}
+              </button>
+            </div>
+          )}
+
+          {/* Fullscreen Floating Top Header HUD (auto-hides cleanly with controls) */}
+          {isFullscreen && (
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className={`absolute top-0 left-0 right-0 z-40 px-4 py-2.5 pt-[max(0.75rem,env(safe-area-inset-top))] bg-gradient-to-b from-black/90 via-black/60 to-transparent text-white flex items-center justify-between gap-2 transition-opacity duration-200 ${
+                showHud ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+              }`}
+            >
+              <div className="flex items-center gap-2 min-w-0 flex-1">
+                <PlayCircle className="w-4 h-4 text-emerald-400 shrink-0" />
+                <span className="text-xs sm:text-sm font-bold truncate">{title}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => void toggleFullscreen()}
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-white/20 text-white text-xs font-bold transition cursor-pointer shrink-0"
+                title="Exit Fullscreen (Esc / F)"
+              >
+                <Minimize2 className="w-3.5 h-3.5" />
+                <span>Exit Fullscreen</span>
+              </button>
+            </div>
+          )}
+
+          {/* Floating Bottom Control HUD (auto-hides after 3s or immediately on screen tap in both Normal & Fullscreen) */}
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className={`absolute bottom-0 left-0 right-0 z-40 bg-gradient-to-t from-black/95 via-black/80 to-transparent px-3.5 py-2 pt-5 space-y-1.5 text-white transition-opacity duration-200 ${
+              isFullscreen ? 'pb-[max(0.75rem,env(safe-area-inset-bottom))]' : ''
+            } ${showHud ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}
           >
             {/* Progress / Seek Slider */}
             <div className="flex items-center gap-2.5">
@@ -806,7 +897,7 @@ export const VideoLessonPlayer: React.FC<VideoLessonPlayerProps> = ({
                   type="button"
                   disabled={!playerReady}
                   onClick={() => seekBy(-10)}
-                  className="inline-flex items-center gap-0.5 px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-bold transition disabled:opacity-40 cursor-pointer"
+                  className="inline-flex items-center gap-0.5 px-2 py-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-slate-200 text-[11px] font-bold transition disabled:opacity-40 cursor-pointer"
                   title="Back 10 seconds"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
@@ -817,7 +908,7 @@ export const VideoLessonPlayer: React.FC<VideoLessonPlayerProps> = ({
                   type="button"
                   disabled={!playerReady}
                   onClick={() => seekBy(10)}
-                  className="inline-flex items-center gap-0.5 px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-bold transition disabled:opacity-40 cursor-pointer"
+                  className="inline-flex items-center gap-0.5 px-2 py-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-slate-200 text-[11px] font-bold transition disabled:opacity-40 cursor-pointer"
                   title="Forward 10 seconds"
                 >
                   <span>10s</span>
@@ -853,7 +944,7 @@ export const VideoLessonPlayer: React.FC<VideoLessonPlayerProps> = ({
                   type="button"
                   disabled={!playerReady}
                   onClick={cyclePlaybackRate}
-                  className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-[11px] font-extrabold transition cursor-pointer"
+                  className="px-2.5 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-slate-200 text-[11px] font-extrabold transition cursor-pointer"
                   title="Playback speed"
                 >
                   {playbackRate}x
@@ -862,7 +953,7 @@ export const VideoLessonPlayer: React.FC<VideoLessonPlayerProps> = ({
                 <button
                   type="button"
                   onClick={() => void toggleFullscreen()}
-                  className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition cursor-pointer"
+                  className="p-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-slate-200 transition cursor-pointer"
                   title={isFullscreen ? 'Exit Fullscreen (F)' : 'Fullscreen (F)'}
                 >
                   {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
@@ -870,7 +961,7 @@ export const VideoLessonPlayer: React.FC<VideoLessonPlayerProps> = ({
               </div>
             </div>
           </div>
-        </>
+        </div>
       ) : (
         <div className="aspect-video w-full bg-slate-900 flex flex-col items-center justify-center p-6 text-center text-white">
           <div className="w-12 h-12 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-center mb-3">
