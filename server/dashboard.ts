@@ -116,7 +116,7 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
     }
 
     const activeTracks = Array.from(tracksSet);
-    const needsTrackPicker = !isStaff && activeTracks.length === 0;
+    const needsTrackPicker = !isStaff && dbUser.role === 'STUDENT' && activeTracks.length === 0;
 
     // Fetch track slices strictly for activeTracks only
     const [boardsSlice, skillsSlice, competitiveSlice, staffSlice] = await Promise.all([

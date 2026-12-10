@@ -295,15 +295,15 @@ export const PersonalizedDashboard: React.FC = () => {
           </div>
         )}
 
-        {/* 1-Time Multi-Select Combo Setup when logged-in student has no active track or class yet */}
-        {!loading && data?.needsTrackPicker && (
+        {/* 1-Time Multi-Select Combo Setup ONLY for Student accounts with no active track or class yet */}
+        {!loading && data?.needsTrackPicker && !data?.isStaff && (!user?.role || user.role === 'STUDENT') && (
           <section className="p-4 sm:p-6 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-4">
             <div className="text-center space-y-1">
               <span className="inline-flex items-center gap-1 px-3 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-extrabold uppercase tracking-wider">
                 <Sparkles className="w-3 h-3" /> 1-Time Setup
               </span>
               <h2 className="text-base sm:text-xl font-black text-slate-900">
-                What are you studying?
+                What are you studying for?
               </h2>
               <p className="text-xs sm:text-sm text-slate-500 max-w-lg mx-auto">
                 Select 1 or combine tracks (for example: <strong>Class 12 + JEE Mains</strong> or <strong>B.Tech + GATE</strong>). Your home screen &amp; tests stay strictly isolated to your choices.
