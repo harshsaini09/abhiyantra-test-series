@@ -19,48 +19,18 @@ import {
   FileCheck2,
   Flame,
   Megaphone,
-  Play,
-  Lock,
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import StudentCarousel from '../components/StudentCarousel';
-import QuickStartSheet from '../components/QuickStartSheet';
-import { AuthGateModal } from '../components/AuthGate';
-import { ActionButtonLoadingContent } from '../components/ActionWaveLoader';
-import { useAuth } from '../context/AuthContext';
 import { hasInProgressTest } from '../utils/storage';
 import { prefetchRouteChunk } from '../App';
 import { fetchAnnouncementsApi, type AcademicAnnouncementItem } from '../utils/announcementsApi';
-import {
-  fetchOfficialTestByIdApi,
-  fetchOfficialTestSeriesApi,
-  getCachedOfficialTestSeries,
-  type OfficialTestItem,
-} from '../utils/api';
-import type { TestData } from '../types';
 
 export default function HomeHubPage() {
   const navigate = useNavigate();
-  const { user } = useAuth();
-  const isTeacherOrAdmin =
-    user?.role === 'ADMIN' ||
-    user?.role === 'TEACHER' ||
-    ['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(user?.email?.toLowerCase() || '');
 
   const [showResumeBanner, setShowResumeBanner] = useState(false);
   const [nextAnnouncement, setNextAnnouncement] = useState<AcademicAnnouncementItem | null>(null);
-  const [featuredLiveTest, setFeaturedLiveTest] = useState<OfficialTestItem | null>(() => {
-    const cached = getCachedOfficialTestSeries('OTHER') || getCachedOfficialTestSeries('ALL') || [];
-    const now = Date.now();
-    return (
-      cached.find((t) => t.examCategory === 'OTHER' && (!t.opensAt || new Date(t.opensAt).getTime() <= now)) ||
-      cached[0] ||
-      null
-    );
-  });
-  const [loadingFeatured, setLoadingFeatured] = useState(false);
-  const [quickStartData, setQuickStartData] = useState<TestData | null>(null);
-  const [pendingQuickLaunch, setPendingQuickLaunch] = useState<OfficialTestItem | null>(null);
 
   useEffect(() => {
     setShowResumeBanner(hasInProgressTest());
@@ -75,67 +45,10 @@ export default function HomeHubPage() {
         // optional preview badge
       });
 
-    const scope = !isTeacherOrAdmin && user?.targetExam === 'OTHER' ? 'OTHER' : 'ALL';
-    fetchOfficialTestSeriesApi(scope)
-      .then((res) => {
-        if (!active || !res?.tests?.length) {
-          if (active) setFeaturedLiveTest(null);
-          return;
-        }
-        const now = Date.now();
-        const allowedTests = res.tests.filter((t) => {
-          if (isTeacherOrAdmin) return true;
-          if (!user || !user.targetExam) return t.examCategory === 'OTHER' || Boolean(t.isFree);
-          if (user.targetExam === 'OTHER') return t.examCategory === 'OTHER';
-          if (t.examCategory === 'OTHER') return true;
-          if (t.examCategory !== user.targetExam) return false;
-          if (user.targetExam === 'GATE' && user.gateSubject) {
-            const p = user.gateSubject.toUpperCase();
-            return t.gatePaper === p || t.gatePaper === 'ALL' || (t.gatePaper === 'ENG_MATH' && p !== 'DA');
-          }
-          return true;
-        });
-        const unlockedBoard = allowedTests.find(
-          (t) => t.examCategory === 'OTHER' && (!t.opensAt || new Date(t.opensAt).getTime() <= now)
-        );
-        const unlockedAny = allowedTests.find((t) => !t.opensAt || new Date(t.opensAt).getTime() <= now);
-        setFeaturedLiveTest(unlockedBoard || unlockedAny || allowedTests[0] || null);
-      })
-      .catch(() => {});
-
     return () => {
       active = false;
     };
-  }, [isTeacherOrAdmin, user?.id, user?.targetExam, user?.gateSubject]);
-
-  const handleQuickStartFeatured = async (item: OfficialTestItem) => {
-    if (!user) {
-      setPendingQuickLaunch(item);
-      return;
-    }
-    const opensAtMs = item.opensAt ? new Date(item.opensAt).getTime() : 0;
-    if (!isTeacherOrAdmin && opensAtMs > Date.now()) {
-      navigate('/academics/announcements');
-      return;
-    }
-    if (!isTeacherOrAdmin && item.examCategory !== 'OTHER' && !item.isFree && !user.isSubscribed) {
-      navigate('/pricing');
-      return;
-    }
-    try {
-      setLoadingFeatured(true);
-      const res = await fetchOfficialTestByIdApi(item.id);
-      if (res?.test) {
-        setQuickStartData(res.test);
-      } else {
-        navigate(item.examCategory === 'OTHER' ? '/academics/test-series' : '/test-series');
-      }
-    } catch {
-      navigate(item.examCategory === 'OTHER' ? '/academics/test-series' : '/test-series');
-    } finally {
-      setLoadingFeatured(false);
-    }
-  };
+  }, []);
 
   const competitiveSubsections = [
     {
@@ -261,49 +174,6 @@ export default function HomeHubPage() {
 
       {/* Mobile-First Above-the-Fold Quick Action Grid (0-Scroll, 1-2 Tap Phone UX) */}
       <section className="lg:hidden bg-white border-b border-slate-200 px-3.5 pt-3.5 pb-4 space-y-3">
-        {featuredLiveTest && (
-          <div className="rounded-2xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-3.5 shadow-md space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-[10px] font-extrabold uppercase tracking-wider">
-                {!isTeacherOrAdmin && featuredLiveTest.opensAt && new Date(featuredLiveTest.opensAt).getTime() > Date.now() ? (
-                  <>
-                    <Lock className="w-3 h-3" />
-                    <span>Next Scheduled</span>
-                  </>
-                ) : (
-                  <>
-                    <Sparkles className="w-3 h-3" />
-                    <span>Ready Now</span>
-                  </>
-                )}
-              </span>
-              <span className="text-[11px] font-semibold text-slate-300">
-                {featuredLiveTest.totalQuestions} Qs &bull; {featuredLiveTest.durationMinutes}m
-              </span>
-            </div>
-            <h2 className="text-sm font-black leading-snug line-clamp-2">{featuredLiveTest.title}</h2>
-            <button
-              type="button"
-              disabled={loadingFeatured}
-              onClick={() => void handleQuickStartFeatured(featuredLiveTest)}
-              className={`relative overflow-hidden w-full min-h-[42px] py-2.5 px-4 rounded-xl font-extrabold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                loadingFeatured
-                  ? 'bg-indigo-600 text-white cursor-wait'
-                  : 'bg-white text-slate-950 hover:bg-indigo-50 active:scale-[0.98]'
-              }`}
-            >
-              {loadingFeatured ? (
-                <ActionButtonLoadingContent tone="indigo" label="Loading Test..." size="xs" />
-              ) : (
-                <>
-                  <Play className="w-3.5 h-3.5 fill-current" />
-                  <span>Start This Test (1 Tap)</span>
-                </>
-              )}
-            </button>
-          </div>
-        )}
-
         <div className="grid grid-cols-2 gap-2.5">
           <Link
             to="/academics/test-series"
@@ -604,27 +474,6 @@ export default function HomeHubPage() {
           </p>
         </div>
       </footer>
-
-      <QuickStartSheet
-        isOpen={Boolean(quickStartData)}
-        testData={quickStartData}
-        portalMode={quickStartData?.examCategory === 'OTHER' ? 'ACADEMICS' : 'COMPETITIVE'}
-        onClose={() => setQuickStartData(null)}
-      />
-
-      <AuthGateModal
-        open={Boolean(pendingQuickLaunch)}
-        title="Sign in to Start Test"
-        description="Sign in with your Google email ID to attempt tests and save your report cards."
-        onClose={() => setPendingQuickLaunch(null)}
-        onAuthenticated={() => {
-          const item = pendingQuickLaunch;
-          setPendingQuickLaunch(null);
-          if (item) {
-            void handleQuickStartFeatured(item);
-          }
-        }}
-      />
     </div>
   );
 }
