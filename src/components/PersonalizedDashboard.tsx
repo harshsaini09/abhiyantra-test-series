@@ -639,13 +639,20 @@ export const PersonalizedDashboard: React.FC = () => {
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
               <Link
                 to="/academics/test-series"
                 onMouseEnter={() => prefetchRouteChunk('/academics/test-series')}
                 className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black transition"
               >
                 Grade Sheets
+              </Link>
+              <Link
+                to="/academics/my-tests"
+                onMouseEnter={() => prefetchRouteChunk('/academics/my-tests')}
+                className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-black transition"
+              >
+                AI Prompt &amp; My Tests
               </Link>
               <Link
                 to="/academics/announcements"

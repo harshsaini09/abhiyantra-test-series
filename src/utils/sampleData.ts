@@ -91,6 +91,123 @@ Convert the given question paper, syllabus, PDF, or raw notes into a 100% valid 
   "\`\`\`c\\n#include <stdio.h>\\nint main() { ... }\\n\`\`\`"
 `;
 
+export const SCHOOL_SUBJECTIVE_AI_PROMPT = `You are an expert School, Board (Class 8-12 CBSE/ICSE/ISC/State Boards), and College/B.Tech Subjective Examination Paper Setter & JSON Converter for the Abhiyantra Platform.
+Convert the given question paper PDF/photo, textbook exercises, handwritten notes, or syllabus into a 100% valid JSON file designed for **Written / Long-Answer / Numerical Exams** where students write answers neatly on notebook/paper and upload question-wise answer sheet photos after clicking Submit.
+
+### MANDATORY CORE REQUIREMENTS (STRICT):
+1. SUBJECTIVE / DESCRIPTIVE FIRST:
+   - Convert ALL short-answer, long-answer, derivation, proof, diagram-based, coding, and step-by-step numerical questions using "type": "DESCRIPTIVE".
+   - Do NOT invent MCQs unless the uploaded paper explicitly has an objective MCQ section (and if creating a written-only exam, keep 100% of questions as "DESCRIPTIVE").
+   - ALWAYS enable answer-sheet photo upload at the root level:
+     "examCategory": "OTHER",
+     "requiresAnswerSheet": true,
+     "uploadWindowMinutes": 10
+
+2. HANDLE EVERY SCHOOL / COLLEGE PAPER VARIATION AUTOMATICALLY:
+   - Variable Marks: Preserve exact marks per question (e.g., 1, 2, 3, 4, 5, 6, 8, 10, etc.) directly from the paper.
+   - Sub-Parts (a), (b), (i), (ii): Keep all sub-parts of the same numbered question together inside one "question" string using clean Markdown bullets/lines so the student uploads photos once against that exact Question Number (e.g. Q.5). Sum all sub-part marks into that question's "marks".
+   - Internal Choice ("OR" Questions): Keep BOTH alternatives inside the SAME question item formatted cleanly as:
+     "**Choice 1:** ...\\n\\n**— OR —**\\n\\n**Choice 2:** ..."
+     so total test marks are NEVER double-counted and the student uploads their chosen answer photo against that question number.
+   - Flexible Sections: Mirror whatever sections the paper has (e.g., "SECTION_A", "SECTION_B", "PART_1", "LONG_ANSWERS") inside the "sections" array.
+
+3. MANDATORY STEPWISE MODEL MARKING SCHEME IN "solution":
+   - Every single question MUST have a non-empty "solution" containing the **Model Answer + Stepwise Marking Scheme** (e.g., Given data, Formula [1 Mark], Derivation/Steps [2 Marks], Final Answer & Units [2 Marks]).
+   - Faculty use this "solution" as the grading key when checking student answer-sheet photos, and students review it on their Report Card.
+   - Include a concise 1-line "answer" summary (final numeric result, theorem statement, or "Descriptive — see model marking scheme").
+
+4. DIRECT DOWNLOADABLE .JSON FILE:
+   - Always generate and provide a direct downloadable .json file (e.g., "subjective_exam_paper.json") AND output the complete valid JSON inside a single \`\`\`json ... \`\`\` code block.
+
+### ROOT & QUESTION JSON SCHEMA (STRICT):
+{
+  "title": "Class / Subject — Exam or Unit Test Title",
+  "description": "Write complete step-by-step answers neatly on paper and scan/upload question-wise photos after clicking Submit.",
+  "examCategory": "OTHER",
+  "academicClass": "CLASS_12", // "CLASS_8" | "CLASS_9" | "CLASS_10" | "CLASS_11" | "CLASS_12" | "BTECH" | "ALL"
+  "subject": "Physics",
+  "duration": 120, // Total writing time in minutes (auto-read from paper or scaled reasonably)
+  "requiresAnswerSheet": true,
+  "uploadWindowMinutes": 10,
+  "sections": [
+    { "id": "SECTION_A", "name": "Section A — Short Answer Questions" },
+    { "id": "SECTION_B", "name": "Section B — Long Answer & Numericals" }
+  ],
+  "questions": [
+    {
+      "id": 1,
+      "section": "SECTION_A",
+      "type": "DESCRIPTIVE",
+      "marks": 2,
+      "subject": "Physics",
+      "topic": "Current Electricity",
+      "question": "Define drift velocity of free electrons in a conductor and derive $I = n e A v_d$.",
+      "answer": "Drift velocity is the average velocity acquired by free electrons opposite to the applied electric field; $I = n e A v_d$.",
+      "solution": "**Model Marking Scheme (2 Marks):**\\n- **Definition (0.5 Mark):** Drift velocity $v_d$ is the average uniform velocity gained by free electrons under an electric field $\\\\vec{E}$.\\n- **Derivation (1.5 Marks):** Number of free electrons in length $l = v_d \\\\Delta t$ and cross-section $A$ is $N = n A v_d \\\\Delta t$. Charge $\\\\Delta Q = n e A v_d \\\\Delta t \\\\implies I = \\\\frac{\\\\Delta Q}{\\\\Delta t} = n e A v_d$."
+    },
+    {
+      "id": 2,
+      "section": "SECTION_B",
+      "type": "DESCRIPTIVE",
+      "marks": 5,
+      "subject": "Physics",
+      "topic": "Kirchhoff's Laws",
+      "question": "**Choice 1:**\\n(a) State Kirchhoff's junction rule and loop rule. [2 Marks]\\n(b) Derive the balanced condition of a Wheatstone bridge. [3 Marks]\\n\\n**— OR —**\\n\\n**Choice 2:**\\nExplain the working principle of a meter bridge and state why the null point is preferred near $50\\\\text{ cm}$. [5 Marks]",
+      "answer": "Choice 1: $\\\\frac{P}{Q} = \\\\frac{R}{S}$; Choice 2: Null point near midpoint minimizes end-resistance percentage error.",
+      "solution": "**Model Marking Scheme (5 Marks):**\\n**Choice 1:**\\n- Statement of KCL ($\\\\sum I = 0$) and KVL ($\\\\sum \\\\Delta V = 0$) **[2 Marks]**\\n- Loop equations at $I_g = 0$ yielding $\\\\frac{P}{Q} = \\\\frac{R}{S}$ **[3 Marks]**\\n\\n**Choice 2:**\\n- Working formula $\\\\frac{R}{S} = \\\\frac{l}{100-l}$ **[3 Marks]**\\n- Error minimization explanation near $l = 50\\\\text{ cm}$ **[2 Marks]**"
+    }
+  ]
+}
+
+### FORMATTING RULES (LATEX, TABLES & CODE):
+- Enclose inline math in $...$ and block equations in $$...$$ with double-escaped backslashes in JSON (e.g. \\\\frac{a}{b}, \\\\int, \\\\sum, \\\\rightarrow, \\\\begin{bmatrix} ... \\\\end{bmatrix}).
+- Never nest $$ inside $...$. Always leave a space after a command before an environment.
+- Chemical equations: Use KaTeX math mode like "$2\\\\text{H}_2 + \\\\text{O}_2 \\\\rightarrow 2\\\\text{H}_2\\\\text{O}$".
+- Tables: Markdown tables with a bold title header.
+- Code questions: Fenced code blocks with language tag (\`\`\`python ... \`\`\`).
+`;
+
+export type SubjectivePaperMode = 'EXISTING_PAPER' | 'NEW_FROM_SYLLABUS';
+export type SubjectivePaperPattern = 'WRITTEN_ONLY' | 'BOARD_MIX' | 'COLLEGE_LONG';
+
+export interface SubjectivePromptOptions {
+  mode: SubjectivePaperMode;
+  subjectAndClass?: string;
+  topics?: string;
+  totalMarks?: string;
+  durationMinutes?: string;
+  pattern?: SubjectivePaperPattern;
+}
+
+export function buildSubjectiveAiPrompt(opts: SubjectivePromptOptions): string {
+  if (opts.mode === 'EXISTING_PAPER') {
+    return SCHOOL_SUBJECTIVE_AI_PROMPT;
+  }
+
+  const patternInstruction =
+    opts.pattern === 'BOARD_MIX'
+      ? 'Use a realistic CBSE/ISC/State Board mix: ~20% quick 1-Mark conceptual/objective check questions ("MCQ" or 1M "DESCRIPTIVE") in Section A, and ~80% short/long subjective written questions (2M, 3M, 5M "DESCRIPTIVE" with sub-parts & OR choices) in Sections B-D.'
+      : opts.pattern === 'COLLEGE_LONG'
+      ? 'Design a University / B.Tech Semester Exam layout using ONLY "DESCRIPTIVE" long/medium questions (e.g. 5-Mark and 10-Mark questions with proofs, derivations, code/circuit design, and internal OR choices — zero MCQs).'
+      : 'Use ONLY "DESCRIPTIVE" written questions (2M short, 3M numerical/derivation, 5M long answer with OR choices — zero MCQs). Students will write every answer on paper and upload photos.';
+
+  const customLines = [
+    opts.subjectAndClass?.trim() ? `- **Class / Course & Subject:** ${opts.subjectAndClass.trim()}` : null,
+    opts.topics?.trim() ? `- **Chapters / Syllabus Scope:** ${opts.topics.trim()}` : null,
+    opts.totalMarks?.trim() ? `- **Target Total Marks:** ${opts.totalMarks.trim()} Marks` : '- **Target Total Marks:** Standard 50 Marks (split cleanly across Sections A, B, C)',
+    opts.durationMinutes?.trim() ? `- **Exam Duration:** ${opts.durationMinutes.trim()} minutes` : '- **Exam Duration:** 120 minutes',
+    `- **Question Pattern Rule:** ${patternInstruction}`,
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  return `${SCHOOL_SUBJECTIVE_AI_PROMPT}
+
+### TEACHER CUSTOM PAPER SPECIFICATIONS (GENERATE ORIGINAL PAPER FROM SYLLABUS):
+Create a brand-new, high-standard original question paper following these specifications (instead of expecting a pre-made PDF):
+${customLines}`;
+}
+
 export const sampleTestData: TestData = {
   title: "Abhiyantra GATE CS — Official Sample Mock Test",
   subject: "Computer Science & IT",
@@ -260,3 +377,45 @@ export const sampleTestData: TestData = {
 };
 
 export const sampleJSONString = JSON.stringify(sampleTestData, null, 2);
+
+export const subjectiveSampleTestData: TestData = {
+  title: "Class 12 Physics — Unit Test Sample (Written Subjective + Photo Upload)",
+  subject: "Physics",
+  topic: "Current Electricity & Kirchhoff's Laws",
+  examCategory: "OTHER",
+  academicClass: "CLASS_12",
+  duration: 60,
+  requiresAnswerSheet: true,
+  uploadWindowMinutes: 10,
+  description: "Write step-by-step derivations and numericals neatly on paper. After clicking Submit, scan and upload photos question-by-question (Q.1, Q.2, Q.3).",
+  sections: [
+    { id: "SECTION_A", name: "Section A — Short Answer Questions (2 Marks)", questionCount: 1, marks: 2 },
+    { id: "SECTION_B", name: "Section B — Long Answer & Numericals (5 Marks)", questionCount: 2, marks: 10 }
+  ],
+  questions: [
+    {
+      id: 1,
+      section: "SECTION_A",
+      type: "DESCRIPTIVE",
+      marks: 2,
+      subject: "Physics",
+      topic: "Drift Velocity & Ohm's Law",
+      question: "Define relaxation time ($\\tau$) and derive the relation between electric current $I$ and drift velocity $v_d$ of free electrons in a metallic conductor.",
+      answer: "$I = n e A v_d$",
+      solution: "**Model Marking Scheme (2 Marks):**\n- **Definition (0.5 Mark):** Relaxation time $\\tau$ is the average time elapsed between two successive collisions of a free electron with positive metal ions.\n- **Derivation (1.5 Marks):** Electrons in length $l = v_d \\Delta t$ and cross-section $A$ carry charge $\\Delta Q = n e A v_d \\Delta t$, giving $I = \\frac{\\Delta Q}{\\Delta t} = n e A v_d$."
+    },
+    {
+      id: 2,
+      section: "SECTION_B",
+      type: "DESCRIPTIVE",
+      marks: 5,
+      subject: "Physics",
+      topic: "Kirchhoff's Rules & Wheatstone Bridge",
+      question: "**Choice 1:**\n(a) State Kirchhoff's first and second rules. [2 Marks]\n(b) Derive the balanced Wheatstone bridge condition $\\frac{P}{Q} = \\frac{R}{S}$. [3 Marks]\n\n**— OR —**\n\n**Choice 2:**\nA battery of emf $12\\text{ V}$ and internal resistance $1.5\\,\\Omega$ is connected across an external resistor $R = 4.5\\,\\Omega$. Calculate the current in the circuit, terminal voltage across the battery, and power dissipated in $R$. [5 Marks]",
+      answer: "Choice 1: $\\frac{P}{Q} = \\frac{R}{S}$; Choice 2: $I = 2\\text{ A}$, $V = 9\\text{ V}$, $P = 18\\text{ W}$.",
+      solution: "**Model Marking Scheme (5 Marks):**\n- **Choice 1:** KCL ($\\sum I = 0$) + KVL ($\\sum \\Delta V = 0$) [2M] + balanced loop proof $I_g = 0 \\implies \\frac{P}{Q} = \\frac{R}{S}$ [3M].\n- **Choice 2:** $I = \\frac{E}{R+r} = \\frac{12}{6} = 2\\text{ A}$ [2M], terminal $V = E - Ir = 9\\text{ V}$ [1.5M], power $P = I^2 R = 18\\text{ W}$ [1.5M]."
+    }
+  ]
+};
+
+export const subjectiveSampleJSONString = JSON.stringify(subjectiveSampleTestData, null, 2);

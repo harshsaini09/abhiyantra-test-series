@@ -87,12 +87,12 @@ export function validateTestJSON(data: unknown): { valid: boolean; errors: Valid
       });
     }
 
-    // marks (allow any positive integer mark value for GATE 1/2, JEE 4, or OTHER custom marks)
+    // marks (allow any positive mark value up to 100 for GATE/JEE/School/College long questions)
     const parsedMarks = Number(question.marks);
-    if (question.marks === undefined || isNaN(parsedMarks) || parsedMarks <= 0 || (!VALID_MARKS.includes(parsedMarks as MarkValue) && parsedMarks > 20)) {
+    if (question.marks === undefined || isNaN(parsedMarks) || parsedMarks <= 0 || (!VALID_MARKS.includes(parsedMarks as MarkValue) && parsedMarks > 100)) {
       errors.push({
         field: `${prefix}.marks`,
-        message: `Question ${idx + 1}: "marks" must be a positive number (e.g. 1, 2, 4).`,
+        message: `Question ${idx + 1}: "marks" must be a positive number (e.g. 1, 2, 3, 4, 5, 10).`,
         questionIndex: idx,
       });
     }
@@ -153,8 +153,12 @@ export function validateTestJSON(data: unknown): { valid: boolean; errors: Valid
       }
     }
 
-    // answer
-    if (question.answer === undefined || question.answer === null) {
+    // answer (flexible for DESCRIPTIVE questions where model marking scheme is in "solution")
+    if (type === 'DESCRIPTIVE') {
+      if (question.answer === undefined || question.answer === null || String(question.answer).trim() === '') {
+        question.answer = 'Descriptive — see model marking scheme';
+      }
+    } else if (question.answer === undefined || question.answer === null) {
       errors.push({
         field: `${prefix}.answer`,
         message: `Question ${idx + 1}: "answer" is required.`,
@@ -254,6 +258,15 @@ export function validateTestJSON(data: unknown): { valid: boolean; errors: Valid
           ? obj.examCategory
           : undefined,
       gatePaper: typeof obj.gatePaper === 'string' ? obj.gatePaper : undefined,
+      academicClass: typeof obj.academicClass === 'string' ? obj.academicClass : undefined,
+      requiresAnswerSheet:
+        typeof obj.requiresAnswerSheet === 'boolean'
+          ? obj.requiresAnswerSheet
+          : (obj.questions as Question[]).some((q) => q.type === 'DESCRIPTIVE') || obj.examCategory === 'OTHER',
+      uploadWindowMinutes:
+        typeof obj.uploadWindowMinutes === 'number' && obj.uploadWindowMinutes > 0
+          ? obj.uploadWindowMinutes
+          : undefined,
       duration: typeof obj.duration === 'number' ? obj.duration : typeof obj.durationMinutes === 'number' ? obj.durationMinutes : undefined,
       sections: Array.isArray(obj.sections) ? (obj.sections as any) : undefined,
       questions: obj.questions as Question[],

@@ -1075,11 +1075,27 @@ export default function TestPage() {
           {/* ─── DESCRIPTIVE / LONG ANSWER ─── */}
           {question.type === 'DESCRIPTIVE' && (
             <div className="space-y-3">
+              <div className="rounded-xl bg-amber-50 border border-amber-200 p-3.5 text-xs text-amber-950 flex items-start gap-2.5">
+                <span className="text-base leading-none shrink-0">✍️</span>
+                <div className="space-y-0.5">
+                  <strong className="block font-extrabold">
+                    Write your detailed answer cleanly on notebook / paper
+                  </strong>
+                  <span className="text-amber-900">
+                    {testData.requiresAnswerSheet || testData.examCategory === 'OTHER'
+                      ? `After clicking Submit Test, you will scan and upload photo(s) specifically against Q.${question.id}.`
+                      : 'Compare your written derivation or brief response side-by-side with the model marking scheme in the post-test Report Card.'}
+                  </span>
+                </div>
+              </div>
+
               <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                Type your answer / steps / solution below:
+                {testData.requiresAnswerSheet || testData.examCategory === 'OTHER'
+                  ? 'Optional Brief Notes / Final Answer / Choice Selection (Optional):'
+                  : 'Type your answer / steps / solution below:'}
               </label>
               <textarea
-                rows={6}
+                rows={testData.requiresAnswerSheet || testData.examCategory === 'OTHER' ? 3 : 6}
                 value={response.textResponse ?? ''}
                 onChange={(e) => {
                   const val = e.target.value;
@@ -1088,11 +1104,15 @@ export default function TestPage() {
                     status: val.trim() ? 'answered' : 'not-answered',
                   });
                 }}
-                placeholder="Write your explanation, steps, or answer here..."
+                placeholder={
+                  testData.requiresAnswerSheet || testData.examCategory === 'OTHER'
+                    ? 'Optional: note Choice 1 / Choice 2, final numerical answer, or quick rough points...'
+                    : 'Write your explanation, steps, or answer here...'
+                }
                 className="w-full rounded-xl border border-slate-300 p-3.5 text-sm font-sans focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100 resize-y leading-relaxed"
               />
               <p className="text-[11px] text-slate-400">
-                Tip: Your written answer will be saved. In the post-test Report Card, you can compare your answer side-by-side with the official step-by-step model solution.
+                Tip: In the post-test Report Card &amp; Faculty Review, the stepwise model marking scheme appears right alongside your uploaded sheet.
               </p>
             </div>
           )}

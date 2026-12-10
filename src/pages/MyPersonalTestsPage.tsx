@@ -22,17 +22,32 @@ import {
   Wrench,
   Trash2,
   Loader2,
+  Send,
+  Camera,
+  Calendar,
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
-import type { TestData, TestMode, ValidationError } from '../types';
-import { sampleTestData, sampleJSONString, AI_SYSTEM_PROMPT } from '../utils/sampleData';
+import type { AcademicClassCode, TestData, TestMode, ValidationError } from '../types';
+import {
+  sampleTestData,
+  sampleJSONString,
+  subjectiveSampleTestData,
+  subjectiveSampleJSONString,
+  AI_SYSTEM_PROMPT,
+  buildSubjectiveAiPrompt,
+  type SubjectivePaperMode,
+  type SubjectivePaperPattern,
+} from '../utils/sampleData';
 import { parseJSON, validateTestJSON } from '../utils/validation';
 import { calculateDuration, formatDurationHuman } from '../utils/scoring';
+import { ACADEMIC_CLASS_OPTIONS } from '../utils/academicClasses';
 import {
   ingestTestData,
   fetchPersonalTestSeriesApi,
   fetchPersonalTestByIdApi,
   deleteTestSeriesApi,
+  uploadOfficialTestSeriesApi,
+  invalidateOfficialTestSeriesCache,
 } from '../utils/api';
 import { useAuth } from '../context/AuthContext';
 import { ActionButtonLoadingContent } from '../components/ActionWaveLoader';
@@ -80,6 +95,49 @@ export default function MyPersonalTestsPage({ portalMode = 'COMPETITIVE' }: { po
   // Copy feedback
   const [copied, setCopied] = useState(false);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
+
+  // Dual AI Prompt Studio state (Objective GATE/JEE vs School/College Subjective Written)
+  const [promptKind, setPromptKind] = useState<'subjective' | 'objective'>(() =>
+    isAcademics ? 'subjective' : 'objective'
+  );
+  const [subjectiveMode, setSubjectiveMode] = useState<SubjectivePaperMode>('EXISTING_PAPER');
+  const [subjSubjectClass, setSubjSubjectClass] = useState('');
+  const [subjTopics, setSubjTopics] = useState('');
+  const [subjTotalMarks, setSubjTotalMarks] = useState('');
+  const [subjDuration, setSubjDuration] = useState('');
+  const [subjPattern, setSubjPattern] = useState<SubjectivePaperPattern>('WRITTEN_ONLY');
+  const [sampleKind, setSampleKind] = useState<'subjective' | 'objective'>(() =>
+    isAcademics ? 'subjective' : 'objective'
+  );
+
+  // Teacher & Admin Direct Publish state
+  const [pubExamCategory, setPubExamCategory] = useState<'GATE' | 'JEE_MAINS' | 'OTHER'>(() =>
+    isAcademics ? 'OTHER' : 'GATE'
+  );
+  const [pubAcademicClass, setPubAcademicClass] = useState<AcademicClassCode>('CLASS_12');
+  const [pubGatePaper, setPubGatePaper] = useState<string>('ALL');
+  const [pubIsFree, setPubIsFree] = useState<boolean>(isAcademics);
+  const [pubRequiresSheet, setPubRequiresSheet] = useState<boolean>(isAcademics);
+  const [pubWindowMinutes, setPubWindowMinutes] = useState<number>(10);
+  const [pubOpensAt, setPubOpensAt] = useState<string>('');
+  const [publishingOfficial, setPublishingOfficial] = useState(false);
+  const [publishError, setPublishError] = useState<string | null>(null);
+  const [publishSuccess, setPublishSuccess] = useState<string | null>(null);
+
+  const activePromptText =
+    promptKind === 'subjective'
+      ? buildSubjectiveAiPrompt({
+          mode: subjectiveMode,
+          subjectAndClass: subjSubjectClass,
+          topics: subjTopics,
+          totalMarks: subjTotalMarks,
+          durationMinutes: subjDuration,
+          pattern: subjPattern,
+        })
+      : AI_SYSTEM_PROMPT;
+
+  const activeSampleData = sampleKind === 'subjective' ? subjectiveSampleTestData : sampleTestData;
+  const activeSampleJson = sampleKind === 'subjective' ? subjectiveSampleJSONString : sampleJSONString;
 
   // Load saved personal tests if signed in
   const loadPersonalTests = useCallback(async () => {
@@ -154,9 +212,35 @@ export default function MyPersonalTestsPage({ portalMode = 'COMPETITIVE' }: { po
       setValidatedData(null);
     } else {
       setValidationErrors([]);
-      setValidatedData(result.testData!);
+      const vd = result.testData!;
+      setValidatedData(vd);
+      const hasDesc = vd.questions.some((q) => q.type === 'DESCRIPTIVE');
+      const detCat: 'GATE' | 'JEE_MAINS' | 'OTHER' =
+        vd.examCategory === 'OTHER' || hasDesc
+          ? 'OTHER'
+          : vd.examCategory === 'JEE_MAINS'
+          ? 'JEE_MAINS'
+          : vd.examCategory === 'GATE'
+          ? 'GATE'
+          : isAcademics
+          ? 'OTHER'
+          : 'GATE';
+      setPubExamCategory(detCat);
+      setPubRequiresSheet(Boolean(vd.requiresAnswerSheet || hasDesc || detCat === 'OTHER'));
+      setPubIsFree(detCat === 'OTHER');
+      if (vd.uploadWindowMinutes && vd.uploadWindowMinutes > 0) {
+        setPubWindowMinutes(vd.uploadWindowMinutes);
+      }
+      if (vd.academicClass && ACADEMIC_CLASS_OPTIONS.some((c) => c.code === vd.academicClass)) {
+        setPubAcademicClass(vd.academicClass as AcademicClassCode);
+      }
+      if (vd.gatePaper) {
+        setPubGatePaper(vd.gatePaper);
+      }
+      setPublishError(null);
+      setPublishSuccess(null);
     }
-  }, []);
+  }, [isAcademics]);
 
   useEffect(() => {
     const timer = setTimeout(() => validate(jsonText), 300);
@@ -179,7 +263,7 @@ export default function MyPersonalTestsPage({ portalMode = 'COMPETITIVE' }: { po
   // Copy sample JSON
   const handleCopy = async () => {
     try {
-      await navigator.clipboard.writeText(sampleJSONString);
+      await navigator.clipboard.writeText(activeSampleJson);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {}
@@ -188,7 +272,7 @@ export default function MyPersonalTestsPage({ portalMode = 'COMPETITIVE' }: { po
   // Copy AI System Prompt
   const handleCopyPrompt = async () => {
     try {
-      await navigator.clipboard.writeText(AI_SYSTEM_PROMPT);
+      await navigator.clipboard.writeText(activePromptText);
       setCopiedPrompt(true);
       setTimeout(() => setCopiedPrompt(false), 2000);
     } catch {}
@@ -196,18 +280,81 @@ export default function MyPersonalTestsPage({ portalMode = 'COMPETITIVE' }: { po
 
   // Download sample JSON
   const handleDownload = () => {
-    const blob = new Blob([sampleJSONString], { type: 'application/json' });
+    const blob = new Blob([activeSampleJson], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'gate-sample-test.json';
+    a.download = sampleKind === 'subjective' ? 'school-college-written-sample.json' : 'gate-sample-test.json';
     a.click();
     URL.revokeObjectURL(url);
   };
 
   // Try sample test
   const handleTrySample = () => {
-    navigate('/test-instructions', { state: { testData: sampleTestData, mode, portalMode } });
+    navigate('/test-instructions', {
+      state: {
+        testData: activeSampleData,
+        mode,
+        portalMode: activeSampleData.examCategory === 'OTHER' ? 'ACADEMICS' : portalMode,
+      },
+    });
+  };
+
+  // Teacher / Admin Direct Publish to Official Test Series
+  const handleDirectPublishOfficial = async () => {
+    if (!validatedData || !isTeacherOrAdmin || publishingOfficial) return;
+    setPublishError(null);
+    setPublishSuccess(null);
+    try {
+      setPublishingOfficial(true);
+      const qCount = validatedData.questions.length;
+      const inferredCategory =
+        qCount >= 50 ? 'FULL_MOCK' : qCount >= 15 ? 'SUBJECT_PACK' : 'TOPIC_TEST';
+      const opensAtIso = pubOpensAt.trim()
+        ? (() => {
+            const d = new Date(`${pubOpensAt.trim()}:00+05:30`);
+            return Number.isNaN(d.getTime()) ? null : d.toISOString();
+          })()
+        : null;
+
+      const resolvedDuration =
+        Number(validatedData.duration || (validatedData as any).durationMinutes) > 0
+          ? Math.round(Number(validatedData.duration || (validatedData as any).durationMinutes))
+          : Math.max(15, Math.round(calculateDuration(qCount) / 60));
+
+      const res = await uploadOfficialTestSeriesApi({
+        title: validatedData.title,
+        description: validatedData.description || '',
+        category: inferredCategory,
+        examCategory: pubExamCategory,
+        gatePaper: pubExamCategory === 'GATE' ? pubGatePaper : null,
+        academicClass: pubExamCategory === 'OTHER' ? pubAcademicClass : null,
+        subject: validatedData.subject || validatedData.defaultSubject || undefined,
+        isFree: pubIsFree,
+        requiresAnswerSheet: pubRequiresSheet,
+        uploadWindowMinutes: Math.max(1, Math.min(120, Number(pubWindowMinutes) || 10)),
+        opensAt: opensAtIso,
+        testData: {
+          ...validatedData,
+          examCategory: pubExamCategory,
+          gatePaper: pubExamCategory === 'GATE' ? pubGatePaper : null,
+          requiresAnswerSheet: pubRequiresSheet,
+          uploadWindowMinutes: Math.max(1, Math.min(120, Number(pubWindowMinutes) || 10)),
+          duration: resolvedDuration,
+        },
+      });
+      invalidateOfficialTestSeriesCache();
+      const qbNew = res?.qbResult?.newInserted;
+      setPublishSuccess(
+        qbNew && qbNew > 0
+          ? `Published to Official Test Series (${pubExamCategory === 'OTHER' ? 'School & College' : pubExamCategory}) & ${qbNew} new questions synced!`
+          : `Published successfully to Official Test Series (${pubExamCategory === 'OTHER' ? 'School & College' : pubExamCategory})!`
+      );
+    } catch (err: any) {
+      setPublishError(err?.message || 'Failed to publish to Official Test Series.');
+    } finally {
+      setPublishingOfficial(false);
+    }
   };
 
   // Start test
@@ -256,13 +403,25 @@ export default function MyPersonalTestsPage({ portalMode = 'COMPETITIVE' }: { po
           <div className="space-y-2.5 text-center md:text-left">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">
               <Layers className="w-3.5 h-3.5 text-indigo-300" />
-              <span>{isAcademics ? 'Academic Practice Workspace' : 'Private Practice Workspace'}</span>
+              <span>
+                {isTeacherOrAdmin
+                  ? 'Faculty & Admin AI Paper Studio'
+                  : isAcademics
+                  ? 'Academic Practice Workspace'
+                  : 'Private Practice Workspace'}
+              </span>
             </div>
             <h1 className="text-2xl sm:text-4xl font-black tracking-tight">
-              {isAcademics ? 'My Academic Tests' : 'My Personal Tests'}
+              {isTeacherOrAdmin
+                ? 'My Tests & Faculty AI Studio'
+                : isAcademics
+                ? 'My Academic Tests'
+                : 'My Personal Tests'}
             </h1>
             <p className="text-xs sm:text-sm text-slate-300 max-w-xl leading-relaxed">
-              {isAcademics
+              {isTeacherOrAdmin
+                ? 'Convert Competitive or School/College written papers using AI prompts, preview in Exam mode, and publish straight to Official Test Series.'
+                : isAcademics
                 ? 'Run your custom Board or B.Tech JSON papers privately in Exam or Practice mode.'
                 : 'Practice your saved Custom Builder test series or generate and run your own AI-powered JSON papers privately in CBT Exam or Practice mode.'}
             </p>
@@ -482,42 +641,47 @@ export default function MyPersonalTestsPage({ portalMode = 'COMPETITIVE' }: { po
                 </tr>
                 <tr>
                   <td className="px-3.5 py-2.5 font-mono text-indigo-700 text-xs font-bold">type</td>
-                  <td className="px-3.5 py-2.5">"MCQ" | "MSQ" | "NAT"</td>
+                  <td className="px-3.5 py-2.5">"MCQ" | "MSQ" | "NAT" | "DESCRIPTIVE"</td>
                   <td className="px-3.5 py-2.5">
-                    <strong>MCQ</strong> = single-correct, <strong>MSQ</strong> = multi-select, <strong>NAT</strong> = numerical answer
+                    <strong>MCQ</strong> = single-correct, <strong>MSQ</strong> = multi-select, <strong>NAT</strong> = numerical, <strong>DESCRIPTIVE</strong> = written/long answer (photo sheet upload)
                   </td>
                 </tr>
                 <tr>
                   <td className="px-3.5 py-2.5 font-mono text-indigo-700 text-xs font-bold">marks</td>
-                  <td className="px-3.5 py-2.5">1 | 2 (GATE) or 4 (JEE)</td>
-                  <td className="px-3.5 py-2.5">Mark value matching GATE / JEE Mains blueprint</td>
+                  <td className="px-3.5 py-2.5">1 – 100 (dynamic)</td>
+                  <td className="px-3.5 py-2.5">1 | 2 (GATE), 4 (JEE), or any Board/College weightage (2, 3, 5, 8, 10 marks)</td>
                 </tr>
                 <tr>
                   <td className="px-3.5 py-2.5 font-mono text-indigo-700 text-xs font-bold">subject</td>
                   <td className="px-3.5 py-2.5">string (optional)</td>
-                  <td className="px-3.5 py-2.5">Subject name (e.g. "Data Structures", "Operating Systems")</td>
+                  <td className="px-3.5 py-2.5">Subject name (e.g. "Physics", "Data Structures")</td>
                 </tr>
                 <tr>
                   <td className="px-3.5 py-2.5 font-mono text-indigo-700 text-xs font-bold">topic</td>
                   <td className="px-3.5 py-2.5">string (optional)</td>
-                  <td className="px-3.5 py-2.5">Topic name (e.g. "Stacks &amp; Queues", "Virtual Memory")</td>
+                  <td className="px-3.5 py-2.5">Topic name (e.g. "Current Electricity", "Stacks &amp; Queues")</td>
                 </tr>
                 <tr>
                   <td className="px-3.5 py-2.5 font-mono text-indigo-700 text-xs font-bold">question</td>
                   <td className="px-3.5 py-2.5">string</td>
-                  <td className="px-3.5 py-2.5">The question text</td>
+                  <td className="px-3.5 py-2.5">The question text (supports sub-parts (a)(b) and Choice 1 — OR — Choice 2)</td>
                 </tr>
                 <tr>
                   <td className="px-3.5 py-2.5 font-mono text-indigo-700 text-xs font-bold">options</td>
                   <td className="px-3.5 py-2.5">string[]</td>
-                  <td className="px-3.5 py-2.5">Required for MCQ &amp; MSQ (min 2 items). Omit for NAT.</td>
+                  <td className="px-3.5 py-2.5">Required for MCQ &amp; MSQ (min 2 items). Omit for NAT &amp; DESCRIPTIVE.</td>
                 </tr>
                 <tr>
                   <td className="px-3.5 py-2.5 font-mono text-indigo-700 text-xs font-bold">answer</td>
-                  <td className="px-3.5 py-2.5">number | number[] | &#123;min, max&#125;</td>
+                  <td className="px-3.5 py-2.5">number | number[] | &#123;min, max&#125; | string</td>
                   <td className="px-3.5 py-2.5">
-                    MCQ → 0-based index; MSQ → array of indices; NAT → number or range
+                    MCQ → 0-based index; MSQ → array; NAT → number/range; DESCRIPTIVE → 1-line summary (optional)
                   </td>
+                </tr>
+                <tr>
+                  <td className="px-3.5 py-2.5 font-mono text-indigo-700 text-xs font-bold">requiresAnswerSheet</td>
+                  <td className="px-3.5 py-2.5">boolean (root-level)</td>
+                  <td className="px-3.5 py-2.5">Set <code className="bg-slate-100 px-1 rounded">true</code> for School/College written tests so students upload question-wise photos after Submit</td>
                 </tr>
                 <tr>
                   <td className="px-3.5 py-2.5 font-mono text-indigo-700 text-xs font-bold">solution</td>
@@ -572,11 +736,11 @@ export default function MyPersonalTestsPage({ portalMode = 'COMPETITIVE' }: { po
             </div>
           </div>
 
-          {/* Master AI Prompting Guide */}
-          <div className="mt-8 rounded-2xl bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950 border border-slate-700 p-5 sm:p-7 text-white shadow-xl">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-4 mb-5">
+          {/* Master AI Prompting Studio (Dual Prompt: Competitive Objective vs School/College Subjective) */}
+          <div className="mt-8 rounded-2xl bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950 border border-slate-700 p-5 sm:p-7 text-white shadow-xl space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-4">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-center text-indigo-400">
+                <div className="w-10 h-10 rounded-xl bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-center text-indigo-400 shrink-0">
                   <Sparkles className="w-5 h-5" />
                 </div>
                 <div>
@@ -584,7 +748,7 @@ export default function MyPersonalTestsPage({ portalMode = 'COMPETITIVE' }: { po
                     Master AI Prompt for Converting Papers to JSON
                   </h4>
                   <p className="text-xs text-slate-400">
-                    Feed this prompt to ChatGPT, Claude, Gemini, or DeepSeek for 100% error-free question conversion
+                    Choose between Objective Competitive (GATE / JEE) or School &amp; College Written Exams (Photo Sheet Upload)
                   </p>
                 </div>
               </div>
@@ -595,57 +759,218 @@ export default function MyPersonalTestsPage({ portalMode = 'COMPETITIVE' }: { po
                 {copiedPrompt ? (
                   <>
                     <CheckCircle className="w-4 h-4 text-emerald-300" />
-                    <span>Copied to Clipboard!</span>
+                    <span>Copied Selected Prompt!</span>
                   </>
                 ) : (
                   <>
                     <Copy className="w-4 h-4" />
-                    <span>Copy Complete AI Prompt</span>
+                    <span>Copy Selected AI Prompt</span>
                   </>
                 )}
               </button>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 mb-5 text-[11px]">
-              <div className="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800">
-                <span className="font-bold text-indigo-300 block mb-1">1. MCQ</span>
-                <span className="text-slate-400">answer: <code className="text-emerald-400 font-mono">0..3</code> (0-idx)</span>
-              </div>
-              <div className="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800">
-                <span className="font-bold text-indigo-300 block mb-1">2. MSQ</span>
-                <span className="text-slate-400">answer: <code className="text-emerald-400 font-mono">[0, 2]</code></span>
-              </div>
-              <div className="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800">
-                <span className="font-bold text-indigo-300 block mb-1">3. NAT</span>
-                <span className="text-slate-400">answer: <code className="text-emerald-400 font-mono">10</code> / range</span>
-              </div>
-              <div className="p-2.5 rounded-lg bg-slate-950/80 border border-amber-900/60 bg-amber-950/20">
-                <span className="font-bold text-amber-300 block mb-1">4. Solutions</span>
-                <span className="text-amber-200 font-semibold">Strictly Required</span>
-              </div>
-              <div className="p-2.5 rounded-lg bg-slate-950/80 border border-emerald-900/60 bg-emerald-950/20">
-                <span className="font-bold text-emerald-300 block mb-1">5. Download</span>
-                <span className="text-emerald-200 font-semibold">.json File Output</span>
-              </div>
-              <div className="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800">
-                <span className="font-bold text-indigo-300 block mb-1">6. LaTeX</span>
-                <span className="text-slate-400"><code className="text-emerald-400 font-mono">$...$</code> math</span>
-              </div>
-              <div className="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800">
-                <span className="font-bold text-indigo-300 block mb-1">7. Tables</span>
-                <span className="text-slate-400">Markdown tables</span>
-              </div>
-              <div className="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800">
-                <span className="font-bold text-indigo-300 block mb-1">8. Fill Blank</span>
-                <span className="text-slate-400">Six <code className="text-emerald-400 font-mono">______</code></span>
-              </div>
+            {/* 2-Tab Exam Pattern Switcher */}
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setPromptKind('subjective')}
+                className={`px-3.5 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer ${
+                  promptKind === 'subjective'
+                    ? 'bg-amber-500 text-slate-950 shadow-md'
+                    : 'bg-slate-800 text-slate-300 hover:text-white border border-slate-700'
+                }`}
+              >
+                ✍️ School &amp; College Written Exam (Long/Short + Photo Upload)
+              </button>
+              <button
+                type="button"
+                onClick={() => setPromptKind('objective')}
+                className={`px-3.5 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer ${
+                  promptKind === 'objective'
+                    ? 'bg-indigo-600 text-white shadow-md'
+                    : 'bg-slate-800 text-slate-300 hover:text-white border border-slate-700'
+                }`}
+              >
+                🎯 Competitive Objective (GATE / JEE — MCQ, MSQ, NAT)
+              </button>
             </div>
 
+            {promptKind === 'subjective' ? (
+              <div className="space-y-4">
+                {/* Explicit Teacher Instructions: Case 1 vs Case 2 */}
+                <div className="rounded-xl bg-slate-950/90 border border-amber-500/40 p-4 space-y-3 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-extrabold text-amber-300 uppercase tracking-wider text-[11px]">
+                      Teacher Instructions — What Details Do You Need?
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setSubjectiveMode('EXISTING_PAPER')}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                          subjectiveMode === 'EXISTING_PAPER'
+                            ? 'bg-emerald-500 text-slate-950'
+                            : 'bg-slate-800 text-slate-300 hover:text-white'
+                        }`}
+                      >
+                        Case 1: I Have a Paper PDF / Photo
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSubjectiveMode('NEW_FROM_SYLLABUS')}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                          subjectiveMode === 'NEW_FROM_SYLLABUS'
+                            ? 'bg-amber-500 text-slate-950'
+                            : 'bg-slate-800 text-slate-300 hover:text-white'
+                        }`}
+                      >
+                        Case 2: Create New Paper from Syllabus / Topics
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-[11px] leading-relaxed">
+                    <div className={`p-3 rounded-lg border ${subjectiveMode === 'EXISTING_PAPER' ? 'bg-emerald-950/40 border-emerald-600/60' : 'bg-slate-900/60 border-slate-800'}`}>
+                      <p className="font-bold text-emerald-300 mb-1">
+                        Case 1: Existing Question Paper (No Extra Typing!)
+                      </p>
+                      <p className="text-slate-300">
+                        Already have a PDF, photo, or Word paper? Just copy this prompt and attach the paper in ChatGPT / Gemini. AI automatically reads sections, marks per question (2M/3M/5M/10M), sub-parts (a)(b), OR choices, and time duration.
+                      </p>
+                    </div>
+                    <div className={`p-3 rounded-lg border ${subjectiveMode === 'NEW_FROM_SYLLABUS' ? 'bg-amber-950/40 border-amber-500/60' : 'bg-slate-900/60 border-slate-800'}`}>
+                      <p className="font-bold text-amber-300 mb-1">
+                        Case 2: Creating a Fresh Paper from Syllabus / Chapters
+                      </p>
+                      <p className="text-slate-300">
+                        Don&apos;t have a ready PDF? Switch to <strong>Case 2</strong> and enter your Class &amp; Subject, Chapters, Total Marks, Time, and Question Style below — the prompt automatically updates so AI generates the exact paper format you want.
+                      </p>
+                    </div>
+                  </div>
+
+                  {subjectiveMode === 'NEW_FROM_SYLLABUS' && (
+                    <div className="pt-2 border-t border-slate-800 space-y-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                        <input
+                          type="text"
+                          value={subjSubjectClass}
+                          onChange={(e) => setSubjSubjectClass(e.target.value)}
+                          placeholder="Class & Subject (e.g. Class 12 Physics)"
+                          className="px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-400"
+                        />
+                        <input
+                          type="text"
+                          value={subjTopics}
+                          onChange={(e) => setSubjTopics(e.target.value)}
+                          placeholder="Chapters / Topics (e.g. Current Electricity)"
+                          className="px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-400"
+                        />
+                        <input
+                          type="text"
+                          value={subjTotalMarks}
+                          onChange={(e) => setSubjTotalMarks(e.target.value)}
+                          placeholder="Total Marks (e.g. 50)"
+                          className="px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-400"
+                        />
+                        <input
+                          type="text"
+                          value={subjDuration}
+                          onChange={(e) => setSubjDuration(e.target.value)}
+                          placeholder="Duration mins (e.g. 120)"
+                          className="px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-400"
+                        />
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[11px] font-bold text-slate-400">Pattern Preset:</span>
+                        {(
+                          [
+                            { id: 'WRITTEN_ONLY', label: 'Pure Long/Short Written Only (No MCQs)' },
+                            { id: 'BOARD_MIX', label: 'Board Mix (~20% 1M + 80% Written)' },
+                            { id: 'COLLEGE_LONG', label: 'College Semester (5M & 10M Long)' },
+                          ] as const
+                        ).map((pat) => (
+                          <button
+                            key={pat.id}
+                            type="button"
+                            onClick={() => setSubjPattern(pat.id)}
+                            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                              subjPattern === pat.id
+                                ? 'bg-indigo-600 text-white'
+                                : 'bg-slate-800 text-slate-300 hover:text-white'
+                            }`}
+                          >
+                            {pat.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+                  <div className="p-2.5 rounded-lg bg-slate-950/80 border border-amber-700/60">
+                    <span className="font-bold text-amber-300 block mb-1">1. DESCRIPTIVE</span>
+                    <span className="text-slate-300">Long / Short / Numerical</span>
+                  </div>
+                  <div className="p-2.5 rounded-lg bg-slate-950/80 border border-emerald-700/60">
+                    <span className="font-bold text-emerald-300 block mb-1">2. Photo Upload</span>
+                    <span className="text-slate-300">requiresAnswerSheet: true</span>
+                  </div>
+                  <div className="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800">
+                    <span className="font-bold text-indigo-300 block mb-1">3. (a)(b) &amp; OR</span>
+                    <span className="text-slate-300">Grouped under 1 Q-id</span>
+                  </div>
+                  <div className="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800">
+                    <span className="font-bold text-indigo-300 block mb-1">4. Marking Key</span>
+                    <span className="text-slate-300">Stepwise marks in solution</span>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 text-[11px]">
+                <div className="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800">
+                  <span className="font-bold text-indigo-300 block mb-1">1. MCQ</span>
+                  <span className="text-slate-400">answer: <code className="text-emerald-400 font-mono">0..3</code> (0-idx)</span>
+                </div>
+                <div className="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800">
+                  <span className="font-bold text-indigo-300 block mb-1">2. MSQ</span>
+                  <span className="text-slate-400">answer: <code className="text-emerald-400 font-mono">[0, 2]</code></span>
+                </div>
+                <div className="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800">
+                  <span className="font-bold text-indigo-300 block mb-1">3. NAT</span>
+                  <span className="text-slate-400">answer: <code className="text-emerald-400 font-mono">10</code> / range</span>
+                </div>
+                <div className="p-2.5 rounded-lg bg-slate-950/80 border border-amber-900/60 bg-amber-950/20">
+                  <span className="font-bold text-amber-300 block mb-1">4. Solutions</span>
+                  <span className="text-amber-200 font-semibold">Strictly Required</span>
+                </div>
+                <div className="p-2.5 rounded-lg bg-slate-950/80 border border-emerald-900/60 bg-emerald-950/20">
+                  <span className="font-bold text-emerald-300 block mb-1">5. Download</span>
+                  <span className="text-emerald-200 font-semibold">.json File Output</span>
+                </div>
+                <div className="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800">
+                  <span className="font-bold text-indigo-300 block mb-1">6. LaTeX</span>
+                  <span className="text-slate-400"><code className="text-emerald-400 font-mono">$...$</code> math</span>
+                </div>
+                <div className="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800">
+                  <span className="font-bold text-indigo-300 block mb-1">7. Tables</span>
+                  <span className="text-slate-400">Markdown tables</span>
+                </div>
+                <div className="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800">
+                  <span className="font-bold text-indigo-300 block mb-1">8. Fill Blank</span>
+                  <span className="text-slate-400">Six <code className="text-emerald-400 font-mono">______</code></span>
+                </div>
+              </div>
+            )}
+
             <div className="relative rounded-xl bg-slate-950 border border-slate-800 p-3.5 text-xs font-mono text-emerald-300 leading-relaxed overflow-x-auto max-h-56 overflow-y-auto select-all">
-              <pre className="whitespace-pre-wrap">{AI_SYSTEM_PROMPT}</pre>
+              <pre className="whitespace-pre-wrap">{activePromptText}</pre>
             </div>
-            <p className="text-[11px] text-slate-400 mt-2.5 flex items-center gap-1.5">
-              <span>✦</span> <strong>Pro-Tip:</strong> Attach your PDF or photo of questions in ChatGPT / Claude alongside this prompt to receive instant, validated JSON with all matrices, equations, and tables properly structured.
+            <p className="text-[11px] text-slate-400 flex items-center gap-1.5">
+              <span>✦</span> <strong>Pro-Tip:</strong> {promptKind === 'subjective'
+                ? 'In ChatGPT / Gemini, attach your School or College question paper PDF/photo (Case 1) OR enter syllabus specs above (Case 2) and ask for the downloadable .json file.'
+                : 'Attach your PDF or photo of questions in ChatGPT / Claude alongside this prompt to receive instant, validated JSON with all matrices, equations, and tables properly structured.'}
             </p>
           </div>
         </div>
@@ -654,18 +979,46 @@ export default function MyPersonalTestsPage({ portalMode = 'COMPETITIVE' }: { po
       {/* ═══════════ Interactive Example JSON ═══════════ */}
       <section className="bg-slate-800 text-white w-full overflow-hidden">
         <div className="max-w-5xl mx-auto px-4 py-12 sm:py-16">
-          <h2 className="text-2xl sm:text-3xl font-bold mb-2">Example JSON</h2>
-          <p className="text-slate-400 mb-6 text-xs sm:text-sm">
-            Copy this sample, tweak it with your own questions, and load it below.
-          </p>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+            <div>
+              <h2 className="text-2xl sm:text-3xl font-bold mb-1">Example JSON</h2>
+              <p className="text-slate-400 text-xs sm:text-sm">
+                Switch between School/College Written Sample and GATE Objective Sample, or load one below.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setSampleKind('subjective')}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                  sampleKind === 'subjective'
+                    ? 'bg-amber-500 text-slate-950'
+                    : 'bg-slate-700 text-slate-200 hover:bg-slate-600'
+                }`}
+              >
+                School &amp; College Written Sample
+              </button>
+              <button
+                type="button"
+                onClick={() => setSampleKind('objective')}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                  sampleKind === 'objective'
+                    ? 'bg-indigo-600 text-white'
+                    : 'bg-slate-700 text-slate-200 hover:bg-slate-600'
+                }`}
+              >
+                GATE Objective Sample
+              </button>
+            </div>
+          </div>
 
           <div className="relative rounded-xl bg-slate-900/80 border border-slate-700 overflow-hidden w-full max-w-full">
             <div className="flex items-center gap-2 px-4 py-2.5 bg-slate-900 border-b border-slate-700 text-xs text-slate-400">
               <FileJson className="w-4 h-4" />
-              gate-sample-test.json
+              {sampleKind === 'subjective' ? 'school-college-written-sample.json' : 'gate-sample-test.json'}
             </div>
             <pre className="w-full max-w-full overflow-x-auto p-3 sm:p-4 text-xs sm:text-sm leading-relaxed max-h-96 overflow-y-auto">
-              <code className="text-emerald-300">{sampleJSONString}</code>
+              <code className="text-emerald-300">{activeSampleJson}</code>
             </pre>
           </div>
 
@@ -835,7 +1188,7 @@ export default function MyPersonalTestsPage({ portalMode = 'COMPETITIVE' }: { po
                     label="Total Marks"
                     value={String(getTotalMarks(validatedData))}
                   />
-                  {(['MCQ', 'MSQ', 'NAT'] as const).map((type) => {
+                  {(['MCQ', 'MSQ', 'NAT', 'DESCRIPTIVE'] as const).map((type) => {
                     const count = getQuestionTypeCounts(validatedData)[type];
                     if (count === 0) return null;
                     return (
@@ -847,6 +1200,13 @@ export default function MyPersonalTestsPage({ portalMode = 'COMPETITIVE' }: { po
                       />
                     );
                   })}
+                  {(validatedData.requiresAnswerSheet || getQuestionTypeCounts(validatedData).DESCRIPTIVE > 0) && (
+                    <SummaryCard
+                      icon={<Camera className="w-4 h-4" />}
+                      label="Answer Sheet Upload"
+                      value={`Enabled (${validatedData.uploadWindowMinutes || 10}m window)`}
+                    />
+                  )}
                   <SummaryCard
                     icon={<Clock className="w-4 h-4" />}
                     label="Duration"
@@ -857,6 +1217,147 @@ export default function MyPersonalTestsPage({ portalMode = 'COMPETITIVE' }: { po
                     )}
                   />
                 </div>
+              </div>
+            )}
+
+            {validatedData && isTeacherOrAdmin && (
+              <div className="mt-5 rounded-2xl border-2 border-indigo-200 bg-indigo-50/50 p-4 sm:p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm sm:text-base font-black text-slate-900 flex items-center gap-2">
+                      <Send className="w-4 h-4 text-indigo-600" />
+                      <span>Teacher &amp; Admin: Publish Directly to Official Test Series</span>
+                    </h3>
+                    <p className="text-xs text-slate-600 mt-0.5">
+                      Students in the selected track/class will see this official test without needing to re-upload the JSON file.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                  <div>
+                    <label className="font-bold text-slate-700 block mb-1">Exam Portal</label>
+                    <select
+                      value={pubExamCategory}
+                      onChange={(e) => {
+                        const val = e.target.value as 'GATE' | 'JEE_MAINS' | 'OTHER';
+                        setPubExamCategory(val);
+                        if (val === 'OTHER') {
+                          setPubIsFree(true);
+                          setPubRequiresSheet(true);
+                        }
+                      }}
+                      className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 font-semibold text-slate-800"
+                    >
+                      <option value="OTHER">School &amp; College (OTHER)</option>
+                      <option value="GATE">GATE Examination</option>
+                      <option value="JEE_MAINS">JEE Mains</option>
+                    </select>
+                  </div>
+
+                  {pubExamCategory === 'OTHER' ? (
+                    <div>
+                      <label className="font-bold text-slate-700 block mb-1">Target Class / Batch</label>
+                      <select
+                        value={pubAcademicClass}
+                        onChange={(e) => setPubAcademicClass(e.target.value as AcademicClassCode)}
+                        className="w-full px-3 py-2 rounded-xl bg-white border border-amber-300 font-semibold text-slate-800"
+                      >
+                        {ACADEMIC_CLASS_OPTIONS.map((cls) => (
+                          <option key={cls.code} value={cls.code}>
+                            {cls.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  ) : pubExamCategory === 'GATE' ? (
+                    <div>
+                      <label className="font-bold text-slate-700 block mb-1">GATE Branch</label>
+                      <select
+                        value={pubGatePaper}
+                        onChange={(e) => setPubGatePaper(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 font-semibold text-slate-800"
+                      >
+                        <option value="ALL">All Branches</option>
+                        <option value="ENG_MATH">Common Engg. Math</option>
+                        <option value="DA">GATE DA</option>
+                        <option value="AE">GATE AE</option>
+                        <option value="CE">GATE CE</option>
+                      </select>
+                    </div>
+                  ) : null}
+
+                  <div>
+                    <label className="font-bold text-slate-700 block mb-1 flex items-center gap-1">
+                      <Calendar className="w-3.5 h-3.5 text-slate-500" />
+                      <span>Schedule Unlock (IST, Optional)</span>
+                    </label>
+                    <input
+                      type="datetime-local"
+                      value={pubOpensAt}
+                      onChange={(e) => setPubOpensAt(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 font-medium text-slate-800"
+                    />
+                  </div>
+
+                  <div className="flex flex-col justify-end gap-2">
+                    <label className="inline-flex items-center gap-2 font-bold text-slate-800 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={pubRequiresSheet}
+                        onChange={(e) => setPubRequiresSheet(e.target.checked)}
+                        className="rounded border-slate-300 text-indigo-600"
+                      />
+                      <span>Require Photo Answer Sheet ({pubWindowMinutes}m)</span>
+                    </label>
+                    <label className="inline-flex items-center gap-2 font-bold text-slate-800 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={pubIsFree}
+                        onChange={(e) => setPubIsFree(e.target.checked)}
+                        className="rounded border-slate-300 text-emerald-600"
+                      />
+                      <span>Free for All Students</span>
+                    </label>
+                  </div>
+                </div>
+
+                {publishError && (
+                  <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
+                    {publishError}
+                  </div>
+                )}
+
+                {publishSuccess && (
+                  <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex flex-wrap items-center justify-between gap-2">
+                    <span>{publishSuccess}</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        navigate(pubExamCategory === 'OTHER' ? '/academics/test-series' : '/test-series')
+                      }
+                      className="px-3 py-1 rounded-lg bg-emerald-600 text-white font-bold hover:bg-emerald-700 cursor-pointer"
+                    >
+                      Open Test Series →
+                    </button>
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  disabled={publishingOfficial}
+                  onClick={() => void handleDirectPublishOfficial()}
+                  className="relative overflow-hidden inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-black shadow-sm transition cursor-pointer disabled:opacity-60"
+                >
+                  {publishingOfficial ? (
+                    <ActionButtonLoadingContent tone="indigo" label="Publishing..." size="xs" />
+                  ) : (
+                    <>
+                      <Send className="w-4 h-4" />
+                      <span>Publish to Official Test Series</span>
+                    </>
+                  )}
+                </button>
               </div>
             )}
           </div>

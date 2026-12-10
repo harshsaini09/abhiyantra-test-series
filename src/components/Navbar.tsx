@@ -297,7 +297,7 @@ export default function Navbar({ portalOverride }: NavbarProps) {
           { to: '/', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
           { to: '/academics/test-series', shortLabel: 'Tests', icon: <Layers className="w-4 h-4" /> },
           { to: '/academics/announcements', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
-          { to: '/skills', shortLabel: 'Skills', icon: <Code2 className="w-4 h-4" /> },
+          { to: '/academics/my-tests', shortLabel: 'My Tests', icon: <BookOpen className="w-4 h-4" /> },
           { to: '/academics/report-cards', shortLabel: 'Reports', icon: <Award className="w-4 h-4" /> },
         ]
       : portal === 'SKILLS'

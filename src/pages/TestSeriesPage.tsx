@@ -55,7 +55,7 @@ import {
   Camera,
   FileText,
 } from 'lucide-react';
-import { AI_SYSTEM_PROMPT } from '../utils/sampleData';
+import { AI_SYSTEM_PROMPT, SCHOOL_SUBJECTIVE_AI_PROMPT } from '../utils/sampleData';
 import { getGatePaperBadge } from '../utils/gatePapers';
 
 interface OfficialTestItem {
@@ -364,12 +364,18 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
   };
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [copiedPromptKind, setCopiedPromptKind] = useState<'objective' | 'subjective' | null>(null);
 
-  const handleCopyPrompt = async () => {
+  const handleCopyPrompt = async (kind: 'objective' | 'subjective' = isAcademics ? 'subjective' : 'objective') => {
     try {
-      await navigator.clipboard.writeText(AI_SYSTEM_PROMPT);
+      const promptText = kind === 'subjective' ? SCHOOL_SUBJECTIVE_AI_PROMPT : AI_SYSTEM_PROMPT;
+      await navigator.clipboard.writeText(promptText);
       setCopiedPrompt(true);
-      setTimeout(() => setCopiedPrompt(false), 2000);
+      setCopiedPromptKind(kind);
+      setTimeout(() => {
+        setCopiedPrompt(false);
+        setCopiedPromptKind(null);
+      }, 2000);
     } catch {
       // ignore
     }
@@ -844,11 +850,18 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
 
         setParsedQuestions(normalizedQuestions);
         setUploadExamCategory(detectedExam);
+        const hasDescriptiveQuestions = normalizedQuestions.some((q: any) => q.type === 'DESCRIPTIVE');
+        const wantsAnswerSheet =
+          parsed.requiresAnswerSheet === true || hasDescriptiveQuestions || detectedExam === 'OTHER';
         if (detectedExam === 'OTHER') {
           setUploadIsFree(true);
-          setUploadRequiresAnswerSheet(true);
-        } else {
-          setUploadRequiresAnswerSheet(false);
+        }
+        setUploadRequiresAnswerSheet(wantsAnswerSheet);
+        if (typeof parsed.uploadWindowMinutes === 'number' && parsed.uploadWindowMinutes > 0) {
+          setUploadWindowMinutes(parsed.uploadWindowMinutes);
+        }
+        if (typeof parsed.academicClass === 'string' && ACADEMIC_CLASS_OPTIONS.some((c) => c.code === parsed.academicClass)) {
+          setUploadAcademicClass(parsed.academicClass as AcademicClassCode);
         }
         setTotalMarks(computedMarks);
         setUploadTitle(cleanTitle);
@@ -1829,29 +1842,55 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                     </p>
                   </div>
 
-                  {/* AI Prompt Generator Banner for Faculty */}
-                  <div className="mt-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200/90 text-xs">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <Sparkles className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-                      <span className="text-slate-600 text-[11px] font-medium truncate">Using ChatGPT / Claude to convert paper?</span>
+                  {/* AI Prompt Generator Banner for Faculty (Objective & Subjective School/College) */}
+                  <div className="mt-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200/90 text-xs space-y-2">
+                    <div className="flex items-start gap-2 min-w-0">
+                      <Sparkles className="w-3.5 h-3.5 text-indigo-600 shrink-0 mt-0.5" />
+                      <div className="min-w-0">
+                        <span className="text-slate-700 text-[11px] font-bold block">
+                          Need AI Prompt for ChatGPT / Gemini to create JSON?
+                        </span>
+                        <span className="text-slate-500 text-[10px] block">
+                          Have a paper PDF/photo? Just paste &amp; upload! Creating from syllabus? Mention Class, Subject, Marks &amp; Time.
+                        </span>
+                      </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={handleCopyPrompt}
-                      className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1 bg-white hover:bg-indigo-50 text-indigo-700 font-bold border border-indigo-200 rounded-lg text-[11px] shadow-2xs transition cursor-pointer shrink-0"
-                    >
-                      {copiedPrompt ? (
-                        <>
-                          <Check className="w-3 h-3 text-emerald-600" />
-                          <span className="text-emerald-700">Copied!</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="w-3 h-3 text-indigo-600" />
-                          <span>Copy AI Prompt</span>
-                        </>
-                      )}
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleCopyPrompt('subjective')}
+                        className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold border border-amber-300 rounded-lg text-[11px] shadow-2xs transition cursor-pointer shrink-0"
+                      >
+                        {copiedPrompt && copiedPromptKind === 'subjective' ? (
+                          <>
+                            <Check className="w-3 h-3 text-emerald-600" />
+                            <span className="text-emerald-700">Copied Written Prompt!</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="w-3 h-3 text-amber-700" />
+                            <span>Copy School/College Written Prompt</span>
+                          </>
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleCopyPrompt('objective')}
+                        className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 bg-white hover:bg-indigo-50 text-indigo-700 font-bold border border-indigo-200 rounded-lg text-[11px] shadow-2xs transition cursor-pointer shrink-0"
+                      >
+                        {copiedPrompt && copiedPromptKind === 'objective' ? (
+                          <>
+                            <Check className="w-3 h-3 text-emerald-600" />
+                            <span className="text-emerald-700">Copied Objective Prompt!</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="w-3 h-3 text-indigo-600" />
+                            <span>Copy Objective (GATE/JEE) Prompt</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
                   </div>
                 </div>
 

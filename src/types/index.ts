@@ -44,6 +44,7 @@ export interface TestData {
   subject?: string;
   examCategory?: 'GATE' | 'JEE_MAINS' | 'OTHER' | string;
   gatePaper?: string | null;
+  academicClass?: AcademicClassCode | 'ALL' | string | null;
   category?: string;
   topic?: string;
   defaultSubject?: string;
