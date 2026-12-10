@@ -164,8 +164,8 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
                 select: {
                   id: true,
                   testTitle: true,
-                  totalScore: true,
-                  maxScore: true,
+                  score: true,
+                  maxMarks: true,
                   accuracy: true,
                   submittedAt: true,
                   answerSheetSubmission: {
@@ -189,7 +189,7 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
                 ? Number(
                     (
                       boardReports.reduce(
-                        (sum, r) => sum + (r.maxScore > 0 ? (r.totalScore / r.maxScore) * 100 : 0),
+                        (sum, r) => sum + (r.maxMarks > 0 ? (r.score / r.maxMarks) * 100 : 0),
                         0
                       ) / boardReports.length
                     ).toFixed(1)
@@ -222,8 +222,8 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
               recentReports: boardReports.map((r) => ({
                 id: r.id,
                 testTitle: r.testTitle,
-                totalScore: r.totalScore,
-                maxScore: r.maxScore,
+                totalScore: r.score,
+                maxScore: r.maxMarks,
                 accuracy: r.accuracy,
                 submittedAt: r.submittedAt.toISOString(),
                 answerSheet: r.answerSheetSubmission
@@ -364,8 +364,8 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
                   id: true,
                   testTitle: true,
                   examCategory: true,
-                  totalScore: true,
-                  maxScore: true,
+                  score: true,
+                  maxMarks: true,
                   accuracy: true,
                   submittedAt: true,
                   publishedTestId: true,
@@ -389,11 +389,8 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
                 },
               }),
               prisma.mistakeEntry.count({
-                where: {
-                  userId: dbUser.id,
-                  ...(!isStaff ? { question: { subject: { examCategory: scopedExam } } } : {}),
-                },
-              }).catch(() => prisma.mistakeEntry.count({ where: { userId: dbUser.id } })),
+                where: { userId: dbUser.id, status: 'NEEDS_REVIEW' },
+              }),
               prisma.bookmark.count({ where: { userId: dbUser.id } }),
             ]);
 
@@ -407,7 +404,7 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
                 ? Number(
                     (
                       allReports.reduce(
-                        (s, r) => s + (r.maxScore > 0 ? (r.totalScore / r.maxScore) * 100 : 0),
+                        (s, r) => s + (r.maxMarks > 0 ? (r.score / r.maxMarks) * 100 : 0),
                         0
                       ) / testsAttempted
                     ).toFixed(1)
@@ -429,8 +426,8 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
                 id: r.id,
                 testTitle: r.testTitle,
                 examCategory: r.examCategory,
-                totalScore: r.totalScore,
-                maxScore: r.maxScore,
+                totalScore: r.score,
+                maxScore: r.maxMarks,
                 accuracy: r.accuracy,
                 submittedAt: r.submittedAt.toISOString(),
               })),
