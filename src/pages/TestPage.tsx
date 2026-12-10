@@ -211,7 +211,6 @@ export default function TestPage() {
         (document as any).mozFullScreenEnabled
     );
 
-  const [isFullscreen, setIsFullscreen] = useState(() => isDocumentFullscreen());
   const [showFullscreenModal, setShowFullscreenModal] = useState(mode === 'exam' && canUseFullscreen);
 
   const [strikeCount, setStrikeCount] = useState<number>(() => {
@@ -252,7 +251,6 @@ export default function TestPage() {
   useEffect(() => {
     const checkFs = () => {
       const isFs = isDocumentFullscreen();
-      setIsFullscreen(isFs);
       if (mode === 'exam' && !isSubmittedRef.current && !isFs) {
         setShowFullscreenModal(true);
       } else if (isFs) {
@@ -791,22 +789,6 @@ export default function TestPage() {
                 <span className="hidden md:inline">Strikes:</span>
                 <span>{strikeCount}/2</span>
               </div>
-            )}
-
-            {/* Full Screen Toggle Button */}
-            {canUseFullscreen && (
-              <button
-                onClick={requestFullscreen}
-                className={`p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg border text-xs font-semibold flex items-center gap-1 transition ${
-                  isFullscreen
-                    ? 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
-                    : 'border-indigo-300 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 animate-pulse'
-                }`}
-                title={isFullscreen ? 'Full Screen Active' : 'Enter Full Screen'}
-              >
-                <Maximize2 className="w-3.5 h-3.5" />
-                <span className="hidden lg:inline">{isFullscreen ? 'Full Screen' : 'Full Screen'}</span>
-              </button>
             )}
 
             {testData.examCategory !== 'JEE_MAINS' && testData.examCategory !== 'OTHER' && (

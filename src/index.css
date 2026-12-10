@@ -22,16 +22,32 @@ html, body, #root {
   position: relative;
 }
 
-/* Prevent KaTeX equations and media from overflowing narrow viewports */
+/* Prevent KaTeX equations and media from overflowing narrow viewports cleanly without unwanted scrollbars */
 .katex-display {
   overflow-x: auto;
   overflow-y: hidden;
   max-width: 100%;
-  padding: 0.25rem 0;
+  margin: 0.35rem 0;
+  padding: 0.35rem 0.25rem;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.katex-display::-webkit-scrollbar {
+  display: none;
 }
 
 .katex {
   max-width: 100%;
+}
+
+.inline-math .katex {
+  font-size: 1.05em;
+  line-height: 1.25;
+}
+
+.inline-math .katex-html {
+  vertical-align: baseline;
 }
 
 img, video, canvas {

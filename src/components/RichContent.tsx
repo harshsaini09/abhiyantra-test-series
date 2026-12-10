@@ -474,7 +474,7 @@ function KatexMath({ math, displayMode }: { math: string; displayMode: boolean }
   if (displayMode) {
     return (
       <div
-        className="my-2 py-1.5 px-2 overflow-x-auto text-center w-full max-w-full"
+        className="display-math my-2 py-2 px-2 overflow-x-auto overflow-y-hidden no-scrollbar text-center w-full max-w-full"
         dangerouslySetInnerHTML={{ __html: html }}
       />
     );
@@ -482,7 +482,7 @@ function KatexMath({ math, displayMode }: { math: string; displayMode: boolean }
 
   return (
     <span
-      className="inline-math px-0.5 max-w-full overflow-x-auto inline-block align-middle"
+      className="inline-math px-0.5 align-baseline"
       dangerouslySetInnerHTML={{ __html: html }}
     />
   );
