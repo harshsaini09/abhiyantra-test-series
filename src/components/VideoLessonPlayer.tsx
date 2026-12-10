@@ -11,6 +11,7 @@ import {
   PlayCircle,
   RotateCcw,
   RotateCw,
+  Settings,
   ShieldCheck,
   Video,
   Volume2,
@@ -76,7 +77,35 @@ interface YTPlayerInstance {
   getVolume: () => number;
   setPlaybackRate: (suggestedRate: number) => void;
   getPlaybackRate: () => number;
+  getAvailableQualityLevels?: () => string[];
+  getPlaybackQuality?: () => string;
+  setPlaybackQuality?: (suggestedQuality: string) => void;
   destroy: () => void;
+}
+
+const DEFAULT_QUALITY_LEVELS = ['auto', 'hd1080', 'hd720', 'large', 'medium', 'small'];
+
+function formatQualityLabel(q: string): string {
+  switch (q) {
+    case 'hd2160':
+      return '4K';
+    case 'hd1440':
+      return '1440p';
+    case 'hd1080':
+      return '1080p';
+    case 'hd720':
+      return '720p';
+    case 'large':
+      return '480p';
+    case 'medium':
+      return '360p';
+    case 'small':
+      return '240p';
+    case 'tiny':
+      return '144p';
+    default:
+      return 'Auto';
+  }
 }
 
 const STREAM_SALT = 'ABH_PY_2026_SEC';
@@ -243,6 +272,9 @@ export const VideoLessonPlayer: React.FC<VideoLessonPlayerProps> = ({
   const [isMuted, setIsMuted] = useState(false);
   const [volume, setVolume] = useState(100);
   const [playbackRate, setPlaybackRate] = useState(1);
+  const [qualityLevels, setQualityLevels] = useState<string[]>(DEFAULT_QUALITY_LEVELS);
+  const [selectedQuality, setSelectedQuality] = useState<string>('auto');
+  const [qualityMenuOpen, setQualityMenuOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isNativeFullscreen, setIsNativeFullscreen] = useState(false);
   const [controlsVisible, setControlsVisible] = useState(true);
@@ -315,6 +347,9 @@ export const VideoLessonPlayer: React.FC<VideoLessonPlayerProps> = ({
     setHasStarted(false);
     setCurrentTime(0);
     setDuration(0);
+    setQualityLevels(DEFAULT_QUALITY_LEVELS);
+    setSelectedQuality('auto');
+    setQualityMenuOpen(false);
 
     if (!videoId) return;
 
@@ -364,6 +399,10 @@ export const VideoLessonPlayer: React.FC<VideoLessonPlayerProps> = ({
                 setHasStarted(true);
                 const d = ev.target.getDuration?.() || 0;
                 if (d > 0) setDuration(d);
+                const availQ = ev.target.getAvailableQualityLevels?.();
+                if (availQ && availQ.length > 0) {
+                  setQualityLevels(availQ.includes('auto') ? availQ : [...availQ, 'auto']);
+                }
                 showHudTemporarily(true);
                 if (settleTimerRef.current) window.clearTimeout(settleTimerRef.current);
                 settleTimerRef.current = window.setTimeout(() => {
@@ -517,6 +556,17 @@ export const VideoLessonPlayer: React.FC<VideoLessonPlayerProps> = ({
     const nextRate = rates[nextIdx];
     setPlaybackRate(nextRate);
     playerRef.current?.setPlaybackRate(nextRate);
+  };
+
+  const handleQualityChange = (q: string) => {
+    setSelectedQuality(q);
+    setQualityMenuOpen(false);
+    try {
+      playerRef.current?.setPlaybackQuality?.(q);
+    } catch {
+      // ignore if unsupported
+    }
+    showHudTemporarily(true);
   };
 
   const toggleFullscreen = async () => {
@@ -684,8 +734,25 @@ export const VideoLessonPlayer: React.FC<VideoLessonPlayerProps> = ({
             aria-label={showHud ? 'Hide video controls' : 'Show video controls'}
           />
 
-          {/* Subtle top branding shield ONLY while HUD is visible (never blocks paused slide when user hides controls) */}
-          {!isFullscreen && (
+          {/* Targeted Paused-State YouTube Branding Shields (covers ONLY channel/title strip & bottom-left link icon when paused) */}
+          {showPausedOverlay && !showFullCurtain && (
+            <>
+              <div className="absolute top-0 left-0 right-0 h-[76px] z-20 px-4 pt-2.5 bg-gradient-to-b from-black via-black/95 to-transparent pointer-events-none flex items-start justify-between">
+                {!showHud && !isFullscreen && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/30 text-[10px] font-extrabold text-emerald-300 uppercase tracking-wider">
+                    <ShieldCheck className="w-3 h-3" />
+                    Abhiyantra Lecture
+                  </span>
+                )}
+              </div>
+              {!showHud && (
+                <div className="absolute bottom-2.5 left-2.5 w-14 h-11 rounded-lg bg-black/95 z-20 pointer-events-none" />
+              )}
+            </>
+          )}
+
+          {/* Subtle top header strip while HUD is visible in inline mode */}
+          {!isFullscreen && !showPausedOverlay && (
             <div
               className={`absolute top-0 left-0 right-0 h-14 z-20 px-4 pt-2.5 bg-gradient-to-b from-black/80 via-black/40 to-transparent pointer-events-none transition-opacity duration-200 flex items-start justify-between ${
                 showHud && !showFullCurtain ? 'opacity-100' : 'opacity-0'
@@ -701,11 +768,11 @@ export const VideoLessonPlayer: React.FC<VideoLessonPlayerProps> = ({
             </div>
           )}
 
-          {/* Compact Bottom-Right Shield over YouTube Watermark Position */}
+          {/* Compact Bottom-Right Shield covering YouTube Watermark Position completely */}
           {hasStarted && (
             <div
-              className={`absolute right-2.5 z-20 pointer-events-none select-none px-2.5 py-1 rounded-md bg-black/85 border border-white/10 text-[10px] font-semibold text-white/65 tracking-wide transition-all duration-200 ${
-                showHud ? 'bottom-20 sm:bottom-24' : 'bottom-2.5'
+              className={`absolute right-2 z-20 pointer-events-none select-none px-3 py-2.5 min-h-[46px] flex items-center rounded-md bg-black/95 border border-white/10 text-[10px] font-semibold text-white/70 tracking-wide transition-all duration-200 ${
+                showHud ? 'bottom-20 sm:bottom-24' : 'bottom-2'
               }`}
             >
               Abhiyantra.in{watermarkText ? ` • ${watermarkText}` : ''}
@@ -912,7 +979,43 @@ export const VideoLessonPlayer: React.FC<VideoLessonPlayerProps> = ({
                 </div>
               </div>
 
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1.5 relative">
+                <div className="relative">
+                  <button
+                    type="button"
+                    disabled={!playerReady}
+                    onClick={() => {
+                      setQualityMenuOpen((prev) => !prev);
+                      showHudTemporarily();
+                    }}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-slate-200 text-[11px] font-extrabold transition cursor-pointer"
+                    title="Video quality"
+                  >
+                    <Settings className="w-3 h-3" />
+                    <span>{formatQualityLabel(selectedQuality)}</span>
+                  </button>
+
+                  {qualityMenuOpen && showHud && (
+                    <div className="absolute bottom-full right-0 mb-2 w-28 rounded-xl bg-slate-900/95 border border-slate-700 shadow-2xl py-1 z-50 backdrop-blur-md">
+                      {qualityLevels.map((q) => (
+                        <button
+                          key={q}
+                          type="button"
+                          onClick={() => handleQualityChange(q)}
+                          className={`w-full text-left px-3 py-1.5 text-[11px] font-bold flex items-center justify-between transition cursor-pointer ${
+                            selectedQuality === q
+                              ? 'bg-emerald-500/20 text-emerald-300'
+                              : 'text-slate-200 hover:bg-slate-800'
+                          }`}
+                        >
+                          <span>{formatQualityLabel(q)}</span>
+                          {selectedQuality === q && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
                 <button
                   type="button"
                   disabled={!playerReady}
