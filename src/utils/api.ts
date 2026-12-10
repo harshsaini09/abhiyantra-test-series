@@ -17,6 +17,7 @@ import type {
   TopicMastery,
   AnswerSheetSubmissionSummary,
   AnswerSheetFileMeta,
+  AnswerSheetQuestionRef,
 } from '../types';
 import {
   clearAllMemoryCache,
@@ -2196,7 +2197,11 @@ export async function createAnswerSheetQrTokenApi(
 export async function fetchAnswerSheetStatusApi(
   submissionId: string,
   handoffToken?: string
-): Promise<{ submission: AnswerSheetSubmissionSummary & { stagedKeys?: string[] }; serverNow: string }> {
+): Promise<{
+  submission: AnswerSheetSubmissionSummary & { stagedKeys?: string[] };
+  questions?: AnswerSheetQuestionRef[];
+  serverNow: string;
+}> {
   const headers = handoffToken
     ? { 'Content-Type': 'application/json', 'x-sheet-token': handoffToken }
     : getAuthHeaders();
@@ -2268,6 +2273,7 @@ export async function fetchTestAnswerSheetsQueueApi(
     totalQuestions: number;
     requiresAnswerSheet: boolean;
     uploadWindowMinutes: number;
+    questions?: AnswerSheetQuestionRef[];
   };
   items: TestAnswerSheetQueueItem[];
 }> {
@@ -2278,6 +2284,24 @@ export async function fetchTestAnswerSheetsQueueApi(
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || 'Failed to load answer sheet submissions.');
+  return data;
+}
+
+export async function inspectAnswerSheetApi(
+  submissionId: string
+): Promise<{
+  submission: AnswerSheetSubmissionSummary & {
+    files: AnswerSheetFileMeta[];
+    questions?: AnswerSheetQuestionRef[];
+  };
+}> {
+  const res = await fetch(`${API_BASE}/answer-sheets/${encodeURIComponent(submissionId)}/inspect`, {
+    method: 'GET',
+    headers: getAuthHeaders(),
+    credentials: 'include',
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Failed to inspect answer sheet.');
   return data;
 }
 

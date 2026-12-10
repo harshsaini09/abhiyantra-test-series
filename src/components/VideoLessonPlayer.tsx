@@ -245,6 +245,7 @@ export const VideoLessonPlayer: React.FC<VideoLessonPlayerProps> = ({
   const [volume, setVolume] = useState(100);
   const [playbackRate, setPlaybackRate] = useState(1);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isNativeFullscreen, setIsNativeFullscreen] = useState(false);
   const settleTimerRef = useRef<number | null>(null);
 
   const triggerTransitionMask = useCallback(() => {
@@ -255,13 +256,41 @@ export const VideoLessonPlayer: React.FC<VideoLessonPlayerProps> = ({
     }, 5500);
   }, []);
 
+  const getFullscreenElement = () =>
+    document.fullscreenElement ||
+    (document as Document & { webkitFullscreenElement?: Element | null }).webkitFullscreenElement ||
+    null;
+
   useEffect(() => {
     const onFsChange = () => {
-      setIsFullscreen(Boolean(document.fullscreenElement));
+      const active = Boolean(getFullscreenElement());
+      setIsNativeFullscreen(active);
+      setIsFullscreen(active);
     };
     document.addEventListener('fullscreenchange', onFsChange);
-    return () => document.removeEventListener('fullscreenchange', onFsChange);
+    document.addEventListener('webkitfullscreenchange', onFsChange as EventListener);
+    return () => {
+      document.removeEventListener('fullscreenchange', onFsChange);
+      document.removeEventListener('webkitfullscreenchange', onFsChange as EventListener);
+    };
   }, []);
+
+  // Lock page scroll while expanded/fullscreen (crucial for iPhone Safari viewport fullscreen)
+  useEffect(() => {
+    if (!isFullscreen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDownGlobal = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !getFullscreenElement()) {
+        setIsFullscreen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDownGlobal);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDownGlobal);
+    };
+  }, [isFullscreen]);
 
   useEffect(() => {
     setPlayerReady(false);
@@ -332,7 +361,6 @@ export const VideoLessonPlayer: React.FC<VideoLessonPlayerProps> = ({
                 if (settleTimerRef.current) window.clearTimeout(settleTimerRef.current);
                 setIsPlaying(false);
                 setIsBuffering(false);
-                setFrameSettled(false);
                 setTransitionMaskActive(true);
               } else if (st === 3) {
                 setIsBuffering(true);
@@ -395,10 +423,8 @@ export const VideoLessonPlayer: React.FC<VideoLessonPlayerProps> = ({
     const p = playerRef.current;
     if (!p || !playerReady) return;
     if (isPlaying) {
-      // Optimistically show custom pause cover immediately so YouTube pause UI never flashes
       if (settleTimerRef.current) window.clearTimeout(settleTimerRef.current);
       setIsPlaying(false);
-      setFrameSettled(false);
       setTransitionMaskActive(true);
       p.pauseVideo();
     } else {
@@ -464,15 +490,62 @@ export const VideoLessonPlayer: React.FC<VideoLessonPlayerProps> = ({
   };
 
   const toggleFullscreen = async () => {
-    if (!wrapperRef.current) return;
-    try {
-      if (!document.fullscreenElement) {
-        await wrapperRef.current.requestFullscreen();
-      } else {
-        await document.exitFullscreen();
+    const el = wrapperRef.current as
+      | (HTMLDivElement & { webkitRequestFullscreen?: () => Promise<void> | void })
+      | null;
+    if (!el) return;
+
+    const nativeFsEl = getFullscreenElement();
+    const docWithWebkit = document as Document & { webkitExitFullscreen?: () => Promise<void> | void };
+
+    if (!isFullscreen && !nativeFsEl) {
+      let enteredNative = false;
+      try {
+        if (typeof el.requestFullscreen === 'function') {
+          await el.requestFullscreen();
+          enteredNative = Boolean(getFullscreenElement());
+        } else if (typeof el.webkitRequestFullscreen === 'function') {
+          await el.webkitRequestFullscreen();
+          enteredNative = Boolean(getFullscreenElement());
+        }
+      } catch {
+        enteredNative = false;
       }
+
+      if (!enteredNative) {
+        // Fallback for iPhone/iOS Safari & embedded webviews where element fullscreen is unsupported
+        setIsNativeFullscreen(false);
+        setIsFullscreen(true);
+      }
+
+      try {
+        const orientationApi = screen.orientation as ScreenOrientation & { lock?: (mode: string) => Promise<void> };
+        if (orientationApi?.lock) {
+          await orientationApi.lock('landscape');
+        }
+      } catch {
+        // Orientation lock unsupported outside Android Chrome fullscreen
+      }
+      return;
+    }
+
+    if (nativeFsEl) {
+      try {
+        if (typeof document.exitFullscreen === 'function') {
+          await document.exitFullscreen();
+        } else if (typeof docWithWebkit.webkitExitFullscreen === 'function') {
+          await docWithWebkit.webkitExitFullscreen();
+        }
+      } catch {
+        // fallback cleanly to clearing expanded state
+      }
+    }
+    setIsNativeFullscreen(false);
+    setIsFullscreen(false);
+    try {
+      screen.orientation?.unlock?.();
     } catch {
-      // ignore if fullscreen denied
+      // ignore
     }
   };
 
@@ -501,7 +574,8 @@ export const VideoLessonPlayer: React.FC<VideoLessonPlayerProps> = ({
     e.stopPropagation();
   };
 
-  const showPosterOverlay = !playerReady || !isPlaying || !frameSettled || (isBuffering && !hasStarted);
+  const showFullCurtain = !playerReady || !hasStarted || hasEnded || (!frameSettled && !hasStarted);
+  const showPausedOverlay = hasStarted && !hasEnded && !isPlaying;
   const progressPercent = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
 
   return (
@@ -511,13 +585,21 @@ export const VideoLessonPlayer: React.FC<VideoLessonPlayerProps> = ({
       onKeyDown={handleKeyboard}
       onContextMenu={blockCopyEvents}
       onDragStart={blockCopyEvents}
-      className={`bg-slate-950 rounded-2xl border border-slate-800 overflow-hidden shadow-sm select-none focus:outline-none ${
-        isFullscreen ? 'flex flex-col justify-between rounded-none border-0' : ''
+      className={`bg-slate-950 overflow-hidden shadow-sm select-none focus:outline-none ${
+        isFullscreen
+          ? isNativeFullscreen
+            ? 'w-full h-full flex flex-col justify-between rounded-none border-0'
+            : 'fixed inset-0 z-[200] w-screen h-[100dvh] flex flex-col justify-between rounded-none border-0'
+          : 'rounded-2xl border border-slate-800'
       }`}
     >
       {/* Custom Abhiyantra Lecture Header */}
-      <div className="px-4 py-2.5 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2 border-b border-slate-800">
-        <div className="flex items-center gap-2 min-w-0">
+      <div
+        className={`px-4 py-2.5 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 ${
+          isFullscreen ? 'pt-[max(0.625rem,env(safe-area-inset-top))]' : ''
+        }`}
+      >
+        <div className="flex items-center gap-2 min-w-0 flex-1">
           <PlayCircle className="w-4 h-4 text-emerald-400 shrink-0" />
           <span className="text-xs sm:text-sm font-bold truncate">{title}</span>
         </div>
@@ -528,7 +610,7 @@ export const VideoLessonPlayer: React.FC<VideoLessonPlayerProps> = ({
               {durationLabel}
             </span>
           )}
-          {canMarkComplete && onToggleComplete && (
+          {canMarkComplete && onToggleComplete && !isFullscreen && (
             <button
               type="button"
               disabled={savingProgress}
@@ -543,13 +625,24 @@ export const VideoLessonPlayer: React.FC<VideoLessonPlayerProps> = ({
               <span>{isCompleted ? 'Completed' : 'Mark Complete'}</span>
             </button>
           )}
+          {isFullscreen && (
+            <button
+              type="button"
+              onClick={() => void toggleFullscreen()}
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-xs font-bold transition cursor-pointer"
+              title="Exit Fullscreen (Esc / F)"
+            >
+              <Minimize2 className="w-3.5 h-3.5" />
+              <span>Exit Fullscreen</span>
+            </button>
+          )}
         </div>
       </div>
 
       {/* Protected Video Surface */}
       {videoId && !playerError ? (
         <>
-          <div className={`relative w-full bg-black overflow-hidden ${isFullscreen ? 'flex-1' : 'aspect-video'}`}>
+          <div className={`relative w-full bg-black overflow-hidden ${isFullscreen ? 'flex-1 min-h-0' : 'aspect-video'}`}>
             {/* Underlying iframe mounted via YT.Player with controls=0, disablekb=1, fs=0 */}
             <div
               ref={playerHostRef}
@@ -567,10 +660,10 @@ export const VideoLessonPlayer: React.FC<VideoLessonPlayerProps> = ({
               aria-label={isPlaying ? 'Pause lecture video' : 'Play lecture video'}
             />
 
-            {/* Auto-fading Top & Bottom Masks (cover transient title/channel/copy/watch badges on play/seek) */}
+            {/* Auto-fading Top & Bottom Masks (cover transient title/channel/copy/watch badges on play/pause/seek) */}
             <div
-              className={`absolute top-0 left-0 right-0 h-16 z-20 px-4 pt-2.5 bg-gradient-to-b from-slate-950 via-slate-950/95 to-transparent pointer-events-none transition-opacity duration-500 flex items-start justify-between ${
-                transitionMaskActive && !showPosterOverlay ? 'opacity-100' : 'opacity-0'
+              className={`absolute top-0 left-0 right-0 h-16 z-20 px-4 pt-2.5 bg-gradient-to-b from-black via-black/80 to-transparent pointer-events-none transition-opacity duration-300 flex items-start justify-between ${
+                (transitionMaskActive || showPausedOverlay) && !showFullCurtain ? 'opacity-100' : 'opacity-0'
               }`}
             >
               <div className="flex items-center gap-2 min-w-0">
@@ -583,8 +676,8 @@ export const VideoLessonPlayer: React.FC<VideoLessonPlayerProps> = ({
             </div>
 
             <div
-              className={`absolute bottom-0 left-0 right-0 h-14 z-20 bg-gradient-to-t from-slate-950 via-slate-950/90 to-transparent pointer-events-none transition-opacity duration-500 ${
-                transitionMaskActive && !showPosterOverlay ? 'opacity-100' : 'opacity-0'
+              className={`absolute bottom-0 left-0 right-0 h-16 z-20 bg-gradient-to-t from-black via-black/80 to-transparent pointer-events-none transition-opacity duration-300 ${
+                (transitionMaskActive || showPausedOverlay) && !showFullCurtain ? 'opacity-100' : 'opacity-0'
               }`}
             />
 
@@ -597,17 +690,40 @@ export const VideoLessonPlayer: React.FC<VideoLessonPlayerProps> = ({
 
             {/* Buffering Spinner */}
             {playerReady && isBuffering && (
-              <div className="absolute inset-0 z-20 pointer-events-none flex items-center justify-center bg-slate-950/35">
+              <div className="absolute inset-0 z-20 pointer-events-none flex items-center justify-center bg-black/30">
                 <div className="w-11 h-11 rounded-full border-3 border-emerald-400/30 border-t-emerald-400 animate-spin" />
               </div>
             )}
 
-            {/* Full Custom Poster Curtain when Unstarted / Paused / Ended (100% hides YouTube pause UI & related videos) */}
-            {showPosterOverlay && (
+            {/* Transparent Pause Overlay: keeps video frame visible on pause (zero purple curtain) */}
+            {showPausedOverlay && !showFullCurtain && (
               <div
                 onClick={togglePlay}
                 onContextMenu={blockCopyEvents}
-                className="absolute inset-0 z-30 bg-gradient-to-br from-slate-950 via-slate-900/95 to-indigo-950/95 flex flex-col items-center justify-center p-6 text-center text-white cursor-pointer"
+                className="absolute inset-0 z-30 bg-black/20 flex items-center justify-center cursor-pointer transition-colors"
+              >
+                <button
+                  type="button"
+                  disabled={!playerReady}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    togglePlay();
+                  }}
+                  aria-label="Resume lecture"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-slate-950/85 hover:bg-emerald-500 border border-white/20 hover:border-emerald-300 text-white hover:text-slate-950 font-black text-xs sm:text-sm shadow-xl backdrop-blur-sm transition transform hover:scale-105 cursor-pointer"
+                >
+                  <Play className="w-4 h-4 fill-current" />
+                  <span>Resume</span>
+                </button>
+              </div>
+            )}
+
+            {/* Neutral Charcoal Poster Curtain ONLY when Unstarted or Ended */}
+            {showFullCurtain && (
+              <div
+                onClick={togglePlay}
+                onContextMenu={blockCopyEvents}
+                className="absolute inset-0 z-30 bg-slate-950/95 flex flex-col items-center justify-center p-6 text-center text-white cursor-pointer"
               >
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[10px] font-extrabold uppercase tracking-wider mb-3">
                   <ShieldCheck className="w-3.5 h-3.5" />
@@ -630,11 +746,6 @@ export const VideoLessonPlayer: React.FC<VideoLessonPlayerProps> = ({
                       <RotateCcw className="w-4 h-4" />
                       <span>Replay Lecture</span>
                     </>
-                  ) : hasStarted ? (
-                    <>
-                      <Play className="w-4 h-4 fill-current" />
-                      <span>Resume Lecture</span>
-                    </>
                   ) : (
                     <>
                       <Play className="w-4 h-4 fill-current" />
@@ -647,7 +758,11 @@ export const VideoLessonPlayer: React.FC<VideoLessonPlayerProps> = ({
           </div>
 
           {/* Custom Abhiyantra Control Bar (always visible & works identically inside custom Fullscreen) */}
-          <div className="bg-slate-900 border-t border-slate-800 px-3.5 py-2.5 space-y-2 text-white">
+          <div
+            className={`bg-slate-900 border-t border-slate-800 px-3.5 py-2.5 space-y-2 text-white ${
+              isFullscreen ? 'pb-[max(0.75rem,env(safe-area-inset-bottom))]' : ''
+            }`}
+          >
             {/* Progress / Seek Slider */}
             <div className="flex items-center gap-2.5">
               <span className="text-[11px] font-mono text-slate-300 w-11 text-right shrink-0">
@@ -757,7 +872,7 @@ export const VideoLessonPlayer: React.FC<VideoLessonPlayerProps> = ({
           </div>
         </>
       ) : (
-        <div className="aspect-video w-full bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 flex flex-col items-center justify-center p-6 text-center text-white">
+        <div className="aspect-video w-full bg-slate-900 flex flex-col items-center justify-center p-6 text-center text-white">
           <div className="w-12 h-12 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-center mb-3">
             <Video className="w-6 h-6 text-emerald-300" />
           </div>

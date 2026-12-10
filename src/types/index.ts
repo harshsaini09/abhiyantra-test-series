@@ -288,12 +288,25 @@ export interface PricingPlan {
   features: string[];
 }
 
+export interface AnswerSheetQuestionRef {
+  questionNumber: number;
+  questionId?: string | number;
+  type: string;
+  marks: number;
+  section?: string;
+  subject?: string;
+  topic?: string;
+  questionText: string;
+  solution?: string;
+}
+
 export interface AnswerSheetFileMeta {
   fileKey: string;
   fileName: string;
   mimeType: string;
   sizeBytes: number;
   pageOrder: number;
+  questionNumber?: number;
   capturedAt?: string;
 }
 

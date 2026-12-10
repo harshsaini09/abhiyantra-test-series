@@ -16,7 +16,7 @@ const router = Router();
 
 const MAX_CHUNK_BYTES = 2.6 * 1024 * 1024; // Keeps base64 payload comfortably under Vercel's 4.5MB limit
 const MAX_TOTAL_BYTES = 25 * 1024 * 1024; // 25MB max per submission
-const MAX_FILES_COUNT = 25;
+const MAX_FILES_COUNT = 60;
 const FINALIZE_GRACE_SECONDS = 30;
 
 const ALLOWED_MIME_TYPES = new Set([
@@ -33,10 +33,67 @@ interface StoredFileMeta {
   sizeBytes: number;
   sha256: string;
   pageOrder: number;
+  questionNumber?: number;
   capturedAt: string;
   storageType: 'github' | 'db_chunks';
   githubPath?: string;
   githubBranch?: string;
+}
+
+export interface AnswerSheetQuestionRef {
+  questionNumber: number;
+  questionId?: string | number;
+  type: string;
+  marks: number;
+  section?: string;
+  subject?: string;
+  topic?: string;
+  questionText: string;
+  solution?: string;
+}
+
+function parseQuestionNumberFromFileKey(fileKey: string): number | undefined {
+  const m = String(fileKey || '').match(/^q_(\d+)_/);
+  if (!m) return undefined;
+  const n = Number(m[1]);
+  return Number.isInteger(n) && n >= 1 ? n : undefined;
+}
+
+function extractQuestionsForAnswerSheet(
+  questionsJson?: string | null,
+  detailedReviewJson?: unknown,
+  includeSolutions = false
+): AnswerSheetQuestionRef[] {
+  let rawList: any[] = [];
+  if (questionsJson && typeof questionsJson === 'string') {
+    try {
+      const parsed = JSON.parse(questionsJson);
+      if (Array.isArray(parsed)) rawList = parsed;
+    } catch {
+      rawList = [];
+    }
+  }
+  if (rawList.length === 0 && Array.isArray(detailedReviewJson)) {
+    rawList = detailedReviewJson.map((item: any) => item?.question || item).filter(Boolean);
+  }
+
+  return rawList.map((q: any, idx: number) => {
+    const qText = String(q.question || q.questionText || q.text || q.statement || '').trim();
+    const sol = includeSolutions
+      ? String(q.solution || q.explanation || q.detailedSolution || q.solutionText || q.rationale || '').trim()
+      : undefined;
+    return {
+      questionNumber: idx + 1,
+      questionId: q.id !== undefined ? q.id : idx + 1,
+      type: String(q.type || 'DESCRIPTIVE').toUpperCase(),
+      marks: Number(q.marks) || 1,
+      section: q.section ? String(q.section) : undefined,
+      subject: q.subject ? String(q.subject) : undefined,
+      topic: q.topic ? String(q.topic) : undefined,
+      questionText: qText,
+      ...(includeSolutions && sol ? { solution: sol } : {}),
+    };
+  });
 }
 
 interface HandoffRequest extends AuthenticatedRequest {
@@ -509,6 +566,12 @@ router.get('/:id/status', requireStudentOrHandoff, async (req: HandoffRequest, r
         chunks: {
           select: { fileKey: true, fileName: true, mimeType: true, pageOrder: true, chunkIndex: true, totalChunks: true },
         },
+        publishedTest: {
+          select: { questionsJson: true },
+        },
+        reportCard: {
+          select: { detailedReviewJson: true },
+        },
       },
     });
     if (!submission) {
@@ -527,6 +590,19 @@ router.get('/:id/status', requireStudentOrHandoff, async (req: HandoffRequest, r
 
     const stagedKeys = Array.from(new Set(submission.chunks.map((c) => c.fileKey)));
     const committedFiles = Array.isArray(submission.filesJson) ? (submission.filesJson as any[]) : [];
+    let statusQuestionsJson = submission.publishedTest?.questionsJson;
+    if (!statusQuestionsJson && submission.testTitle) {
+      const matchedTest = await prisma.publishedTest.findFirst({
+        where: { title: submission.testTitle, isOfficial: true },
+        select: { questionsJson: true },
+      });
+      statusQuestionsJson = matchedTest?.questionsJson;
+    }
+    const questions = extractQuestionsForAnswerSheet(
+      statusQuestionsJson,
+      submission.reportCard?.detailedReviewJson,
+      false
+    );
 
     res.json({
       submission: {
@@ -543,6 +619,7 @@ router.get('/:id/status', requireStudentOrHandoff, async (req: HandoffRequest, r
         teacherScore: submission.teacherScore,
         teacherRemarks: submission.teacherRemarks,
       },
+      questions,
       serverNow: new Date().toISOString(),
     });
   } catch (err) {
@@ -777,6 +854,7 @@ router.post('/:id/finalize', requireStudentOrHandoff, async (req: HandoffRequest
       }
 
       const ghUpload = await uploadToGitHubAnswerSheets(submission.id, sorted[0].fileName, fullBuffer, fileKey);
+      const inferredQuestionNum = parseQuestionNumberFromFileKey(fileKey);
 
       if (ghUpload.ok && ghUpload.githubPath && ghUpload.githubBranch) {
         storedFiles.push({
@@ -786,6 +864,7 @@ router.post('/:id/finalize', requireStudentOrHandoff, async (req: HandoffRequest
           sizeBytes: fullBuffer.length,
           sha256,
           pageOrder: sorted[0].pageOrder,
+          ...(inferredQuestionNum !== undefined ? { questionNumber: inferredQuestionNum } : {}),
           capturedAt: new Date().toISOString(),
           storageType: 'github',
           githubPath: ghUpload.githubPath,
@@ -800,13 +879,19 @@ router.post('/:id/finalize', requireStudentOrHandoff, async (req: HandoffRequest
           sizeBytes: fullBuffer.length,
           sha256,
           pageOrder: sorted[0].pageOrder,
+          ...(inferredQuestionNum !== undefined ? { questionNumber: inferredQuestionNum } : {}),
           capturedAt: new Date().toISOString(),
           storageType: 'db_chunks',
         });
       }
     }
 
-    storedFiles.sort((a, b) => a.pageOrder - b.pageOrder);
+    storedFiles.sort((a, b) => {
+      const qa = a.questionNumber ?? Number.MAX_SAFE_INTEGER;
+      const qb = b.questionNumber ?? Number.MAX_SAFE_INTEGER;
+      if (qa !== qb) return qa - qb;
+      return a.pageOrder - b.pageOrder;
+    });
     const finalizedAt = new Date();
     const submittedRef = submission.reportCard?.submittedAt || submission.createdAt;
     const uploadDelaySeconds = Math.max(0, Math.round((finalizedAt.getTime() - submittedRef.getTime()) / 1000));
@@ -895,12 +980,15 @@ router.get('/test/:publishedTestId', requireTeacherOrAdmin, async (req: Authenti
         totalQuestions: true,
         requiresAnswerSheet: true,
         uploadWindowMinutes: true,
+        questionsJson: true,
       },
     });
     if (!test) {
       res.status(404).json({ error: 'Test paper not found.' });
       return;
     }
+
+    const referenceQuestions = extractQuestionsForAnswerSheet(test.questionsJson, null, true);
 
     // Fetch all STUDENT report cards matching this test (omitting bulky detailedReviewJson/breakdownJson)
     const reportCards = await prisma.reportCard.findMany({
@@ -967,6 +1055,7 @@ router.get('/test/:publishedTestId', requireTeacherOrAdmin, async (req: Authenti
                 mimeType: f.mimeType,
                 sizeBytes: f.sizeBytes,
                 pageOrder: f.pageOrder,
+                questionNumber: f.questionNumber ?? parseQuestionNumberFromFileKey(f.fileKey),
               })),
               teacherScore: sub.teacherScore,
               teacherRemarks: sub.teacherRemarks,
@@ -976,7 +1065,19 @@ router.get('/test/:publishedTestId', requireTeacherOrAdmin, async (req: Authenti
       };
     });
 
-    res.json({ test, items });
+    res.json({
+      test: {
+        id: test.id,
+        title: test.title,
+        examCategory: test.examCategory,
+        totalMarks: test.totalMarks,
+        totalQuestions: test.totalQuestions,
+        requiresAnswerSheet: test.requiresAnswerSheet,
+        uploadWindowMinutes: test.uploadWindowMinutes,
+        questions: referenceQuestions,
+      },
+      items,
+    });
   } catch (err) {
     console.error('Error fetching test-wise answer sheets:', err);
     res.status(500).json({ error: 'Failed to load answer sheet queue for this test.' });
@@ -994,13 +1095,28 @@ router.get('/:id/inspect', requireTeacherOrAdmin, async (req: AuthenticatedReque
       where: { id: String(req.params.id || '') },
       include: {
         user: { select: { id: true, name: true, email: true, targetExam: true, gateSubject: true } },
-        reportCard: { select: { id: true, testTitle: true, score: true, maxMarks: true, accuracy: true, submittedAt: true } },
+        publishedTest: { select: { questionsJson: true } },
+        reportCard: { select: { id: true, testTitle: true, score: true, maxMarks: true, accuracy: true, submittedAt: true, detailedReviewJson: true } },
       },
     });
     if (!sub) {
       res.status(404).json({ error: 'Answer sheet submission not found.' });
       return;
     }
+
+    let fallbackQuestionsJson = sub.publishedTest?.questionsJson;
+    if (!fallbackQuestionsJson && sub.testTitle) {
+      const matchedTest = await prisma.publishedTest.findFirst({
+        where: { title: sub.testTitle, isOfficial: true },
+        select: { questionsJson: true },
+      });
+      fallbackQuestionsJson = matchedTest?.questionsJson;
+    }
+    const questions = extractQuestionsForAnswerSheet(
+      fallbackQuestionsJson,
+      sub.reportCard?.detailedReviewJson,
+      true
+    );
 
     const files = Array.isArray(sub.filesJson) ? (sub.filesJson as any[]) : [];
     res.json({
@@ -1018,13 +1134,24 @@ router.get('/:id/inspect', requireTeacherOrAdmin, async (req: AuthenticatedReque
         teacherRemarks: sub.teacherRemarks,
         reviewedAt: sub.reviewedAt?.toISOString() || null,
         student: sub.user,
-        reportCard: sub.reportCard,
+        reportCard: sub.reportCard
+          ? {
+              id: sub.reportCard.id,
+              testTitle: sub.reportCard.testTitle,
+              score: sub.reportCard.score,
+              maxMarks: sub.reportCard.maxMarks,
+              accuracy: sub.reportCard.accuracy,
+              submittedAt: sub.reportCard.submittedAt,
+            }
+          : null,
+        questions,
         files: files.map((f: any) => ({
           fileKey: f.fileKey,
           fileName: f.fileName,
           mimeType: f.mimeType,
           sizeBytes: f.sizeBytes,
           pageOrder: f.pageOrder,
+          questionNumber: f.questionNumber ?? parseQuestionNumberFromFileKey(f.fileKey),
           capturedAt: f.capturedAt,
         })),
       },

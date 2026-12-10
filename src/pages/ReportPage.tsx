@@ -306,6 +306,16 @@ export default function ReportPage() {
               initialDeadlineAt={answerSheetSub.uploadDeadlineAt}
               initialServerNow={sheetServerNow}
               initialStatus={answerSheetSub.status}
+              initialQuestions={(results.testData.questions || []).map((q, idx) => ({
+                questionNumber: idx + 1,
+                questionId: q.id ?? idx + 1,
+                type: String(q.type || 'DESCRIPTIVE').toUpperCase(),
+                marks: Number(q.marks) || 1,
+                section: q.section,
+                subject: q.subject,
+                topic: q.topic,
+                questionText: q.question || (q as any).questionText || '',
+              }))}
               allowQrHandoff={true}
               onFinalized={(updated) => setAnswerSheetSub(updated)}
             />
