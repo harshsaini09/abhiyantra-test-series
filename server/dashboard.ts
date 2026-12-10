@@ -386,7 +386,12 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
               examCategory: isStaff ? { in: ['GATE', 'JEE_MAINS'] } : scopedExam,
             };
             if (!isStaff && scopedExam === 'GATE' && gateSubject) {
-              testWhere.OR = [{ gatePaper: gateSubject }, { gatePaper: null }];
+              testWhere.OR = [
+                { gatePaper: gateSubject },
+                { gatePaper: 'ENG_MATH' },
+                { gatePaper: 'ALL' },
+                { gatePaper: null },
+              ];
             }
 
             const [allReports, recommendedTests, mistakesCount, bookmarksCount] = await Promise.all([

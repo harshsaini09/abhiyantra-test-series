@@ -177,10 +177,15 @@ router.get('/official', async (req: Request, res: Response): Promise<void> => {
           whereClause.OR = [
             { gatePaper: paper },
             { gatePaper: 'ALL' },
-            ...(paper !== 'DA' ? [{ gatePaper: 'ENG_MATH' }] : []),
+            { gatePaper: 'ENG_MATH' },
+            { gatePaper: null },
           ];
         } else {
-          whereClause.gatePaper = { in: ['ENG_MATH', 'ALL'] };
+          whereClause.OR = [
+            { gatePaper: 'ENG_MATH' },
+            { gatePaper: 'ALL' },
+            { gatePaper: null },
+          ];
         }
       } else if (user.targetExam === 'JEE_MAINS') {
         whereClause.examCategory = 'JEE_MAINS';
@@ -394,9 +399,10 @@ router.get('/official/:id', requireAuth, async (req: AuthenticatedRequest, res: 
         }
         const studentPaper = user.gateSubject.toUpperCase();
         const allowedForBranch =
+          !test.gatePaper ||
           test.gatePaper === studentPaper ||
           test.gatePaper === 'ALL' ||
-          (test.gatePaper === 'ENG_MATH' && studentPaper !== 'DA');
+          test.gatePaper === 'ENG_MATH';
         if (!allowedForBranch) {
           res.status(403).json({
             error: `Access restricted. This paper is specifically curated for GATE ${test.gatePaper || 'another branch'}. Your enrolled track is GATE ${studentPaper}.`,

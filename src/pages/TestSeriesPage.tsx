@@ -1010,21 +1010,22 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
     if (examFilter === 'GATE' || t.examCategory === 'GATE') {
       if (!isTeacherOrAdmin && user?.targetExam === 'GATE') {
         if (!user.gateSubject) {
-          return t.gatePaper === 'ENG_MATH' || t.gatePaper === 'ALL';
+          return !t.gatePaper || t.gatePaper === 'ENG_MATH' || t.gatePaper === 'ALL';
         }
         const studentPaper = user.gateSubject.toUpperCase();
         const isBranchMatch =
+          !t.gatePaper ||
           t.gatePaper === studentPaper ||
           t.gatePaper === 'ALL' ||
-          (t.gatePaper === 'ENG_MATH' && studentPaper !== 'DA');
+          t.gatePaper === 'ENG_MATH';
         if (!isBranchMatch) return false;
       } else if (isTeacherOrAdmin && examFilter === 'GATE' && gateBranchFilter !== 'ALL') {
         const branchPaper = gateBranchFilter.toUpperCase();
         const isBranchMatch =
           !t.gatePaper ||
           t.gatePaper === 'ALL' ||
-          t.gatePaper === branchPaper ||
-          (t.gatePaper === 'ENG_MATH' && branchPaper !== 'DA');
+          t.gatePaper === 'ENG_MATH' ||
+          t.gatePaper === branchPaper;
         if (!isBranchMatch) return false;
       }
     }
@@ -1374,7 +1375,9 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
           </div>
         ) : (() => {
           const isEngMathItem = (item: OfficialTestItem) =>
+            !item.gatePaper ||
             item.gatePaper === 'ENG_MATH' ||
+            item.gatePaper === 'ALL' ||
             (item.subject || '').toLowerCase().includes('engineering mathematics') ||
             (item.title || '').toLowerCase().includes('engineering mathematics');
 
@@ -2050,7 +2053,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                       <option value="DA">🤖 Data Science &amp; Artificial Intelligence (DA)</option>
                       <option value="AE">🚀 Aerospace Engineering (AE)</option>
                       <option value="CE">🏗️ Civil Engineering (CE)</option>
-                      <option value="ENG_MATH">📐 Engineering Mathematics (Common for DA, AE &amp; CE)</option>
+                      <option value="ENG_MATH">📐 Common Engineering / Maths (Visible to ALL GATE Branches: DA, AE &amp; CE)</option>
                     </select>
                   </div>
                 )}
@@ -2488,7 +2491,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                       <option value="DA">🤖 Data Science &amp; Artificial Intelligence (DA)</option>
                       <option value="AE">🚀 Aerospace Engineering (AE)</option>
                       <option value="CE">🏗️ Civil Engineering (CE)</option>
-                      <option value="ENG_MATH">📐 Engineering Mathematics (Common for DA, AE &amp; CE)</option>
+                      <option value="ENG_MATH">📐 Common Engineering / Maths (Visible to ALL GATE Branches: DA, AE &amp; CE)</option>
                     </select>
                   </div>
                 )}

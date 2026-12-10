@@ -188,9 +188,9 @@ export default function MobileQuickFinder({
       if (t.examCategory === 'OTHER') return true;
       if (t.examCategory !== user.targetExam) return false;
       if (user.targetExam === 'GATE' && t.examCategory === 'GATE') {
-        if (!user.gateSubject) return t.gatePaper === 'ENG_MATH' || t.gatePaper === 'ALL';
+        if (!user.gateSubject) return !t.gatePaper || t.gatePaper === 'ENG_MATH' || t.gatePaper === 'ALL';
         const paper = user.gateSubject.toUpperCase();
-        return t.gatePaper === paper || t.gatePaper === 'ALL' || (t.gatePaper === 'ENG_MATH' && paper !== 'DA');
+        return !t.gatePaper || t.gatePaper === paper || t.gatePaper === 'ALL' || t.gatePaper === 'ENG_MATH';
       }
       return true;
     });

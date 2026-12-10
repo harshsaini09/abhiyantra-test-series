@@ -40,9 +40,10 @@ function validateLinkedTestForStudent(
     }
     const studentPaper = user.gateSubject.toUpperCase();
     const allowed =
+      !linkedTest.gatePaper ||
       linkedTest.gatePaper === studentPaper ||
       linkedTest.gatePaper === 'ALL' ||
-      (linkedTest.gatePaper === 'ENG_MATH' && studentPaper !== 'DA');
+      linkedTest.gatePaper === 'ENG_MATH';
     if (!allowed) {
       return 'Access restricted to your enrolled GATE branch.';
     }

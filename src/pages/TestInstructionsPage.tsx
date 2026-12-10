@@ -221,8 +221,8 @@ export const TestInstructionsPage: React.FC = () => {
           resolvedTestCategory === 'GATE' &&
           (testData as any)?.gatePaper &&
           (testData as any).gatePaper !== 'ALL' &&
-          (testData as any).gatePaper !== user.gateSubject &&
-          !((testData as any).gatePaper === 'ENG_MATH' && user.gateSubject !== 'DA'))
+          (testData as any).gatePaper !== 'ENG_MATH' &&
+          (testData as any).gatePaper !== user.gateSubject)
       )
   );
 

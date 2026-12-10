@@ -209,12 +209,12 @@ function buildGateBranchOrCondition(targetPaper: string) {
   const upper = targetPaper.toUpperCase();
   const clauses: any[] = [
     { gatePaper: upper },
+    { gatePaper: 'ALL' },
+    { gatePaper: 'ENG_MATH' },
     { gatePaper: null, subject: { examCategory: 'GATE', gatePaper: upper } },
     { gatePaper: null, subject: { examCategory: 'GATE', name: 'General Aptitude' } },
+    { gatePaper: null, subject: { examCategory: 'GATE', name: 'Engineering Mathematics' } },
   ];
-  if (upper !== 'DA') {
-    clauses.push({ gatePaper: null, subject: { examCategory: 'GATE', name: 'Engineering Mathematics' } });
-  }
   return clauses;
 }
 
@@ -225,10 +225,9 @@ function isQuestionAllowedForGateBranch(
 ): boolean {
   const upper = studentBranch.toUpperCase();
   const effectivePaper = (qGatePaper || subj.gatePaper || '').toUpperCase();
-  if (effectivePaper === upper || effectivePaper === 'ALL') return true;
+  if (effectivePaper === upper || effectivePaper === 'ALL' || effectivePaper === 'ENG_MATH') return true;
   if (!qGatePaper && subj.name === 'General Aptitude') return true;
-  if (!qGatePaper && upper !== 'DA' && subj.name === 'Engineering Mathematics') return true;
-  if (effectivePaper === 'ENG_MATH' && upper !== 'DA') return true;
+  if (!qGatePaper && subj.name === 'Engineering Mathematics') return true;
   return false;
 }
 
