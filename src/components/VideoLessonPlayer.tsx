@@ -229,7 +229,7 @@ export const VideoLessonPlayer: React.FC<VideoLessonPlayerProps> = ({
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const playerHostRef = useRef<HTMLDivElement | null>(null);
   const playerRef = useRef<YTPlayerInstance | null>(null);
-  const maskTimerRef = useRef<number | null>(null);
+  const settleTimerRef = useRef<number | null>(null);
 
   const [playerReady, setPlayerReady] = useState(false);
   const [playerError, setPlayerError] = useState(false);
@@ -238,7 +238,6 @@ export const VideoLessonPlayer: React.FC<VideoLessonPlayerProps> = ({
   const [frameSettled, setFrameSettled] = useState(false);
   const [hasEnded, setHasEnded] = useState(false);
   const [hasStarted, setHasStarted] = useState(false);
-  const [transitionMaskActive, setTransitionMaskActive] = useState(true);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [isMuted, setIsMuted] = useState(false);
@@ -247,7 +246,6 @@ export const VideoLessonPlayer: React.FC<VideoLessonPlayerProps> = ({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isNativeFullscreen, setIsNativeFullscreen] = useState(false);
   const [controlsVisible, setControlsVisible] = useState(true);
-  const settleTimerRef = useRef<number | null>(null);
   const hudTimerRef = useRef<number | null>(null);
 
   const clearHudTimer = useCallback(() => {
@@ -270,14 +268,6 @@ export const VideoLessonPlayer: React.FC<VideoLessonPlayerProps> = ({
     },
     [clearHudTimer, isPlaying]
   );
-
-  const triggerTransitionMask = useCallback(() => {
-    setTransitionMaskActive(true);
-    if (maskTimerRef.current) window.clearTimeout(maskTimerRef.current);
-    maskTimerRef.current = window.setTimeout(() => {
-      setTransitionMaskActive(false);
-    }, 6500);
-  }, []);
 
   const getFullscreenElement = () =>
     document.fullscreenElement ||
@@ -323,7 +313,6 @@ export const VideoLessonPlayer: React.FC<VideoLessonPlayerProps> = ({
     setFrameSettled(false);
     setHasEnded(false);
     setHasStarted(false);
-    setTransitionMaskActive(true);
     setCurrentTime(0);
     setDuration(0);
 
@@ -375,7 +364,6 @@ export const VideoLessonPlayer: React.FC<VideoLessonPlayerProps> = ({
                 setHasStarted(true);
                 const d = ev.target.getDuration?.() || 0;
                 if (d > 0) setDuration(d);
-                triggerTransitionMask();
                 showHudTemporarily(true);
                 if (settleTimerRef.current) window.clearTimeout(settleTimerRef.current);
                 settleTimerRef.current = window.setTimeout(() => {
@@ -385,19 +373,16 @@ export const VideoLessonPlayer: React.FC<VideoLessonPlayerProps> = ({
                 if (settleTimerRef.current) window.clearTimeout(settleTimerRef.current);
                 setIsPlaying(false);
                 setIsBuffering(false);
-                setTransitionMaskActive(true);
                 clearHudTimer();
                 setControlsVisible(true);
               } else if (st === 3) {
                 setIsBuffering(true);
-                triggerTransitionMask();
               } else if (st === 0) {
                 if (settleTimerRef.current) window.clearTimeout(settleTimerRef.current);
                 setIsPlaying(false);
                 setIsBuffering(false);
                 setFrameSettled(false);
                 setHasEnded(true);
-                setTransitionMaskActive(true);
                 clearHudTimer();
                 setControlsVisible(true);
               }
@@ -418,7 +403,6 @@ export const VideoLessonPlayer: React.FC<VideoLessonPlayerProps> = ({
 
     return () => {
       cancelled = true;
-      if (maskTimerRef.current) window.clearTimeout(maskTimerRef.current);
       if (settleTimerRef.current) window.clearTimeout(settleTimerRef.current);
       clearHudTimer();
       try {
@@ -428,7 +412,7 @@ export const VideoLessonPlayer: React.FC<VideoLessonPlayerProps> = ({
       }
       playerRef.current = null;
     };
-  }, [videoId, triggerTransitionMask, clearHudTimer]);
+  }, [videoId, clearHudTimer]);
 
   // Poll progress cleanly while active
   useEffect(() => {
@@ -454,16 +438,14 @@ export const VideoLessonPlayer: React.FC<VideoLessonPlayerProps> = ({
     if (isPlaying) {
       if (settleTimerRef.current) window.clearTimeout(settleTimerRef.current);
       setIsPlaying(false);
-      setTransitionMaskActive(true);
       clearHudTimer();
       setControlsVisible(true);
       p.pauseVideo();
     } else {
-      triggerTransitionMask();
       showHudTemporarily(true);
       p.playVideo();
     }
-  }, [isPlaying, playerReady, triggerTransitionMask, clearHudTimer, showHudTemporarily]);
+  }, [isPlaying, playerReady, clearHudTimer, showHudTemporarily]);
 
   // Tap/click on video surface toggles HUD controls cleanly (YouTube-style), NEVER pausing playback
   const handleSurfaceTap = useCallback(() => {
@@ -490,16 +472,14 @@ export const VideoLessonPlayer: React.FC<VideoLessonPlayerProps> = ({
       const cur = p.getCurrentTime?.() ?? currentTime;
       const dur = p.getDuration?.() ?? duration;
       const next = Math.max(0, Math.min(dur > 0 ? dur : cur + deltaSeconds, cur + deltaSeconds));
-      triggerTransitionMask();
       p.seekTo(next, true);
       setCurrentTime(next);
     },
-    [currentTime, duration, playerReady, triggerTransitionMask]
+    [currentTime, duration, playerReady]
   );
 
   const handleSeekSlider = (e: React.ChangeEvent<HTMLInputElement>) => {
     const next = Number(e.target.value);
-    triggerTransitionMask();
     setCurrentTime(next);
     playerRef.current?.seekTo(next, true);
   };
@@ -626,7 +606,7 @@ export const VideoLessonPlayer: React.FC<VideoLessonPlayerProps> = ({
 
   const showFullCurtain = !playerReady || !hasStarted || hasEnded || (!frameSettled && !hasStarted);
   const showPausedOverlay = hasStarted && !hasEnded && !isPlaying;
-  const showHud = !showFullCurtain && (controlsVisible || showPausedOverlay);
+  const showHud = !showFullCurtain && controlsVisible;
   const progressPercent = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
 
   return (
@@ -704,15 +684,13 @@ export const VideoLessonPlayer: React.FC<VideoLessonPlayerProps> = ({
             aria-label={showHud ? 'Hide video controls' : 'Show video controls'}
           />
 
-          {/* Top Branding Shield: solidly covers YouTube title, channel avatar ("Harsh's Classes") & copy link */}
-          <div
-            className={`absolute top-0 left-0 right-0 h-24 z-20 px-4 pt-2.5 bg-gradient-to-b from-black from-45% via-black/90 via-75% to-transparent pointer-events-none transition-opacity duration-300 flex items-start justify-between ${
-              (transitionMaskActive || showPausedOverlay || (isFullscreen && showHud)) && !showFullCurtain
-                ? 'opacity-100'
-                : 'opacity-0'
-            }`}
-          >
-            {!isFullscreen && (
+          {/* Subtle top branding shield ONLY while HUD is visible (never blocks paused slide when user hides controls) */}
+          {!isFullscreen && (
+            <div
+              className={`absolute top-0 left-0 right-0 h-14 z-20 px-4 pt-2.5 bg-gradient-to-b from-black/80 via-black/40 to-transparent pointer-events-none transition-opacity duration-200 flex items-start justify-between ${
+                showHud && !showFullCurtain ? 'opacity-100' : 'opacity-0'
+              }`}
+            >
               <div className="flex items-center gap-2 min-w-0">
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/30 text-[10px] font-extrabold text-emerald-300 uppercase tracking-wider shrink-0">
                   <ShieldCheck className="w-3 h-3" />
@@ -720,20 +698,13 @@ export const VideoLessonPlayer: React.FC<VideoLessonPlayerProps> = ({
                 </span>
                 <span className="text-xs font-bold text-white/95 truncate">{title}</span>
               </div>
-            )}
-          </div>
+            </div>
+          )}
 
-          {/* Bottom Branding Shield: solidly covers YouTube corner watermark & paused "More videos" shelf */}
-          <div
-            className={`absolute bottom-0 left-0 right-0 h-24 z-20 bg-gradient-to-t from-black from-45% via-black/90 via-75% to-transparent pointer-events-none transition-opacity duration-300 ${
-              (transitionMaskActive || showPausedOverlay || showHud) && !showFullCurtain ? 'opacity-100' : 'opacity-0'
-            }`}
-          />
-
-          {/* Permanent Bottom-Right Shield over YouTube Watermark Position */}
+          {/* Compact Bottom-Right Shield over YouTube Watermark Position */}
           {hasStarted && (
             <div
-              className={`absolute right-2.5 z-20 pointer-events-none select-none px-2.5 py-1 rounded-md bg-black/90 border border-white/10 text-[10px] font-semibold text-white/65 tracking-wide transition-all duration-200 ${
+              className={`absolute right-2.5 z-20 pointer-events-none select-none px-2.5 py-1 rounded-md bg-black/85 border border-white/10 text-[10px] font-semibold text-white/65 tracking-wide transition-all duration-200 ${
                 showHud ? 'bottom-20 sm:bottom-24' : 'bottom-2.5'
               }`}
             >
@@ -748,12 +719,11 @@ export const VideoLessonPlayer: React.FC<VideoLessonPlayerProps> = ({
             </div>
           )}
 
-          {/* Subtle Pause Dim Layer (keeps frame clearly visible without any purple tint) */}
-          {showPausedOverlay && !showFullCurtain && (
+          {/* Light Pause Dim ONLY while HUD controls are shown (100% clear bright frame when HUD is hidden for notes) */}
+          {showPausedOverlay && showHud && !showFullCurtain && (
             <div
-              onClick={handleSurfaceTap}
               onContextMenu={blockCopyEvents}
-              className="absolute inset-0 z-25 bg-black/15 pointer-events-none"
+              className="absolute inset-0 z-20 bg-black/15 pointer-events-none"
             />
           )}
 
