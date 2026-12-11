@@ -64,6 +64,224 @@ function formatScheduledBadge(iso: string | null): { day: string; month: string 
   };
 }
 
+interface ScheduleGridItem {
+  id: string;
+  title: string;
+  description: string;
+  targetClass: string;
+  scheduledDate: string | null;
+  timeSlot: string | null;
+  isPinned?: boolean;
+  createdAt?: string;
+  linkedTest?: {
+    id: string;
+    totalMarks: number;
+    durationMinutes: number;
+    opensAt: string | null;
+  } | null;
+}
+
+function AnnouncementScheduleGrid({
+  items,
+  nowMs,
+  isStaff,
+  testSeriesPath,
+  browseLabel,
+  emptyDescription,
+  hasPastAnnouncements = false,
+  accent = 'amber',
+}: {
+  items: ScheduleGridItem[];
+  nowMs: number;
+  isStaff: boolean;
+  testSeriesPath: string;
+  browseLabel: string;
+  emptyDescription: string;
+  hasPastAnnouncements?: boolean;
+  accent?: 'amber' | 'indigo';
+}) {
+  const upcomingSchedule = filterTodayAndUpcomingAnnouncements(items, nowMs);
+  const topAnn = upcomingSchedule[0] || null;
+  const topStatus = topAnn ? classifyAnnouncementDay(topAnn, nowMs) : null;
+  const linked = topAnn?.linkedTest;
+  const opensAtMs = linked?.opensAt ? new Date(linked.opensAt).getTime() : 0;
+  const isLocked = Boolean(opensAtMs && opensAtMs > nowMs && !isStaff);
+  const topBadge = topAnn ? formatScheduledBadge(topAnn.scheduledDate) : null;
+  const upcomingList = upcomingSchedule.slice(0, 3);
+
+  const isIndigo = accent === 'indigo';
+  const heroBorder = isIndigo ? 'border-indigo-200' : 'border-amber-200';
+  const iconAccent = isIndigo ? 'text-indigo-600' : 'text-amber-600';
+  const linkAccent = isIndigo ? 'text-indigo-700' : 'text-amber-700';
+  const todayCardBg = isIndigo
+    ? 'bg-indigo-50/80 hover:bg-indigo-100/70 border-indigo-200'
+    : 'bg-amber-50/80 hover:bg-amber-100/70 border-amber-200';
+  const defaultCardHover = isIndigo ? 'hover:bg-indigo-50/60' : 'hover:bg-amber-50/60';
+  const todayBadgeBg = isIndigo ? 'bg-indigo-600 text-white' : 'bg-amber-600 text-white';
+  const upcomingBadgeBg = isIndigo ? 'bg-indigo-100 text-indigo-800' : 'bg-amber-100 text-amber-800';
+
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5">
+      {!topAnn ? (
+        <div className="md:col-span-7 p-4 sm:p-5 rounded-2xl bg-white border-2 border-slate-200 shadow-2xs flex flex-col justify-between space-y-3">
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-slate-100 border border-slate-200 text-slate-700">
+                <Calendar className={`w-3 h-3 ${iconAccent}`} />
+                <span>NO TEST SCHEDULED TODAY</span>
+              </span>
+            </div>
+            <h2 className="text-base sm:text-lg font-black text-slate-900">No Test Scheduled Today</h2>
+            <p className="text-xs text-slate-600 line-clamp-2">{emptyDescription}</p>
+          </div>
+          <div className="flex items-center gap-2 pt-1">
+            <Link
+              to={testSeriesPath}
+              onTouchStart={() => prefetchRouteChunk(testSeriesPath)}
+              className="flex-1 min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black transition"
+            >
+              <span>{browseLabel}</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+            <Link
+              to="/announcements"
+              onTouchStart={() => prefetchRouteChunk('/announcements')}
+              className="min-h-[42px] inline-flex items-center justify-center px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold transition"
+            >
+              Past Schedule
+            </Link>
+          </div>
+        </div>
+      ) : (
+        (() => {
+          const isTodayHero = topStatus === 'TODAY';
+          return (
+            <div className={`md:col-span-7 p-4 sm:p-5 rounded-2xl bg-white border-2 ${heroBorder} shadow-2xs flex flex-col justify-between space-y-3`}>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${
+                      isLocked
+                        ? isTodayHero
+                          ? 'bg-amber-50 border border-amber-200 text-amber-800'
+                          : 'bg-indigo-50 border border-indigo-200 text-indigo-800'
+                        : 'bg-emerald-50 border border-emerald-200 text-emerald-700'
+                    }`}
+                  >
+                    {isLocked ? (
+                      <>
+                        <Lock className="w-3 h-3" />{' '}
+                        {isTodayHero
+                          ? `TODAY • Opens in ${formatCountdown(linked!.opensAt!, nowMs)}`
+                          : `NEXT UPCOMING${topBadge ? ` • ${topBadge.day} ${topBadge.month}` : ''} • Opens in ${formatCountdown(linked!.opensAt!, nowMs)}`}
+                      </>
+                    ) : isTodayHero ? (
+                      <span>LIVE TODAY • {topAnn.timeSlot || 'READY NOW'}</span>
+                    ) : (
+                      <span>
+                        NEXT UPCOMING{topBadge ? ` • ${topBadge.day} ${topBadge.month}` : ''} • {topAnn.timeSlot || 'SCHEDULED'}
+                      </span>
+                    )}
+                  </span>
+                  {linked && (
+                    <span className="text-[11px] font-bold text-slate-500">
+                      {linked.totalMarks} Marks • {linked.durationMinutes}m
+                    </span>
+                  )}
+                </div>
+
+                <h2 className="text-base sm:text-lg font-black text-slate-900">{topAnn.title}</h2>
+                <p className="text-xs text-slate-600 line-clamp-2">{topAnn.description}</p>
+              </div>
+
+              <div className="flex items-center gap-2 pt-1">
+                <Link
+                  to={
+                    linked && !isLocked
+                      ? `${testSeriesPath}?testId=${encodeURIComponent(linked.id)}`
+                      : testSeriesPath
+                  }
+                  onTouchStart={() => prefetchRouteChunk(testSeriesPath)}
+                  className="flex-1 min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black transition"
+                >
+                  <span>{linked && !isLocked ? 'Go to Test' : browseLabel}</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+                <Link
+                  to="/announcements"
+                  onTouchStart={() => prefetchRouteChunk('/announcements')}
+                  className="min-h-[42px] inline-flex items-center justify-center px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold transition"
+                >
+                  Schedule
+                </Link>
+              </div>
+            </div>
+          );
+        })()
+      )}
+
+      <div className="md:col-span-5 p-4 rounded-2xl bg-white border border-slate-200 space-y-2.5">
+        <div className="flex items-center justify-between">
+          <h3 className="text-xs font-extrabold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
+            <Megaphone className={`w-3.5 h-3.5 ${iconAccent}`} />
+            Upcoming Plan
+          </h3>
+          <Link to="/announcements" className={`text-[11px] font-bold ${linkAccent} hover:underline`}>
+            Full List →
+          </Link>
+        </div>
+
+        {upcomingList.length === 0 ? (
+          <div className="py-4 text-center space-y-1.5">
+            <p className="text-xs text-slate-500">No upcoming tests scheduled right now.</p>
+            {hasPastAnnouncements && (
+              <Link to="/announcements" className={`inline-block text-[11px] font-bold ${linkAccent} hover:underline`}>
+                View Past Schedule →
+              </Link>
+            )}
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {upcomingList.map((item) => {
+              const badge = formatScheduledBadge(item.scheduledDate);
+              const isTodayItem = classifyAnnouncementDay(item, nowMs) === 'TODAY';
+              return (
+                <Link
+                  key={item.id}
+                  to="/announcements"
+                  className={`flex items-center gap-2.5 p-2 rounded-xl border transition ${
+                    isTodayItem ? todayCardBg : `bg-slate-50 ${defaultCardHover} border-slate-100`
+                  }`}
+                >
+                  <div
+                    className={`w-9 h-9 rounded-lg flex flex-col items-center justify-center shrink-0 leading-none ${
+                      isTodayItem ? todayBadgeBg : upcomingBadgeBg
+                    }`}
+                  >
+                    <span className="text-xs font-black">{badge ? badge.day : '•'}</span>
+                    <span className="text-[9px] font-bold">{badge ? badge.month : 'PLAN'}</span>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <p className="text-xs font-bold text-slate-900 truncate">{item.title}</p>
+                      {isTodayItem && (
+                        <span className={`px-1.5 py-0.2 rounded text-[9px] font-black shrink-0 ${todayBadgeBg}`}>
+                          TODAY
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-slate-500 truncate">{item.timeSlot || item.targetClass}</p>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export const PersonalizedDashboard: React.FC = () => {
   const navigate = useNavigate();
   const { user, saveOnboarding } = useAuth();
@@ -131,6 +349,9 @@ export const PersonalizedDashboard: React.FC = () => {
   const hasLiveTimer = Boolean(
     data?.boards?.pendingUpload ||
       data?.boards?.announcements?.some(
+        (a) => a.linkedTest?.opensAt && new Date(a.linkedTest.opensAt).getTime() > nowMs
+      ) ||
+      data?.competitive?.announcements?.some(
         (a) => a.linkedTest?.opensAt && new Date(a.linkedTest.opensAt).getTime() > nowMs
       ) ||
       data?.competitive?.scheduledTests?.some(
@@ -737,210 +958,17 @@ export const PersonalizedDashboard: React.FC = () => {
             )}
 
             {/* Primary Board Hero + Upcoming Schedule */}
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5">
-              {/* Featured Announcement / Today's Test */}
-              {(() => {
-                const upcomingSchedule = filterTodayAndUpcomingAnnouncements(
-                  data.boards!.announcements,
-                  nowMs
-                );
-                const topAnn = upcomingSchedule[0] || null;
-                const topStatus = topAnn ? classifyAnnouncementDay(topAnn, nowMs) : null;
-                const linked = topAnn?.linkedTest;
-                const opensAtMs = linked?.opensAt ? new Date(linked.opensAt).getTime() : 0;
-                const isLocked = Boolean(opensAtMs && opensAtMs > nowMs && !data.isStaff);
-                const topBadge = topAnn ? formatScheduledBadge(topAnn.scheduledDate) : null;
-
-                if (!topAnn) {
-                  return (
-                    <div className="md:col-span-7 p-4 sm:p-5 rounded-2xl bg-white border-2 border-slate-200 shadow-2xs flex flex-col justify-between space-y-3">
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between gap-2 flex-wrap">
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-slate-100 border border-slate-200 text-slate-700">
-                            <Calendar className="w-3 h-3 text-amber-600" />
-                            <span>NO TEST SCHEDULED TODAY</span>
-                          </span>
-                        </div>
-                        <h2 className="text-base sm:text-lg font-black text-slate-900">
-                          No Test Scheduled Today
-                        </h2>
-                        <p className="text-xs text-slate-600 line-clamp-2">
-                          There is no scheduled test today or upcoming right now. Practice any past unit test or board mock anytime in Board Tests.
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-2 pt-1">
-                        <Link
-                          to="/academics/test-series"
-                          onTouchStart={() => prefetchRouteChunk('/academics/test-series')}
-                          className="flex-1 min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black transition"
-                        >
-                          <span>Browse Board Tests</span>
-                          <ArrowRight className="w-3.5 h-3.5" />
-                        </Link>
-                        <Link
-                          to="/announcements"
-                          onTouchStart={() => prefetchRouteChunk('/announcements')}
-                          className="min-h-[42px] inline-flex items-center justify-center px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold transition"
-                        >
-                          Past Schedule
-                        </Link>
-                      </div>
-                    </div>
-                  );
-                }
-
-                const isTodayHero = topStatus === 'TODAY';
-
-                return (
-                  <div className="md:col-span-7 p-4 sm:p-5 rounded-2xl bg-white border-2 border-amber-200 shadow-2xs flex flex-col justify-between space-y-3">
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between gap-2 flex-wrap">
-                        <span
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${
-                            isLocked
-                              ? isTodayHero
-                                ? 'bg-amber-50 border border-amber-200 text-amber-800'
-                                : 'bg-indigo-50 border border-indigo-200 text-indigo-800'
-                              : 'bg-emerald-50 border border-emerald-200 text-emerald-700'
-                          }`}
-                        >
-                          {isLocked ? (
-                            <>
-                              <Lock className="w-3 h-3" />{' '}
-                              {isTodayHero
-                                ? `TODAY • Opens in ${formatCountdown(linked!.opensAt!, nowMs)}`
-                                : `NEXT UPCOMING${topBadge ? ` • ${topBadge.day} ${topBadge.month}` : ''} • Opens in ${formatCountdown(linked!.opensAt!, nowMs)}`}
-                            </>
-                          ) : isTodayHero ? (
-                            <span>LIVE TODAY • {topAnn.timeSlot || 'READY NOW'}</span>
-                          ) : (
-                            <span>
-                              NEXT UPCOMING{topBadge ? ` • ${topBadge.day} ${topBadge.month}` : ''} • {topAnn.timeSlot || 'SCHEDULED'}
-                            </span>
-                          )}
-                        </span>
-                        {linked && (
-                          <span className="text-[11px] font-bold text-slate-500">
-                            {linked.totalMarks} Marks • {linked.durationMinutes}m
-                          </span>
-                        )}
-                      </div>
-
-                      <h2 className="text-base sm:text-lg font-black text-slate-900">
-                        {topAnn.title}
-                      </h2>
-                      <p className="text-xs text-slate-600 line-clamp-2">
-                        {topAnn.description}
-                      </p>
-                    </div>
-
-                    <div className="flex items-center gap-2 pt-1">
-                      <Link
-                        to={
-                          linked && !isLocked
-                            ? `/academics/test-series?testId=${encodeURIComponent(linked.id)}`
-                            : '/academics/test-series'
-                        }
-                        onTouchStart={() => prefetchRouteChunk('/academics/test-series')}
-                        className="flex-1 min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black transition"
-                      >
-                        <span>{linked && !isLocked ? 'Go to Test' : 'Browse Board Tests'}</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </Link>
-                      <Link
-                        to="/announcements"
-                        onTouchStart={() => prefetchRouteChunk('/announcements')}
-                        className="min-h-[42px] inline-flex items-center justify-center px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold transition"
-                      >
-                        Schedule
-                      </Link>
-                    </div>
-                  </div>
-                );
-              })()}
-
-              {/* Compact Upcoming 3-Item Schedule */}
-              {(() => {
-                const upcomingList = filterTodayAndUpcomingAnnouncements(
-                  data.boards.announcements,
-                  nowMs
-                ).slice(0, 3);
-                return (
-                  <div className="md:col-span-5 p-4 rounded-2xl bg-white border border-slate-200 space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <h3 className="text-xs font-extrabold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
-                        <Megaphone className="w-3.5 h-3.5 text-amber-600" />
-                        Upcoming Plan
-                      </h3>
-                      <Link
-                        to="/announcements"
-                        className="text-[11px] font-bold text-amber-700 hover:underline"
-                      >
-                        Full List →
-                      </Link>
-                    </div>
-
-                    {upcomingList.length === 0 ? (
-                      <div className="py-4 text-center space-y-1.5">
-                        <p className="text-xs text-slate-500">
-                          No upcoming tests scheduled right now.
-                        </p>
-                        {data.boards.hasPastAnnouncements && (
-                          <Link
-                            to="/announcements"
-                            className="inline-block text-[11px] font-bold text-amber-700 hover:underline"
-                          >
-                            View Past Schedule →
-                          </Link>
-                        )}
-                      </div>
-                    ) : (
-                      <div className="space-y-2">
-                        {upcomingList.map((item) => {
-                          const badge = formatScheduledBadge(item.scheduledDate);
-                          const isTodayItem = classifyAnnouncementDay(item, nowMs) === 'TODAY';
-                          return (
-                            <Link
-                              key={item.id}
-                              to="/announcements"
-                              className={`flex items-center gap-2.5 p-2 rounded-xl border transition ${
-                                isTodayItem
-                                  ? 'bg-amber-50/80 hover:bg-amber-100/70 border-amber-200'
-                                  : 'bg-slate-50 hover:bg-amber-50/60 border-slate-100'
-                              }`}
-                            >
-                              <div
-                                className={`w-9 h-9 rounded-lg flex flex-col items-center justify-center shrink-0 leading-none ${
-                                  isTodayItem
-                                    ? 'bg-amber-600 text-white'
-                                    : 'bg-amber-100 text-amber-800'
-                                }`}
-                              >
-                                <span className="text-xs font-black">{badge ? badge.day : '•'}</span>
-                                <span className="text-[9px] font-bold">{badge ? badge.month : 'PLAN'}</span>
-                              </div>
-                              <div className="min-w-0 flex-1">
-                                <div className="flex items-center gap-1.5 min-w-0">
-                                  <p className="text-xs font-bold text-slate-900 truncate">{item.title}</p>
-                                  {isTodayItem && (
-                                    <span className="px-1.5 py-0.2 rounded bg-amber-600 text-white text-[9px] font-black shrink-0">
-                                      TODAY
-                                    </span>
-                                  )}
-                                </div>
-                                <p className="text-[11px] text-slate-500 truncate">
-                                  {item.timeSlot || item.targetClass}
-                                </p>
-                              </div>
-                            </Link>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                );
-              })()}
-            </div>
+            {/* Featured Announcement + Upcoming 3-Item Schedule */}
+            <AnnouncementScheduleGrid
+              items={data.boards.announcements}
+              nowMs={nowMs}
+              isStaff={data.isStaff}
+              testSeriesPath="/academics/test-series"
+              browseLabel="Browse Board Tests"
+              emptyDescription="There is no scheduled test today or upcoming right now. Practice any past unit test or board mock anytime in Board Tests."
+              hasPastAnnouncements={data.boards.hasPastAnnouncements}
+              accent="amber"
+            />
 
             {/* Quick 3 Action Tiles */}
             <div className="grid grid-cols-3 gap-2.5">
@@ -1236,101 +1264,44 @@ export const PersonalizedDashboard: React.FC = () => {
               })()}
             </div>
 
-            {/* Scheduled Competitive / Common Engineering Mathematics Strip */}
-            {data.competitive.scheduledTests && data.competitive.scheduledTests.length > 0 && (() => {
-              const todayKey = getIstDateKey(nowMs);
-              const upcomingComp = data.competitive!.scheduledTests!.filter((t) => {
-                const k = getIstDateKey(t.opensAt);
-                return Boolean(k && todayKey && k >= todayKey);
-              });
-              if (upcomingComp.length === 0) return null;
-              return (
-                <div className="p-4 rounded-2xl bg-white border border-indigo-200 space-y-2.5 shadow-2xs">
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-xs font-extrabold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
-                      <Clock className="w-3.5 h-3.5 text-indigo-600" />
-                      <span>Scheduled Engineering Math &amp; Mock Rollout</span>
-                    </h3>
-                    <div className="flex items-center gap-3 shrink-0">
-                      <Link
-                        to="/announcements"
-                        onTouchStart={() => prefetchRouteChunk('/announcements')}
-                        className="text-[11px] font-bold text-indigo-700 hover:underline"
-                      >
-                        Schedule →
-                      </Link>
-                      <Link
-                        to="/test-series"
-                        className="text-[11px] font-bold text-slate-500 hover:underline"
-                      >
-                        All Series →
-                      </Link>
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    {upcomingComp.slice(0, 4).map((t) => {
-                      const opensMs = new Date(t.opensAt).getTime();
-                      const isLocked = !data.isStaff && opensMs > nowMs;
-                      const isTodayTest = getIstDateKey(t.opensAt) === todayKey;
-                      const istTimeLabel = new Date(opensMs).toLocaleString('en-IN', {
+            {/* Featured Competitive Scheduled Test + Upcoming Plan */}
+            {(() => {
+              const compItems: ScheduleGridItem[] =
+                data.competitive!.announcements && data.competitive!.announcements.length > 0
+                  ? data.competitive!.announcements
+                  : (data.competitive!.scheduledTests || []).map((t) => {
+                      const istKey = getIstDateKey(t.opensAt);
+                      const opensTime = new Date(t.opensAt).toLocaleString('en-IN', {
                         timeZone: 'Asia/Kolkata',
-                        day: '2-digit',
-                        month: 'short',
                         hour: 'numeric',
                         minute: '2-digit',
                         hour12: true,
                       });
-                      return (
-                        <Link
-                          key={t.id}
-                          to={`/test-series?testId=${encodeURIComponent(t.id)}`}
-                          onTouchStart={() => prefetchRouteChunk('/test-series')}
-                          className={`p-3 rounded-xl border transition flex flex-col justify-between gap-2 ${
-                            isTodayTest
-                              ? 'bg-indigo-50/70 hover:bg-indigo-100/70 border-indigo-200'
-                              : 'bg-slate-50 hover:bg-indigo-50/40 border-slate-200/80'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between gap-2 flex-wrap">
-                            <span
-                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black ${
-                                isLocked
-                                  ? isTodayTest
-                                    ? 'bg-amber-100 text-amber-900 border border-amber-300'
-                                    : 'bg-slate-200 text-slate-700'
-                                  : 'bg-emerald-600 text-white'
-                              }`}
-                            >
-                              {isLocked ? (
-                                <>
-                                  <Lock className="w-2.5 h-2.5" />
-                                  <span>
-                                    {isTodayTest
-                                      ? `TODAY • Opens in ${formatCountdown(t.opensAt, nowMs)}`
-                                      : `Opens ${istTimeLabel} IST`}
-                                  </span>
-                                </>
-                              ) : (
-                                <span>{isTodayTest ? 'LIVE TODAY' : 'OPEN NOW'}</span>
-                              )}
-                            </span>
-                            {!t.isFree && (
-                              <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-800 text-[9px] font-black uppercase">
-                                PRO PASS
-                              </span>
-                            )}
-                          </div>
-                          <div>
-                            <p className="text-xs font-extrabold text-slate-900 line-clamp-1">{t.title}</p>
-                            <p className="text-[11px] text-slate-500 mt-0.5">
-                              {t.totalQuestions} Qs • {t.totalMarks} Marks • {t.durationMinutes}m
-                            </p>
-                          </div>
-                        </Link>
-                      );
-                    })}
-                  </div>
-                </div>
+                      return {
+                        id: t.id,
+                        title: t.title,
+                        description: `${t.subject || t.examCategory} • ${t.totalQuestions} Qs • ${t.durationMinutes} mins • ${t.totalMarks} Marks`,
+                        targetClass: 'ALL',
+                        scheduledDate: istKey ? `${istKey}T00:00:00.000Z` : t.opensAt,
+                        timeSlot: `Opens ${opensTime} IST • ${t.durationMinutes} mins • ${t.totalMarks} Marks`,
+                        linkedTest: {
+                          id: t.id,
+                          totalMarks: t.totalMarks,
+                          durationMinutes: t.durationMinutes,
+                          opensAt: t.opensAt,
+                        },
+                      };
+                    });
+              return (
+                <AnnouncementScheduleGrid
+                  items={compItems}
+                  nowMs={nowMs}
+                  isStaff={data.isStaff}
+                  testSeriesPath="/test-series"
+                  browseLabel={data.competitive!.examCategory === 'JEE_MAINS' ? 'Browse JEE Mocks' : 'Browse GATE Mocks'}
+                  emptyDescription={`There is no scheduled ${data.competitive!.examCategory === 'JEE_MAINS' ? 'JEE Mains' : 'GATE'} test today right now. Practice any live mock series anytime.`}
+                  accent="indigo"
+                />
               );
             })()}
 
