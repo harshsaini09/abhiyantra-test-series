@@ -244,6 +244,7 @@ model AnswerSheetSubmission {
   isSuspectTimestamp Boolean            @default(false)
   suspectReason      String?
   filesJson          Json               @default("[]")
+  checkedFileJson    Json?
   teacherScore       Float?
   teacherRemarks     String?
   reviewedById       String?

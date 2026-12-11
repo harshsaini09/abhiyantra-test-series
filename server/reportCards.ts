@@ -3,6 +3,7 @@ import { prisma, isDbConfigured } from './db.js';
 import { requireAuth, requireTeacherOrAdmin, isTeacherOrAdminUser, AuthenticatedRequest } from './auth.js';
 import { computeContentHash } from './contentHash.js';
 import { hasExamPassAccess, isBoosterOnlyTier } from './lib/passAccess.js';
+import { formatCheckedFileSummary } from './answerSheets.js';
 import {
   deduplicateReportCards,
   computeReportMetrics,
@@ -680,13 +681,24 @@ router.get('/', async (req: AuthenticatedRequest, res: Response): Promise<void> 
             teacherScore: true,
             teacherRemarks: true,
             reviewedAt: true,
+            checkedFileJson: true,
             filesJson: isTeacherOrAdminUser(user),
           },
         },
       },
     });
 
-    const deduplicated = deduplicateReportCards(reportCards);
+    const deduplicated = deduplicateReportCards(reportCards).map((rc: any) => {
+      if (!rc.answerSheetSubmission) return rc;
+      const { checkedFileJson, ...restSub } = rc.answerSheetSubmission;
+      return {
+        ...rc,
+        answerSheetSubmission: {
+          ...restSub,
+          checkedFile: formatCheckedFileSummary(checkedFileJson),
+        },
+      };
+    });
     res.json(deduplicated);
   } catch (error) {
     console.warn('Error fetching report cards (returning empty list):', error);
@@ -723,6 +735,7 @@ router.get('/:id', async (req: AuthenticatedRequest, res: Response): Promise<voi
             teacherScore: true,
             teacherRemarks: true,
             reviewedAt: true,
+            checkedFileJson: true,
             filesJson: isTeacherOrAdminUser(user),
           },
         },
@@ -740,7 +753,20 @@ router.get('/:id', async (req: AuthenticatedRequest, res: Response): Promise<voi
       return;
     }
 
-    res.json(reportCard);
+    const formatted = reportCard.answerSheetSubmission
+      ? (() => {
+          const { checkedFileJson, ...restSub } = reportCard.answerSheetSubmission as any;
+          return {
+            ...reportCard,
+            answerSheetSubmission: {
+              ...restSub,
+              checkedFile: formatCheckedFileSummary(checkedFileJson),
+            },
+          };
+        })()
+      : reportCard;
+
+    res.json(formatted);
   } catch (error) {
     console.error('Error retrieving report card detail:', error);
     res.status(500).json({ error: 'Failed to load report card details.' });

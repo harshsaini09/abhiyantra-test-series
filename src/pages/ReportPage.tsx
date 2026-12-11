@@ -47,6 +47,7 @@ import RichContent from '../components/RichContent';
 import { QuestionImage } from '../components/ImageLightbox';
 import Navbar from '../components/Navbar';
 import AnswerSheetUploader from '../components/AnswerSheetUploader';
+import CheckedSheetViewerModal from '../components/CheckedSheetViewerModal';
 import { exitDocumentFullscreen } from '../utils/fullscreen';
 
 type FilterTab = 'all' | 'correct' | 'incorrect' | 'unattempted';
@@ -74,6 +75,7 @@ export default function ReportPage() {
     () => savedReportCard?.answerSheetSubmission || null
   );
   const [sheetServerNow, setSheetServerNow] = useState<string | undefined>(savedReportCard?.serverNow);
+  const [viewingCheckedSheet, setViewingCheckedSheet] = useState(false);
 
   useEffect(() => {
     if (
@@ -332,6 +334,35 @@ export default function ReportPage() {
               }))}
               allowQrHandoff={true}
               onFinalized={(updated) => setAnswerSheetSub(updated)}
+            />
+            {answerSheetSub.checkedFile && (
+              <div className="mt-3 p-4 rounded-2xl bg-indigo-50 border border-indigo-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <p className="text-xs sm:text-sm font-extrabold text-indigo-950">
+                    Checked Answer Sheet Available ({answerSheetSub.checkedFile.fileName})
+                  </p>
+                  {answerSheetSub.teacherRemarks && (
+                    <p className="text-xs text-indigo-800 mt-0.5">{answerSheetSub.teacherRemarks}</p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setViewingCheckedSheet(true)}
+                  className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black transition cursor-pointer shrink-0"
+                >
+                  View Checked Sheet
+                </button>
+              </div>
+            )}
+            <CheckedSheetViewerModal
+              isOpen={viewingCheckedSheet}
+              onClose={() => setViewingCheckedSheet(false)}
+              submissionId={answerSheetSub.id}
+              testTitle={results.testData.title}
+              checkedFile={answerSheetSub.checkedFile}
+              teacherScore={answerSheetSub.teacherScore}
+              maxMarks={results.maxMarks}
+              teacherRemarks={answerSheetSub.teacherRemarks}
             />
           </div>
         )}

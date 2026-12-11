@@ -31,12 +31,14 @@ import {
   Upload,
   X,
   RefreshCw,
+  FileCheck2,
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import ReportCardTestReview from '../components/ReportCardTestReview';
 import { ActionButtonLoadingContent } from '../components/ActionWaveLoader';
 const AnswerSheetReviewModal = lazy(() => import('../components/AnswerSheetReviewModal'));
 const AnswerSheetUploader = lazy(() => import('../components/AnswerSheetUploader'));
+const CheckedSheetViewerModal = lazy(() => import('../components/CheckedSheetViewerModal'));
 import { useAuth } from '../context/AuthContext';
 import { GoogleLogin } from '@react-oauth/google';
 import {
@@ -117,6 +119,7 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
   const [studentSearchQuery, setStudentSearchQuery] = useState<string>('');
   const [studentTrackFilter, setStudentTrackFilter] = useState<'ALL' | 'DA' | 'AE' | 'CE' | 'JEE' | 'BOARD'>('ALL');
   const [inspectSheetCard, setInspectSheetCard] = useState<SavedReportCard | null>(null);
+  const [viewingCheckedCard, setViewingCheckedCard] = useState<SavedReportCard | null>(null);
 
   const activeScope: ReportScope = isTeacherOrAdmin
     ? adminScope
@@ -1579,14 +1582,26 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
                                 }
                                 if (sub.status === 'FINALIZED') {
                                   return (
-                                    <span className="px-3 py-2 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1.5 shrink-0">
-                                      <CheckCircle className="w-3.5 h-3.5" />
-                                      <span>
-                                        {sub.teacherScore !== null && sub.teacherScore !== undefined
-                                          ? `Sheet Graded (${sub.teacherScore})`
-                                          : 'Sheet Uploaded'}
+                                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                                      <span className="px-3 py-2 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1.5">
+                                        <CheckCircle className="w-3.5 h-3.5" />
+                                        <span>
+                                          {sub.teacherScore !== null && sub.teacherScore !== undefined
+                                            ? `Sheet Graded (${sub.teacherScore})`
+                                            : 'Sheet Uploaded'}
+                                        </span>
                                       </span>
-                                    </span>
+                                      {sub.checkedFile && (
+                                        <button
+                                          type="button"
+                                          onClick={() => setViewingCheckedCard(rc)}
+                                          className="px-3 py-2 rounded-xl text-xs font-extrabold bg-indigo-600 hover:bg-indigo-700 text-white transition shadow-xs flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                                        >
+                                          <FileCheck2 className="w-3.5 h-3.5" />
+                                          <span>View Checked Sheet</span>
+                                        </button>
+                                      )}
+                                    </div>
                                   );
                                 }
                                 return (
@@ -2465,6 +2480,22 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
                   : prev
               );
             }}
+          />
+        </Suspense>
+      )}
+
+      {/* Student Checked Answer Sheet Viewer Modal */}
+      {!isTeacherOrAdmin && viewingCheckedCard && viewingCheckedCard.answerSheetSubmission && (
+        <Suspense fallback={null}>
+          <CheckedSheetViewerModal
+            isOpen={Boolean(viewingCheckedCard)}
+            onClose={() => setViewingCheckedCard(null)}
+            submissionId={viewingCheckedCard.answerSheetSubmission.id}
+            testTitle={viewingCheckedCard.testTitle}
+            checkedFile={viewingCheckedCard.answerSheetSubmission.checkedFile}
+            teacherScore={viewingCheckedCard.answerSheetSubmission.teacherScore}
+            maxMarks={viewingCheckedCard.maxMarks}
+            teacherRemarks={viewingCheckedCard.answerSheetSubmission.teacherRemarks}
           />
         </Suspense>
       )}

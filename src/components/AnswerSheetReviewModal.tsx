@@ -18,20 +18,27 @@ import {
   Image as ImageIcon,
   Lightbulb,
   BookOpen,
+  Upload,
+  Trash2,
+  FileCheck2,
 } from 'lucide-react';
 import {
   fetchTestAnswerSheetsQueueApi,
   fetchAnswerSheetBlobUrlApi,
   inspectAnswerSheetApi,
   saveAnswerSheetReviewApi,
+  uploadCheckedAnswerSheetApi,
+  deleteCheckedAnswerSheetApi,
   type TestAnswerSheetQueueItem,
 } from '../utils/api';
 import type {
   AnswerSheetFileMeta,
   AnswerSheetQuestionRef,
   AnswerSheetSubmissionSummary,
+  CheckedAnswerSheetMeta,
 } from '../types';
 import RichContent from './RichContent';
+import CheckedSheetViewerModal from './CheckedSheetViewerModal';
 
 interface AnswerSheetReviewModalProps {
   isOpen: boolean;
@@ -94,6 +101,12 @@ export default function AnswerSheetReviewModal({
   const [remarksDraft, setRemarksDraft] = useState<string>('');
   const [savingReview, setSavingReview] = useState(false);
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
+  const [checkedOverrideById, setCheckedOverrideById] = useState<Record<string, CheckedAnswerSheetMeta | null>>({});
+  const [uploadingChecked, setUploadingChecked] = useState(false);
+  const [checkedProgressText, setCheckedProgressText] = useState<string | null>(null);
+  const [checkedError, setCheckedError] = useState<string | null>(null);
+  const [viewingCheckedOpen, setViewingCheckedOpen] = useState(false);
+  const checkedInputRef = useRef<HTMLInputElement | null>(null);
 
   // Load batch queue when opened in Test-Wise mode
   useEffect(() => {
@@ -373,6 +386,59 @@ export default function AnswerSheetReviewModal({
     link.click();
     document.body.removeChild(link);
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const activeCheckedFile: CheckedAnswerSheetMeta | null = activeSub
+    ? activeSub.id in checkedOverrideById
+      ? checkedOverrideById[activeSub.id]
+      : activeSub.checkedFile || null
+    : null;
+
+  const handleUploadCheckedFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !activeSub) return;
+    setCheckedError(null);
+    try {
+      setUploadingChecked(true);
+      const { checkedFile } = await uploadCheckedAnswerSheetApi(activeSub.id, file, (label) =>
+        setCheckedProgressText(label)
+      );
+      setCheckedOverrideById((prev) => ({ ...prev, [activeSub.id]: checkedFile }));
+      setItems((prev) =>
+        prev.map((it) =>
+          it.submission?.id === activeSub.id
+            ? { ...it, submission: { ...it.submission, checkedFile } }
+            : it
+        )
+      );
+    } catch (err: any) {
+      setCheckedError(err?.message || 'Failed to upload checked answer sheet.');
+    } finally {
+      setUploadingChecked(false);
+      setCheckedProgressText(null);
+    }
+  };
+
+  const handleRemoveCheckedFile = async () => {
+    if (!activeSub) return;
+    setCheckedError(null);
+    try {
+      setUploadingChecked(true);
+      await deleteCheckedAnswerSheetApi(activeSub.id);
+      setCheckedOverrideById((prev) => ({ ...prev, [activeSub.id]: null }));
+      setItems((prev) =>
+        prev.map((it) =>
+          it.submission?.id === activeSub.id
+            ? { ...it, submission: { ...it.submission, checkedFile: null } }
+            : it
+        )
+      );
+    } catch (err: any) {
+      setCheckedError(err?.message || 'Failed to remove checked answer sheet.');
+    } finally {
+      setUploadingChecked(false);
+    }
   };
 
   if (!isOpen) return null;
@@ -1139,7 +1205,78 @@ export default function AnswerSheetReviewModal({
 
                 {/* Bottom Sticky Faculty Marks & Remarks Bar (Thumb-Friendly on Phone) */}
                 {activeSub && (
-                  <div className="px-3.5 py-2.5 sm:px-5 sm:py-3.5 bg-white border-t border-slate-200 shrink-0">
+                  <div className="px-3.5 py-2.5 sm:px-5 sm:py-3.5 bg-white border-t border-slate-200 shrink-0 space-y-2">
+                    {/* Upload / Manage Checked Answer Sheet Strip */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
+                      <input
+                        ref={checkedInputRef}
+                        type="file"
+                        accept="application/pdf,.pdf,image/*"
+                        onChange={handleUploadCheckedFile}
+                        className="hidden"
+                      />
+                      {activeCheckedFile ? (
+                        <div className="flex flex-wrap items-center gap-2 text-xs">
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold">
+                            <FileCheck2 className="w-3.5 h-3.5 text-emerald-600" />
+                            <span className="truncate max-w-[180px] sm:max-w-xs">
+                              Checked: {activeCheckedFile.fileName}
+                            </span>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setViewingCheckedOpen(true)}
+                            className="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-800 font-bold border border-indigo-200 cursor-pointer"
+                          >
+                            View
+                          </button>
+                          <button
+                            type="button"
+                            disabled={uploadingChecked}
+                            onClick={() => checkedInputRef.current?.click()}
+                            className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold cursor-pointer disabled:opacity-50"
+                          >
+                            Replace
+                          </button>
+                          <button
+                            type="button"
+                            disabled={uploadingChecked}
+                            onClick={handleRemoveCheckedFile}
+                            className="p-1 rounded-lg text-rose-600 hover:bg-rose-50 cursor-pointer disabled:opacity-50"
+                            title="Remove checked sheet"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={uploadingChecked}
+                            onClick={() => checkedInputRef.current?.click()}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold transition cursor-pointer disabled:opacity-60"
+                          >
+                            {uploadingChecked ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <Upload className="w-3.5 h-3.5" />
+                            )}
+                            <span>
+                              {uploadingChecked
+                                ? checkedProgressText || 'Uploading Checked Sheet...'
+                                : 'Upload Checked Answer Sheet (PDF / Image)'}
+                            </span>
+                          </button>
+                          <span className="hidden sm:inline text-[11px] text-slate-400">
+                            Visible only to this student
+                          </span>
+                        </div>
+                      )}
+                      {checkedError && (
+                        <span className="text-[11px] font-bold text-rose-600">{checkedError}</span>
+                      )}
+                    </div>
+
                     <div className="flex flex-col md:flex-row items-stretch md:items-end gap-2 sm:gap-3">
                       <div className="flex items-end gap-2 flex-1">
                         <div className="w-28 sm:w-36 shrink-0">
@@ -1210,6 +1347,16 @@ export default function AnswerSheetReviewModal({
           </div>
         </div>
       </div>
+      <CheckedSheetViewerModal
+        isOpen={viewingCheckedOpen}
+        onClose={() => setViewingCheckedOpen(false)}
+        submissionId={activeSub?.id || null}
+        testTitle={activeItem?.testTitle || 'Checked Answer Sheet'}
+        checkedFile={activeCheckedFile}
+        teacherScore={activeSub?.teacherScore}
+        maxMarks={activeItem?.maxMarks}
+        teacherRemarks={activeSub?.teacherRemarks}
+      />
     </div>
   );
 }

@@ -2542,6 +2542,89 @@ export async function saveAnswerSheetReviewApi(
   return data;
 }
 
+export async function uploadCheckedAnswerSheetApi(
+  submissionId: string,
+  file: File,
+  onProgress?: (label: string) => void
+): Promise<{ checkedFile: import('../types').CheckedAnswerSheetMeta }> {
+  const CHUNK_BYTES = 1.4 * 1024 * 1024;
+  const buffer = await file.arrayBuffer();
+  const bytes = new Uint8Array(buffer);
+  const totalChunks = Math.max(1, Math.ceil(bytes.length / CHUNK_BYTES));
+
+  const toB64 = (slice: Uint8Array) => {
+    let bin = '';
+    const step = 0x8000;
+    for (let i = 0; i < slice.length; i += step) {
+      bin += String.fromCharCode(...slice.subarray(i, i + step));
+    }
+    return btoa(bin);
+  };
+
+  let lastData: any = null;
+  for (let c = 0; c < totalChunks; c++) {
+    onProgress?.(
+      totalChunks > 1
+        ? `Uploading checked sheet (${c + 1}/${totalChunks})...`
+        : 'Uploading checked answer sheet...'
+    );
+    const start = c * CHUNK_BYTES;
+    const end = Math.min(bytes.length, start + CHUNK_BYTES);
+    const res = await fetch(`${API_BASE}/answer-sheets/${submissionId}/checked-part`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getAuthHeaders(),
+      },
+      credentials: 'include',
+      body: JSON.stringify({
+        fileName: file.name || 'checked_sheet.pdf',
+        mimeType: file.type || (file.name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg'),
+        chunkIndex: c,
+        totalChunks,
+        chunkBase64: toB64(bytes.subarray(start, end)),
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Failed to upload checked answer sheet.');
+    lastData = data;
+  }
+
+  if (!lastData?.checkedFile) {
+    throw new Error('Checked answer sheet upload did not complete.');
+  }
+  return { checkedFile: lastData.checkedFile };
+}
+
+export async function deleteCheckedAnswerSheetApi(submissionId: string): Promise<void> {
+  const res = await fetch(`${API_BASE}/answer-sheets/${submissionId}/checked`, {
+    method: 'DELETE',
+    headers: getAuthHeaders(),
+    credentials: 'include',
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Failed to remove checked answer sheet.');
+}
+
+export async function fetchCheckedAnswerSheetBlobUrlApi(
+  submissionId: string
+): Promise<{ blobUrl: string; mimeType: string }> {
+  const res = await fetch(`${API_BASE}/answer-sheets/${submissionId}/checked-file`, {
+    method: 'GET',
+    headers: getAuthHeaders(),
+    credentials: 'include',
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || 'Failed to load checked answer sheet.');
+  }
+  const blob = await res.blob();
+  return {
+    blobUrl: URL.createObjectURL(blob),
+    mimeType: blob.type || res.headers.get('Content-Type') || 'application/pdf',
+  };
+}
+
 const DASHBOARD_HOME_CACHE_PREFIX = 'abhiyantra_dashboard_home_';
 
 export function getCachedDashboardHome(

@@ -1,5 +1,6 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import crypto from 'crypto';
+import { Prisma } from '@prisma/client';
 import { prisma, isDbConfigured } from './db.js';
 import {
   requireAuth,
@@ -39,6 +40,27 @@ interface StoredFileMeta {
   storageType: 'github' | 'db_chunks';
   githubPath?: string;
   githubBranch?: string;
+}
+
+export interface CheckedFileSummary {
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  uploadedAt: string;
+  uploadedByName?: string | null;
+}
+
+export function formatCheckedFileSummary(raw: unknown): CheckedFileSummary | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+  if (!obj.fileName) return null;
+  return {
+    fileName: String(obj.fileName),
+    mimeType: String(obj.mimeType || 'application/pdf'),
+    sizeBytes: Number(obj.sizeBytes) || 0,
+    uploadedAt: String(obj.uploadedAt || ''),
+    uploadedByName: obj.uploadedByName ? String(obj.uploadedByName) : null,
+  };
 }
 
 export interface AnswerSheetQuestionRef {
@@ -1073,6 +1095,7 @@ router.get('/test/:publishedTestId', requireTeacherOrAdmin, async (req: Authenti
               teacherScore: sub.teacherScore,
               teacherRemarks: sub.teacherRemarks,
               reviewedAt: sub.reviewedAt?.toISOString() || null,
+              checkedFile: formatCheckedFileSummary((sub as any).checkedFileJson),
             }
           : null,
       };
@@ -1146,6 +1169,7 @@ router.get('/:id/inspect', requireTeacherOrAdmin, async (req: AuthenticatedReque
         teacherScore: sub.teacherScore,
         teacherRemarks: sub.teacherRemarks,
         reviewedAt: sub.reviewedAt?.toISOString() || null,
+        checkedFile: formatCheckedFileSummary((sub as any).checkedFileJson),
         student: sub.user,
         reportCard: sub.reportCard
           ? {
@@ -1275,6 +1299,238 @@ router.patch('/:id/review', requireTeacherOrAdmin, async (req: AuthenticatedRequ
   } catch (err) {
     console.error('Error saving faculty review:', err);
     res.status(500).json({ error: 'Failed to save marks and remarks.' });
+  }
+});
+
+// ─── 10. Upload Checked Answer Sheet (Chunked, ADMIN & TEACHER ONLY) ───
+const CHECKED_FILE_KEY = 'checked_sheet';
+
+router.post('/:id/checked-part', requireTeacherOrAdmin, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  if (!isDbConfigured || !prisma) {
+    res.status(503).json({ error: 'Database not connected.' });
+    return;
+  }
+  try {
+    const reviewer = req.user!;
+    const subId = String(req.params.id || '').trim();
+    const sub = await prisma.answerSheetSubmission.findUnique({ where: { id: subId } });
+    if (!sub) {
+      res.status(404).json({ error: 'Submission not found.' });
+      return;
+    }
+
+    const { fileName, mimeType, chunkIndex, totalChunks, chunkBase64 } = req.body || {};
+    const cleanMime = String(mimeType || '').toLowerCase().trim();
+    if (!ALLOWED_MIME_TYPES.has(cleanMime)) {
+      res.status(400).json({ error: 'Only PDF, JPEG, PNG, or WebP files are allowed for checked sheets.' });
+      return;
+    }
+
+    const parsedIdx = Number(chunkIndex);
+    const parsedTotal = Number(totalChunks);
+    if (!Number.isInteger(parsedIdx) || !Number.isInteger(parsedTotal) || parsedIdx < 0 || parsedTotal < 1 || parsedIdx >= parsedTotal || parsedTotal > 30) {
+      res.status(400).json({ error: 'Invalid chunk index or total chunks.' });
+      return;
+    }
+
+    const rawB64 = String(chunkBase64 || '').replace(/^data:[^;]+;base64,/, '');
+    if (!rawB64) {
+      res.status(400).json({ error: 'Empty chunk payload.' });
+      return;
+    }
+    const buffer = Buffer.from(rawB64, 'base64');
+    if (buffer.length === 0 || buffer.length > MAX_CHUNK_BYTES) {
+      res.status(400).json({ error: 'Chunk size exceeds allowed limit.' });
+      return;
+    }
+    if (parsedIdx === 0 && !validateMagicBytes(buffer, cleanMime)) {
+      res.status(400).json({ error: 'File content does not match the declared PDF/image format.' });
+      return;
+    }
+
+    const safeName = String(fileName || 'checked_sheet.pdf')
+      .replace(/[^a-zA-Z0-9._-]/g, '_')
+      .slice(0, 90) || 'checked_sheet.pdf';
+
+    if (parsedIdx === 0) {
+      await prisma.answerSheetChunk.deleteMany({
+        where: { submissionId: sub.id, fileKey: CHECKED_FILE_KEY },
+      });
+    }
+
+    await prisma.answerSheetChunk.upsert({
+      where: {
+        submissionId_fileKey_chunkIndex: {
+          submissionId: sub.id,
+          fileKey: CHECKED_FILE_KEY,
+          chunkIndex: parsedIdx,
+        },
+      },
+      update: {
+        fileName: safeName,
+        mimeType: cleanMime,
+        totalChunks: parsedTotal,
+        data: buffer,
+      },
+      create: {
+        submissionId: sub.id,
+        fileKey: CHECKED_FILE_KEY,
+        fileName: safeName,
+        mimeType: cleanMime,
+        pageOrder: 0,
+        chunkIndex: parsedIdx,
+        totalChunks: parsedTotal,
+        data: buffer,
+      },
+    });
+
+    const receivedChunks = await prisma.answerSheetChunk.findMany({
+      where: { submissionId: sub.id, fileKey: CHECKED_FILE_KEY },
+      orderBy: { chunkIndex: 'asc' },
+    });
+
+    if (receivedChunks.length < parsedTotal) {
+      res.json({ success: true, completed: false, received: receivedChunks.length, totalChunks: parsedTotal });
+      return;
+    }
+
+    const fullBuffer = Buffer.concat(receivedChunks.map((c) => Buffer.from(c.data)));
+    if (fullBuffer.length > MAX_TOTAL_BYTES) {
+      res.status(400).json({ error: 'Checked sheet exceeds 25 MB maximum size.' });
+      return;
+    }
+    if (!validateMagicBytes(fullBuffer, cleanMime)) {
+      res.status(400).json({ error: 'Assembled checked sheet failed format verification.' });
+      return;
+    }
+
+    const ghUpload = await uploadToGitHubAnswerSheets(sub.id, safeName, fullBuffer, `checked_${Date.now()}`);
+    const checkedMeta = {
+      fileKey: CHECKED_FILE_KEY,
+      fileName: safeName,
+      mimeType: cleanMime,
+      sizeBytes: fullBuffer.length,
+      uploadedAt: new Date().toISOString(),
+      uploadedByName: reviewer.name || 'Faculty',
+      storageType: ghUpload.ok ? 'github' : 'db_chunks',
+      ...(ghUpload.ok ? { githubPath: ghUpload.githubPath, githubBranch: ghUpload.githubBranch } : {}),
+    };
+
+    await prisma.answerSheetSubmission.update({
+      where: { id: sub.id },
+      data: {
+        checkedFileJson: checkedMeta as any,
+        reviewedById: sub.reviewedById || reviewer.id,
+        reviewedAt: sub.reviewedAt || new Date(),
+      },
+    });
+
+    if (ghUpload.ok) {
+      await prisma.answerSheetChunk.deleteMany({
+        where: { submissionId: sub.id, fileKey: CHECKED_FILE_KEY },
+      });
+    }
+
+    res.json({
+      success: true,
+      completed: true,
+      checkedFile: formatCheckedFileSummary(checkedMeta),
+    });
+  } catch (err) {
+    console.error('Error uploading checked answer sheet part:', err);
+    res.status(500).json({ error: 'Failed to upload checked answer sheet.' });
+  }
+});
+
+// ─── 11. Remove Checked Answer Sheet (ADMIN & TEACHER ONLY) ───
+router.delete('/:id/checked', requireTeacherOrAdmin, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  if (!isDbConfigured || !prisma) {
+    res.status(503).json({ error: 'Database not connected.' });
+    return;
+  }
+  try {
+    const subId = String(req.params.id || '').trim();
+    const sub = await prisma.answerSheetSubmission.findUnique({ where: { id: subId }, select: { id: true } });
+    if (!sub) {
+      res.status(404).json({ error: 'Submission not found.' });
+      return;
+    }
+
+    await Promise.all([
+      prisma.answerSheetChunk.deleteMany({
+        where: { submissionId: sub.id, fileKey: CHECKED_FILE_KEY },
+      }),
+      prisma.answerSheetSubmission.update({
+        where: { id: sub.id },
+        data: { checkedFileJson: Prisma.DbNull },
+      }),
+    ]);
+
+    res.json({ success: true });
+  } catch (err) {
+    console.error('Error deleting checked answer sheet:', err);
+    res.status(500).json({ error: 'Failed to remove checked answer sheet.' });
+  }
+});
+
+// ─── 12. Stream Checked Answer Sheet (Owner Student OR Teacher/Admin ONLY) ───
+router.get('/:id/checked-file', requireAuth, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  if (!isDbConfigured || !prisma || !req.user) {
+    res.status(503).json({ error: 'Database not connected.' });
+    return;
+  }
+  try {
+    const subId = String(req.params.id || '').trim();
+    const sub = await prisma.answerSheetSubmission.findUnique({
+      where: { id: subId },
+      select: { id: true, userId: true, checkedFileJson: true },
+    });
+    if (!sub) {
+      res.status(404).json({ error: 'Submission not found.' });
+      return;
+    }
+
+    const isOwner = sub.userId === req.user.id;
+    const isStaff = isTeacherOrAdminUser(req.user);
+    if (!isOwner && !isStaff) {
+      res.status(403).json({ error: 'Forbidden. You can only view your own checked answer sheet.' });
+      return;
+    }
+
+    const meta = (sub.checkedFileJson || null) as any;
+    if (!meta || !meta.fileName) {
+      res.status(404).json({ error: 'Checked answer sheet has not been uploaded yet.' });
+      return;
+    }
+
+    let fileBuffer: Buffer | null = null;
+    if (meta.storageType === 'github' && meta.githubPath && meta.githubBranch) {
+      fileBuffer = await fetchFromGitHubAnswerSheets(meta.githubPath, meta.githubBranch);
+    }
+    if (!fileBuffer) {
+      const chunks = await prisma.answerSheetChunk.findMany({
+        where: { submissionId: sub.id, fileKey: CHECKED_FILE_KEY },
+        orderBy: { chunkIndex: 'asc' },
+      });
+      if (chunks.length > 0) {
+        fileBuffer = Buffer.concat(chunks.map((c) => Buffer.from(c.data)));
+      }
+    }
+
+    if (!fileBuffer) {
+      res.status(404).json({ error: 'Checked sheet file bytes could not be retrieved.' });
+      return;
+    }
+
+    res.setHeader('Content-Type', meta.mimeType || 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="${meta.fileName}"`);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Security-Policy', "sandbox; default-src 'none'");
+    res.setHeader('Cache-Control', 'private, no-store, max-age=0');
+    res.send(fileBuffer);
+  } catch (err) {
+    console.error('Error streaming checked answer sheet:', err);
+    res.status(500).json({ error: 'Failed to load checked answer sheet.' });
   }
 });
 

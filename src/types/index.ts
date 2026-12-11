@@ -322,6 +322,14 @@ export interface AnswerSheetFileMeta {
   capturedAt?: string;
 }
 
+export interface CheckedAnswerSheetMeta {
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  uploadedAt: string;
+  uploadedByName?: string | null;
+}
+
 export interface AnswerSheetSubmissionSummary {
   id: string;
   reportCardId?: string;
@@ -336,6 +344,7 @@ export interface AnswerSheetSubmissionSummary {
   fileCount?: number;
   filesJson?: AnswerSheetFileMeta[];
   files?: AnswerSheetFileMeta[];
+  checkedFile?: CheckedAnswerSheetMeta | null;
   teacherScore?: number | null;
   teacherRemarks?: string | null;
   reviewedAt?: string | null;
