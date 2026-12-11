@@ -3,6 +3,10 @@ import { prisma, isDbConfigured } from './db.js';
 import { AuthenticatedRequest, isTeacherOrAdminUser, requireAuth } from './auth.js';
 import { announcementMatchesStudentClass } from './academicClasses.js';
 import {
+  classifyAnnouncementDay,
+  filterTodayAndUpcomingAnnouncements,
+} from './lib/announcementSchedule.js';
+import {
   deduplicateReportCards,
   computeReportMetrics,
   setNoStoreHeaders,
@@ -128,7 +132,7 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
               }),
               prisma.academicAnnouncement.findMany({
                 orderBy: [{ isPinned: 'desc' }, { scheduledDate: 'asc' }, { createdAt: 'desc' }],
-                take: 25,
+                take: 100,
                 select: {
                   id: true,
                   title: true,
@@ -138,6 +142,7 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
                   scheduledDate: true,
                   timeSlot: true,
                   isPinned: true,
+                  createdAt: true,
                   linkedTest: {
                     select: {
                       id: true,
@@ -185,7 +190,8 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
             const totalBoardsCount = boardMetrics.totalTests;
             const avgScorePercent = boardMetrics.avgScorePercent;
 
-            const filteredAnnouncements = (isStaff || !academicClass
+            const nowMs = now.getTime();
+            const classMatchedAnnouncements = isStaff || !academicClass
               ? announcements
               : announcements.filter((a) => {
                   if (!announcementMatchesStudentClass(a.targetClass, academicClass)) return false;
@@ -193,11 +199,19 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
                     return false;
                   }
                   return true;
-                })
-            ).slice(0, 4);
+                });
+
+            const filteredAnnouncements = filterTodayAndUpcomingAnnouncements(
+              classMatchedAnnouncements,
+              nowMs
+            ).slice(0, 6);
+            const hasPastAnnouncements = classMatchedAnnouncements.some(
+              (a) => classifyAnnouncementDay(a, nowMs) === 'PAST'
+            );
 
             return {
               academicClass,
+              hasPastAnnouncements,
               pendingUpload: pendingUpload
                 ? {
                     ...pendingUpload,

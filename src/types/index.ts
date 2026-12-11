@@ -454,6 +454,7 @@ export interface DashboardHomePayload {
   needsTrackPicker: boolean;
   boards?: {
     academicClass?: AcademicClassCode | null;
+    hasPastAnnouncements?: boolean;
     pendingUpload: {
       id: string;
       reportCardId: string;

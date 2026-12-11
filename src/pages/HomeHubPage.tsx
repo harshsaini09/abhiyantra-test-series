@@ -39,7 +39,7 @@ export default function HomeHubPage() {
     setShowResumeBanner(hasInProgressTest());
     if (user) return;
     let active = true;
-    fetchAnnouncementsApi({ limit: 1 })
+    fetchAnnouncementsApi({ upcomingOnly: true, limit: 1 })
       .then((list) => {
         if (active && list.length > 0) {
           setNextAnnouncement(list[0]);

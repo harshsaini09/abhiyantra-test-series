@@ -23,6 +23,7 @@ import {
   getCachedAnnouncements,
   type AcademicAnnouncementItem,
 } from '../utils/announcementsApi';
+import { filterTodayAndUpcomingAnnouncements } from '../utils/announcementSchedule';
 
 import { useAuth } from '../context/AuthContext';
 
@@ -31,7 +32,7 @@ export default function AcademicsHubPage() {
   const [courses, setCourses] = useState<CourseSummary[]>(() => getCachedCourses('SCHOOL_COLLEGE') || []);
   const [loading, setLoading] = useState(() => !(getCachedCourses('SCHOOL_COLLEGE')?.length));
   const [announcements, setAnnouncements] = useState<AcademicAnnouncementItem[]>(() =>
-    (getCachedAnnouncements() || []).slice(0, 3)
+    filterTodayAndUpcomingAnnouncements(getCachedAnnouncements() || []).slice(0, 3)
   );
 
   useEffect(() => {
@@ -47,9 +48,9 @@ export default function AcademicsHubPage() {
         if (active) setLoading(false);
       });
 
-    fetchAnnouncementsApi({ limit: 3 })
+    fetchAnnouncementsApi({ upcomingOnly: true, limit: 3 })
       .then((list) => {
-        if (active) setAnnouncements(list);
+        if (active) setAnnouncements(filterTodayAndUpcomingAnnouncements(list).slice(0, 3));
       })
       .catch(() => {
         if (active) setAnnouncements([]);

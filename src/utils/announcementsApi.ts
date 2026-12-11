@@ -68,11 +68,13 @@ export async function fetchAnnouncementsApi(params?: {
   limit?: number;
   category?: string;
   targetClass?: string;
+  upcomingOnly?: boolean;
 }): Promise<AcademicAnnouncementItem[]> {
   const qs = new URLSearchParams();
   if (params?.limit) qs.set('limit', String(params.limit));
   if (params?.category && params.category !== 'ALL') qs.set('category', params.category);
   if (params?.targetClass && params.targetClass !== 'All') qs.set('targetClass', params.targetClass);
+  if (params?.upcomingOnly) qs.set('upcomingOnly', '1');
   const query = qs.toString();
   const dedupeKey = `announcements_${query || 'ALL'}`;
 

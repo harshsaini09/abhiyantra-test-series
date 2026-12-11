@@ -23,6 +23,7 @@ import { AuthGateModal } from '../components/AuthGate';
 import { useAuth } from '../context/AuthContext';
 import { fetchOfficialTestByIdApi, fetchOfficialTestSeriesApi } from '../utils/api';
 import { ACADEMIC_CLASS_OPTIONS, formatAcademicClassLabel } from '../utils/academicClasses';
+import { classifyAnnouncementDay, sortAnnouncementsByIstSchedule } from '../utils/announcementSchedule';
 import {
   createAnnouncementApi,
   deleteAnnouncementApi,
@@ -178,7 +179,7 @@ export default function AcademicAnnouncementsPage() {
   }, [canCreateAnnouncement]);
 
   const filteredAnnouncements = useMemo(() => {
-    return announcements.filter((item) => {
+    const filtered = announcements.filter((item) => {
       if (categoryFilter !== 'ALL' && item.category !== categoryFilter) return false;
       if (
         classFilter !== 'ALL' &&
@@ -190,7 +191,8 @@ export default function AcademicAnnouncementsPage() {
       }
       return true;
     });
-  }, [announcements, categoryFilter, classFilter]);
+    return sortAnnouncementsByIstSchedule(filtered, nowMs);
+  }, [announcements, categoryFilter, classFilter, nowMs]);
 
   const resetForm = () => {
     setEditingId(null);
@@ -602,6 +604,7 @@ export default function AcademicAnnouncementsPage() {
             {filteredAnnouncements.map((item) => {
               const meta = CATEGORY_META[item.category] || CATEGORY_META.MOCK_TEST;
               const cal = formatCalendarBadge(item.scheduledDate);
+              const dayStatus = classifyAnnouncementDay(item, nowMs);
               const isScheduledFuture = Boolean(
                 item.linkedTest?.opensAt && nowMs < new Date(item.linkedTest.opensAt).getTime()
               );
@@ -610,7 +613,13 @@ export default function AcademicAnnouncementsPage() {
               return (
                 <article
                   key={item.id}
-                  className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs hover:border-amber-300 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                  className={`bg-white rounded-2xl border p-4 sm:p-5 shadow-xs hover:border-amber-300 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+                    dayStatus === 'TODAY'
+                      ? 'border-amber-400 ring-2 ring-amber-400/40'
+                      : dayStatus === 'PAST'
+                      ? 'border-slate-200/80 opacity-85'
+                      : 'border-slate-200'
+                  }`}
                 >
                   <div className="flex items-start gap-3.5 min-w-0">
                     <div
@@ -630,6 +639,16 @@ export default function AcademicAnnouncementsPage() {
 
                     <div className="space-y-1.5 min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
+                        {dayStatus === 'TODAY' && (
+                          <span className="px-2.5 py-0.5 rounded-full bg-amber-500 text-slate-950 text-[11px] font-black">
+                            TODAY
+                          </span>
+                        )}
+                        {dayStatus === 'PAST' && (
+                          <span className="px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-700 text-[11px] font-extrabold">
+                            PAST DATE
+                          </span>
+                        )}
                         {item.linkedTest ? (
                           isScheduledFuture ? (
                             <span className="px-2.5 py-0.5 rounded-full bg-slate-800 text-white text-[11px] font-extrabold inline-flex items-center gap-1">
@@ -638,7 +657,7 @@ export default function AcademicAnnouncementsPage() {
                             </span>
                           ) : (
                             <span className="px-2.5 py-0.5 rounded-full bg-emerald-600 text-white text-[11px] font-extrabold">
-                              LIVE TEST
+                              {dayStatus === 'PAST' ? 'AVAILABLE TO PRACTICE' : 'LIVE TEST'}
                             </span>
                           )
                         ) : (item.category === 'MOCK_TEST' || item.category === 'PROCTORED_TEST') ? (

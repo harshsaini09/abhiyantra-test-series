@@ -8,6 +8,10 @@ import {
   verifyUserToken,
 } from './auth.js';
 import { announcementMatchesStudentClass, normalizeAcademicClass } from './academicClasses.js';
+import {
+  filterTodayAndUpcomingAnnouncements,
+  sortAnnouncementsByIstSchedule,
+} from './lib/announcementSchedule.js';
 import { clearOfficialTestsCache } from './testSeries.js';
 
 const router = Router();
@@ -61,7 +65,6 @@ router.get('/', async (req: Request, res: Response) => {
         { scheduledDate: 'asc' },
         { createdAt: 'desc' },
       ],
-      ...(!liveUser && limit ? { take: limit } : {}),
       include: {
         createdBy: {
           select: { name: true, role: true },
@@ -96,6 +99,13 @@ router.get('/', async (req: Request, res: Response) => {
       // Student without an enrolled school/college class should not see class-restricted announcements
       announcements = [];
     }
+
+    const nowMs = Date.now();
+    const upcomingOnly = String(req.query.upcomingOnly || '') === '1' || String(req.query.upcomingOnly || '').toLowerCase() === 'true';
+    announcements = upcomingOnly
+      ? filterTodayAndUpcomingAnnouncements(announcements, nowMs)
+      : sortAnnouncementsByIstSchedule(announcements, nowMs);
+
     if (limit && announcements.length > limit) {
       announcements = announcements.slice(0, limit);
     }
