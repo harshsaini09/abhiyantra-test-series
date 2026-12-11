@@ -408,7 +408,14 @@ export default function QuestionBankPage() {
     if (selectedExamTab === 'GATE') {
       const activePaper = !isTeacherOrAdmin ? user?.gateSubject : (selectedGateBranch === 'ALL' ? null : selectedGateBranch);
       if (activePaper) {
-        list = list.filter((s) => !s.gatePaper || s.gatePaper === activePaper);
+        list = list.filter(
+          (s) =>
+            !s.gatePaper ||
+            s.gatePaper === activePaper ||
+            s.gatePaper === 'ENG_MATH' ||
+            s.gatePaper === 'ALL' ||
+            s.name === 'Probability and Statistics'
+        );
       }
     }
     return list.filter((s) => (s._count?.questions ?? 0) > 0);

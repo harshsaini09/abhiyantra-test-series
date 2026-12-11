@@ -420,9 +420,10 @@ const handleHierarchy = async (req: Request, res: Response) => {
     result = result.filter((s: any) => {
       const subjPaper = (s.gatePaper || '').toUpperCase();
       const subjName = (s.name || '').trim();
-      if (subjPaper === effectivePaper) return true;
+      if (subjPaper === effectivePaper || subjPaper === 'ENG_MATH' || subjPaper === 'ALL') return true;
       if (!s.gatePaper && subjName === 'General Aptitude') return true;
       if (effectivePaper !== 'DA' && !s.gatePaper && subjName === 'Engineering Mathematics') return true;
+      if (subjName === 'Probability and Statistics') return true;
       return false;
     });
   }

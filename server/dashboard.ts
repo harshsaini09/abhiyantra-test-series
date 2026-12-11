@@ -5,6 +5,7 @@ import { announcementMatchesStudentClass } from './academicClasses.js';
 import {
   classifyAnnouncementDay,
   filterTodayAndUpcomingAnnouncements,
+  getIstDateKey,
 } from './lib/announcementSchedule.js';
 import {
   deduplicateReportCards,
@@ -412,7 +413,7 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
               ];
             }
 
-            const [rawCompReports, recommendedTests, mistakesCount, bookmarksCount] = await Promise.all([
+            const [rawCompReports, recommendedTests, scheduledCompRaw, mistakesCount, bookmarksCount] = await Promise.all([
               prisma.reportCard.findMany({
                 where: reportWhere,
                 orderBy: { submittedAt: 'desc' },
@@ -430,7 +431,10 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
                 },
               }),
               prisma.publishedTest.findMany({
-                where: testWhere,
+                where: {
+                  ...testWhere,
+                  AND: [{ OR: [{ opensAt: null }, { opensAt: { lte: now } }] }],
+                },
                 orderBy: [{ isFree: 'desc' }, { createdAt: 'desc' }],
                 take: 4,
                 select: {
@@ -444,6 +448,27 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
                   totalMarks: true,
                   durationMinutes: true,
                   isFree: true,
+                },
+              }),
+              prisma.publishedTest.findMany({
+                where: {
+                  ...testWhere,
+                  opensAt: { not: null },
+                },
+                orderBy: { opensAt: 'asc' },
+                take: 16,
+                select: {
+                  id: true,
+                  title: true,
+                  category: true,
+                  examCategory: true,
+                  gatePaper: true,
+                  subject: true,
+                  totalQuestions: true,
+                  totalMarks: true,
+                  durationMinutes: true,
+                  isFree: true,
+                  opensAt: true,
                 },
               }),
               prisma.mistakeEntry.count({
@@ -460,6 +485,19 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
                 },
               }),
             ]);
+
+            const todayIstKey = getIstDateKey(now);
+            const scheduledTests = scheduledCompRaw
+              .filter((t) => {
+                if (!t.opensAt) return false;
+                const key = getIstDateKey(t.opensAt);
+                return Boolean(key && todayIstKey && key >= todayIstKey);
+              })
+              .slice(0, 4)
+              .map((t) => ({
+                ...t,
+                opensAt: t.opensAt!.toISOString(),
+              }));
 
             const allReports = deduplicateReportCards(rawCompReports);
             const compMetrics = computeReportMetrics(allReports);
@@ -478,6 +516,7 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
                 bookmarksCount,
               },
               recommendedTests,
+              scheduledTests,
               recentReports: allReports.slice(0, 2).map((r) => ({
                 id: r.id,
                 testTitle: r.testTitle,

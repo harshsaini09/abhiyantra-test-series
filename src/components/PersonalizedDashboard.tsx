@@ -33,6 +33,7 @@ import { ACADEMIC_CLASS_OPTIONS, formatAcademicClassLabel } from '../utils/acade
 import {
   classifyAnnouncementDay,
   filterTodayAndUpcomingAnnouncements,
+  getIstDateKey,
 } from '../utils/announcementSchedule';
 import {
   clearDashboardHomeCache,
@@ -132,6 +133,9 @@ export const PersonalizedDashboard: React.FC = () => {
     data?.boards?.pendingUpload ||
       data?.boards?.announcements?.some(
         (a) => a.linkedTest?.opensAt && new Date(a.linkedTest.opensAt).getTime() > nowMs
+      ) ||
+      data?.competitive?.scheduledTests?.some(
+        (t) => t.opensAt && new Date(t.opensAt).getTime() > nowMs
       )
   );
   useEffect(() => {
@@ -1274,6 +1278,95 @@ export const PersonalizedDashboard: React.FC = () => {
                 );
               })()}
             </div>
+
+            {/* Scheduled Competitive / Common Engineering Mathematics Strip */}
+            {data.competitive.scheduledTests && data.competitive.scheduledTests.length > 0 && (() => {
+              const todayKey = getIstDateKey(nowMs);
+              const upcomingComp = data.competitive!.scheduledTests!.filter((t) => {
+                const k = getIstDateKey(t.opensAt);
+                return Boolean(k && todayKey && k >= todayKey);
+              });
+              if (upcomingComp.length === 0) return null;
+              return (
+                <div className="p-4 rounded-2xl bg-white border border-indigo-200 space-y-2.5 shadow-2xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-xs font-extrabold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
+                      <Clock className="w-3.5 h-3.5 text-indigo-600" />
+                      <span>Scheduled Engineering Math &amp; Mock Rollout</span>
+                    </h3>
+                    <Link
+                      to="/test-series"
+                      className="text-[11px] font-bold text-indigo-700 hover:underline shrink-0"
+                    >
+                      All Series →
+                    </Link>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {upcomingComp.slice(0, 4).map((t) => {
+                      const opensMs = new Date(t.opensAt).getTime();
+                      const isLocked = !data.isStaff && opensMs > nowMs;
+                      const isTodayTest = getIstDateKey(t.opensAt) === todayKey;
+                      const istTimeLabel = new Date(opensMs).toLocaleString('en-IN', {
+                        timeZone: 'Asia/Kolkata',
+                        day: '2-digit',
+                        month: 'short',
+                        hour: 'numeric',
+                        minute: '2-digit',
+                        hour12: true,
+                      });
+                      return (
+                        <Link
+                          key={t.id}
+                          to={`/test-series?testId=${encodeURIComponent(t.id)}`}
+                          onTouchStart={() => prefetchRouteChunk('/test-series')}
+                          className={`p-3 rounded-xl border transition flex flex-col justify-between gap-2 ${
+                            isTodayTest
+                              ? 'bg-indigo-50/70 hover:bg-indigo-100/70 border-indigo-200'
+                              : 'bg-slate-50 hover:bg-indigo-50/40 border-slate-200/80'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2 flex-wrap">
+                            <span
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black ${
+                                isLocked
+                                  ? isTodayTest
+                                    ? 'bg-amber-100 text-amber-900 border border-amber-300'
+                                    : 'bg-slate-200 text-slate-700'
+                                  : 'bg-emerald-600 text-white'
+                              }`}
+                            >
+                              {isLocked ? (
+                                <>
+                                  <Lock className="w-2.5 h-2.5" />
+                                  <span>
+                                    {isTodayTest
+                                      ? `TODAY • Opens in ${formatCountdown(t.opensAt, nowMs)}`
+                                      : `Opens ${istTimeLabel} IST`}
+                                  </span>
+                                </>
+                              ) : (
+                                <span>{isTodayTest ? 'LIVE TODAY' : 'OPEN NOW'}</span>
+                              )}
+                            </span>
+                            {!t.isFree && (
+                              <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-800 text-[9px] font-black uppercase">
+                                PRO PASS
+                              </span>
+                            )}
+                          </div>
+                          <div>
+                            <p className="text-xs font-extrabold text-slate-900 line-clamp-1">{t.title}</p>
+                            <p className="text-[11px] text-slate-500 mt-0.5">
+                              {t.totalQuestions} Qs • {t.totalMarks} Marks • {t.durationMinutes}m
+                            </p>
+                          </div>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* 4 Micro-Analytics Tiles */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">

@@ -560,6 +560,19 @@ export interface DashboardHomePayload {
       durationMinutes: number;
       isFree: boolean;
     }>;
+    scheduledTests?: Array<{
+      id: string;
+      title: string;
+      category: string;
+      examCategory: string;
+      gatePaper: string | null;
+      subject: string | null;
+      totalQuestions: number;
+      totalMarks: number;
+      durationMinutes: number;
+      isFree: boolean;
+      opensAt: string;
+    }>;
     recentReports: Array<{
       id: string;
       testTitle: string;
