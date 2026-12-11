@@ -46,10 +46,13 @@ export interface AnswerSheetQuestionRef {
   questionId?: string | number;
   type: string;
   marks: number;
+  negativeMarks?: number;
   section?: string;
   subject?: string;
   topic?: string;
   questionText: string;
+  options?: string[];
+  correctAnswer?: string | string[] | number | number[] | null;
   solution?: string;
 }
 
@@ -83,15 +86,23 @@ function extractQuestionsForAnswerSheet(
     const sol = includeSolutions
       ? String(q.solution || q.explanation || q.detailedSolution || q.solutionText || q.rationale || '').trim()
       : undefined;
+    const rawOptions = Array.isArray(q.options)
+      ? q.options.map((opt: any) => String(opt?.text ?? opt ?? '').trim()).filter(Boolean)
+      : undefined;
+    const rawNeg = Number(q.negativeMarks);
+    const rawCorrect = includeSolutions ? (q.correctAnswer ?? q.answer ?? null) : undefined;
     return {
       questionNumber: idx + 1,
       questionId: q.id !== undefined ? q.id : idx + 1,
       type: String(q.type || 'DESCRIPTIVE').toUpperCase(),
       marks: Number(q.marks) || 1,
+      ...(Number.isFinite(rawNeg) && rawNeg > 0 ? { negativeMarks: rawNeg } : {}),
       section: q.section ? String(q.section) : undefined,
       subject: q.subject ? String(q.subject) : undefined,
       topic: q.topic ? String(q.topic) : undefined,
       questionText: qText,
+      ...(rawOptions && rawOptions.length > 0 ? { options: rawOptions } : {}),
+      ...(includeSolutions && rawCorrect !== undefined && rawCorrect !== null ? { correctAnswer: rawCorrect } : {}),
       ...(includeSolutions && sol ? { solution: sol } : {}),
     };
   });

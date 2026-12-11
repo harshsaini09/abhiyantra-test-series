@@ -316,6 +316,65 @@ export default function AnswerSheetReviewModal({
     };
   }, [isOpen, activeSub?.id, activeSub?.status, activeFiles]);
 
+  const handleDownloadQuestionPaper = () => {
+    if (referenceQuestions.length === 0) return;
+    const paperTitle = (testMeta?.title || activeItem?.testTitle || 'Question_Paper').trim();
+    const maxM = testMeta?.totalMarks ?? activeItem?.maxMarks ?? referenceQuestions.reduce((s, q) => s + (Number(q.marks) || 0), 0);
+    const lines: string[] = [
+      '============================================================',
+      paperTitle,
+      `Total Questions: ${referenceQuestions.length}  |  Maximum Marks: ${maxM}`,
+      '============================================================',
+      '',
+    ];
+
+    referenceQuestions.forEach((q) => {
+      const metaParts = [
+        `${q.marks} Mark${q.marks > 1 ? 's' : ''}`,
+        q.negativeMarks ? `Negative: -${q.negativeMarks}` : 'No Negative',
+        q.type || 'DESCRIPTIVE',
+      ];
+      if (q.section) metaParts.push(`Section: ${q.section}`);
+      if (q.subject) metaParts.push(`Subject: ${q.subject}`);
+      if (q.topic) metaParts.push(`Topic: ${q.topic}`);
+
+      lines.push(`Q.${q.questionNumber} [${metaParts.join(' | ')}]`);
+      lines.push(q.questionText || '');
+
+      if (Array.isArray(q.options) && q.options.length > 0) {
+        q.options.forEach((opt, i) => {
+          const letter = String.fromCharCode(65 + i);
+          lines.push(`  (${letter}) ${opt}`);
+        });
+      }
+
+      if (q.correctAnswer !== undefined && q.correctAnswer !== null && q.correctAnswer !== '') {
+        const ansStr = Array.isArray(q.correctAnswer)
+          ? q.correctAnswer.join(', ')
+          : String(q.correctAnswer);
+        lines.push(`Answer Key: ${ansStr}`);
+      }
+
+      if (q.solution) {
+        lines.push(`Solution / Marking Hint: ${q.solution}`);
+      }
+
+      lines.push('------------------------------------------------------------');
+      lines.push('');
+    });
+
+    const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    const safeName = paperTitle.replace(/[^a-z0-9_-]+/gi, '_').replace(/^_+|_+$/g, '') || 'Question_Paper';
+    link.download = `${safeName}_Questions.txt`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
   if (!isOpen) return null;
 
   const handleSaveEvaluation = async (goNext: boolean) => {
@@ -667,6 +726,15 @@ export default function AnswerSheetReviewModal({
                           <span>Question Paper ({referenceQuestions.length} Qs)</span>
                         </span>
                         <div className="flex items-center gap-1 text-[10px] font-bold">
+                          <button
+                            type="button"
+                            onClick={handleDownloadQuestionPaper}
+                            title="Download Question Paper (.txt)"
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white text-indigo-800 border border-indigo-200 hover:bg-indigo-50 transition cursor-pointer"
+                          >
+                            <Download className="w-2.5 h-2.5" />
+                            <span>Paper</span>
+                          </button>
                           {(
                             [
                               { id: 'split', label: 'Split' },
@@ -965,9 +1033,20 @@ export default function AnswerSheetReviewModal({
                             <BookOpen className="w-4 h-4 text-indigo-700" />
                             <span>Official Question Paper ({referenceQuestions.length} Qs)</span>
                           </span>
-                          <span className="text-[11px] font-bold text-indigo-800">
-                            Max: {testMeta?.totalMarks ?? activeItem.maxMarks} M
-                          </span>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span className="text-[11px] font-bold text-indigo-800">
+                              Max: {testMeta?.totalMarks ?? activeItem.maxMarks} M
+                            </span>
+                            <button
+                              type="button"
+                              onClick={handleDownloadQuestionPaper}
+                              title="Download full question paper with marks, options & answer key (.txt)"
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white hover:bg-indigo-50 text-indigo-800 border border-indigo-200 text-[10px] font-extrabold transition cursor-pointer shadow-2xs"
+                            >
+                              <Download className="w-3 h-3" />
+                              <span>Download</span>
+                            </button>
+                          </div>
                         </div>
                         <div className="flex items-center gap-1 flex-wrap">
                           <button

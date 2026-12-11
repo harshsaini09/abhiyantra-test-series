@@ -302,10 +302,13 @@ export interface AnswerSheetQuestionRef {
   questionId?: string | number;
   type: string;
   marks: number;
+  negativeMarks?: number;
   section?: string;
   subject?: string;
   topic?: string;
   questionText: string;
+  options?: string[];
+  correctAnswer?: string | string[] | number | number[] | null;
   solution?: string;
 }
 
