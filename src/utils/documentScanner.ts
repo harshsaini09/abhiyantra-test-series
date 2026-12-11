@@ -182,7 +182,7 @@ export async function scanImageFileToDocument(
 /**
  * Rotates a captured JPEG dataUrl clockwise by 90 degrees cleanly.
  */
-export async function rotateDataUrl90(dataUrl: string): Promise<{ dataUrl: string; sizeBytes: number }> {
+export async function rotateDataUrl90(dataUrl: string): Promise<{ dataUrl: string; sizeBytes: number; width: number; height: number }> {
   const img = await new Promise<HTMLImageElement>((resolve, reject) => {
     const el = new Image();
     el.onload = () => resolve(el);
@@ -206,5 +206,165 @@ export async function rotateDataUrl90(dataUrl: string): Promise<{ dataUrl: strin
   return {
     dataUrl: nextUrl,
     sizeBytes: estimateDataUrlBytes(nextUrl),
+    width: h,
+    height: w,
   };
+}
+
+export interface NormalizedCropRect {
+  x: number; // 0..1
+  y: number; // 0..1
+  w: number; // 0..1
+  h: number; // 0..1
+}
+
+export async function fileToPreviewDataUrl(file: File, maxDim = 1800): Promise<{ dataUrl: string; width: number; height: number }> {
+  const bitmapUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('Could not decode image file.'));
+      el.src = bitmapUrl;
+    });
+    const nw = img.naturalWidth || img.width;
+    const nh = img.naturalHeight || img.height;
+    const scale = Math.min(1, maxDim / Math.max(nw, nh));
+    const w = Math.max(1, Math.round(nw * scale));
+    const h = Math.max(1, Math.round(nh * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Canvas 2D context unavailable.');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(img, 0, 0, w, h);
+    return { dataUrl: canvas.toDataURL('image/jpeg', 0.92), width: w, height: h };
+  } finally {
+    URL.revokeObjectURL(bitmapUrl);
+  }
+}
+
+export async function cropAndScanDataUrl(
+  sourceDataUrl: string,
+  crop: NormalizedCropRect,
+  scanMode: ScanFilterMode = 'color'
+): Promise<ScannedPageOutput> {
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const el = new Image();
+    el.onload = () => resolve(el);
+    el.onerror = () => reject(new Error('Could not decode image for cropping.'));
+    el.src = sourceDataUrl;
+  });
+
+  const natW = img.naturalWidth || img.width;
+  const natH = img.naturalHeight || img.height;
+  const sx = Math.max(0, Math.min(natW - 1, Math.round(crop.x * natW)));
+  const sy = Math.max(0, Math.min(natH - 1, Math.round(crop.y * natH)));
+  const sw = Math.max(16, Math.min(natW - sx, Math.round(crop.w * natW)));
+  const sh = Math.max(16, Math.min(natH - sy, Math.round(crop.h * natH)));
+
+  const scale = Math.min(1, MAX_SCAN_DIMENSION / Math.max(sw, sh));
+  const outW = Math.max(1, Math.round(sw * scale));
+  const outH = Math.max(1, Math.round(sh * scale));
+
+  const canvas = document.createElement('canvas');
+  canvas.width = outW;
+  canvas.height = outH;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Canvas 2D context unavailable.');
+
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, outW, outH);
+  ctx.drawImage(img, sx, sy, sw, sh, 0, 0, outW, outH);
+
+  applyDocumentScanEnhancement(canvas, scanMode);
+  return encodeCanvasCompactJpeg(canvas, scanMode);
+}
+
+function dataUrlToUint8Array(dataUrl: string): Uint8Array {
+  const b64 = dataUrl.split(',')[1] || '';
+  const binary = atob(b64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
+/**
+ * Combines 1 or more JPEG scanned pages into a single valid PDF File using native DCTDecode streams.
+ */
+export function buildPdfFromJpegPages(
+  pages: Array<{ dataUrl: string; width: number; height: number }>,
+  fileName = 'answer_sheet.pdf'
+): File {
+  const encoder = new TextEncoder();
+  const chunks: Uint8Array[] = [];
+  const offsets: number[] = [0]; // index 0 = free object
+  let bytePos = 0;
+
+  const pushStr = (s: string) => {
+    const b = encoder.encode(s);
+    chunks.push(b);
+    bytePos += b.length;
+  };
+  const pushBytes = (b: Uint8Array) => {
+    chunks.push(b);
+    bytePos += b.length;
+  };
+
+  pushStr('%PDF-1.4\n%\xFF\xFF\xFF\xFF\n');
+
+  const pageObjIds: number[] = [];
+  for (let i = 0; i < pages.length; i++) {
+    pageObjIds.push(3 + i * 3);
+  }
+
+  // Object 1: Catalog
+  offsets.push(bytePos);
+  pushStr('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+
+  // Object 2: Pages
+  offsets.push(bytePos);
+  pushStr(`2 0 obj\n<< /Type /Pages /Kids [${pageObjIds.map((id) => `${id} 0 R`).join(' ')}] /Count ${pages.length} >>\nendobj\n`);
+
+  // Objects 3..N: Page, Content, Image XObject
+  pages.forEach((p, idx) => {
+    const jpegBytes = dataUrlToUint8Array(p.dataUrl);
+    const pageW = 595.28; // A4 width in pt
+    const pageH = Math.max(100, Math.round(((p.height || 1400) / Math.max(1, p.width || 1000)) * pageW * 100) / 100);
+    const pageId = 3 + idx * 3;
+    const contentId = pageId + 1;
+    const imgId = pageId + 2;
+
+    offsets.push(bytePos);
+    pushStr(
+      `${pageId} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageW} ${pageH}] /Resources << /XObject << /Im0 ${imgId} 0 R >> >> /Contents ${contentId} 0 R >>\nendobj\n`
+    );
+
+    const streamCmd = `q\n${pageW} 0 0 ${pageH} 0 0 cm\n/Im0 Do\nQ\n`;
+    offsets.push(bytePos);
+    pushStr(`${contentId} 0 obj\n<< /Length ${streamCmd.length} >>\nstream\n${streamCmd}endstream\nendobj\n`);
+
+    offsets.push(bytePos);
+    pushStr(
+      `${imgId} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${p.width} /Height ${p.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpegBytes.length} >>\nstream\n`
+    );
+    pushBytes(jpegBytes);
+    pushStr('\nendstream\nendobj\n');
+  });
+
+  const xrefOffset = bytePos;
+  const totalObjects = offsets.length;
+  pushStr(`xref\n0 ${totalObjects}\n`);
+  pushStr('0000000000 65535 f \n');
+  for (let i = 1; i < totalObjects; i++) {
+    pushStr(`${String(offsets[i]).padStart(10, '0')} 00000 n \n`);
+  }
+  pushStr(`trailer\n<< /Size ${totalObjects} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`);
+
+  const blob = new Blob(chunks as BlobPart[], { type: 'application/pdf' });
+  return new File([blob], fileName, { type: 'application/pdf' });
 }

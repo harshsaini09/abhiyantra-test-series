@@ -1,27 +1,33 @@
 import { useState, useEffect, useRef } from 'react';
-import QRCode from 'qrcode';
 import {
-  Smartphone,
+  Camera,
   Clock,
   CheckCircle2,
   AlertTriangle,
   Trash2,
   Lock,
   Upload,
-  RefreshCw,
   FileText,
   ShieldCheck,
   ExternalLink,
-  FileUp,
+  Crop,
+  ImagePlus,
+  Sparkles,
 } from 'lucide-react';
 import {
-  createAnswerSheetQrTokenApi,
   fetchAnswerSheetStatusApi,
   uploadAnswerSheetPartApi,
   finalizeAnswerSheetApi,
 } from '../utils/api';
+import {
+  buildPdfFromJpegPages,
+  fileToPreviewDataUrl,
+  scanImageFileToDocument,
+  type ScanFilterMode,
+} from '../utils/documentScanner';
 import type { AnswerSheetQuestionRef, AnswerSheetSubmissionSummary } from '../types';
 import { ActionButtonLoadingContent } from './ActionWaveLoader';
+import PageCropFilterModal from './PageCropFilterModal';
 
 interface AnswerSheetUploaderProps {
   submissionId: string;
@@ -33,6 +39,16 @@ interface AnswerSheetUploaderProps {
   handoffToken?: string;
   allowQrHandoff?: boolean;
   onFinalized?: (submission: AnswerSheetSubmissionSummary) => void;
+}
+
+interface ScannedPageItem {
+  id: string;
+  rawDataUrl: string;
+  dataUrl: string;
+  width: number;
+  height: number;
+  sizeBytes: number;
+  scanMode: ScanFilterMode;
 }
 
 const RAW_CHUNK_SIZE = 1.4 * 1024 * 1024; // ~1.4MB raw -> ~1.9MB base64 (safely below Vercel 4.5MB payload cap)
@@ -70,7 +86,6 @@ export default function AnswerSheetUploader({
   initialServerNow,
   initialStatus = 'PENDING',
   handoffToken,
-  allowQrHandoff = true,
   onFinalized,
 }: AnswerSheetUploaderProps) {
   const [status, setStatus] = useState<string>(initialStatus);
@@ -82,15 +97,22 @@ export default function AnswerSheetUploader({
     Math.max(0, new Date(initialDeadlineAt).getTime() - (initialServerNow ? new Date(initialServerNow).getTime() : Date.now()))
   );
 
-  // Single Main PDF selection & preview URL
+  // Scanned Camera Pages (with Crop + Magic Color) OR Direct PDF selection
+  const [scannedPages, setScannedPages] = useState<ScannedPageItem[]>([]);
   const [selectedPdf, setSelectedPdf] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [processingPhoto, setProcessingPhoto] = useState(false);
 
-  // QR Code Handoff state
-  const [showQrPanel, setShowQrPanel] = useState(false);
-  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
-  const [qrLoading, setQrLoading] = useState(false);
+  // Crop & Filter Modal state
+  const [cropDraft, setCropDraft] = useState<{
+    rawDataUrl: string;
+    editingId?: string;
+    initialFilter: ScanFilterMode;
+  } | null>(null);
+
+  const cameraInputRef = useRef<HTMLInputElement | null>(null);
+  const galleryInputRef = useRef<HTMLInputElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Submission progress
   const [submitting, setSubmitting] = useState(false);
@@ -131,7 +153,7 @@ export default function AnswerSheetUploader({
   onFinalizedRef.current = onFinalized;
   const finalizedNotifiedRef = useRef(false);
 
-  // Sync status from server on mount & while QR handoff is open
+  // Sync status from server on mount
   useEffect(() => {
     let active = true;
     const syncStatus = async () => {
@@ -152,17 +174,54 @@ export default function AnswerSheetUploader({
           }
         }
       } catch {
-        // ignore transient poll errors
+        // ignore transient errors
       }
     };
     syncStatus();
-
-    const poll = showQrPanel && status === 'PENDING' ? setInterval(syncStatus, 4000) : null;
     return () => {
       active = false;
-      if (poll) clearInterval(poll);
     };
-  }, [submissionId, handoffToken, showQrPanel, status]);
+  }, [submissionId, handoffToken]);
+
+  const handlePhotoFilesSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (files.length === 0) return;
+
+    setErrorMsg(null);
+    setSelectedPdf(null);
+
+    try {
+      setProcessingPhoto(true);
+      if (files.length === 1) {
+        const preview = await fileToPreviewDataUrl(files[0], 1800);
+        setCropDraft({
+          rawDataUrl: preview.dataUrl,
+          initialFilter: 'color',
+        });
+      } else {
+        const added: ScannedPageItem[] = [];
+        for (const f of files) {
+          const preview = await fileToPreviewDataUrl(f, 1800);
+          const scanned = await scanImageFileToDocument(f, 'color');
+          added.push({
+            id: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+            rawDataUrl: preview.dataUrl,
+            dataUrl: scanned.dataUrl,
+            width: scanned.width,
+            height: scanned.height,
+            sizeBytes: scanned.sizeBytes,
+            scanMode: scanned.scanMode,
+          });
+        }
+        setScannedPages((prev) => [...prev, ...added]);
+      }
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Could not process the captured photo.');
+    } finally {
+      setProcessingPhoto(false);
+    }
+  };
 
   const handleSelectPdf = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -190,36 +249,34 @@ export default function AnswerSheetUploader({
       // ignore if slice fails on older browsers
     }
 
+    setScannedPages([]);
     setSelectedPdf(file);
     e.target.value = '';
   };
 
-  const handleGenerateQr = async () => {
-    try {
-      setQrLoading(true);
-      setErrorMsg(null);
-      const { token } = await createAnswerSheetQrTokenApi(submissionId);
-      const url = `${window.location.origin}/upload-sheet?submissionId=${encodeURIComponent(submissionId)}&token=${encodeURIComponent(token)}`;
-      const qr = await QRCode.toDataURL(url, { width: 220, margin: 2 });
-      setQrDataUrl(qr);
-      setShowQrPanel(true);
-    } catch (err: any) {
-      setErrorMsg(err?.message || 'Could not generate phone QR link.');
-    } finally {
-      setQrLoading(false);
-    }
-  };
-
   const handleSubmitAndLock = async () => {
     setErrorMsg(null);
-    if (!selectedPdf) {
-      setErrorMsg('Please choose your main answer sheet PDF file before submitting.');
+    let pdfToUpload = selectedPdf;
+
+    if (!pdfToUpload && scannedPages.length === 0) {
+      setErrorMsg('Please scan pages with your camera or choose a PDF file before submitting.');
       return;
     }
 
     try {
       setSubmitting(true);
-      const buffer = await selectedPdf.arrayBuffer();
+      if (!pdfToUpload && scannedPages.length > 0) {
+        setUploadProgressText(`Building ${scannedPages.length}-page Answer Sheet PDF...`);
+        pdfToUpload = buildPdfFromJpegPages(scannedPages, 'answer_sheet_scanned.pdf');
+        if (pdfToUpload.size > MAX_PDF_BYTES) {
+          throw new Error('Combined PDF exceeds 24 MB. Please remove extra pages or crop tightly.');
+        }
+      }
+
+      if (!pdfToUpload) return;
+
+      const captureMethod = scannedPages.length > 0 ? 'LIVE_CAMERA' : 'PDF_UPLOAD';
+      const buffer = await pdfToUpload.arrayBuffer();
       const totalChunks = Math.max(1, Math.ceil(buffer.byteLength / RAW_CHUNK_SIZE));
       for (let c = 0; c < totalChunks; c++) {
         setUploadProgressText(
@@ -234,20 +291,20 @@ export default function AnswerSheetUploader({
           submissionId,
           {
             fileKey: 'pdf_main',
-            fileName: selectedPdf.name || 'answer_sheet.pdf',
+            fileName: pdfToUpload.name || 'answer_sheet.pdf',
             mimeType: 'application/pdf',
             pageOrder: 0,
             chunkIndex: c,
             totalChunks,
             chunkBase64: sliceB64,
-            captureMethod: 'PDF_UPLOAD',
+            captureMethod,
           },
           handoffToken
         );
       }
 
       setUploadProgressText('Verifying & locking PDF submission...');
-      const res = await finalizeAnswerSheetApi(submissionId, 'PDF_UPLOAD', handoffToken);
+      const res = await finalizeAnswerSheetApi(submissionId, captureMethod, handoffToken);
       setStatus('FINALIZED');
       setFinalMeta(res.submission);
       onFinalized?.(res.submission);
@@ -285,7 +342,9 @@ export default function AnswerSheetUploader({
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2 border-t border-emerald-200/80 text-xs">
             <div className="bg-white/80 rounded-xl p-2.5 border border-emerald-200/60">
               <span className="text-emerald-700 font-semibold block text-[10px] uppercase">Mode</span>
-              <span className="font-bold text-slate-900">Main PDF Upload</span>
+              <span className="font-bold text-slate-900">
+                {finalMeta.captureMethod === 'LIVE_CAMERA' ? 'Camera Scan PDF' : 'Main PDF Upload'}
+              </span>
             </div>
             <div className="bg-white/80 rounded-xl p-2.5 border border-emerald-200/60">
               <span className="text-emerald-700 font-semibold block text-[10px] uppercase">Files</span>
@@ -339,6 +398,7 @@ export default function AnswerSheetUploader({
   }
 
   const isUrgent = remainingMs < 2 * 60 * 1000;
+  const totalScannedSize = scannedPages.reduce((acc, p) => acc + p.sizeBytes, 0);
 
   return (
     <div className="bg-white border-2 border-indigo-200 rounded-2xl sm:rounded-3xl shadow-md overflow-hidden w-full max-w-full min-w-0">
@@ -350,10 +410,10 @@ export default function AnswerSheetUploader({
             <span>Official Answer Sheet Upload</span>
           </div>
           <h3 className="text-lg sm:text-xl font-extrabold tracking-tight">
-            Upload Your Main Answer Sheet PDF
+            Scan with Camera or Upload PDF
           </h3>
           <p className="text-xs text-slate-300">
-            Scan all written answer pages into <strong>one single PDF</strong> and upload it before the countdown ends.
+            Capture pages directly with your phone camera (with <strong>Crop &amp; Magic Color</strong>) or upload a single PDF before the timer ends.
           </p>
         </div>
 
@@ -375,65 +435,23 @@ export default function AnswerSheetUploader({
       </div>
 
       <div className="p-3.5 sm:p-6 space-y-4 sm:space-y-5 min-w-0">
-        {/* Desktop QR Handoff Strip */}
-        {allowQrHandoff && (
-          <div className="bg-indigo-50/70 border border-indigo-200 rounded-2xl p-3.5 sm:p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-3 sm:gap-4">
-            <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
-                <Smartphone className="w-5 h-5" />
-              </div>
-              <div>
-                <h4 className="text-xs sm:text-sm font-extrabold text-slate-900">
-                  On a Laptop? Scan QR to Upload PDF from Your Phone
-                </h4>
-                <p className="text-[11px] sm:text-xs text-slate-600">
-                  Opens this exact submission on your phone so you can directly pick and upload your scanned PDF.
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              disabled={qrLoading}
-              onClick={handleGenerateQr}
-              className={`relative overflow-hidden px-4 py-2 rounded-xl text-white text-xs font-bold flex items-center gap-2 transition cursor-pointer shrink-0 disabled:opacity-75 ${
-                qrLoading ? 'bg-slate-900 cursor-wait scale-[0.98]' : 'bg-indigo-600 hover:bg-indigo-700'
-              }`}
-            >
-              {qrLoading ? (
-                <ActionButtonLoadingContent tone="indigo" label="Generating QR..." size="xs" />
-              ) : (
-                <>
-                  <Smartphone className="w-4 h-4" />
-                  <span>{showQrPanel ? 'Refresh Phone QR' : 'Upload from Phone via QR'}</span>
-                </>
-              )}
-            </button>
-          </div>
-        )}
-
-        {showQrPanel && qrDataUrl && (
-          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 flex flex-col sm:flex-row items-center gap-5">
-            <img
-              src={qrDataUrl}
-              alt="Scan with Phone to Upload PDF"
-              className="w-40 h-40 rounded-xl border border-slate-300 bg-white p-1"
-            />
-            <div className="space-y-2 text-center sm:text-left">
-              <h5 className="text-sm font-extrabold text-slate-900">
-                Scan QR with Phone Camera to Upload Your Main PDF
-              </h5>
-              <p className="text-xs text-slate-600 max-w-md">
-                Open the link on your phone and upload your single combined answer sheet PDF before the timer expires.
-              </p>
-              <div className="inline-flex items-center gap-2 text-xs font-bold text-indigo-700 bg-indigo-100 px-3 py-1 rounded-full">
-                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                <span>Waiting for phone PDF upload...</span>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Single Main PDF Upload Dropzone */}
+        {/* Hidden Inputs: Native Camera, Gallery Photos, and PDF Picker */}
+        <input
+          ref={cameraInputRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          onChange={handlePhotoFilesSelected}
+          className="hidden"
+        />
+        <input
+          ref={galleryInputRef}
+          type="file"
+          accept="image/*"
+          multiple
+          onChange={handlePhotoFilesSelected}
+          className="hidden"
+        />
         <input
           ref={fileInputRef}
           type="file"
@@ -442,26 +460,132 @@ export default function AnswerSheetUploader({
           className="hidden"
         />
 
-        <div
-          onClick={() => !submitting && fileInputRef.current?.click()}
-          className="rounded-2xl border-2 border-dashed border-indigo-300 hover:border-indigo-500 bg-indigo-50/35 hover:bg-indigo-50/60 p-6 sm:p-8 text-center space-y-3 cursor-pointer transition"
-        >
-          <div className="w-12 h-12 rounded-2xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center mx-auto">
-            <FileUp className="w-6 h-6" />
-          </div>
+        {/* Primary Capture & Upload Controls */}
+        <div className="rounded-2xl border-2 border-dashed border-indigo-300 bg-indigo-50/35 p-5 sm:p-6 text-center space-y-3.5">
           <div className="space-y-1">
             <p className="text-sm sm:text-base font-black text-slate-900">
-              {selectedPdf ? 'Change Selected PDF File' : 'Select Main Answer Sheet PDF'}
+              Capture Answer Pages with Phone Camera
             </p>
             <p className="text-xs text-slate-500 max-w-md mx-auto">
-              Combine all your written answer pages into <strong>1 single PDF</strong> (max 24 MB) and select it here.
+              Snap each written page using your phone camera, crop edges, and apply <strong>Magic Color</strong> for a crisp PDF scan.
             </p>
           </div>
-          <span className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-indigo-700 text-white text-xs font-bold transition shadow-xs">
-            <FileText className="w-4 h-4" />
-            <span>{selectedPdf ? 'Choose Different PDF (.pdf)' : 'Choose PDF File (.pdf)'}</span>
-          </span>
+
+          <div className="flex flex-wrap items-center justify-center gap-2.5">
+            <button
+              type="button"
+              disabled={submitting || processingPhoto}
+              onClick={() => cameraInputRef.current?.click()}
+              className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-black shadow-md shadow-indigo-600/20 transition cursor-pointer disabled:opacity-60"
+            >
+              <Camera className="w-4 h-4" />
+              <span>{scannedPages.length > 0 ? 'Scan Next Page (Camera)' : 'Open Phone Camera'}</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={submitting || processingPhoto}
+              onClick={() => galleryInputRef.current?.click()}
+              className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 text-xs font-bold transition cursor-pointer disabled:opacity-60"
+            >
+              <ImagePlus className="w-4 h-4 text-indigo-600" />
+              <span>Add Photo from Gallery</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={submitting || processingPhoto}
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition cursor-pointer disabled:opacity-60"
+            >
+              <FileText className="w-4 h-4" />
+              <span>{selectedPdf ? 'Change PDF (.pdf)' : 'Choose PDF (.pdf)'}</span>
+            </button>
+          </div>
+
+          {processingPhoto && (
+            <p className="text-xs font-bold text-indigo-700 animate-pulse">
+              Preparing image for crop &amp; Magic Color...
+            </p>
+          )}
         </div>
+
+        {/* Scanned Camera Pages Grid */}
+        {scannedPages.length > 0 && (
+          <div className="space-y-3 rounded-2xl bg-slate-50 border border-slate-200 p-3.5 sm:p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="text-xs sm:text-sm font-extrabold text-slate-900">
+                  Scanned Pages ({scannedPages.length})
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">
+                  {formatFileSize(totalScannedSize)} · Auto-combines into 1 PDF
+                </span>
+              </div>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => setScannedPages([])}
+                className="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer disabled:opacity-50"
+              >
+                Clear All Pages
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+              {scannedPages.map((page, idx) => (
+                <div
+                  key={page.id}
+                  className="bg-white rounded-xl border border-slate-200 overflow-hidden flex flex-col shadow-2xs"
+                >
+                  <div className="relative aspect-[3/4] bg-slate-100 overflow-hidden">
+                    <img
+                      src={page.dataUrl}
+                      alt={`Page ${idx + 1}`}
+                      className="w-full h-full object-cover"
+                    />
+                    <span className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded-md bg-slate-900/80 text-white text-[10px] font-black">
+                      Page {idx + 1}
+                    </span>
+                    <span className="absolute bottom-1.5 left-1.5 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-600/90 text-white text-[9px] font-bold">
+                      {page.scanMode === 'color' && <Sparkles className="w-2.5 h-2.5" />}
+                      {page.scanMode === 'color' ? 'Magic Color' : 'Original'}
+                    </span>
+                  </div>
+
+                  <div className="p-2 flex items-center justify-between gap-1 border-t border-slate-100">
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={() =>
+                        setCropDraft({
+                          rawDataUrl: page.rawDataUrl,
+                          editingId: page.id,
+                          initialFilter: page.scanMode,
+                        })
+                      }
+                      className="flex-1 inline-flex items-center justify-center gap-1 py-1 px-2 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-800 text-[10px] font-extrabold cursor-pointer disabled:opacity-50"
+                    >
+                      <Crop className="w-3 h-3" />
+                      <span>Crop / Filter</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={() =>
+                        setScannedPages((prev) => prev.filter((p) => p.id !== page.id))
+                      }
+                      className="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 cursor-pointer disabled:opacity-50"
+                      title="Remove page"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Selected PDF Preview Strip */}
         {selectedPdf && (
@@ -515,11 +639,11 @@ export default function AnswerSheetUploader({
         {/* Final Submit Button */}
         <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <p className="text-[11px] text-slate-500">
-            Your PDF is uploaded cleanly in chunks so even mobile data stays reliable. Once locked, your teacher will evaluate it right alongside the question paper.
+            Scanned pages automatically combine into 1 clean PDF and upload in chunks so even mobile data stays reliable.
           </p>
           <button
             type="button"
-            disabled={submitting || !selectedPdf}
+            disabled={submitting || (!selectedPdf && scannedPages.length === 0)}
             onClick={handleSubmitAndLock}
             className={`relative overflow-hidden w-full sm:w-auto px-4 sm:px-6 py-3 rounded-2xl text-white text-xs sm:text-sm font-black flex items-center justify-center gap-2 shadow-md transition cursor-pointer shrink-0 ${
               submitting
@@ -536,12 +660,62 @@ export default function AnswerSheetUploader({
             ) : (
               <>
                 <Upload className="w-4 h-4" />
-                <span>Upload &amp; Lock Main Answer PDF</span>
+                <span>
+                  {scannedPages.length > 0
+                    ? `Create PDF (${scannedPages.length} Page${scannedPages.length > 1 ? 's' : ''}) & Submit`
+                    : 'Upload & Lock Main Answer PDF'}
+                </span>
               </>
             )}
           </button>
         </div>
       </div>
+
+      {/* Crop & Magic Color Modal */}
+      <PageCropFilterModal
+        isOpen={Boolean(cropDraft)}
+        rawDataUrl={cropDraft?.rawDataUrl || null}
+        initialFilter={cropDraft?.initialFilter || 'color'}
+        pageLabel={
+          cropDraft?.editingId
+            ? `Edit Page ${scannedPages.findIndex((p) => p.id === cropDraft.editingId) + 1}`
+            : `Scan Page ${scannedPages.length + 1}`
+        }
+        onCancel={() => setCropDraft(null)}
+        onConfirm={(output, rawUsed) => {
+          if (cropDraft?.editingId) {
+            setScannedPages((prev) =>
+              prev.map((p) =>
+                p.id === cropDraft.editingId
+                  ? {
+                      ...p,
+                      rawDataUrl: rawUsed,
+                      dataUrl: output.dataUrl,
+                      width: output.width,
+                      height: output.height,
+                      sizeBytes: output.sizeBytes,
+                      scanMode: output.scanMode,
+                    }
+                  : p
+              )
+            );
+          } else {
+            setScannedPages((prev) => [
+              ...prev,
+              {
+                id: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+                rawDataUrl: rawUsed,
+                dataUrl: output.dataUrl,
+                width: output.width,
+                height: output.height,
+                sizeBytes: output.sizeBytes,
+                scanMode: output.scanMode,
+              },
+            ]);
+          }
+          setCropDraft(null);
+        }}
+      />
     </div>
   );
 }
