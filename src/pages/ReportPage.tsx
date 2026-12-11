@@ -1,7 +1,7 @@
 // ============================================================
 // Report Card & Solution Review Page
 // ============================================================
-import { useState, useEffect, useRef } from 'react';
+import { lazy, Suspense, useState, useEffect, useRef } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import {
   Trophy,
@@ -47,7 +47,7 @@ import RichContent from '../components/RichContent';
 import { QuestionImage } from '../components/ImageLightbox';
 import Navbar from '../components/Navbar';
 import AnswerSheetUploader from '../components/AnswerSheetUploader';
-import CheckedSheetViewerModal from '../components/CheckedSheetViewerModal';
+const CheckedSheetViewerModal = lazy(() => import('../components/CheckedSheetViewerModal'));
 import { exitDocumentFullscreen } from '../utils/fullscreen';
 
 type FilterTab = 'all' | 'correct' | 'incorrect' | 'unattempted';
@@ -354,16 +354,20 @@ export default function ReportPage() {
                 </button>
               </div>
             )}
-            <CheckedSheetViewerModal
-              isOpen={viewingCheckedSheet}
-              onClose={() => setViewingCheckedSheet(false)}
-              submissionId={answerSheetSub.id}
-              testTitle={results.testData.title}
-              checkedFile={answerSheetSub.checkedFile}
-              teacherScore={answerSheetSub.teacherScore}
-              maxMarks={results.maxMarks}
-              teacherRemarks={answerSheetSub.teacherRemarks}
-            />
+            {viewingCheckedSheet && (
+              <Suspense fallback={null}>
+                <CheckedSheetViewerModal
+                  isOpen={viewingCheckedSheet}
+                  onClose={() => setViewingCheckedSheet(false)}
+                  submissionId={answerSheetSub.id}
+                  testTitle={results.testData.title}
+                  checkedFile={answerSheetSub.checkedFile}
+                  teacherScore={answerSheetSub.teacherScore}
+                  maxMarks={results.maxMarks}
+                  teacherRemarks={answerSheetSub.teacherRemarks}
+                />
+              </Suspense>
+            )}
           </div>
         )}
 

@@ -1582,10 +1582,10 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
                                 }
                                 if (sub.status === 'FINALIZED') {
                                   return (
-                                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                                      <span className="px-3 py-2 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1.5">
-                                        <CheckCircle className="w-3.5 h-3.5" />
-                                        <span>
+                                    <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto min-w-0">
+                                      <span className="px-3 py-2 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1.5 min-w-0 max-w-full">
+                                        <CheckCircle className="w-3.5 h-3.5 shrink-0" />
+                                        <span className="truncate">
                                           {sub.teacherScore !== null && sub.teacherScore !== undefined
                                             ? `Sheet Graded (${sub.teacherScore})`
                                             : 'Sheet Uploaded'}
@@ -1595,9 +1595,9 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
                                         <button
                                           type="button"
                                           onClick={() => setViewingCheckedCard(rc)}
-                                          className="px-3 py-2 rounded-xl text-xs font-extrabold bg-indigo-600 hover:bg-indigo-700 text-white transition shadow-xs flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                                          className="flex-1 sm:flex-none px-3 py-2 rounded-xl text-xs font-extrabold bg-indigo-600 hover:bg-indigo-700 text-white transition shadow-xs flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
                                         >
-                                          <FileCheck2 className="w-3.5 h-3.5" />
+                                          <FileCheck2 className="w-3.5 h-3.5 shrink-0" />
                                           <span>View Checked Sheet</span>
                                         </button>
                                       )}
