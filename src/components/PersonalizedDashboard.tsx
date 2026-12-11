@@ -693,8 +693,8 @@ export const PersonalizedDashboard: React.FC = () => {
                 AI Prompt &amp; My Tests
               </Link>
               <Link
-                to="/academics/announcements"
-                onMouseEnter={() => prefetchRouteChunk('/academics/announcements')}
+                to="/announcements"
+                onMouseEnter={() => prefetchRouteChunk('/announcements')}
                 className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-xs font-bold transition whitespace-nowrap"
               >
                 Announcements
@@ -829,8 +829,8 @@ export const PersonalizedDashboard: React.FC = () => {
                           <ArrowRight className="w-3.5 h-3.5" />
                         </Link>
                         <Link
-                          to="/academics/announcements"
-                          onTouchStart={() => prefetchRouteChunk('/academics/announcements')}
+                          to="/announcements"
+                          onTouchStart={() => prefetchRouteChunk('/announcements')}
                           className="min-h-[42px] inline-flex items-center justify-center px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold transition"
                         >
                           Past Schedule
@@ -899,8 +899,8 @@ export const PersonalizedDashboard: React.FC = () => {
                         <ArrowRight className="w-3.5 h-3.5" />
                       </Link>
                       <Link
-                        to="/academics/announcements"
-                        onTouchStart={() => prefetchRouteChunk('/academics/announcements')}
+                        to="/announcements"
+                        onTouchStart={() => prefetchRouteChunk('/announcements')}
                         className="min-h-[42px] inline-flex items-center justify-center px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold transition"
                       >
                         Schedule
@@ -924,7 +924,7 @@ export const PersonalizedDashboard: React.FC = () => {
                         Upcoming Plan
                       </h3>
                       <Link
-                        to="/academics/announcements"
+                        to="/announcements"
                         className="text-[11px] font-bold text-amber-700 hover:underline"
                       >
                         Full List →
@@ -938,7 +938,7 @@ export const PersonalizedDashboard: React.FC = () => {
                         </p>
                         {data.boards.hasPastAnnouncements && (
                           <Link
-                            to="/academics/announcements"
+                            to="/announcements"
                             className="inline-block text-[11px] font-bold text-amber-700 hover:underline"
                           >
                             View Past Schedule →
@@ -953,7 +953,7 @@ export const PersonalizedDashboard: React.FC = () => {
                           return (
                             <Link
                               key={item.id}
-                              to="/academics/announcements"
+                              to="/announcements"
                               className={`flex items-center gap-2.5 p-2 rounded-xl border transition ${
                                 isTodayItem
                                   ? 'bg-amber-50/80 hover:bg-amber-100/70 border-amber-200'
@@ -1113,6 +1113,14 @@ export const PersonalizedDashboard: React.FC = () => {
                       >
                         <Terminal className="w-3.5 h-3.5 text-emerald-400" />
                         <span>Python IDE</span>
+                      </Link>
+                      <Link
+                        to="/announcements"
+                        onTouchStart={() => prefetchRouteChunk('/announcements')}
+                        className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-300 text-xs font-bold transition"
+                      >
+                        <Megaphone className="w-3.5 h-3.5" />
+                        <span>Schedule</span>
                       </Link>
                     </div>
                   </div>
@@ -1294,12 +1302,21 @@ export const PersonalizedDashboard: React.FC = () => {
                       <Clock className="w-3.5 h-3.5 text-indigo-600" />
                       <span>Scheduled Engineering Math &amp; Mock Rollout</span>
                     </h3>
-                    <Link
-                      to="/test-series"
-                      className="text-[11px] font-bold text-indigo-700 hover:underline shrink-0"
-                    >
-                      All Series →
-                    </Link>
+                    <div className="flex items-center gap-3 shrink-0">
+                      <Link
+                        to="/announcements"
+                        onTouchStart={() => prefetchRouteChunk('/announcements')}
+                        className="text-[11px] font-bold text-indigo-700 hover:underline"
+                      >
+                        Schedule →
+                      </Link>
+                      <Link
+                        to="/test-series"
+                        className="text-[11px] font-bold text-slate-500 hover:underline"
+                      >
+                        All Series →
+                      </Link>
+                    </div>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     {upcomingComp.slice(0, 4).map((t) => {

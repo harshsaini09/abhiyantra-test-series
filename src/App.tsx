@@ -124,7 +124,8 @@ export function prefetchRouteChunk(path: string) {
   if (path === '/' || path === '') void import('./pages/HomeHubPage');
   else if (path === '/competitive' || path === '/exams') void import('./pages/LandingPage');
   else if (path === '/academics' || path === '/school-college') void import('./pages/AcademicsHubPage');
-  else if (path.startsWith('/academics/announcements')) void import('./pages/AcademicAnnouncementsPage');
+  else if (path.startsWith('/academics/announcements') || path.startsWith('/announcements'))
+    void import('./pages/AcademicAnnouncementsPage');
   else if (path.startsWith('/academics/test-series')) void import('./pages/TestSeriesPage');
   else if (path.startsWith('/academics/report-cards')) void import('./pages/ReportCardsPage');
   else if (path.startsWith('/academics/my-tests')) void import('./pages/MyPersonalTestsPage');
@@ -204,6 +205,7 @@ export default function App() {
           <Route path="/exams" element={<LandingPage />} />
           <Route path="/academics" element={<AcademicsHubPage />} />
           <Route path="/academics/announcements" element={<AcademicAnnouncementsPage />} />
+          <Route path="/announcements" element={<AcademicAnnouncementsPage />} />
           <Route path="/academics/test-series" element={<TestSeriesPage portalMode="ACADEMICS" />} />
           <Route
             path="/academics/report-cards"

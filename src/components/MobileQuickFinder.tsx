@@ -120,7 +120,7 @@ export default function MobileQuickFinder({
       {
         title: 'Upcoming Test Schedule & Notices',
         subtitle: 'Daily test timetable & direct launch',
-        to: '/academics/announcements',
+        to: '/announcements',
         badge: 'Schedule',
         kind: 'PAGE',
       },

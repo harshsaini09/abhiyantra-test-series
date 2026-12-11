@@ -2,6 +2,7 @@ import { Router, Response } from 'express';
 import { prisma, isDbConfigured } from './db.js';
 import { AuthenticatedRequest, isTeacherOrAdminUser, requireAuth } from './auth.js';
 import { announcementMatchesStudentClass } from './academicClasses.js';
+import { announcementMatchesStudentContext } from './lib/announcementSync.js';
 import {
   classifyAnnouncementDay,
   filterTodayAndUpcomingAnnouncements,
@@ -132,6 +133,7 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
                 },
               }),
               prisma.academicAnnouncement.findMany({
+                where: { targetTrack: { in: ['BOARDS', 'ALL'] } },
                 orderBy: [{ isPinned: 'desc' }, { scheduledDate: 'asc' }, { createdAt: 'desc' }],
                 take: 100,
                 select: {
@@ -139,7 +141,9 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
                   title: true,
                   description: true,
                   category: true,
+                  targetTrack: true,
                   targetClass: true,
+                  gatePaper: true,
                   scheduledDate: true,
                   timeSlot: true,
                   isPinned: true,
@@ -148,6 +152,8 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
                     select: {
                       id: true,
                       title: true,
+                      examCategory: true,
+                      gatePaper: true,
                       academicClass: true,
                       totalQuestions: true,
                       totalMarks: true,
@@ -194,13 +200,14 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
             const nowMs = now.getTime();
             const classMatchedAnnouncements = isStaff || !academicClass
               ? announcements
-              : announcements.filter((a) => {
-                  if (!announcementMatchesStudentClass(a.targetClass, academicClass)) return false;
-                  if (a.linkedTest?.academicClass && a.linkedTest.academicClass !== 'ALL' && a.linkedTest.academicClass !== academicClass) {
-                    return false;
-                  }
-                  return true;
-                });
+              : announcements.filter((a) =>
+                  announcementMatchesStudentContext(a, {
+                    targetExam,
+                    gateSubject,
+                    academicClass,
+                    hasSkillEnrollment: enrollmentsMeta.length > 0,
+                  })
+                );
 
             const filteredAnnouncements = filterTodayAndUpcomingAnnouncements(
               classMatchedAnnouncements,
@@ -413,7 +420,7 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
               ];
             }
 
-            const [rawCompReports, recommendedTests, scheduledCompRaw, mistakesCount, bookmarksCount] = await Promise.all([
+            const [rawCompReports, recommendedTests, scheduledCompRaw, compAnnouncementsRaw, mistakesCount, bookmarksCount] = await Promise.all([
               prisma.reportCard.findMany({
                 where: reportWhere,
                 orderBy: { submittedAt: 'desc' },
@@ -471,6 +478,39 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
                   opensAt: true,
                 },
               }),
+              prisma.academicAnnouncement.findMany({
+                where: {
+                  targetTrack: isStaff ? { in: ['GATE', 'JEE_MAINS', 'ALL'] } : { in: [scopedExam, 'ALL'] },
+                },
+                orderBy: [{ isPinned: 'desc' }, { scheduledDate: 'asc' }, { createdAt: 'desc' }],
+                take: 25,
+                select: {
+                  id: true,
+                  title: true,
+                  description: true,
+                  category: true,
+                  targetTrack: true,
+                  targetClass: true,
+                  gatePaper: true,
+                  scheduledDate: true,
+                  timeSlot: true,
+                  isPinned: true,
+                  createdAt: true,
+                  linkedTest: {
+                    select: {
+                      id: true,
+                      title: true,
+                      examCategory: true,
+                      gatePaper: true,
+                      academicClass: true,
+                      totalMarks: true,
+                      durationMinutes: true,
+                      isFree: true,
+                      opensAt: true,
+                    },
+                  },
+                },
+              }),
               prisma.mistakeEntry.count({
                 where: {
                   userId: dbUser.id,
@@ -499,6 +539,40 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
                 opensAt: t.opensAt!.toISOString(),
               }));
 
+            const nowMs = now.getTime();
+            const matchedCompAnnouncements = (isStaff
+              ? compAnnouncementsRaw
+              : compAnnouncementsRaw.filter((a) =>
+                  announcementMatchesStudentContext(a, {
+                    targetExam: scopedExam,
+                    gateSubject,
+                    academicClass,
+                    hasSkillEnrollment: enrollmentsMeta.length > 0,
+                  })
+                )
+            );
+            const announcements = filterTodayAndUpcomingAnnouncements(matchedCompAnnouncements, nowMs)
+              .slice(0, 6)
+              .map((a) => ({
+                id: a.id,
+                title: a.title,
+                description: a.description,
+                category: a.category,
+                targetTrack: a.targetTrack,
+                targetClass: a.targetClass,
+                gatePaper: a.gatePaper,
+                scheduledDate: a.scheduledDate ? a.scheduledDate.toISOString() : null,
+                timeSlot: a.timeSlot,
+                isPinned: a.isPinned,
+                createdAt: a.createdAt.toISOString(),
+                linkedTest: a.linkedTest
+                  ? {
+                      ...a.linkedTest,
+                      opensAt: a.linkedTest.opensAt ? a.linkedTest.opensAt.toISOString() : null,
+                    }
+                  : null,
+              }));
+
             const allReports = deduplicateReportCards(rawCompReports);
             const compMetrics = computeReportMetrics(allReports);
             const testsAttempted = compMetrics.totalTests;
@@ -517,6 +591,7 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
               },
               recommendedTests,
               scheduledTests,
+              announcements,
               recentReports: allReports.slice(0, 2).map((r) => ({
                 id: r.id,
                 testTitle: r.testTitle,

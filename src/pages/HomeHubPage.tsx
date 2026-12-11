@@ -142,7 +142,7 @@ export default function HomeHubPage() {
       subtitle: nextAnnouncement
         ? nextAnnouncement.title
         : 'Upcoming proctored tests, dates & academic plans',
-      to: '/academics/announcements',
+      to: '/announcements',
       icon: <Megaphone className="w-4 h-4 text-amber-600" />,
       badge: nextAnnouncement?.scheduledDate
         ? `NEXT: ${new Date(nextAnnouncement.scheduledDate).toLocaleString('en-US', {
@@ -223,8 +223,8 @@ export default function HomeHubPage() {
           </Link>
 
           <Link
-            to="/academics/announcements"
-            onTouchStart={() => prefetchRouteChunk('/academics/announcements')}
+            to="/announcements"
+            onTouchStart={() => prefetchRouteChunk('/announcements')}
             className="p-3 rounded-2xl bg-rose-50/70 border border-rose-200 hover:border-rose-400 transition space-y-1 min-h-[68px]"
           >
             <div className="flex items-center justify-between">

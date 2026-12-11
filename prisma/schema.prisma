@@ -398,7 +398,9 @@ model AcademicAnnouncement {
   title         String
   description   String
   category      String    @default("MOCK_TEST") // "PROCTORED_TEST" | "MOCK_TEST" | "PLAN" | "NOTICE"
-  targetClass   String    @default("All")       // "Class 8–10" | "Class 11–12" | "B.Tech" | "All"
+  targetTrack   String    @default("BOARDS")    // "ALL" | "BOARDS" | "GATE" | "JEE_MAINS" | "SKILLS"
+  targetClass   String    @default("ALL")       // "ALL" | "CLASS_8".."BTECH" (used when targetTrack is "BOARDS")
+  gatePaper     String?                         // "ALL" | "ENG_MATH" | "DA" | "AE" | "CE" (used when targetTrack is "GATE")
   scheduledDate DateTime?
   timeSlot      String?
   actionUrl     String?
@@ -413,6 +415,8 @@ model AcademicAnnouncement {
   @@index([scheduledDate])
   @@index([isPinned])
   @@index([category])
+  @@index([targetTrack])
+  @@index([linkedTestId])
   @@index([isPinned(sort: Desc), scheduledDate(sort: Asc), createdAt(sort: Desc)])
 }
 

@@ -9,7 +9,9 @@ export function resolvePortalFromRoute(
   if (statePortal === 'SKILLS') return 'SKILLS';
   if (statePortal === 'COMPETITIVE') return 'COMPETITIVE';
 
-  if (pathname === '/' || pathname === '') return 'HUB';
+  if (pathname === '/' || pathname === '' || pathname.startsWith('/announcements') || pathname.startsWith('/settings')) {
+    return 'HUB';
+  }
   if (pathname.startsWith('/skills')) return 'SKILLS';
   if (pathname.startsWith('/academics') || pathname.startsWith('/school-college')) {
     return 'ACADEMICS';

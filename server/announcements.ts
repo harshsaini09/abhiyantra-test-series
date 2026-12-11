@@ -9,6 +9,11 @@ import {
 } from './auth.js';
 import { announcementMatchesStudentClass, normalizeAcademicClass } from './academicClasses.js';
 import {
+  announcementMatchesStudentContext,
+  normalizeAnnouncementTrack,
+  normalizeGatePaperScope,
+} from './lib/announcementSync.js';
+import {
   filterTodayAndUpcomingAnnouncements,
   sortAnnouncementsByIstSchedule,
 } from './lib/announcementSchedule.js';
@@ -44,6 +49,7 @@ router.get('/', async (req: Request, res: Response) => {
     const isStaff = isTeacherOrAdminUser(liveUser);
 
     const category = typeof req.query.category === 'string' ? req.query.category.trim().toUpperCase() : '';
+    const targetTrackRaw = typeof req.query.targetTrack === 'string' ? req.query.targetTrack.trim().toUpperCase() : '';
     const targetClassRaw = typeof req.query.targetClass === 'string' ? req.query.targetClass.trim() : '';
     const limitRaw = typeof req.query.limit === 'string' ? Number(req.query.limit) : 0;
     const limit = Number.isFinite(limitRaw) && limitRaw > 0 ? Math.min(Math.floor(limitRaw), 100) : undefined;
@@ -52,52 +58,65 @@ router.get('/', async (req: Request, res: Response) => {
     if (category && VALID_CATEGORIES.has(category)) {
       where.category = category;
     }
+    if (isStaff && targetTrackRaw && targetTrackRaw !== 'ALL') {
+      where.targetTrack = normalizeAnnouncementTrack(targetTrackRaw);
+    }
     if (isStaff && targetClassRaw && targetClassRaw.toUpperCase() !== 'ALL') {
       where.targetClass = normalizeAcademicClass(targetClassRaw, true) || targetClassRaw;
     } else if (!liveUser && targetClassRaw && targetClassRaw.toUpperCase() !== 'ALL') {
       where.targetClass = normalizeAcademicClass(targetClassRaw, true) || targetClassRaw;
     }
 
-    const rawAnnouncements = await prisma.academicAnnouncement.findMany({
-      where,
-      orderBy: [
-        { isPinned: 'desc' },
-        { scheduledDate: 'asc' },
-        { createdAt: 'desc' },
-      ],
-      include: {
-        createdBy: {
-          select: { name: true, role: true },
-        },
-        linkedTest: {
-          select: {
-            id: true,
-            title: true,
-            durationMinutes: true,
-            totalMarks: true,
-            isFree: true,
-            examCategory: true,
-            academicClass: true,
-            opensAt: true,
+    const [rawAnnouncements, skillEnrollment] = await Promise.all([
+      prisma.academicAnnouncement.findMany({
+        where,
+        orderBy: [
+          { isPinned: 'desc' },
+          { scheduledDate: 'asc' },
+          { createdAt: 'desc' },
+        ],
+        include: {
+          createdBy: {
+            select: { name: true, role: true },
+          },
+          linkedTest: {
+            select: {
+              id: true,
+              title: true,
+              durationMinutes: true,
+              totalMarks: true,
+              isFree: true,
+              examCategory: true,
+              gatePaper: true,
+              academicClass: true,
+              opensAt: true,
+            },
           },
         },
-      },
-    });
+      }),
+      !isStaff && liveUser?.role === 'STUDENT' && liveUser.targetExam !== 'SKILLS'
+        ? prisma.courseEnrollment.findFirst({
+            where: { userId: liveUser.id },
+            select: { id: true },
+          })
+        : Promise.resolve(null),
+    ]);
 
-    // Strict Student Class Isolation: Student with enrolled academicClass ONLY sees matching class (or ALL)
-    const studentClass = !isStaff && liveUser?.role === 'STUDENT' ? liveUser.academicClass || null : null;
+    // Strict Track & Class Isolation: each student only sees announcements for their enrolled track(s)/class
     let announcements = rawAnnouncements;
-    if (studentClass) {
-      announcements = rawAnnouncements.filter((a) => {
-        if (!announcementMatchesStudentClass(a.targetClass, studentClass)) return false;
-        if (a.linkedTest?.academicClass && a.linkedTest.academicClass !== 'ALL' && a.linkedTest.academicClass !== studentClass) {
-          return false;
-        }
-        return true;
-      });
-    } else if (!isStaff && liveUser?.role === 'STUDENT') {
-      // Student without an enrolled school/college class should not see class-restricted announcements
-      announcements = [];
+    if (!isStaff && liveUser?.role === 'STUDENT') {
+      announcements = rawAnnouncements.filter((a) =>
+        announcementMatchesStudentContext(a, {
+          targetExam: liveUser.targetExam,
+          gateSubject: liveUser.gateSubject,
+          academicClass: liveUser.academicClass,
+          hasSkillEnrollment: liveUser.targetExam === 'SKILLS' || Boolean(skillEnrollment),
+        })
+      );
+    } else if (!liveUser) {
+      announcements = rawAnnouncements.filter(
+        (a) => a.targetTrack === 'ALL' || a.targetTrack === 'BOARDS'
+      );
     }
 
     const nowMs = Date.now();
@@ -148,7 +167,9 @@ router.post('/', requireTeacherOrAdmin, async (req: AuthenticatedRequest, res: R
 
     const isPrivileged = isTeacherOrAdminUser(req.user);
     const category = normalizeCategory(req.body?.category);
-    const targetClass = normalizeAcademicClass(req.body?.targetClass, true) || 'ALL';
+    let targetTrack = normalizeAnnouncementTrack(req.body?.targetTrack, 'BOARDS');
+    let targetClass = targetTrack === 'BOARDS' ? normalizeAcademicClass(req.body?.targetClass, true) || 'ALL' : 'ALL';
+    let gatePaper = targetTrack === 'GATE' ? normalizeGatePaperScope(req.body?.gatePaper) || 'ALL' : null;
     const scheduledDate = parseScheduledDate(req.body?.scheduledDate);
     const timeSlot = req.body?.timeSlot ? String(req.body.timeSlot).trim().slice(0, 80) : null;
     const actionUrl = isPrivileged ? sanitizeActionUrl(req.body?.actionUrl) : null;
@@ -159,12 +180,26 @@ router.post('/', requireTeacherOrAdmin, async (req: AuthenticatedRequest, res: R
     if (isPrivileged && rawLinkedTestId) {
       const foundTest = await prisma.publishedTest.findFirst({
         where: { id: rawLinkedTestId, isOfficial: true },
-        select: { id: true },
+        select: { id: true, examCategory: true, gatePaper: true, academicClass: true },
       });
       if (!foundTest) {
         return res.status(400).json({ error: 'Selected linkedTestId does not reference an official test.' });
       }
       linkedTestId = foundTest.id;
+      if (req.body?.targetTrack === undefined) {
+        targetTrack =
+          foundTest.examCategory === 'GATE'
+            ? 'GATE'
+            : foundTest.examCategory === 'JEE_MAINS'
+            ? 'JEE_MAINS'
+            : 'BOARDS';
+      }
+      if (targetTrack === 'GATE' && !req.body?.gatePaper && foundTest.gatePaper) {
+        gatePaper = foundTest.gatePaper;
+      }
+      if (targetTrack === 'BOARDS' && !req.body?.targetClass && foundTest.academicClass) {
+        targetClass = foundTest.academicClass;
+      }
     }
 
     if (isPrivileged && linkedTestId && req.body?.opensAt !== undefined) {
@@ -180,7 +215,9 @@ router.post('/', requireTeacherOrAdmin, async (req: AuthenticatedRequest, res: R
         title,
         description,
         category,
+        targetTrack,
         targetClass,
+        gatePaper,
         scheduledDate,
         timeSlot,
         actionUrl,
@@ -198,6 +235,8 @@ router.post('/', requireTeacherOrAdmin, async (req: AuthenticatedRequest, res: R
             totalMarks: true,
             isFree: true,
             examCategory: true,
+            gatePaper: true,
+            academicClass: true,
             opensAt: true,
           },
         },
@@ -247,8 +286,17 @@ router.patch('/:id', requireTeacherOrAdmin, async (req: AuthenticatedRequest, re
     if (req.body?.title !== undefined) data.title = String(req.body.title).trim().slice(0, 200);
     if (req.body?.description !== undefined) data.description = String(req.body.description).trim().slice(0, 3000);
     if (req.body?.category !== undefined) data.category = normalizeCategory(req.body.category);
+    if (req.body?.targetTrack !== undefined) {
+      const nextTrack = normalizeAnnouncementTrack(req.body.targetTrack, 'BOARDS');
+      data.targetTrack = nextTrack;
+      if (nextTrack !== 'BOARDS') data.targetClass = 'ALL';
+      if (nextTrack !== 'GATE') data.gatePaper = null;
+    }
     if (req.body?.targetClass !== undefined) {
       data.targetClass = normalizeAcademicClass(req.body.targetClass, true) || 'ALL';
+    }
+    if (req.body?.gatePaper !== undefined) {
+      data.gatePaper = normalizeGatePaperScope(req.body.gatePaper);
     }
     if (req.body?.scheduledDate !== undefined) data.scheduledDate = parseScheduledDate(req.body.scheduledDate);
     if (req.body?.timeSlot !== undefined) data.timeSlot = req.body.timeSlot ? String(req.body.timeSlot).trim().slice(0, 80) : null;
@@ -293,6 +341,8 @@ router.patch('/:id', requireTeacherOrAdmin, async (req: AuthenticatedRequest, re
             totalMarks: true,
             isFree: true,
             examCategory: true,
+            gatePaper: true,
+            academicClass: true,
             opensAt: true,
           },
         },

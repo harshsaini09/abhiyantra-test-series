@@ -23,6 +23,8 @@ import { AuthGateModal } from '../components/AuthGate';
 import { useAuth } from '../context/AuthContext';
 import { fetchOfficialTestByIdApi, fetchOfficialTestSeriesApi } from '../utils/api';
 import { ACADEMIC_CLASS_OPTIONS, formatAcademicClassLabel } from '../utils/academicClasses';
+import { ACTIVE_GATE_PAPERS } from '../utils/gatePapers';
+import { hasExamPassAccess } from '../utils/passAccess';
 import { classifyAnnouncementDay, sortAnnouncementsByIstSchedule } from '../utils/announcementSchedule';
 import {
   createAnnouncementApi,
@@ -32,6 +34,7 @@ import {
   updateAnnouncementApi,
   type AcademicAnnouncementItem,
   type AnnouncementCategory,
+  type AnnouncementTrack,
 } from '../utils/announcementsApi';
 
 const CATEGORY_META: Record<
@@ -61,6 +64,49 @@ const CATEGORY_META: Record<
 };
 
 const TARGET_CLASSES = ['ALL', ...ACADEMIC_CLASS_OPTIONS.map((c) => c.code)];
+const TARGET_TRACK_OPTIONS: Array<{ code: AnnouncementTrack; label: string; pillClass: string }> = [
+  { code: 'BOARDS', label: 'School & College', pillClass: 'bg-amber-100 text-amber-800 border-amber-200' },
+  { code: 'GATE', label: 'GATE', pillClass: 'bg-indigo-100 text-indigo-800 border-indigo-200' },
+  { code: 'JEE_MAINS', label: 'JEE Mains', pillClass: 'bg-sky-100 text-sky-800 border-sky-200' },
+  { code: 'SKILLS', label: 'Skill Courses', pillClass: 'bg-emerald-100 text-emerald-800 border-emerald-200' },
+  { code: 'ALL', label: 'All Platform', pillClass: 'bg-slate-100 text-slate-700 border-slate-200' },
+];
+const GATE_PAPER_SCOPES = ['ALL', 'ENG_MATH', ...ACTIVE_GATE_PAPERS.map((p) => p.code)];
+
+function resolveAnnouncementTrack(item: AcademicAnnouncementItem): AnnouncementTrack {
+  const raw = String(item.targetTrack || '').toUpperCase();
+  if (raw === 'GATE' || raw === 'JEE_MAINS' || raw === 'SKILLS' || raw === 'ALL' || raw === 'BOARDS') {
+    if (raw !== 'BOARDS') return raw;
+  }
+  if (item.linkedTest?.examCategory === 'GATE') return 'GATE';
+  if (item.linkedTest?.examCategory === 'JEE_MAINS') return 'JEE_MAINS';
+  return (raw as AnnouncementTrack) || 'BOARDS';
+}
+
+function formatTrackBadgeLabel(item: AcademicAnnouncementItem): { label: string; className: string } {
+  const track = resolveAnnouncementTrack(item);
+  if (track === 'GATE') {
+    const gp = (item.gatePaper || item.linkedTest?.gatePaper || 'ALL').toUpperCase();
+    const gpLabel = gp === 'ENG_MATH' ? 'Eng. Maths · Common' : gp === 'ALL' ? 'All Branches' : gp;
+    return {
+      label: `GATE · ${gpLabel}`,
+      className: 'bg-indigo-100 text-indigo-800 border-indigo-200',
+    };
+  }
+  if (track === 'JEE_MAINS') {
+    return { label: 'JEE Mains', className: 'bg-sky-100 text-sky-800 border-sky-200' };
+  }
+  if (track === 'SKILLS') {
+    return { label: 'Skill Courses', className: 'bg-emerald-100 text-emerald-800 border-emerald-200' };
+  }
+  if (track === 'ALL') {
+    return { label: 'All Platform', className: 'bg-slate-100 text-slate-700 border-slate-200' };
+  }
+  return {
+    label: formatAcademicClassLabel(item.targetClass),
+    className: 'bg-amber-50 text-amber-800 border-amber-200',
+  };
+}
 
 function formatCalendarBadge(dateStr?: string | null): { day: string; month: string } | null {
   if (!dateStr) return null;
@@ -105,7 +151,12 @@ export default function AcademicAnnouncementsPage() {
   const navigate = useNavigate();
   const [openingAnnouncementId, setOpeningAnnouncementId] = useState<string | null>(null);
   const [quickStartTest, setQuickStartTest] = useState<any | null>(null);
-  const [pendingAnnouncementLaunch, setPendingAnnouncementLaunch] = useState<{ announcementId: string; testId: string } | null>(null);
+  const [quickStartPortalMode, setQuickStartPortalMode] = useState<'COMPETITIVE' | 'ACADEMICS'>('ACADEMICS');
+  const [pendingAnnouncementLaunch, setPendingAnnouncementLaunch] = useState<{
+    announcementId: string;
+    testId: string;
+    examCategory: string;
+  } | null>(null);
   const isTeacherOrAdmin =
     user?.role === 'ADMIN' ||
     user?.role === 'TEACHER' ||
@@ -116,6 +167,7 @@ export default function AcademicAnnouncementsPage() {
     () => getCachedAnnouncements() || []
   );
   const [loading, setLoading] = useState(() => !(getCachedAnnouncements()?.length));
+  const [trackFilter, setTrackFilter] = useState<string>('ALL');
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
   const [classFilter, setClassFilter] = useState<string>('ALL');
   const [showCreateForm, setShowCreateForm] = useState(false);
@@ -126,12 +178,24 @@ export default function AcademicAnnouncementsPage() {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState<AnnouncementCategory>('PROCTORED_TEST');
+  const [targetTrack, setTargetTrack] = useState<AnnouncementTrack>('BOARDS');
   const [targetClass, setTargetClass] = useState('CLASS_12');
+  const [gatePaper, setGatePaper] = useState('ALL');
   const [scheduledDate, setScheduledDate] = useState('');
-  const [timeSlot, setTimeSlot] = useState('10:00 AM – 11:30 AM');
+  const [timeSlot, setTimeSlot] = useState('Opens at 2:00 PM IST');
   const [linkedTestId, setLinkedTestId] = useState('');
   const [opensAt, setOpensAt] = useState('');
-  const [academicTests, setAcademicTests] = useState<Array<{ id: string; title: string; durationMinutes: number; opensAt?: string | null }>>([]);
+  const [allOfficialTests, setAllOfficialTests] = useState<
+    Array<{
+      id: string;
+      title: string;
+      durationMinutes: number;
+      examCategory?: string;
+      gatePaper?: string | null;
+      academicClass?: string | null;
+      opensAt?: string | null;
+    }>
+  >([]);
   const [isPinned, setIsPinned] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
@@ -162,26 +226,58 @@ export default function AcademicAnnouncementsPage() {
 
   useEffect(() => {
     if (!canCreateAnnouncement) return;
-    fetchOfficialTestSeriesApi('OTHER')
+    fetchOfficialTestSeriesApi('ALL')
       .then((res) => {
-        setAcademicTests(
+        setAllOfficialTests(
           (res.tests || []).map((t) => ({
             id: t.id,
             title: t.title,
             durationMinutes: t.durationMinutes,
+            examCategory: t.examCategory,
+            gatePaper: t.gatePaper ?? null,
+            academicClass: t.academicClass ? String(t.academicClass) : null,
             opensAt: t.opensAt ?? null,
           }))
         );
       })
       .catch(() => {
-        setAcademicTests([]);
+        setAllOfficialTests([]);
       });
   }, [canCreateAnnouncement]);
 
+  const linkableTestsForSelectedTrack = useMemo(() => {
+    if (targetTrack === 'BOARDS') return allOfficialTests.filter((t) => t.examCategory === 'OTHER');
+    if (targetTrack === 'GATE') return allOfficialTests.filter((t) => t.examCategory === 'GATE');
+    if (targetTrack === 'JEE_MAINS') return allOfficialTests.filter((t) => t.examCategory === 'JEE_MAINS');
+    return allOfficialTests;
+  }, [allOfficialTests, targetTrack]);
+
+  const studentTrackPills = useMemo(() => {
+    if (!user || isTeacherOrAdmin) return TARGET_TRACK_OPTIONS;
+    const pills: Array<{ code: AnnouncementTrack; label: string; pillClass: string }> = [];
+    if (user.targetExam === 'GATE') {
+      pills.push({ code: 'GATE', label: user.gateSubject ? `GATE ${user.gateSubject}` : 'GATE', pillClass: 'bg-indigo-100 text-indigo-800 border-indigo-200' });
+    } else if (user.targetExam === 'JEE_MAINS') {
+      pills.push({ code: 'JEE_MAINS', label: 'JEE Mains', pillClass: 'bg-sky-100 text-sky-800 border-sky-200' });
+    }
+    if (user.academicClass || user.targetExam === 'OTHER') {
+      pills.push({ code: 'BOARDS', label: formatAcademicClassLabel(user.academicClass), pillClass: 'bg-amber-100 text-amber-800 border-amber-200' });
+    }
+    const hasSkillAnn = announcements.some((a) => resolveAnnouncementTrack(a) === 'SKILLS');
+    if (user.targetExam === 'SKILLS' || hasSkillAnn) {
+      pills.push({ code: 'SKILLS', label: 'Skill Courses', pillClass: 'bg-emerald-100 text-emerald-800 border-emerald-200' });
+    }
+    return pills;
+  }, [user, isTeacherOrAdmin, announcements]);
+
   const filteredAnnouncements = useMemo(() => {
     const filtered = announcements.filter((item) => {
+      const itemTrack = resolveAnnouncementTrack(item);
+      if (trackFilter !== 'ALL' && itemTrack !== trackFilter && itemTrack !== 'ALL') return false;
       if (categoryFilter !== 'ALL' && item.category !== categoryFilter) return false;
       if (
+        (trackFilter === 'BOARDS' || trackFilter === 'ALL') &&
+        itemTrack === 'BOARDS' &&
         classFilter !== 'ALL' &&
         item.targetClass &&
         item.targetClass.toUpperCase() !== 'ALL' &&
@@ -192,14 +288,16 @@ export default function AcademicAnnouncementsPage() {
       return true;
     });
     return sortAnnouncementsByIstSchedule(filtered, nowMs);
-  }, [announcements, categoryFilter, classFilter, nowMs]);
+  }, [announcements, trackFilter, categoryFilter, classFilter, nowMs]);
 
   const resetForm = () => {
     setEditingId(null);
     setTitle('');
     setDescription('');
-    setCategory('PROCTORED_TEST');
+    setCategory('MOCK_TEST');
+    setTargetTrack('BOARDS');
     setTargetClass('CLASS_12');
+    setGatePaper('ALL');
     setScheduledDate('');
     setTimeSlot('Opens at 2:00 PM IST');
     setLinkedTestId('');
@@ -213,7 +311,9 @@ export default function AcademicAnnouncementsPage() {
     setTitle(item.title);
     setDescription(item.description);
     setCategory((item.category as AnnouncementCategory) || 'MOCK_TEST');
+    setTargetTrack(resolveAnnouncementTrack(item));
     setTargetClass(item.targetClass || 'ALL');
+    setGatePaper(item.gatePaper || item.linkedTest?.gatePaper || 'ALL');
     setScheduledDate(item.scheduledDate ? item.scheduledDate.slice(0, 10) : '');
     setTimeSlot(item.timeSlot || '');
     setLinkedTestId(item.linkedTestId || '');
@@ -231,14 +331,20 @@ export default function AcademicAnnouncementsPage() {
       setErrorMsg('Please enter both a title and announcement details.');
       return;
     }
+    const linkedObj = allOfficialTests.find((t) => t.id === linkedTestId);
+    const linkedIsCompetitive = linkedObj?.examCategory === 'GATE' || linkedObj?.examCategory === 'JEE_MAINS';
     const payload = {
       title: title.trim(),
       description: description.trim(),
       category,
-      targetClass,
+      targetTrack,
+      targetClass: targetTrack === 'BOARDS' ? targetClass : 'ALL',
+      gatePaper: targetTrack === 'GATE' ? gatePaper : null,
       scheduledDate: scheduledDate || null,
       timeSlot: timeSlot.trim() || null,
-      actionUrl: linkedTestId ? `/academics/test-series?testId=${encodeURIComponent(linkedTestId)}` : null,
+      actionUrl: linkedTestId
+        ? `${linkedIsCompetitive ? '/test-series' : '/academics/test-series'}?testId=${encodeURIComponent(linkedTestId)}`
+        : null,
       linkedTestId: linkedTestId || null,
       ...(isTeacherOrAdmin && linkedTestId ? { opensAt: fromIstDatetimeLocalValue(opensAt) } : {}),
       isPinned,
@@ -290,11 +396,11 @@ export default function AcademicAnnouncementsPage() {
         <div className="max-w-5xl mx-auto">
           <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
             <Link
-              to="/academics"
+              to="/"
               className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-200 hover:text-white transition-colors"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Back to School &amp; College Hub</span>
+              <span>Back to Home</span>
             </Link>
 
             {canCreateAnnouncement ? (
@@ -323,13 +429,13 @@ export default function AcademicAnnouncementsPage() {
 
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/30 text-amber-200 text-xs font-bold mb-3">
             <Megaphone className="w-3.5 h-3.5" />
-            <span>Section 03 &bull; Announcements &amp; Test Schedule</span>
+            <span>Announcements &amp; Test Schedule</span>
           </div>
           <h1 className="text-2xl sm:text-4xl font-black tracking-tight">
-            Upcoming Tests, Proctored Exams &amp; Academic Plans
+            Upcoming Tests, Scheduled Mocks &amp; Announcements
           </h1>
           <p className="mt-2.5 text-xs sm:text-sm text-amber-100/90 max-w-2xl leading-relaxed">
-            Stay updated with upcoming test dates, live proctoring windows, syllabus plans, and faculty instructions for Class 8th–12th &amp; B.Tech.
+            Personalized timetable of upcoming mocks, proctored papers, skill sessions, and syllabus plans tailored to your enrolled tracks.
           </p>
         </div>
       </section>
@@ -392,20 +498,66 @@ export default function AcademicAnnouncementsPage() {
 
               <div>
                 <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-                  Target Class / Stream
+                  Target Track *
                 </label>
                 <select
-                  value={targetClass}
-                  onChange={(e) => setTargetClass(e.target.value)}
+                  value={targetTrack}
+                  onChange={(e) => {
+                    const nextTrack = e.target.value as AnnouncementTrack;
+                    setTargetTrack(nextTrack);
+                    setLinkedTestId('');
+                  }}
                   className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm bg-white focus:outline-none focus:ring-2 focus:ring-amber-500"
                 >
-                  {TARGET_CLASSES.map((c) => (
-                    <option key={c} value={c}>
-                      {formatAcademicClassLabel(c)}
+                  {TARGET_TRACK_OPTIONS.map((t) => (
+                    <option key={t.code} value={t.code}>
+                      {t.label}
                     </option>
                   ))}
                 </select>
               </div>
+
+              {targetTrack === 'BOARDS' && (
+                <div>
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                    Target Class / Stream
+                  </label>
+                  <select
+                    value={targetClass}
+                    onChange={(e) => setTargetClass(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm bg-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+                  >
+                    {TARGET_CLASSES.map((c) => (
+                      <option key={c} value={c}>
+                        {formatAcademicClassLabel(c)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              {targetTrack === 'GATE' && (
+                <div>
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                    GATE Paper Scope
+                  </label>
+                  <select
+                    value={gatePaper}
+                    onChange={(e) => setGatePaper(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm bg-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+                  >
+                    {GATE_PAPER_SCOPES.map((gp) => (
+                      <option key={gp} value={gp}>
+                        {gp === 'ALL'
+                          ? 'All GATE Branches'
+                          : gp === 'ENG_MATH'
+                          ? 'Common Eng. Maths'
+                          : `GATE ${gp}`}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               <div>
                 <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
@@ -441,17 +593,23 @@ export default function AcademicAnnouncementsPage() {
                   onChange={(e) => {
                     const nextId = e.target.value;
                     setLinkedTestId(nextId);
-                    const found = academicTests.find((t) => t.id === nextId);
+                    const found = linkableTestsForSelectedTrack.find((t) => t.id === nextId);
                     if (found?.opensAt) {
                       setOpensAt(toIstDatetimeLocalValue(found.opensAt));
                     } else if (!opensAt && scheduledDate) {
                       setOpensAt(`${scheduledDate}T14:00`);
                     }
+                    if (found?.gatePaper && targetTrack === 'GATE') {
+                      setGatePaper(found.gatePaper);
+                    }
+                    if (found?.academicClass && targetTrack === 'BOARDS') {
+                      setTargetClass(found.academicClass);
+                    }
                   }}
                   className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm bg-white focus:outline-none focus:ring-2 focus:ring-amber-500"
                 >
-                  <option value="">Not Linked (Locked)</option>
-                  {academicTests.map((t) => (
+                  <option value="">Not Linked (Notice / Locked)</option>
+                  {linkableTestsForSelectedTrack.map((t) => (
                     <option key={t.id} value={t.id}>
                       {t.title} ({t.durationMinutes} mins)
                     </option>
@@ -537,6 +695,37 @@ export default function AcademicAnnouncementsPage() {
           </form>
         )}
 
+        {/* Track Filter Pills + Category & Class Filters */}
+        {(isTeacherOrAdmin || studentTrackPills.length > 1) && (
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setTrackFilter('ALL')}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-extrabold transition-colors cursor-pointer ${
+                trackFilter === 'ALL'
+                  ? 'bg-slate-900 text-white shadow-xs'
+                  : 'bg-white border border-slate-200 text-slate-700 hover:border-slate-400'
+              }`}
+            >
+              {isTeacherOrAdmin ? 'All Tracks' : 'All My Updates'}
+            </button>
+            {studentTrackPills.filter((t) => t.code !== 'ALL').map((t) => (
+              <button
+                key={t.code}
+                type="button"
+                onClick={() => setTrackFilter(t.code)}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-extrabold transition-colors cursor-pointer ${
+                  trackFilter === t.code
+                    ? 'bg-indigo-600 text-white shadow-xs'
+                    : 'bg-white border border-slate-200 text-slate-700 hover:border-indigo-300'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+        )}
+
         {/* Filters */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
@@ -544,7 +733,7 @@ export default function AcademicAnnouncementsPage() {
               { key: 'ALL', label: 'All Updates' },
               { key: 'PROCTORED_TEST', label: 'Proctored Tests' },
               { key: 'MOCK_TEST', label: 'Mock Tests' },
-              { key: 'PLAN', label: 'Academic Plans' },
+              { key: 'PLAN', label: 'Plans' },
               { key: 'NOTICE', label: 'Notices' },
             ].map((tab) => (
               <button
@@ -562,7 +751,7 @@ export default function AcademicAnnouncementsPage() {
             ))}
           </div>
 
-          {(!user || isTeacherOrAdmin || !user.academicClass) ? (
+          {(!user || isTeacherOrAdmin) && (trackFilter === 'ALL' || trackFilter === 'BOARDS') ? (
             <div className="flex items-center gap-2">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
                 Class:
@@ -579,11 +768,22 @@ export default function AcademicAnnouncementsPage() {
                 ))}
               </select>
             </div>
-          ) : (
-            <span className="px-3 py-1.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-xs font-extrabold">
-              Showing: {formatAcademicClassLabel(user.academicClass)}
+          ) : user && !isTeacherOrAdmin ? (
+            <span className="px-3 py-1.5 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-800 text-xs font-extrabold">
+              Showing:{' '}
+              {[
+                user.targetExam === 'GATE'
+                  ? `GATE ${user.gateSubject || ''}`.trim()
+                  : user.targetExam === 'JEE_MAINS'
+                  ? 'JEE Mains'
+                  : null,
+                user.academicClass ? formatAcademicClassLabel(user.academicClass) : null,
+                user.targetExam === 'SKILLS' ? 'Skill Courses' : null,
+              ]
+                .filter(Boolean)
+                .join(' + ') || 'Your Enrolled Tracks'}
             </span>
-          )}
+          ) : null}
         </div>
 
         {/* Announcements List */}
@@ -609,6 +809,17 @@ export default function AcademicAnnouncementsPage() {
                 item.linkedTest?.opensAt && nowMs < new Date(item.linkedTest.opensAt).getTime()
               );
               const isTimeLocked = !isTeacherOrAdmin && isScheduledFuture;
+              const trackBadge = formatTrackBadgeLabel(item);
+              const isCompetitiveLinked =
+                item.linkedTest?.examCategory === 'GATE' || item.linkedTest?.examCategory === 'JEE_MAINS';
+              const testSeriesPath = isCompetitiveLinked ? '/test-series' : '/academics/test-series';
+              const needsProPass = Boolean(
+                item.linkedTest &&
+                  !isTeacherOrAdmin &&
+                  !item.linkedTest.isFree &&
+                  isCompetitiveLinked &&
+                  !hasExamPassAccess(user, item.linkedTest.examCategory)
+              );
 
               return (
                 <article
@@ -670,8 +881,10 @@ export default function AcademicAnnouncementsPage() {
                         >
                           {meta.label}
                         </span>
-                        <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[11px] font-bold">
-                          {formatAcademicClassLabel(item.targetClass)}
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${trackBadge.className}`}
+                        >
+                          {trackBadge.label}
                         </span>
                         {item.timeSlot && (
                           <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500">
@@ -709,7 +922,7 @@ export default function AcademicAnnouncementsPage() {
                           </span>
                           {isTeacherOrAdmin && !isTimeLocked && (
                             <Link
-                              to={`/academics/test-series?testId=${encodeURIComponent(item.linkedTest.id)}`}
+                              to={`${testSeriesPath}?testId=${encodeURIComponent(item.linkedTest.id)}`}
                               className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-slate-900 text-white text-[11px] font-bold hover:bg-indigo-700 transition-colors"
                               title="Staff preview only — students remain locked until scheduled time"
                             >
@@ -718,26 +931,36 @@ export default function AcademicAnnouncementsPage() {
                             </Link>
                           )}
                         </div>
+                      ) : needsProPass ? (
+                        <Link
+                          to="/pricing"
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-black transition-colors shadow-xs"
+                        >
+                          <Lock className="w-3.5 h-3.5" />
+                          <span>Pro Pass Required · Unlock</span>
+                        </Link>
                       ) : (
                         <button
                           type="button"
                           disabled={openingAnnouncementId === item.id}
                           onClick={async () => {
                             const testId = item.linkedTest!.id;
+                            const targetExamCat = item.linkedTest!.examCategory || 'OTHER';
                             if (!user) {
-                              setPendingAnnouncementLaunch({ announcementId: item.id, testId });
+                              setPendingAnnouncementLaunch({ announcementId: item.id, testId, examCategory: targetExamCat });
                               return;
                             }
                             try {
                               setOpeningAnnouncementId(item.id);
+                              setQuickStartPortalMode(isCompetitiveLinked ? 'COMPETITIVE' : 'ACADEMICS');
                               const res = await fetchOfficialTestByIdApi(testId);
                               if (res?.test) {
                                 setQuickStartTest(res.test);
                               } else {
-                                navigate(`/academics/test-series?testId=${encodeURIComponent(testId)}`);
+                                navigate(`${testSeriesPath}?testId=${encodeURIComponent(testId)}`);
                               }
                             } catch {
-                              navigate(`/academics/test-series?testId=${encodeURIComponent(testId)}`);
+                              navigate(`${testSeriesPath}?testId=${encodeURIComponent(testId)}`);
                             } finally {
                               setOpeningAnnouncementId(null);
                             }
@@ -833,7 +1056,7 @@ export default function AcademicAnnouncementsPage() {
       <QuickStartSheet
         isOpen={Boolean(quickStartTest)}
         testData={quickStartTest}
-        portalMode="ACADEMICS"
+        portalMode={quickStartPortalMode}
         onClose={() => setQuickStartTest(null)}
       />
 
@@ -846,16 +1069,19 @@ export default function AcademicAnnouncementsPage() {
           const target = pendingAnnouncementLaunch;
           setPendingAnnouncementLaunch(null);
           if (!target) return;
+          const isComp = target.examCategory === 'GATE' || target.examCategory === 'JEE_MAINS';
+          const fallbackPath = isComp ? '/test-series' : '/academics/test-series';
           try {
             setOpeningAnnouncementId(target.announcementId);
+            setQuickStartPortalMode(isComp ? 'COMPETITIVE' : 'ACADEMICS');
             const res = await fetchOfficialTestByIdApi(target.testId);
             if (res?.test) {
               setQuickStartTest(res.test);
             } else {
-              navigate(`/academics/test-series?testId=${encodeURIComponent(target.testId)}`);
+              navigate(`${fallbackPath}?testId=${encodeURIComponent(target.testId)}`);
             }
           } catch {
-            navigate(`/academics/test-series?testId=${encodeURIComponent(target.testId)}`);
+            navigate(`${fallbackPath}?testId=${encodeURIComponent(target.testId)}`);
           } finally {
             setOpeningAnnouncementId(null);
           }

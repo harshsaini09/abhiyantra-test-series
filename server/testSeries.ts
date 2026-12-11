@@ -6,6 +6,7 @@ import { inferSubjectFromContext } from './syllabusNormalizer.js';
 import { computeContentHash } from './contentHash.js';
 import { normalizeAcademicClass } from './academicClasses.js';
 import { hasExamPassAccess, isBoosterOnlyTier } from './lib/passAccess.js';
+import { syncAnnouncementForScheduledTest } from './lib/announcementSync.js';
 
 const router = Router();
 
@@ -594,6 +595,12 @@ router.post('/upload', requireTeacherOrAdmin, async (req: AuthenticatedRequest, 
     });
     clearOfficialTestsCache();
 
+    if (created.opensAt) {
+      await syncAnnouncementForScheduledTest(created).catch((syncErr) => {
+        console.warn('Non-critical: failed to auto-sync scheduled test announcement:', syncErr);
+      });
+    }
+
     // Synchronize ONLY unlocked free tests into public Question Bank (prevent leaking scheduled/paid test items before release)
     let qbResult = null;
     const isScheduledForFuture = Boolean(parsedOpensAt && parsedOpensAt.getTime() > Date.now());
@@ -1015,6 +1022,12 @@ router.put('/:id', requireTeacherOrAdmin, async (req: AuthenticatedRequest, res:
       data: updateData,
     });
     clearOfficialTestsCache();
+
+    if (updated.isOfficial && updated.opensAt) {
+      await syncAnnouncementForScheduledTest(updated).catch((syncErr) => {
+        console.warn('Non-critical: failed to auto-sync updated test schedule announcement:', syncErr);
+      });
+    }
 
     res.json({ success: true, message: 'Test series updated successfully.', test: updated });
   } catch (err: any) {

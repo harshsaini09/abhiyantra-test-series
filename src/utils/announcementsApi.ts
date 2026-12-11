@@ -19,6 +19,7 @@ export function invalidateAnnouncementsCache() {
 }
 
 export type AnnouncementCategory = 'PROCTORED_TEST' | 'MOCK_TEST' | 'PLAN' | 'NOTICE';
+export type AnnouncementTrack = 'ALL' | 'BOARDS' | 'GATE' | 'JEE_MAINS' | 'SKILLS';
 
 export interface LinkedAnnouncementTest {
   id: string;
@@ -27,6 +28,8 @@ export interface LinkedAnnouncementTest {
   totalMarks: number;
   isFree: boolean;
   examCategory: string;
+  gatePaper?: string | null;
+  academicClass?: string | null;
   opensAt?: string | null;
 }
 
@@ -35,7 +38,9 @@ export interface AcademicAnnouncementItem {
   title: string;
   description: string;
   category: AnnouncementCategory | string;
+  targetTrack?: AnnouncementTrack | string;
   targetClass: string;
+  gatePaper?: string | null;
   scheduledDate?: string | null;
   timeSlot?: string | null;
   actionUrl?: string | null;
@@ -55,7 +60,9 @@ export interface CreateAnnouncementPayload {
   title: string;
   description: string;
   category: AnnouncementCategory | string;
+  targetTrack?: AnnouncementTrack | string;
   targetClass: string;
+  gatePaper?: string | null;
   scheduledDate?: string | null;
   timeSlot?: string | null;
   actionUrl?: string | null;
@@ -67,12 +74,14 @@ export interface CreateAnnouncementPayload {
 export async function fetchAnnouncementsApi(params?: {
   limit?: number;
   category?: string;
+  targetTrack?: string;
   targetClass?: string;
   upcomingOnly?: boolean;
 }): Promise<AcademicAnnouncementItem[]> {
   const qs = new URLSearchParams();
   if (params?.limit) qs.set('limit', String(params.limit));
   if (params?.category && params.category !== 'ALL') qs.set('category', params.category);
+  if (params?.targetTrack && params.targetTrack !== 'ALL') qs.set('targetTrack', params.targetTrack);
   if (params?.targetClass && params.targetClass !== 'All') qs.set('targetClass', params.targetClass);
   if (params?.upcomingOnly) qs.set('upcomingOnly', '1');
   const query = qs.toString();

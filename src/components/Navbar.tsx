@@ -21,7 +21,6 @@ import {
   Megaphone,
   Search,
   Calendar,
-  Flame,
   Settings,
 } from 'lucide-react';
 import { GoogleLogin } from '@react-oauth/google';
@@ -97,6 +96,7 @@ export default function Navbar({ portalOverride }: NavbarProps) {
     { to: '/', label: 'Home', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
     { to: '/competitive', label: 'Overview', shortLabel: 'Hub', icon: <GraduationCap className="w-4 h-4" /> },
     { to: '/test-series', label: 'Test Series', shortLabel: 'Series', icon: <Layers className="w-4 h-4" /> },
+    { to: '/announcements', label: 'Schedule', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
     { to: '/my-personal-tests', label: 'My Tests', shortLabel: 'My Tests', icon: <BookOpen className="w-4 h-4" /> },
     ...(!isPassUnlocked
       ? [
@@ -126,6 +126,7 @@ export default function Navbar({ portalOverride }: NavbarProps) {
   const skillsLinks = [
     { to: '/', label: 'Home', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
     { to: '/skills', label: 'Skill Courses', shortLabel: 'Courses', icon: <Code2 className="w-4 h-4" /> },
+    { to: '/announcements', label: 'Schedule', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
     { to: '/skills/dashboard', label: 'Coding Hub', shortLabel: 'Dashboard', icon: <FolderGit2 className="w-4 h-4" /> },
     { to: '/skills/playground', label: 'Python IDE', shortLabel: 'Python IDE', icon: <Terminal className="w-4 h-4" /> },
   ];
@@ -134,6 +135,7 @@ export default function Navbar({ portalOverride }: NavbarProps) {
     { to: '/', label: 'Home', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
     { to: '/academics', label: 'Academics', shortLabel: 'Academics', icon: <School className="w-4 h-4" /> },
     { to: '/academics/test-series', label: 'Tests', shortLabel: 'Tests', icon: <Layers className="w-4 h-4" /> },
+    { to: '/announcements', label: 'Schedule', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
     { to: '/academics/my-tests', label: 'My Tests', shortLabel: 'My Tests', icon: <BookOpen className="w-4 h-4" /> },
     { to: '/academics/report-cards', label: 'Report Cards', shortLabel: 'Reports', icon: <Award className="w-4 h-4" /> },
   ];
@@ -171,7 +173,7 @@ export default function Navbar({ portalOverride }: NavbarProps) {
         ? [
             { to: '/', label: 'Home', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
             { to: '/academics/test-series', label: 'Board Tests', shortLabel: 'Boards', icon: <School className="w-4 h-4" /> },
-            { to: '/academics/announcements', label: 'Schedule', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
+            { to: '/announcements', label: 'Schedule', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
             { to: '/test-series', label: competitiveExam === 'JEE_MAINS' ? 'JEE Mocks' : 'GATE Mocks', shortLabel: competitiveExam === 'JEE_MAINS' ? 'JEE' : 'GATE', icon: <GraduationCap className="w-4 h-4" /> },
             { to: '/report-cards', label: 'Reports', shortLabel: 'Reports', icon: <Award className="w-4 h-4" /> },
           ]
@@ -197,6 +199,7 @@ export default function Navbar({ portalOverride }: NavbarProps) {
     if (to === '/academics/report-cards' && location.pathname === '/academics/report-cards') return true;
     if (to === '/academics/my-tests' && location.pathname === '/academics/my-tests') return true;
     if (location.pathname === to) return true;
+    if (to === '/announcements' && (location.pathname === '/announcements' || location.pathname === '/academics/announcements')) return true;
     if (to === '/report-cards' && location.pathname === '/report' && portal === 'COMPETITIVE') return true;
     return false;
   };
@@ -261,14 +264,14 @@ export default function Navbar({ portalOverride }: NavbarProps) {
             { to: '/', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
             { to: '/academics/test-series', shortLabel: 'Boards', icon: <School className="w-4 h-4" /> },
             { to: '/test-series', shortLabel: competitiveExam === 'JEE_MAINS' ? 'JEE' : 'GATE', icon: <GraduationCap className="w-4 h-4" /> },
-            { to: '/academics/announcements', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
+            { to: '/announcements', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
             { to: '/report-cards', shortLabel: 'Reports', icon: <Award className="w-4 h-4" /> },
           ]
         : studentTrack === 'OTHER' || studentHasBoards
         ? [
             { to: '/', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
             { to: '/academics/test-series', shortLabel: 'Tests', icon: <Layers className="w-4 h-4" /> },
-            { to: '/academics/announcements', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
+            { to: '/announcements', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
             { to: '/academics/my-tests', shortLabel: 'My Tests', icon: <BookOpen className="w-4 h-4" /> },
             { to: '/academics/report-cards', shortLabel: 'Reports', icon: <Award className="w-4 h-4" /> },
           ]
@@ -276,6 +279,7 @@ export default function Navbar({ portalOverride }: NavbarProps) {
         ? [
             { to: '/', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
             { to: '/skills', shortLabel: 'Courses', icon: <Code2 className="w-4 h-4" /> },
+            { to: '/announcements', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
             { to: '/skills/dashboard', shortLabel: 'Coding', icon: <FolderGit2 className="w-4 h-4" /> },
             { to: '/skills/playground', shortLabel: 'IDE', icon: <Terminal className="w-4 h-4" /> },
           ]
@@ -283,7 +287,7 @@ export default function Navbar({ portalOverride }: NavbarProps) {
         ? [
             { to: '/', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
             { to: '/test-series', shortLabel: 'Series', icon: <Layers className="w-4 h-4" /> },
-            { to: '/bloomscroll', shortLabel: 'Bloom', icon: <Flame className="w-4 h-4" /> },
+            { to: '/announcements', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
             { to: '/my-personal-tests', shortLabel: 'My Tests', icon: <BookOpen className="w-4 h-4" /> },
             { to: '/report-cards', shortLabel: 'Reports', icon: <Award className="w-4 h-4" /> },
           ]
@@ -291,14 +295,14 @@ export default function Navbar({ portalOverride }: NavbarProps) {
             { to: '/', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
             { to: '/academics/test-series', shortLabel: 'Boards', icon: <Layers className="w-4 h-4" /> },
             { to: '/test-series', shortLabel: 'GATE/JEE', icon: <GraduationCap className="w-4 h-4" /> },
+            { to: '/announcements', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
             { to: '/skills', shortLabel: 'Skills', icon: <Code2 className="w-4 h-4" /> },
-            { to: '/academics/report-cards', shortLabel: 'Reports', icon: <Award className="w-4 h-4" /> },
           ]
       : portal === 'ACADEMICS'
       ? [
           { to: '/', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
           { to: '/academics/test-series', shortLabel: 'Tests', icon: <Layers className="w-4 h-4" /> },
-          { to: '/academics/announcements', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
+          { to: '/announcements', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
           { to: '/academics/my-tests', shortLabel: 'My Tests', icon: <BookOpen className="w-4 h-4" /> },
           { to: '/academics/report-cards', shortLabel: 'Reports', icon: <Award className="w-4 h-4" /> },
         ]
@@ -306,14 +310,14 @@ export default function Navbar({ portalOverride }: NavbarProps) {
       ? [
           { to: '/', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
           { to: '/skills', shortLabel: 'Courses', icon: <Code2 className="w-4 h-4" /> },
+          { to: '/announcements', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
           { to: '/skills/dashboard', shortLabel: 'Coding', icon: <FolderGit2 className="w-4 h-4" /> },
           { to: '/skills/playground', shortLabel: 'IDE', icon: <Terminal className="w-4 h-4" /> },
-          { to: '/academics/test-series', shortLabel: 'Tests', icon: <Layers className="w-4 h-4" /> },
         ]
       : [
           { to: '/', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
           { to: '/test-series', shortLabel: 'Series', icon: <Layers className="w-4 h-4" /> },
-          { to: '/bloomscroll', shortLabel: 'Bloom', icon: <Flame className="w-4 h-4" /> },
+          { to: '/announcements', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
           { to: '/my-personal-tests', shortLabel: 'My Tests', icon: <BookOpen className="w-4 h-4" /> },
           { to: '/report-cards', shortLabel: 'Reports', icon: <Award className="w-4 h-4" /> },
         ];
@@ -394,7 +398,7 @@ export default function Navbar({ portalOverride }: NavbarProps) {
                     type="button"
                     onClick={() => {
                       setTrackDropdownOpen(false);
-                      navigate('/academics/announcements');
+                      navigate('/announcements');
                     }}
                     className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-bold text-slate-800 hover:bg-amber-50 hover:text-amber-800 border-t border-slate-100 mt-1 pt-2 cursor-pointer"
                   >
@@ -678,12 +682,22 @@ export default function Navbar({ portalOverride }: NavbarProps) {
 
                       {isTeacherOrAdmin && (
                         <Link
-                          to="/academics/announcements"
+                          to="/announcements"
                           onClick={() => setDropdownOpen(false)}
                           className="flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-amber-800 bg-amber-50/70 hover:bg-amber-100 transition-colors"
                         >
                           <Megaphone className="w-4 h-4 text-amber-600" />
                           Manage Announcement Schedule
+                        </Link>
+                      )}
+                      {!isTeacherOrAdmin && (
+                        <Link
+                          to="/announcements"
+                          onClick={() => setDropdownOpen(false)}
+                          className="flex items-center gap-2.5 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-amber-50 hover:text-amber-800 transition-colors"
+                        >
+                          <Megaphone className="w-4 h-4 text-amber-600" />
+                          Test Schedule &amp; Announcements
                         </Link>
                       )}
 
@@ -800,14 +814,6 @@ export default function Navbar({ portalOverride }: NavbarProps) {
                           >
                             <BookOpen className="w-4 h-4 text-amber-600" />
                             My Academic Tests
-                          </Link>
-                          <Link
-                            to="/academics/announcements"
-                            onClick={() => setDropdownOpen(false)}
-                            className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-amber-50 hover:text-amber-700 transition-colors"
-                          >
-                            <Megaphone className="w-4 h-4 text-amber-600" />
-                            Test Schedule &amp; Announcements
                           </Link>
                         </>
                       )}

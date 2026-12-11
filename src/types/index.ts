@@ -573,6 +573,30 @@ export interface DashboardHomePayload {
       isFree: boolean;
       opensAt: string;
     }>;
+    announcements?: Array<{
+      id: string;
+      title: string;
+      description: string;
+      category: string;
+      targetTrack?: string;
+      targetClass: string;
+      gatePaper?: string | null;
+      scheduledDate: string | null;
+      timeSlot: string | null;
+      isPinned: boolean;
+      createdAt: string;
+      linkedTest: {
+        id: string;
+        title: string;
+        examCategory: string;
+        gatePaper?: string | null;
+        academicClass?: string | null;
+        totalMarks: number;
+        durationMinutes: number;
+        isFree?: boolean;
+        opensAt: string | null;
+      } | null;
+    }>;
     recentReports: Array<{
       id: string;
       testTitle: string;
