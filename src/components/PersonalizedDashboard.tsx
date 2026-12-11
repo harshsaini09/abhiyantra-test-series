@@ -91,8 +91,7 @@ export const PersonalizedDashboard: React.FC = () => {
   const [pickerError, setPickerError] = useState<string | null>(null);
 
   // One-time Combo Adder for existing single-track users
-  const [comboAddMode, setComboAddMode] = useState<'NONE' | 'ADD_CLASS' | 'ADD_COMPETITIVE'>('NONE');
-  const [comboClassChoice, setComboClassChoice] = useState<AcademicClassCode>('CLASS_12');
+  const [comboAddMode, setComboAddMode] = useState<'NONE' | 'ADD_COMPETITIVE'>('NONE');
   const [comboCompChoice, setComboCompChoice] = useState<'JEE_MAINS' | 'GATE'>('JEE_MAINS');
   const [comboGatePaper, setComboGatePaper] = useState<string>('DA');
   const [savingComboAdd, setSavingComboAdd] = useState(false);
@@ -184,9 +183,7 @@ export const PersonalizedDashboard: React.FC = () => {
     setComboAddError(null);
     try {
       setSavingComboAdd(true);
-      if (comboAddMode === 'ADD_CLASS') {
-        await saveOnboarding({ academicClass: comboClassChoice });
-      } else if (comboAddMode === 'ADD_COMPETITIVE') {
+      if (comboAddMode === 'ADD_COMPETITIVE') {
         await saveOnboarding({
           targetExam: comboCompChoice,
           gateSubject: comboCompChoice === 'GATE' ? comboGatePaper : null,
@@ -523,54 +520,6 @@ export const PersonalizedDashboard: React.FC = () => {
         {/* 1-Time Combo Helper for Existing Single-Track Students */}
         {!loading && data && !data.needsTrackPicker && !data.isStaff && (
           <>
-            {/* Existing Competitive-only student missing a School Class */}
-            {(data.targetExam === 'JEE_MAINS' || data.targetExam === 'GATE') && !data.academicClass && (
-              <div className="p-3 rounded-2xl bg-white border border-amber-200/90 space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-xs font-bold text-slate-700">
-                    Studying in School / College too (e.g. Class 12 Boards or B.Tech)?
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setComboAddMode((m) => (m === 'ADD_CLASS' ? 'NONE' : 'ADD_CLASS'))}
-                    className="px-3 py-1 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-[11px] font-extrabold cursor-pointer"
-                  >
-                    {comboAddMode === 'ADD_CLASS' ? 'Cancel' : '+ Add My Class (1-Time)'}
-                  </button>
-                </div>
-                {comboAddMode === 'ADD_CLASS' && (
-                  <div className="space-y-2 pt-1 border-t border-slate-100">
-                    {comboAddError && <p className="text-xs font-bold text-rose-600">{comboAddError}</p>}
-                    <div className="flex flex-wrap gap-1.5">
-                      {ACADEMIC_CLASS_OPTIONS.map((cls) => (
-                        <button
-                          key={cls.code}
-                          type="button"
-                          onClick={() => setComboClassChoice(cls.code)}
-                          className={`px-3 py-1.5 rounded-xl text-xs font-bold border cursor-pointer ${
-                            comboClassChoice === cls.code
-                              ? 'bg-amber-600 border-amber-700 text-white'
-                              : 'bg-slate-50 border-slate-200 text-slate-700'
-                          }`}
-                        >
-                          {cls.label}
-                        </button>
-                      ))}
-                    </div>
-                    <button
-                      type="button"
-                      disabled={savingComboAdd}
-                      onClick={() => void handleSaveComboAddition()}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-black cursor-pointer disabled:opacity-60"
-                    >
-                      {savingComboAdd && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                      <span>Save {formatAcademicClassLabel(comboClassChoice)} Access</span>
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
-
             {/* Existing School/Board student who wants to add JEE Mains / GATE */}
             {(data.targetExam === 'OTHER' || data.targetExam === 'SKILLS') && (
               <div className="p-3 rounded-2xl bg-white border border-indigo-200/80 space-y-2.5">
