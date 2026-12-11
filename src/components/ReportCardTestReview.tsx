@@ -464,7 +464,7 @@ export default function ReportCardTestReview({
             </div>
 
             {/* Question Text with KaTeX Math Rendering */}
-            <div className="py-2 text-sm sm:text-lg leading-relaxed text-slate-900 font-normal min-w-0 max-w-full overflow-x-auto break-words">
+            <div className="py-2 text-sm sm:text-lg leading-relaxed text-slate-900 font-normal min-w-0 max-w-full overflow-x-clip break-words">
               <RichContent content={q.question} />
             </div>
 
@@ -544,7 +544,7 @@ export default function ReportCardTestReview({
                         >
                           {String.fromCharCode(65 + optIdx)}
                         </span>
-                        <div className="text-slate-800 leading-relaxed text-sm sm:text-base flex-1 min-w-0 overflow-x-auto break-words">
+                        <div className="text-slate-800 leading-relaxed text-sm sm:text-base flex-1 min-w-0 overflow-x-clip break-words">
                           <RichContent content={opt} />
                         </div>
                       </div>

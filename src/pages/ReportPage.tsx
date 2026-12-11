@@ -767,7 +767,7 @@ export default function ReportPage() {
                       )}
 
                       {/* Question text with LaTeX Math & Code syntax highlighting */}
-                      <div className="text-slate-800 leading-relaxed font-medium text-sm sm:text-base min-w-0 max-w-full overflow-x-auto break-words">
+                      <div className="text-slate-800 leading-relaxed font-medium text-sm sm:text-base min-w-0 max-w-full overflow-x-clip break-words">
                         <RichContent content={qr.question.question} />
                       </div>
 
@@ -807,7 +807,7 @@ export default function ReportPage() {
                                 className={`flex items-start gap-2 sm:gap-2.5 px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-xl border min-w-0 max-w-full overflow-hidden ${optClass}`}
                               >
                                 <span className="font-bold shrink-0">{letter})</span>
-                                <div className="flex-1 min-w-0 overflow-x-auto break-words">
+                                <div className="flex-1 min-w-0 overflow-x-clip break-words">
                                   <RichContent content={opt} />
                                 </div>
                                 {isCorrectOption && (
@@ -871,7 +871,7 @@ export default function ReportPage() {
                               <QuestionImage src={qr.question.solutionImageUrl} alt="Solution Diagram" />
                             </div>
                           )}
-                          <div className="text-xs sm:text-sm text-slate-800 leading-relaxed min-w-0 max-w-full overflow-x-auto break-words">
+                          <div className="text-xs sm:text-sm text-slate-800 leading-relaxed min-w-0 max-w-full overflow-x-clip break-words">
                             <RichContent content={qr.question.solution || qr.question.explanation || (qr.question as any).detailedSolution || ''} />
                           </div>
                         </div>

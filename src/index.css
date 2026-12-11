@@ -23,7 +23,8 @@ html, body, #root {
 }
 
 /* Prevent KaTeX equations and media from overflowing narrow viewports cleanly without unwanted scrollbars */
-.katex-display {
+.katex-display,
+.display-math {
   overflow-x: auto;
   overflow-y: hidden;
   max-width: 100%;
@@ -33,12 +34,23 @@ html, body, #root {
   -ms-overflow-style: none;
 }
 
-.katex-display::-webkit-scrollbar {
+.katex-display::-webkit-scrollbar,
+.display-math::-webkit-scrollbar,
+.inline-math::-webkit-scrollbar,
+.katex::-webkit-scrollbar,
+.katex-html::-webkit-scrollbar {
   display: none;
+  width: 0;
+  height: 0;
 }
 
-.katex {
+.katex,
+.katex-html,
+.inline-math {
   max-width: 100%;
+  overflow-y: visible !important;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
 
 .inline-math .katex {
