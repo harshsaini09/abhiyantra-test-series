@@ -116,7 +116,14 @@ export default function AnswerSheetReviewModal({
         const qs = res.test.questions || [];
         setReferenceQuestions(qs);
         if (qs.length > 0) setActiveQNum(qs[0].questionNumber);
-        setItems(res.items || []);
+        const loadedItems = res.items || [];
+        setItems(loadedItems);
+        const hasPendingReview = loadedItems.some(
+          (it: TestAnswerSheetQueueItem) =>
+            it.submission?.status === 'FINALIZED' &&
+            (it.submission.teacherScore === null || it.submission.teacherScore === undefined)
+        );
+        setFilter(hasPendingReview ? 'PENDING_REVIEW' : 'ALL');
         setSelectedIdx(0);
       })
       .catch((err: any) => {

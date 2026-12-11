@@ -571,6 +571,7 @@ export interface DashboardHomePayload {
   };
   staffSummary?: {
     pendingEvaluationsCount: number;
+    pendingGradingPortal?: 'ACADEMICS' | 'COMPETITIVE';
     totalPublishedTests: number;
   };
 }

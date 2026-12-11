@@ -655,13 +655,28 @@ export const PersonalizedDashboard: React.FC = () => {
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto min-w-0">
-              <Link
-                to="/academics/test-series"
-                onMouseEnter={() => prefetchRouteChunk('/academics/test-series')}
-                className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black transition whitespace-nowrap"
-              >
-                Grade Sheets
-              </Link>
+              {(() => {
+                const gradingPath =
+                  data.staffSummary.pendingGradingPortal === 'COMPETITIVE'
+                    ? '/competitive/test-series'
+                    : '/academics/test-series';
+                const gradingHref = `${gradingPath}?filter=pending-grading`;
+                const pendingCount = data.staffSummary.pendingEvaluationsCount || 0;
+                return (
+                  <Link
+                    to={gradingHref}
+                    onMouseEnter={() => prefetchRouteChunk(gradingPath)}
+                    className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black transition whitespace-nowrap inline-flex items-center gap-1.5"
+                  >
+                    <span>Grade Sheets</span>
+                    {pendingCount > 0 && (
+                      <span className="px-1.5 py-0.2 rounded-full bg-slate-950/15 text-slate-950 text-[10px] font-black">
+                        {pendingCount}
+                      </span>
+                    )}
+                  </Link>
+                );
+              })()}
               <Link
                 to="/academics/my-tests"
                 onMouseEnter={() => prefetchRouteChunk('/academics/my-tests')}

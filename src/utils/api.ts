@@ -1936,6 +1936,7 @@ export interface OfficialTestItem {
   uploadWindowMinutes?: number;
   opensAt?: string | null;
   isTimeLocked?: boolean;
+  pendingGradingCount?: number;
   _count?: { answerSheetSubmissions: number };
   createdAt: string;
   creator?: { name: string; email: string };
@@ -2439,6 +2440,8 @@ export async function saveAnswerSheetReviewApi(
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || 'Failed to save faculty review.');
+  invalidateOfficialTestSeriesCache();
+  clearDashboardHomeCache();
   return data;
 }
 

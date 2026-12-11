@@ -299,11 +299,31 @@ router.get('/official', async (req: Request, res: Response): Promise<void> => {
       },
     });
 
+    const pendingGradingMap = new Map<string, number>();
+    if (isTeacherOrAdmin && tests.length > 0) {
+      const testIds = tests.map((t: any) => t.id);
+      const pendingGroups = await prisma.answerSheetSubmission.groupBy({
+        by: ['publishedTestId'],
+        where: {
+          publishedTestId: { in: testIds },
+          status: 'FINALIZED',
+          reviewedAt: null,
+        },
+        _count: { _all: true },
+      });
+      for (const g of pendingGroups) {
+        if (g.publishedTestId) {
+          pendingGradingMap.set(g.publishedTestId, g._count._all);
+        }
+      }
+    }
+
     const currentMs = Date.now();
     const sanitizedTests = tests.map((t: any) => ({
       ...t,
       opensAt: t.opensAt ? t.opensAt.toISOString() : null,
       isTimeLocked: !isTeacherOrAdmin && Boolean(t.opensAt && currentMs < t.opensAt.getTime()),
+      pendingGradingCount: isTeacherOrAdmin ? pendingGradingMap.get(t.id) || 0 : 0,
       subject: t.subject || inferSubjectFromTitle(t.title, t.examCategory),
     }));
 

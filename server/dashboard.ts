@@ -479,13 +479,23 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
 
       isStaff
         ? (async () => {
-            const [pendingEvaluationsCount, totalPublishedTests] = await Promise.all([
-              prisma.answerSheetSubmission.count({
+            const [pendingSubmissions, totalPublishedTests] = await Promise.all([
+              prisma.answerSheetSubmission.findMany({
                 where: { status: 'FINALIZED', reviewedAt: null },
+                select: {
+                  publishedTest: { select: { examCategory: true } },
+                  reportCard: { select: { examCategory: true } },
+                },
               }),
               prisma.publishedTest.count(),
             ]);
-            return { pendingEvaluationsCount, totalPublishedTests };
+            const pendingEvaluationsCount = pendingSubmissions.length;
+            const hasAcademicPending = pendingSubmissions.some(
+              (s) => (s.publishedTest?.examCategory || s.reportCard?.examCategory || 'OTHER') === 'OTHER'
+            );
+            const pendingGradingPortal: 'ACADEMICS' | 'COMPETITIVE' =
+              pendingEvaluationsCount > 0 && !hasAcademicPending ? 'COMPETITIVE' : 'ACADEMICS';
+            return { pendingEvaluationsCount, pendingGradingPortal, totalPublishedTests };
           })()
         : Promise.resolve(undefined),
     ]);

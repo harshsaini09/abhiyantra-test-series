@@ -11,6 +11,7 @@ import {
   verifyAnswerSheetHandoffToken,
   AuthenticatedRequest,
 } from './auth.js';
+import { clearOfficialTestsCache } from './testSeries.js';
 
 const router = Router();
 
@@ -920,6 +921,7 @@ router.post('/:id/finalize', requireStudentOrHandoff, async (req: HandoffRequest
       });
       return;
     }
+    clearOfficialTestsCache();
     const updated = {
       id: submission.id,
       status: 'FINALIZED',
@@ -1248,6 +1250,7 @@ router.patch('/:id/review', requireTeacherOrAdmin, async (req: AuthenticatedRequ
         reviewedAt: new Date(),
       },
     });
+    clearOfficialTestsCache();
 
     res.json({
       success: true,

@@ -77,6 +77,7 @@ interface OfficialTestItem {
   uploadWindowMinutes?: number;
   opensAt?: string | null;
   isTimeLocked?: boolean;
+  pendingGradingCount?: number;
   _count?: {
     answerSheetSubmissions: number;
   };
@@ -141,7 +142,7 @@ interface TestSeriesPageProps {
 
 export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'COMPETITIVE' }) => {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const highlightedTestId = searchParams.get('testId');
   const { user, targetExam } = useAuth();
   const isAcademics = portalMode === 'ACADEMICS';
@@ -149,6 +150,16 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
   const isMasterAdmin = user?.role === 'ADMIN' || ['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(user?.email?.toLowerCase() || '');
   const isTeacher = user?.role === 'TEACHER';
   const isTeacherOrAdmin = isMasterAdmin || isTeacher;
+  const onlyPendingGrading = isTeacherOrAdmin && searchParams.get('filter') === 'pending-grading';
+  const setPendingGradingFilter = (enabled: boolean) => {
+    const next = new URLSearchParams(searchParams);
+    if (enabled) {
+      next.set('filter', 'pending-grading');
+    } else {
+      next.delete('filter');
+    }
+    setSearchParams(next, { replace: true });
+  };
   const hasAccess = isTeacherOrAdmin || !!(user && user.isSubscribed);
 
   // Strict portal isolation: Academics only ever uses 'OTHER'; Competitive only uses 'GATE' | 'JEE_MAINS' | 'ALL'
@@ -557,6 +568,9 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
       } else {
         setTests([]);
         setLoading(true);
+      }
+      if (onlyPendingGrading || forceRefresh) {
+        invalidateOfficialTestSeriesCache();
       }
       const res = await fetchOfficialTestSeriesApi(queryFilter, queryGatePaper);
       setTests(res.tests || []);
@@ -998,59 +1012,79 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
     }
   };
 
+  const portalScopedTests = tests.filter((t) =>
+    isAcademics ? t.examCategory === 'OTHER' : t.examCategory !== 'OTHER'
+  );
+  const testsWithPendingCount = isTeacherOrAdmin
+    ? portalScopedTests.filter((t) => (t.pendingGradingCount || 0) > 0).length
+    : 0;
+  const totalPendingSheetsCount = isTeacherOrAdmin
+    ? portalScopedTests.reduce((sum, t) => sum + (t.pendingGradingCount || 0), 0)
+    : 0;
+
   // Filtered test items — strictly isolated per portal
-  const filteredTests = tests.filter((t) => {
-    if (isAcademics) {
-      if (t.examCategory !== 'OTHER') return false;
-      if (!isTeacherOrAdmin && user?.role === 'STUDENT' && user.academicClass) {
-        if (t.academicClass && t.academicClass !== 'ALL' && t.academicClass !== user.academicClass) {
-          return false;
-        }
-      }
-    } else {
-      if (t.examCategory === 'OTHER') return false;
-      if (examFilter !== 'ALL' && t.examCategory !== examFilter) {
+  const filteredTests = tests
+    .filter((t) => {
+      if (onlyPendingGrading && (t.pendingGradingCount || 0) <= 0) {
         return false;
       }
-      const isAllowedExam =
-        isTeacherOrAdmin ||
-        !user?.targetExam ||
-        t.examCategory === user.targetExam;
-      if (!isAllowedExam) return false;
-    }
-
-    // Strict GATE Branch Isolation
-    if (examFilter === 'GATE' || t.examCategory === 'GATE') {
-      if (!isTeacherOrAdmin && user?.targetExam === 'GATE') {
-        if (!user.gateSubject) {
-          return !t.gatePaper || t.gatePaper === 'ENG_MATH' || t.gatePaper === 'ALL';
+      if (isAcademics) {
+        if (t.examCategory !== 'OTHER') return false;
+        if (!isTeacherOrAdmin && user?.role === 'STUDENT' && user.academicClass) {
+          if (t.academicClass && t.academicClass !== 'ALL' && t.academicClass !== user.academicClass) {
+            return false;
+          }
         }
-        const studentPaper = user.gateSubject.toUpperCase();
-        const isBranchMatch =
-          !t.gatePaper ||
-          t.gatePaper === studentPaper ||
-          t.gatePaper === 'ALL' ||
-          t.gatePaper === 'ENG_MATH';
-        if (!isBranchMatch) return false;
-      } else if (isTeacherOrAdmin && examFilter === 'GATE' && gateBranchFilter !== 'ALL') {
-        const branchPaper = gateBranchFilter.toUpperCase();
-        const isBranchMatch =
-          !t.gatePaper ||
-          t.gatePaper === 'ALL' ||
-          t.gatePaper === 'ENG_MATH' ||
-          t.gatePaper === branchPaper;
-        if (!isBranchMatch) return false;
+      } else {
+        if (t.examCategory === 'OTHER') return false;
+        if (examFilter !== 'ALL' && t.examCategory !== examFilter) {
+          return false;
+        }
+        const isAllowedExam =
+          isTeacherOrAdmin ||
+          !user?.targetExam ||
+          t.examCategory === user.targetExam;
+        if (!isAllowedExam) return false;
       }
-    }
 
-    const matchesCat = isAcademics || selectedCategory === 'ALL' || t.category === selectedCategory;
-    const matchesQuery =
-      searchQuery.trim() === '' ||
-      t.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (t.subject && t.subject.toLowerCase().includes(searchQuery.toLowerCase())) ||
-      (t.description && t.description.toLowerCase().includes(searchQuery.toLowerCase()));
-    return matchesCat && matchesQuery;
-  });
+      // Strict GATE Branch Isolation
+      if (examFilter === 'GATE' || t.examCategory === 'GATE') {
+        if (!isTeacherOrAdmin && user?.targetExam === 'GATE') {
+          if (!user.gateSubject) {
+            return !t.gatePaper || t.gatePaper === 'ENG_MATH' || t.gatePaper === 'ALL';
+          }
+          const studentPaper = user.gateSubject.toUpperCase();
+          const isBranchMatch =
+            !t.gatePaper ||
+            t.gatePaper === studentPaper ||
+            t.gatePaper === 'ALL' ||
+            t.gatePaper === 'ENG_MATH';
+          if (!isBranchMatch) return false;
+        } else if (isTeacherOrAdmin && examFilter === 'GATE' && gateBranchFilter !== 'ALL') {
+          const branchPaper = gateBranchFilter.toUpperCase();
+          const isBranchMatch =
+            !t.gatePaper ||
+            t.gatePaper === 'ALL' ||
+            t.gatePaper === 'ENG_MATH' ||
+            t.gatePaper === branchPaper;
+          if (!isBranchMatch) return false;
+        }
+      }
+
+      const matchesCat = isAcademics || selectedCategory === 'ALL' || t.category === selectedCategory;
+      const matchesQuery =
+        searchQuery.trim() === '' ||
+        t.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (t.subject && t.subject.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        (t.description && t.description.toLowerCase().includes(searchQuery.toLowerCase()));
+      return matchesCat && matchesQuery;
+    })
+    .sort((a, b) => {
+      if (onlyPendingGrading) {
+        return (b.pendingGradingCount || 0) - (a.pendingGradingCount || 0);
+      }
+      return 0;
+    });
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
@@ -1339,6 +1373,39 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                 ))}
               </div>
             )}
+
+            {/* Faculty / Admin: Multi-Test Needs Grading Filter Toggle */}
+            {isTeacherOrAdmin && (testsWithPendingCount > 0 || onlyPendingGrading) && (
+              <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200 gap-1">
+                <button
+                  type="button"
+                  onClick={() => setPendingGradingFilter(true)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-black transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                    onlyPendingGrading
+                      ? 'bg-amber-500 text-slate-950 shadow-xs'
+                      : 'text-slate-700 hover:bg-amber-50 hover:text-amber-900'
+                  }`}
+                >
+                  <span>Needs Grading</span>
+                  <span
+                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
+                      onlyPendingGrading ? 'bg-slate-950/15 text-slate-950' : 'bg-amber-500 text-slate-950'
+                    }`}
+                  >
+                    {testsWithPendingCount} &bull; {totalPendingSheetsCount}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPendingGradingFilter(false)}
+                  className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                    !onlyPendingGrading ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  All Tests
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Search Input */}
@@ -1354,10 +1421,58 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
           </div>
         </div>
 
+        {/* Active Pending Grading Queue Summary Banner */}
+        {isTeacherOrAdmin && onlyPendingGrading && !loading && (
+          <div className="bg-amber-50 border border-amber-300 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+            <div className="flex items-center gap-2.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse shrink-0" />
+              <div>
+                <p className="text-xs sm:text-sm font-black text-amber-950">
+                  {totalPendingSheetsCount > 0
+                    ? `${totalPendingSheetsCount} Written Sheet${totalPendingSheetsCount === 1 ? '' : 's'} Pending Check across ${testsWithPendingCount} Test${testsWithPendingCount === 1 ? '' : 's'}`
+                    : 'All Written Sheets Checked!'}
+                </p>
+                <p className="text-[11px] text-amber-800">
+                  {totalPendingSheetsCount > 0
+                    ? 'Showing only tests with unreviewed student answer sheets, sorted by pending count.'
+                    : 'No unreviewed finalized sheets remaining in this portal.'}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setPendingGradingFilter(false)}
+              className="px-3.5 py-1.5 rounded-xl bg-white hover:bg-amber-100 border border-amber-300 text-amber-950 text-xs font-black transition cursor-pointer shrink-0 self-start sm:self-auto"
+            >
+              Show All Tests
+            </button>
+          </div>
+        )}
+
         {/* Test Cards Grid */}
         {loading ? (
           <TestCardsSkeleton count={6} />
         ) : filteredTests.length === 0 ? (
+          onlyPendingGrading ? (
+            <div className="bg-white rounded-3xl border border-emerald-200 p-10 sm:p-12 text-center shadow-xs space-y-4">
+              <div className="w-16 h-16 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto border border-emerald-200">
+                <CheckCircle className="w-8 h-8" />
+              </div>
+              <div className="space-y-1.5 max-w-md mx-auto">
+                <h2 className="text-xl font-black text-slate-900">All Written Sheets Graded!</h2>
+                <p className="text-xs sm:text-sm text-slate-500">
+                  There are currently no unreviewed finalized answer sheets awaiting your evaluation.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPendingGradingFilter(false)}
+                className="inline-flex items-center gap-2 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-xs shadow-sm transition cursor-pointer"
+              >
+                Show All Tests
+              </button>
+            </div>
+          ) : (
           <div className="bg-white rounded-3xl border border-slate-200/80 p-10 sm:p-14 text-center shadow-xs space-y-6">
             <div className="w-20 h-20 rounded-3xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto border border-indigo-100 shadow-inner">
               <Layers className="w-10 h-10" />
@@ -1386,6 +1501,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
               </div>
             )}
           </div>
+          )
         ) : (() => {
           const isEngMathItem = (item: OfficialTestItem) =>
             !item.gatePaper ||
@@ -1403,6 +1519,8 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
               !isTimeLocked &&
               (isTeacherOrAdmin || isOtherTest || Boolean(test.isFree) || Boolean(user?.isSubscribed));
             const isHighlighted = Boolean(highlightedTestId && test.id === highlightedTestId);
+            const pendingCount = isTeacherOrAdmin ? test.pendingGradingCount || 0 : 0;
+            const isNeedsGradingHighlight = pendingCount > 0;
             return (
               <div
                 id={`test-card-${test.id}`}
@@ -1410,6 +1528,8 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                 className={`bg-white rounded-3xl border p-5 sm:p-6 shadow-xs hover:shadow-xl hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between gap-4 relative overflow-hidden ${
                   isHighlighted
                     ? 'border-emerald-500 ring-2 ring-emerald-500/70 shadow-lg'
+                    : isNeedsGradingHighlight
+                    ? 'border-amber-400 ring-2 ring-amber-400/70 shadow-lg'
                     : canTakeThisTest
                     ? 'border-slate-200/90 hover:border-indigo-300'
                     : 'border-slate-200 bg-slate-50/40'
@@ -1479,6 +1599,14 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
 
                   {/* Full-Width Badges Row (No Wrapping Inside Pills) */}
                   <div className="flex items-center gap-1.5 flex-wrap">
+                    {isNeedsGradingHighlight && (
+                      <span className="px-2.5 py-1 rounded-lg text-[11px] font-black border bg-amber-100 text-amber-950 border-amber-300 whitespace-nowrap inline-flex items-center gap-1.5">
+                        <span className="w-1.5 h-1.5 rounded-full bg-amber-600 animate-pulse" />
+                        <span>
+                          {pendingCount} {pendingCount === 1 ? 'Copy' : 'Copies'} Pending Check
+                        </span>
+                      </span>
+                    )}
                     {test.examCategory === 'JEE_MAINS' ? (
                       <span className="px-2.5 py-1 rounded-lg text-[11px] font-extrabold tracking-wide border bg-cyan-50 text-cyan-800 border-cyan-200 whitespace-nowrap inline-flex items-center gap-1">
                         <span>⚛️</span>
@@ -1579,11 +1707,17 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                         <button
                           type="button"
                           onClick={() => setSheetQueueTest({ id: test.id, title: test.title })}
-                          className="w-full py-2 px-4 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer whitespace-nowrap"
+                          className={`w-full py-2 px-4 rounded-xl font-black text-xs flex items-center justify-center gap-2 transition cursor-pointer whitespace-nowrap ${
+                            pendingCount > 0
+                              ? 'bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-sm'
+                              : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold'
+                          }`}
                         >
-                          <Camera className="w-3.5 h-3.5 shrink-0 text-emerald-700" />
+                          <Camera className={`w-3.5 h-3.5 shrink-0 ${pendingCount > 0 ? 'text-slate-950' : 'text-emerald-700'}`} />
                           <span>
-                            View Answer Sheets ({test._count?.answerSheetSubmissions || 0})
+                            {pendingCount > 0
+                              ? `Grade ${pendingCount} Pending Sheet${pendingCount === 1 ? '' : 's'} (${test._count?.answerSheetSubmissions || pendingCount} total)`
+                              : `View Answer Sheets (${test._count?.answerSheetSubmissions || 0})`}
                           </span>
                         </button>
                       )}
