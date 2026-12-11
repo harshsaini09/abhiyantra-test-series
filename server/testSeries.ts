@@ -247,6 +247,10 @@ router.get('/official', async (req: Request, res: Response): Promise<void> => {
     const cachedEntry = officialTestsCache.get(cacheKey);
     const nowMs = Date.now();
     if (cachedEntry && nowMs - cachedEntry.ts < OFFICIAL_TESTS_CACHE_TTL_MS) {
+      res.setHeader(
+        'Cache-Control',
+        user ? 'private, no-store' : 'public, max-age=20, s-maxage=45, stale-while-revalidate=120'
+      );
       res.json({
         tests: cachedEntry.tests.map((t: any) => ({
           ...t,
@@ -304,6 +308,10 @@ router.get('/official', async (req: Request, res: Response): Promise<void> => {
     }));
 
     setOfficialTestsCache(cacheKey, { tests: sanitizedTests, ts: currentMs });
+    res.setHeader(
+      'Cache-Control',
+      user ? 'private, no-store' : 'public, max-age=20, s-maxage=45, stale-while-revalidate=120'
+    );
     res.json({ tests: sanitizedTests, serverNow: new Date(currentMs).toISOString() });
   } catch (err: any) {
     console.error('Error fetching official test series:', err);

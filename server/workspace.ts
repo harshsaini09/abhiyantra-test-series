@@ -1,6 +1,6 @@
 import { Router, Response } from 'express';
 import { prisma, isDbConfigured } from './db.js';
-import { AuthenticatedRequest, requireAuth } from './auth.js';
+import { AuthenticatedRequest, invalidateLiveAuthUserCache, requireAuth } from './auth.js';
 
 const router = Router();
 
@@ -564,6 +564,7 @@ router.post('/projects/:id/sync-github', requireAuth, async (req: AuthenticatedR
         where: { id: req.user.id },
         data: { githubStudentRepo: repoSlug },
       });
+      invalidateLiveAuthUserCache(req.user.email);
     }
 
     const branch = project.githubBranch || 'main';

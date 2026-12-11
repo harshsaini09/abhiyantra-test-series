@@ -90,6 +90,8 @@ model ReportCard {
   @@index([submittedAt])
   @@index([examCategory])
   @@index([publishedTestId])
+  @@index([userId, submittedAt(sort: Desc)])
+  @@index([userId, examCategory, submittedAt(sort: Desc)])
 }
 
 model MistakeEntry {
@@ -111,6 +113,7 @@ model MistakeEntry {
   @@index([examCategory])
   @@index([status])
   @@index([subject])
+  @@index([userId, examCategory, status])
 }
 
 model Bookmark {
@@ -129,6 +132,7 @@ model Bookmark {
   @@index([userId])
   @@index([examCategory])
   @@index([subject])
+  @@index([userId, examCategory])
 }
 
 model Subject {
@@ -218,6 +222,8 @@ model PublishedTest {
   @@index([gatePaper])
   @@index([academicClass])
   @@index([isFree])
+  @@index([isOfficial, examCategory, createdAt(sort: Desc)])
+  @@index([isOfficial, examCategory, academicClass, createdAt(sort: Desc)])
 }
 
 model AnswerSheetSubmission {
@@ -249,6 +255,8 @@ model AnswerSheetSubmission {
   @@index([userId])
   @@index([publishedTestId])
   @@index([status])
+  @@index([userId, status, uploadDeadlineAt])
+  @@index([status, reviewedAt])
 }
 
 model AnswerSheetChunk {
@@ -405,5 +413,6 @@ model AcademicAnnouncement {
   @@index([scheduledDate])
   @@index([isPinned])
   @@index([category])
+  @@index([isPinned(sort: Desc), scheduledDate(sort: Asc), createdAt(sort: Desc)])
 }
 

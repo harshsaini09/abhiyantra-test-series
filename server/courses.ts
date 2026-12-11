@@ -258,7 +258,6 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
       return;
     }
 
-    await ensureDefaultCoursesSeeded();
     const user = await resolveOptionalUser(req);
     const isStaff = isTeacherOrAdminUser(user);
     const track = req.query.track ? String(req.query.track).toUpperCase() : null;
@@ -275,7 +274,7 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
       where.OR = [{ academicClass: user.academicClass }, { academicClass: null }];
     }
 
-    const courses = await prisma.course.findMany({
+    const courseFindArgs: any = {
       where,
       orderBy: { createdAt: 'desc' },
       include: {
@@ -297,16 +296,25 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
             }
           : {}),
       },
-    });
+    };
 
-    let completedLessonSet = new Set<string>();
-    if (user) {
-      const progresses = await prisma.lessonProgress.findMany({
-        where: { userId: user.id, completed: true },
-        select: { lessonId: true },
-      });
-      completedLessonSet = new Set(progresses.map((p) => p.lessonId));
+    const [initialCourses, progresses] = await Promise.all([
+      prisma.course.findMany(courseFindArgs) as Promise<any[]>,
+      user
+        ? prisma.lessonProgress.findMany({
+            where: { userId: user.id, completed: true },
+            select: { lessonId: true },
+          })
+        : Promise.resolve([]),
+    ]);
+
+    let courses = initialCourses;
+    if (courses.length === 0 && !track && !includeDrafts) {
+      await ensureDefaultCoursesSeeded();
+      courses = (await prisma.course.findMany(courseFindArgs)) as any[];
     }
+
+    const completedLessonSet = new Set(progresses.map((p) => p.lessonId));
 
     const formatted = courses.map((c: any) => {
       const lessonIds = c.modules.flatMap((m: any) => m.lessons.map((l: any) => l.id));
@@ -331,6 +339,10 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
       };
     });
 
+    res.setHeader(
+      'Cache-Control',
+      user ? 'private, no-store' : 'public, max-age=30, s-maxage=60, stale-while-revalidate=180'
+    );
     res.json({ success: true, courses: formatted });
   } catch (err: any) {
     console.error('GET /api/courses error:', err);
@@ -387,23 +399,23 @@ router.get('/:slug', async (req: Request, res: Response): Promise<void> => {
       return;
     }
 
-    await ensureDefaultCoursesSeeded();
-    const user = await resolveOptionalUser(req);
-    const isStaff = isTeacherOrAdminUser(user);
-
-    const course = await prisma.course.findUnique({
-      where: { slug },
-      include: {
-        modules: {
-          orderBy: { orderIndex: 'asc' },
-          include: {
-            lessons: {
-              orderBy: { orderIndex: 'asc' },
+    const [user, course] = await Promise.all([
+      resolveOptionalUser(req),
+      prisma.course.findUnique({
+        where: { slug },
+        include: {
+          modules: {
+            orderBy: { orderIndex: 'asc' },
+            include: {
+              lessons: {
+                orderBy: { orderIndex: 'asc' },
+              },
             },
           },
         },
-      },
-    });
+      }),
+    ]);
+    const isStaff = isTeacherOrAdminUser(user);
 
     if (!course || (!course.isPublished && !isStaff)) {
       res.status(404).json({ error: 'Course not found.' });
@@ -414,14 +426,19 @@ router.get('/:slug', async (req: Request, res: Response): Promise<void> => {
     const progressByLesson: Record<string, any> = {};
 
     if (user) {
-      enrollment = await prisma.courseEnrollment.findUnique({
-        where: { userId_courseId: { userId: user.id, courseId: course.id } },
-      });
       const lessonIds = course.modules.flatMap((m) => m.lessons.map((l) => l.id));
-      if (lessonIds.length > 0 && (enrollment || isStaff)) {
-        const progresses = await prisma.lessonProgress.findMany({
-          where: { userId: user.id, lessonId: { in: lessonIds } },
-        });
+      const [foundEnrollment, progresses] = await Promise.all([
+        prisma.courseEnrollment.findUnique({
+          where: { userId_courseId: { userId: user.id, courseId: course.id } },
+        }),
+        lessonIds.length > 0
+          ? prisma.lessonProgress.findMany({
+              where: { userId: user.id, lessonId: { in: lessonIds } },
+            })
+          : Promise.resolve([]),
+      ]);
+      enrollment = foundEnrollment;
+      if (enrollment || isStaff) {
         for (const p of progresses) {
           progressByLesson[p.lessonId] = {
             completed: p.completed,

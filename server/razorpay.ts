@@ -2,7 +2,7 @@ import { Router, Request, Response } from 'express';
 import Razorpay from 'razorpay';
 import crypto from 'crypto';
 import { prisma, isDbConfigured } from './db.js';
-import { AuthenticatedRequest, requireAdmin, requireAuth, verifyUserToken } from './auth.js';
+import { AuthenticatedRequest, invalidateLiveAuthUserCache, requireAdmin, requireAuth, verifyUserToken } from './auth.js';
 import { ALL_KNOWN_PLANS } from './payments.js';
 
 const router = Router();
@@ -73,6 +73,7 @@ async function ensureUserAndActivateSub(
         subscriptionUntil: nextExpiry,
       },
     });
+    invalidateLiveAuthUserCache(user.email);
   }
 
   return user.id;

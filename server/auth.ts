@@ -43,6 +43,7 @@ export interface AuthUser {
   isSubscribed?: boolean;
   subscriptionTier?: string | null;
   subscriptionUntil?: string | null;
+  githubStudentRepo?: string | null;
 }
 
 export interface AuthenticatedRequest extends Request {
@@ -68,14 +69,74 @@ export function signUserToken(user: AuthUser): string {
   );
 }
 
-export async function resolveLiveAuthUser(tokenUser: AuthUser | null): Promise<AuthUser | null> {
+const LIVE_AUTH_CACHE_TTL_MS = 45 * 1000;
+const MAX_LIVE_AUTH_CACHE_ENTRIES = 500;
+const liveAuthCache = new Map<string, { user: AuthUser | null; ts: number }>();
+const userIdToEmailCache = new Map<string, string>();
+
+export function invalidateLiveAuthUserCache(emailOrId?: string | null): void {
+  if (!emailOrId) {
+    liveAuthCache.clear();
+    userIdToEmailCache.clear();
+    return;
+  }
+  const clean = emailOrId.trim();
+  const lower = clean.toLowerCase();
+  liveAuthCache.delete(lower);
+  const mappedEmail = userIdToEmailCache.get(clean);
+  if (mappedEmail) {
+    liveAuthCache.delete(mappedEmail);
+    userIdToEmailCache.delete(clean);
+  }
+}
+
+function setLiveAuthCache(email: string, user: AuthUser | null): void {
+  const key = email.toLowerCase().trim();
+  if (liveAuthCache.size >= MAX_LIVE_AUTH_CACHE_ENTRIES && !liveAuthCache.has(key)) {
+    const oldest = liveAuthCache.keys().next().value;
+    if (oldest !== undefined) liveAuthCache.delete(oldest);
+  }
+  liveAuthCache.set(key, { user, ts: Date.now() });
+  if (user?.id) {
+    if (userIdToEmailCache.size >= MAX_LIVE_AUTH_CACHE_ENTRIES && !userIdToEmailCache.has(user.id)) {
+      const oldestId = userIdToEmailCache.keys().next().value;
+      if (oldestId !== undefined) userIdToEmailCache.delete(oldestId);
+    }
+    userIdToEmailCache.set(user.id, key);
+  }
+}
+
+function refreshDynamicSubscription(user: AuthUser): AuthUser {
+  const isSubActive = Boolean(
+    user.isSubscribed &&
+      (!user.subscriptionUntil || new Date(user.subscriptionUntil).getTime() > Date.now())
+  );
+  if (isSubActive === Boolean(user.isSubscribed)) return user;
+  return { ...user, isSubscribed: isSubActive };
+}
+
+export async function resolveLiveAuthUser(
+  tokenUser: AuthUser | null,
+  options?: { forceFresh?: boolean }
+): Promise<AuthUser | null> {
   if (!tokenUser) return null;
   if (isDbConfigured && prisma) {
+    const emailKey = tokenUser.email.toLowerCase().trim();
+    if (!options?.forceFresh) {
+      const cached = liveAuthCache.get(emailKey);
+      if (cached && Date.now() - cached.ts < LIVE_AUTH_CACHE_TTL_MS) {
+        return cached.user ? refreshDynamicSubscription(cached.user) : null;
+      }
+    }
+
     try {
       const dbUser = await prisma.user.findUnique({
-        where: { email: tokenUser.email },
+        where: { email: emailKey },
         select: {
           id: true,
+          email: true,
+          name: true,
+          avatarUrl: true,
           role: true,
           targetExam: true,
           gateSubject: true,
@@ -84,6 +145,7 @@ export async function resolveLiveAuthUser(tokenUser: AuthUser | null): Promise<A
           isSubscribed: true,
           subscriptionTier: true,
           subscriptionUntil: true,
+          githubStudentRepo: true,
         },
       });
       if (dbUser) {
@@ -91,10 +153,13 @@ export async function resolveLiveAuthUser(tokenUser: AuthUser | null): Promise<A
           dbUser.isSubscribed &&
             (!dbUser.subscriptionUntil || new Date(dbUser.subscriptionUntil) > new Date())
         );
-        return {
+        const resolved: AuthUser = {
           ...tokenUser,
           id: dbUser.id,
-          role: (dbUser.role as any) || tokenUser.role,
+          email: dbUser.email,
+          name: dbUser.name || tokenUser.name,
+          avatarUrl: dbUser.avatarUrl ?? tokenUser.avatarUrl ?? null,
+          role: isMasterAdminEmail(dbUser.email) ? 'ADMIN' : ((dbUser.role as any) || tokenUser.role),
           targetExam: (dbUser.targetExam as any) || null,
           gateSubject: dbUser.gateSubject || null,
           academicClass: dbUser.academicClass || null,
@@ -102,9 +167,13 @@ export async function resolveLiveAuthUser(tokenUser: AuthUser | null): Promise<A
           isSubscribed: isSubActive,
           subscriptionTier: dbUser.subscriptionTier,
           subscriptionUntil: dbUser.subscriptionUntil?.toISOString() || null,
+          githubStudentRepo: dbUser.githubStudentRepo ?? null,
         };
+        setLiveAuthCache(emailKey, resolved);
+        return resolved;
       }
       // User no longer exists in DB — reject stale JWT
+      setLiveAuthCache(emailKey, null);
       return null;
     } catch {
       return null;
@@ -294,7 +363,9 @@ router.post('/google', async (req: Request, res: Response): Promise<void> => {
           isSubscribed: isSubActive,
           subscriptionTier: dbUser.subscriptionTier,
           subscriptionUntil: dbUser.subscriptionUntil?.toISOString() || null,
+          githubStudentRepo: dbUser.githubStudentRepo ?? null,
         };
+        setLiveAuthCache(email, user);
       } catch (dbErr) {
         console.error('Database user upsert error:', dbErr);
         res.status(503).json({ error: 'Database error during sign in. Please try again.' });
@@ -335,6 +406,7 @@ router.post('/google', async (req: Request, res: Response): Promise<void> => {
 
 // ─── 2. Get Current Authenticated User (GET /api/auth/me) ───
 router.get('/me', async (req: Request, res: Response): Promise<void> => {
+  res.setHeader('Cache-Control', 'private, no-store');
   try {
     const token = req.cookies?.token || (req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.slice(7) : null);
 
@@ -349,45 +421,10 @@ router.get('/me', async (req: Request, res: Response): Promise<void> => {
       return;
     }
 
-    // Try fetching latest data from database if available
-    if (isDbConfigured && prisma) {
-      try {
-        const dbUser = await prisma.user.findUnique({
-          where: { email: decoded.email },
-        });
-        if (!dbUser) {
-          res.status(200).json({ user: null });
-          return;
-        }
-        const isSubActive = Boolean(
-          dbUser.isSubscribed &&
-          (!dbUser.subscriptionUntil || new Date(dbUser.subscriptionUntil) > new Date())
-        );
-        const isAdminUser = isMasterAdminEmail(dbUser.email);
-        res.status(200).json({
-          user: {
-            id: dbUser.id,
-            email: dbUser.email,
-            name: dbUser.name,
-            avatarUrl: dbUser.avatarUrl,
-            role: isAdminUser ? 'ADMIN' : (dbUser.role || 'STUDENT'),
-            targetExam: (dbUser as any).targetExam || null,
-            gateSubject: (dbUser as any).gateSubject || null,
-            academicClass: (dbUser as any).academicClass || null,
-            hasCompletedTrackOnboarding: Boolean((dbUser as any).hasCompletedTrackOnboarding),
-            isSubscribed: isSubActive,
-            subscriptionTier: dbUser.subscriptionTier,
-            subscriptionUntil: dbUser.subscriptionUntil?.toISOString() || null,
-          },
-        });
-        return;
-      } catch {
-        res.status(200).json({ user: null });
-        return;
-      }
-    }
-
-    res.status(200).json({ user: decoded });
+    const liveUser = await resolveLiveAuthUser(decoded, {
+      forceFresh: req.query.fresh === '1',
+    });
+    res.status(200).json({ user: liveUser });
   } catch (error) {
     console.error('Auth /me error:', error);
     res.status(200).json({ user: null });
@@ -528,6 +565,7 @@ const handleUpdateTargetExam = async (req: AuthenticatedRequest, res: Response):
             hasCompletedTrackOnboarding: true,
           },
         });
+        invalidateLiveAuthUserCache(user.email);
 
         // If student opted into Skill Courses alongside School/Competitive, auto-enroll in default Python course
         if (includeSkills) {
@@ -660,6 +698,7 @@ router.post('/admin/users/:id/role', requireAdmin, async (req: AuthenticatedRequ
         role: true,
       },
     });
+    invalidateLiveAuthUserCache(updatedUser.email);
 
     res.json({
       success: true,

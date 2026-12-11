@@ -1,6 +1,6 @@
 import { Router, Response } from 'express';
 import { prisma, isDbConfigured } from './db.js';
-import { requireAuth, AuthenticatedRequest } from './auth.js';
+import { requireAuth, AuthenticatedRequest, invalidateLiveAuthUserCache } from './auth.js';
 
 const router = Router();
 
@@ -481,6 +481,7 @@ router.post('/admin/verify', requireAuth, async (req: AuthenticatedRequest, res:
             subscriptionUntil: null,
           },
         });
+        invalidateLiveAuthUserCache(payment.userId);
       }
     } else if (status === 'VERIFIED') {
       const plan = ALL_KNOWN_PLANS.find((p) => p.id === payment.planId);
@@ -512,6 +513,7 @@ router.post('/admin/verify', requireAuth, async (req: AuthenticatedRequest, res:
           subscriptionUntil: existingUntil && existingUntil > newExpiry ? existingUntil : newExpiry,
         },
       });
+      invalidateLiveAuthUserCache(payment.userId);
     }
 
     res.json({

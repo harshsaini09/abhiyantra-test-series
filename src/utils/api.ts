@@ -53,6 +53,7 @@ export function clearUserScopedCaches(): void {
   removeLocalSwrPrefix('abhiyantra_courses_v1_');
   removeLocalSwrPrefix('abhiyantra_official_tests_v3_');
   removeLocalSwrPrefix('abhiyantra_announcements_');
+  removeLocalSwrPrefix(DASHBOARD_HOME_CACHE_PREFIX);
   removeLocalSwrPrefix('cbt_');
   try {
     USER_SCOPED_STORAGE_KEYS.forEach((k) => localStorage.removeItem(k));
@@ -2443,46 +2444,55 @@ export async function saveAnswerSheetReviewApi(
 
 const DASHBOARD_HOME_CACHE_PREFIX = 'abhiyantra_dashboard_home_';
 
+export function getCachedDashboardHome(
+  cacheKeySuffix?: string
+): import('../types').DashboardHomePayload | null {
+  const cacheKey = `${DASHBOARD_HOME_CACHE_PREFIX}${cacheKeySuffix || 'me'}`;
+  try {
+    const raw = localStorage.getItem(cacheKey) || sessionStorage.getItem(cacheKey);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as {
+      ts: number;
+      data: import('../types').DashboardHomePayload;
+    };
+    return parsed?.data ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchDashboardHomeApi(options?: {
   forceRefresh?: boolean;
   cacheKeySuffix?: string;
 }): Promise<import('../types').DashboardHomePayload> {
   const cacheKey = `${DASHBOARD_HOME_CACHE_PREFIX}${options?.cacheKeySuffix || 'me'}`;
-  if (!options?.forceRefresh) {
+  const fetcher = async () => {
+    const res = await fetch(`${API_BASE}/dashboard/home`, {
+      method: 'GET',
+      headers: getAuthHeaders(),
+      credentials: 'include',
+      cache: 'no-store',
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Failed to load dashboard.');
+
     try {
-      const cached = sessionStorage.getItem(cacheKey);
-      if (cached) {
-        const parsed = JSON.parse(cached) as {
-          ts: number;
-          data: import('../types').DashboardHomePayload;
-        };
-        if (parsed?.data && Date.now() - parsed.ts < 45_000) {
-          return parsed.data;
-        }
-      }
+      localStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), data }));
     } catch {
-      // ignore cache errors
+      // ignore storage quota
     }
-  }
+    return data as import('../types').DashboardHomePayload;
+  };
 
-  const res = await fetch(`${API_BASE}/dashboard/home`, {
-    method: 'GET',
-    headers: getAuthHeaders(),
-    credentials: 'include',
-    cache: 'no-store',
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || 'Failed to load dashboard.');
-
-  try {
-    sessionStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), data }));
-  } catch {
-    // ignore storage quota
+  if (options?.forceRefresh) {
+    invalidateMemoryCachePrefix(cacheKey);
   }
-  return data;
+  return dedupedMemoryFetch(cacheKey, fetcher, options?.forceRefresh ? 0 : 20_000);
 }
 
 export function clearDashboardHomeCache(): void {
+  invalidateMemoryCachePrefix(DASHBOARD_HOME_CACHE_PREFIX);
+  removeLocalSwrPrefix(DASHBOARD_HOME_CACHE_PREFIX);
   try {
     const toDelete: string[] = [];
     for (let i = 0; i < sessionStorage.length; i++) {

@@ -45,7 +45,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return null;
     }
   });
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => {
+    try {
+      const hasCachedProfile = Boolean(localStorage.getItem('abhiyantra_user_profile'));
+      const hasToken = Boolean(localStorage.getItem('abhiyantra_auth_token'));
+      return !(hasCachedProfile && hasToken);
+    } catch {
+      return true;
+    }
+  });
   const [pendingResults, setPendingResults] = useState<TestResults | null>(() => {
     try {
       const saved = sessionStorage.getItem(PENDING_RESULTS_KEY);

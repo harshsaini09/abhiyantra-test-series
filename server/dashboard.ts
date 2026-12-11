@@ -36,28 +36,19 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
       return;
     }
 
-    const dbUser = await prisma.user.findUnique({
-      where: { email: authUser.email },
-      select: {
-        id: true,
-        role: true,
-        targetExam: true,
-        gateSubject: true,
-        academicClass: true,
-        hasCompletedTrackOnboarding: true,
-        isSubscribed: true,
-        githubStudentRepo: true,
-      },
-    });
+    const dbUser = {
+      id: authUser.id,
+      role: authUser.role || (isStaff ? 'ADMIN' : 'STUDENT'),
+      targetExam: authUser.targetExam ?? null,
+      gateSubject: authUser.gateSubject ?? null,
+      academicClass: authUser.academicClass ?? null,
+      hasCompletedTrackOnboarding: Boolean(authUser.hasCompletedTrackOnboarding),
+      githubStudentRepo: authUser.githubStudentRepo ?? null,
+    };
 
-    if (!dbUser) {
-      res.status(404).json({ error: 'User account not found.' });
-      return;
-    }
-
-    const targetExam = dbUser.targetExam ?? null;
-    const gateSubject = dbUser.gateSubject ?? null;
-    const academicClass = dbUser.academicClass ?? null;
+    const targetExam = dbUser.targetExam;
+    const gateSubject = dbUser.gateSubject;
+    const academicClass = dbUser.academicClass;
     const needsTrackPicker = !isStaff && !dbUser.hasCompletedTrackOnboarding;
 
     if (needsTrackPicker) {
@@ -75,40 +66,24 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
       return;
     }
 
-    // Fetch enrollments upfront (lightweight) so SKILLS track activates automatically when user joins any course
-    const enrollments = await prisma.courseEnrollment.findMany({
-      where: { userId: dbUser.id },
-      orderBy: { updatedAt: 'desc' },
-      include: {
-        course: {
-          select: {
-            id: true,
-            slug: true,
-            title: true,
-            track: true,
-            category: true,
-            level: true,
-            modules: {
-              orderBy: { orderIndex: 'asc' },
-              select: {
-                id: true,
-                title: true,
-                orderIndex: true,
-                lessons: {
-                  orderBy: { orderIndex: 'asc' },
-                  select: {
-                    id: true,
-                    title: true,
-                    durationLabel: true,
-                    orderIndex: true,
-                  },
-                },
-              },
-            },
-          },
-        },
-      },
-    });
+    // Fetch lightweight enrollment index + optional fallback board check in parallel (no heavy module/lesson joins unless SKILLS active)
+    const shouldCheckEnrollment = !isStaff && targetExam !== 'SKILLS';
+    const shouldCheckBoardActivity = !isStaff && !targetExam && !academicClass;
+    const [enrollmentsMeta, hasBoardActivity] = await Promise.all([
+      shouldCheckEnrollment || isStaff || targetExam === 'SKILLS'
+        ? prisma.courseEnrollment.findMany({
+            where: { userId: dbUser.id },
+            orderBy: { updatedAt: 'desc' },
+            select: { courseId: true, lastLessonId: true },
+          })
+        : Promise.resolve([] as Array<{ courseId: string; lastLessonId: string | null }>),
+      shouldCheckBoardActivity
+        ? prisma.reportCard.findFirst({
+            where: { userId: dbUser.id, examCategory: 'OTHER' },
+            select: { id: true },
+          })
+        : Promise.resolve(null),
+    ]);
 
     const tracksSet = new Set<DashboardTrack>();
     if (isStaff) {
@@ -116,7 +91,7 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
       tracksSet.add('SKILLS');
       tracksSet.add('COMPETITIVE');
     } else {
-      if (targetExam === 'OTHER' || Boolean(academicClass)) {
+      if (targetExam === 'OTHER' || Boolean(academicClass) || Boolean(hasBoardActivity)) {
         tracksSet.add('BOARDS');
       }
       if (targetExam === 'GATE' || targetExam === 'JEE_MAINS') {
@@ -125,19 +100,8 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
         tracksSet.add('SKILLS');
       }
 
-      if (enrollments.length > 0) {
+      if (enrollmentsMeta.length > 0) {
         tracksSet.add('SKILLS');
-      }
-
-      // If no targetExam was set yet, inspect existing OTHER submissions/reports so existing Boards users don't get asked again
-      if (!targetExam && tracksSet.size === 0) {
-        const hasBoardActivity = await prisma.reportCard.findFirst({
-          where: { userId: dbUser.id, examCategory: 'OTHER' },
-          select: { id: true },
-        });
-        if (hasBoardActivity) {
-          tracksSet.add('BOARDS');
-        }
       }
     }
 
@@ -285,7 +249,8 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
 
       activeTracks.includes('SKILLS')
         ? (async () => {
-            const [progressRows, recentProjects, defaultCourse] = await Promise.all([
+            const topCourseIds = enrollmentsMeta.slice(0, 4).map((e) => e.courseId);
+            const [progressRows, recentProjects, enrolledCourseDocs, defaultCourse] = await Promise.all([
               prisma.lessonProgress.findMany({
                 where: { userId: dbUser.id },
                 select: { lessonId: true, completed: true },
@@ -304,7 +269,37 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
                   updatedAt: true,
                 },
               }),
-              enrollments.length === 0
+              topCourseIds.length > 0
+                ? prisma.course.findMany({
+                    where: { id: { in: topCourseIds } },
+                    select: {
+                      id: true,
+                      slug: true,
+                      title: true,
+                      track: true,
+                      category: true,
+                      level: true,
+                      modules: {
+                        orderBy: { orderIndex: 'asc' },
+                        select: {
+                          id: true,
+                          title: true,
+                          orderIndex: true,
+                          lessons: {
+                            orderBy: { orderIndex: 'asc' },
+                            select: {
+                              id: true,
+                              title: true,
+                              durationLabel: true,
+                              orderIndex: true,
+                            },
+                          },
+                        },
+                      },
+                    },
+                  })
+                : Promise.resolve([]),
+              enrollmentsMeta.length === 0
                 ? prisma.course.findFirst({
                     where: { isPublished: true },
                     orderBy: { createdAt: 'asc' },
@@ -322,37 +317,43 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
             ]);
 
             const completedSet = new Set(progressRows.filter((p) => p.completed).map((p) => p.lessonId));
+            const courseById = new Map(enrolledCourseDocs.map((c) => [c.id, c]));
 
-            const enrolledCourses = enrollments.slice(0, 4).map((enr) => {
-              const flatLessons = enr.course.modules.flatMap((m) =>
-                m.lessons.map((l) => ({
-                  id: l.id,
-                  title: l.title,
-                  durationLabel: l.durationLabel,
-                  moduleTitle: m.title,
-                }))
-              );
-              const totalLessons = flatLessons.length;
-              const completedLessons = flatLessons.filter((l) => completedSet.has(l.id)).length;
-              const percent = totalLessons > 0 ? Math.round((completedLessons / totalLessons) * 100) : 0;
-              const nextLesson =
-                (enr.lastLessonId ? flatLessons.find((l) => l.id === enr.lastLessonId) : undefined) ||
-                flatLessons.find((l) => !completedSet.has(l.id)) ||
-                flatLessons[0] ||
-                null;
+            const enrolledCourses = enrollmentsMeta
+              .slice(0, 4)
+              .map((enr) => {
+                const course = courseById.get(enr.courseId);
+                if (!course) return null;
+                const flatLessons = course.modules.flatMap((m) =>
+                  m.lessons.map((l) => ({
+                    id: l.id,
+                    title: l.title,
+                    durationLabel: l.durationLabel,
+                    moduleTitle: m.title,
+                  }))
+                );
+                const totalLessons = flatLessons.length;
+                const completedLessons = flatLessons.filter((l) => completedSet.has(l.id)).length;
+                const percent = totalLessons > 0 ? Math.round((completedLessons / totalLessons) * 100) : 0;
+                const nextLesson =
+                  (enr.lastLessonId ? flatLessons.find((l) => l.id === enr.lastLessonId) : undefined) ||
+                  flatLessons.find((l) => !completedSet.has(l.id)) ||
+                  flatLessons[0] ||
+                  null;
 
-              return {
-                courseId: enr.course.id,
-                slug: enr.course.slug,
-                title: enr.course.title,
-                track: enr.course.track,
-                category: enr.course.category,
-                totalLessons,
-                completedLessons,
-                percent,
-                nextLesson,
-              };
-            });
+                return {
+                  courseId: course.id,
+                  slug: course.slug,
+                  title: course.title,
+                  track: course.track,
+                  category: course.category,
+                  totalLessons,
+                  completedLessons,
+                  percent,
+                  nextLesson,
+                };
+              })
+              .filter(Boolean);
 
             return {
               enrolledCourses,

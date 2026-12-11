@@ -33,6 +33,7 @@ import { ACADEMIC_CLASS_OPTIONS, formatAcademicClassLabel } from '../utils/acade
 import {
   clearDashboardHomeCache,
   fetchDashboardHomeApi,
+  getCachedDashboardHome,
 } from '../utils/api';
 import type { AcademicClassCode, DashboardHomePayload, DashboardTrack, TargetExamTrack } from '../types';
 
@@ -61,8 +62,15 @@ function formatScheduledBadge(iso: string | null): { day: string; month: string 
 export const PersonalizedDashboard: React.FC = () => {
   const navigate = useNavigate();
   const { user, saveOnboarding } = useAuth();
-  const [data, setData] = useState<DashboardHomePayload | null>(null);
-  const [loading, setLoading] = useState(true);
+  const cacheKeySuffix = user
+    ? `${user.id || user.email}_${user.hasCompletedTrackOnboarding ? 'on' : 'off'}`
+    : 'me';
+  const [data, setData] = useState<DashboardHomePayload | null>(() =>
+    user ? getCachedDashboardHome(cacheKeySuffix) : null
+  );
+  const [loading, setLoading] = useState<boolean>(() =>
+    user ? !getCachedDashboardHome(cacheKeySuffix) : true
+  );
   const [error, setError] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [activeFilter, setActiveFilter] = useState<'ALL' | DashboardTrack>('ALL');
@@ -88,20 +96,27 @@ export const PersonalizedDashboard: React.FC = () => {
   const loadDashboard = useCallback(
     async (forceRefresh = false) => {
       if (!user) return;
+      const cachedSnapshot = !forceRefresh ? getCachedDashboardHome(cacheKeySuffix) : null;
+      if (cachedSnapshot) {
+        setData((prev) => prev ?? cachedSnapshot);
+        setLoading(false);
+      }
       try {
         setError(null);
         const res = await fetchDashboardHomeApi({
           forceRefresh,
-          cacheKeySuffix: `${user.id || user.email}_${user.hasCompletedTrackOnboarding ? 'on' : 'off'}`,
+          cacheKeySuffix,
         });
         setData(res);
       } catch (err: any) {
-        setError(err?.message || 'Could not load your dashboard.');
+        if (!cachedSnapshot) {
+          setError(err?.message || 'Could not load your dashboard.');
+        }
       } finally {
         setLoading(false);
       }
     },
-    [user]
+    [user, cacheKeySuffix]
   );
 
   useEffect(() => {

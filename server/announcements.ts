@@ -103,7 +103,7 @@ router.get('/', async (req: Request, res: Response) => {
     if (liveUser) {
       res.setHeader('Cache-Control', 'private, no-store');
     } else {
-      res.setHeader('Cache-Control', 'public, max-age=30, stale-while-revalidate=120');
+      res.setHeader('Cache-Control', 'public, max-age=30, s-maxage=60, stale-while-revalidate=120');
     }
     return res.json({ announcements, serverNow: new Date().toISOString() });
   } catch (err) {
