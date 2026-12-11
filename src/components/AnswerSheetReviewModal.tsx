@@ -7,7 +7,9 @@ import {
   AlertTriangle,
   Clock,
   Loader2,
+  ChevronLeft,
   ChevronRight,
+  ChevronDown,
   Save,
   Download,
   ExternalLink,
@@ -47,6 +49,7 @@ interface AnswerSheetReviewModalProps {
 }
 
 type QueueFilter = 'ALL' | 'PENDING_REVIEW' | 'EVALUATED' | 'MISSING' | 'FLAGGED';
+type PhoneQuestionViewMode = 'split' | 'all' | 'hidden';
 
 export default function AnswerSheetReviewModal({
   isOpen,
@@ -67,11 +70,17 @@ export default function AnswerSheetReviewModal({
   const [testMeta, setTestMeta] = useState<{ title: string; totalMarks: number; uploadWindowMinutes: number } | null>(null);
   const [referenceQuestions, setReferenceQuestions] = useState<AnswerSheetQuestionRef[]>([]);
   const [singleDetailedFiles, setSingleDetailedFiles] = useState<AnswerSheetFileMeta[] | null>(null);
-  const [selectedQuestionFilter, setSelectedQuestionFilter] = useState<number | 'ALL'>('ALL');
   const [expandedSolutions, setExpandedSolutions] = useState<Record<number, boolean>>({});
   const [items, setItems] = useState<TestAnswerSheetQueueItem[]>([]);
   const [filter, setFilter] = useState<QueueFilter>('ALL');
   const [selectedIdx, setSelectedIdx] = useState<number>(0);
+
+  // Mobile-first Question Paper Preview + Desktop Split Panel state
+  const [phoneQMode, setPhoneQMode] = useState<PhoneQuestionViewMode>('split');
+  const [activeQNum, setActiveQNum] = useState<number>(1);
+  const [desktopQuestionFilter, setDesktopQuestionFilter] = useState<number | 'ALL'>('ALL');
+  const [showDesktopQuestions, setShowDesktopQuestions] = useState<boolean>(true);
+  const [mobileQueueOpen, setMobileQueueOpen] = useState<boolean>(false);
 
   // Blob URL cache keyed by `${submissionId}:${fileKey}` + ref for guaranteed unmount cleanup
   const [blobCache, setBlobCache] = useState<Record<string, { url: string; mimeType: string }>>({});
@@ -92,8 +101,10 @@ export default function AnswerSheetReviewModal({
     let mounted = true;
     setLoadingQueue(true);
     setQueueError(null);
-    setSelectedQuestionFilter('ALL');
     setExpandedSolutions({});
+    setDesktopQuestionFilter('ALL');
+    setPhoneQMode('split');
+    setMobileQueueOpen(false);
     fetchTestAnswerSheetsQueueApi(publishedTestId)
       .then((res) => {
         if (!mounted) return;
@@ -102,7 +113,9 @@ export default function AnswerSheetReviewModal({
           totalMarks: res.test.totalMarks,
           uploadWindowMinutes: res.test.uploadWindowMinutes,
         });
-        setReferenceQuestions(res.test.questions || []);
+        const qs = res.test.questions || [];
+        setReferenceQuestions(qs);
+        if (qs.length > 0) setActiveQNum(qs[0].questionNumber);
         setItems(res.items || []);
         setSelectedIdx(0);
       })
@@ -124,13 +137,17 @@ export default function AnswerSheetReviewModal({
       return;
     }
     let mounted = true;
-    setSelectedQuestionFilter('ALL');
     setExpandedSolutions({});
+    setDesktopQuestionFilter('ALL');
+    setPhoneQMode('split');
     inspectAnswerSheetApi(singleSubmission.id)
       .then((res) => {
         if (!mounted || !res?.submission) return;
         if (Array.isArray(res.submission.questions)) {
           setReferenceQuestions(res.submission.questions);
+          if (res.submission.questions.length > 0) {
+            setActiveQNum(res.submission.questions[0].questionNumber);
+          }
         }
         if (Array.isArray(res.submission.files)) {
           setSingleDetailedFiles(res.submission.files);
@@ -228,42 +245,32 @@ export default function AnswerSheetReviewModal({
     });
   }, [activeSub, isBatchMode, singleDetailedFiles]);
 
-  const questionMap = useMemo(() => {
-    const map = new Map<number, AnswerSheetQuestionRef>();
-    for (const q of referenceQuestions) {
-      map.set(q.questionNumber, q);
-    }
-    return map;
-  }, [referenceQuestions]);
+  const activePreviewQ = useMemo(() => {
+    if (referenceQuestions.length === 0) return null;
+    return (
+      referenceQuestions.find((q) => q.questionNumber === activeQNum) || referenceQuestions[0]
+    );
+  }, [referenceQuestions, activeQNum]);
 
-  const groupedByQuestion = useMemo(() => {
-    const groups: Array<{ questionNumber: number | null; files: AnswerSheetFileMeta[] }> = [];
-    const map = new Map<number | null, AnswerSheetFileMeta[]>();
-    for (const f of activeFiles) {
-      const key = typeof f.questionNumber === 'number' && f.questionNumber >= 1 ? f.questionNumber : null;
-      const bucket = map.get(key) || [];
-      bucket.push(f);
-      map.set(key, bucket);
-    }
-    const keys = Array.from(map.keys()).sort((a, b) => {
-      if (a === null) return 1;
-      if (b === null) return -1;
-      return a - b;
-    });
-    for (const k of keys) {
-      groups.push({ questionNumber: k, files: map.get(k)! });
-    }
-    return groups;
-  }, [activeFiles]);
+  const activeQIndex = useMemo(() => {
+    if (!activePreviewQ) return -1;
+    return referenceQuestions.findIndex((q) => q.questionNumber === activePreviewQ.questionNumber);
+  }, [referenceQuestions, activePreviewQ]);
 
-  const hasQuestionWiseUploads = groupedByQuestion.some((g) => g.questionNumber !== null);
+  const hasQuestionWiseLegacy = activeFiles.some(
+    (f) => typeof f.questionNumber === 'number' && f.questionNumber >= 1
+  );
 
   // Populate grading draft whenever active student changes
   useEffect(() => {
     setSaveNotice(null);
     setFileError(null);
     if (activeSub) {
-      setScoreDraft(activeSub.teacherScore !== undefined && activeSub.teacherScore !== null ? String(activeSub.teacherScore) : '');
+      setScoreDraft(
+        activeSub.teacherScore !== undefined && activeSub.teacherScore !== null
+          ? String(activeSub.teacherScore)
+          : ''
+      );
       setRemarksDraft(activeSub.teacherRemarks || '');
     } else {
       setScoreDraft('');
@@ -302,57 +309,49 @@ export default function AnswerSheetReviewModal({
     };
   }, [isOpen, activeSub?.id, activeSub?.status, activeFiles]);
 
-  // Revoke object URLs on unmount to avoid memory leaks (uses existing blobCacheRef)
-  useEffect(() => {
-    return () => {
-      Object.values(blobCacheRef.current).forEach((entry) => {
-        if (entry?.url) URL.revokeObjectURL(entry.url);
-      });
-    };
-  }, []);
-
   if (!isOpen) return null;
 
-  const handleSaveEvaluation = async (goNext = false) => {
-    if (!activeSub) return;
+  const handleSaveEvaluation = async (goNext: boolean) => {
+    if (!activeSub || !activeItem) return;
+    const trimmedScore = scoreDraft.trim();
+    const numericScore = trimmedScore === '' ? null : Number(trimmedScore);
+    if (numericScore !== null && (!Number.isFinite(numericScore) || numericScore < 0)) {
+      alert('Please enter a valid non-negative score.');
+      return;
+    }
+
     try {
       setSavingReview(true);
       setSaveNotice(null);
-      const parsedScore = scoreDraft.trim() === '' ? null : Number(scoreDraft);
-      if (parsedScore !== null && isNaN(parsedScore)) {
-        alert('Please enter a valid number for Teacher Score.');
-        return;
-      }
       const res = await saveAnswerSheetReviewApi(activeSub.id, {
-        teacherScore: parsedScore,
+        teacherScore: numericScore,
         teacherRemarks: remarksDraft.trim(),
       });
 
       const savedScore = res.submission.teacherScore ?? null;
       const savedRemarks = res.submission.teacherRemarks ?? null;
+      const savedReviewedAt = res.submission.reviewedAt ?? null;
 
       setItems((prev) =>
         prev.map((it) =>
-          it.submission?.id === activeSub.id
+          it.submission && it.submission.id === activeSub.id
             ? {
                 ...it,
                 submission: {
                   ...it.submission,
                   teacherScore: savedScore,
                   teacherRemarks: savedRemarks,
-                  reviewedAt: res.submission.reviewedAt || new Date().toISOString(),
+                  reviewedAt: savedReviewedAt,
                 },
               }
             : it
         )
       );
-
       onReviewSaved?.(activeSub.id, savedScore, savedRemarks);
-      setSaveNotice('Marks & remarks saved!');
+      setSaveNotice('Saved!');
 
       if (goNext && isBatchMode) {
         if (filter === 'PENDING_REVIEW') {
-          // Removing from PENDING_REVIEW shifts the next student into current index
           setSelectedIdx((i) => Math.max(0, Math.min(i, Math.max(0, filteredItems.length - 2))));
         } else if (selectedIdx < filteredItems.length - 1) {
           setSelectedIdx((i) => i + 1);
@@ -365,51 +364,81 @@ export default function AnswerSheetReviewModal({
     }
   };
 
+  const toggleSolution = (qNum: number) => {
+    setExpandedSolutions((prev) => ({ ...prev, [qNum]: !prev[qNum] }));
+  };
+
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4">
-      <div className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl w-full max-w-6xl h-[92dvh] flex flex-col overflow-hidden border border-slate-200">
+    <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-0 sm:p-4">
+      <div className="bg-white rounded-none sm:rounded-3xl shadow-2xl w-full max-w-7xl h-[100dvh] sm:h-[92dvh] flex flex-col overflow-hidden border-0 sm:border border-slate-200">
         {/* Top Modal Header */}
-        <div className="px-5 py-4 bg-slate-900 text-white flex items-center justify-between gap-4 shrink-0">
+        <div className="px-3.5 py-2.5 sm:px-5 sm:py-3.5 bg-slate-900 text-white flex items-center justify-between gap-3 shrink-0">
           <div className="min-w-0">
-            <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-indigo-300">
-              <UserCheck className="w-3.5 h-3.5" />
-              <span>Faculty &amp; Admin Only • Private Answer Sheet Evaluator</span>
+            <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-indigo-300">
+              <UserCheck className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">Faculty &amp; Admin • Answer Sheet Evaluator</span>
             </div>
-            <h2 className="text-base sm:text-lg font-extrabold truncate mt-0.5">
+            <h2 className="text-sm sm:text-base font-extrabold truncate mt-0.5">
               {testMeta?.title || testTitle || 'Student Answer Sheet'}
             </h2>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition cursor-pointer shrink-0"
-          >
-            <X className="w-5 h-5" />
-          </button>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {referenceQuestions.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowDesktopQuestions((v) => !v)}
+                className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600/80 hover:bg-indigo-500 text-white text-xs font-bold transition cursor-pointer"
+              >
+                <BookOpen className="w-3.5 h-3.5" />
+                <span>{showDesktopQuestions ? 'Hide Question Paper' : 'Show Question Paper'}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition cursor-pointer"
+              aria-label="Close evaluator"
+            >
+              <X className="w-4 h-4 sm:w-5 sm:h-5" />
+            </button>
+          </div>
         </div>
 
-        {/* Batch Filter Bar (Test-Wise Mode Only) */}
+        {/* Batch Filter Bar + Phone Student Switcher */}
         {isBatchMode && (
-          <div className="px-5 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 shrink-0">
-            <div className="flex items-center gap-1.5 flex-wrap">
+          <div className="bg-slate-50 border-b border-slate-200 shrink-0">
+            {/* Scrollable Queue Filter Chips */}
+            <div className="px-3 sm:px-5 py-2 flex items-center gap-1.5 overflow-x-auto border-b border-slate-200/70">
               {(
                 [
-                  { id: 'ALL', label: `All Attempts (${items.length})` },
+                  { id: 'ALL', label: `All (${items.length})` },
                   {
                     id: 'PENDING_REVIEW',
-                    label: `Pending Review (${
-                      items.filter((i) => i.submission?.status === 'FINALIZED' && (i.submission.teacherScore === null || i.submission.teacherScore === undefined)).length
+                    label: `Needs Check (${
+                      items.filter(
+                        (i) =>
+                          i.submission?.status === 'FINALIZED' &&
+                          (i.submission.teacherScore === null || i.submission.teacherScore === undefined)
+                      ).length
                     })`,
                   },
                   {
                     id: 'EVALUATED',
-                    label: `Evaluated (${
-                      items.filter((i) => i.submission?.status === 'FINALIZED' && i.submission.teacherScore !== null && i.submission.teacherScore !== undefined).length
+                    label: `Graded (${
+                      items.filter(
+                        (i) =>
+                          i.submission?.status === 'FINALIZED' &&
+                          i.submission.teacherScore !== null &&
+                          i.submission.teacherScore !== undefined
+                      ).length
                     })`,
                   },
                   {
                     id: 'MISSING',
-                    label: `No Sheet / Expired (${items.filter((i) => !i.submission || i.submission.status !== 'FINALIZED').length})`,
+                    label: `No Sheet (${
+                      items.filter((i) => !i.submission || i.submission.status !== 'FINALIZED').length
+                    })`,
                   },
                   {
                     id: 'FLAGGED',
@@ -424,7 +453,7 @@ export default function AnswerSheetReviewModal({
                     setFilter(tab.id);
                     setSelectedIdx(0);
                   }}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer whitespace-nowrap shrink-0 ${
                     filter === tab.id
                       ? 'bg-indigo-600 text-white shadow-xs'
                       : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
@@ -434,14 +463,82 @@ export default function AnswerSheetReviewModal({
                 </button>
               ))}
             </div>
+
+            {/* Phone-Only Compact Student Switcher Strip */}
+            {filteredItems.length > 0 && activeItem && (
+              <div className="md:hidden px-3 py-1.5 bg-white">
+                <div className="flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    disabled={selectedIdx <= 0}
+                    onClick={() => setSelectedIdx((i) => Math.max(0, i - 1))}
+                    className="p-1.5 rounded-lg bg-slate-100 text-slate-700 disabled:opacity-35 cursor-pointer"
+                    aria-label="Previous student"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setMobileQueueOpen((o) => !o)}
+                    className="flex-1 min-w-0 flex items-center justify-center gap-1.5 px-2 py-1 rounded-lg hover:bg-slate-50 cursor-pointer"
+                  >
+                    <span className="text-xs font-extrabold text-slate-900 truncate">
+                      {activeItem.student.name}
+                    </span>
+                    <span className="text-[10px] font-bold text-slate-500 shrink-0">
+                      ({selectedIdx + 1}/{filteredItems.length})
+                    </span>
+                    <ChevronDown className={`w-3.5 h-3.5 text-slate-500 transition-transform ${mobileQueueOpen ? 'rotate-180' : ''}`} />
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={selectedIdx >= filteredItems.length - 1}
+                    onClick={() => setSelectedIdx((i) => Math.min(filteredItems.length - 1, i + 1))}
+                    className="p-1.5 rounded-lg bg-slate-100 text-slate-700 disabled:opacity-35 cursor-pointer"
+                    aria-label="Next student"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+
+                {mobileQueueOpen && (
+                  <div className="mt-1.5 max-h-40 overflow-y-auto rounded-xl border border-slate-200 divide-y divide-slate-100 bg-slate-50">
+                    {filteredItems.map((it, idx) => (
+                      <button
+                        key={it.reportCardId || idx}
+                        type="button"
+                        onClick={() => {
+                          setSelectedIdx(idx);
+                          setMobileQueueOpen(false);
+                        }}
+                        className={`w-full text-left px-3 py-2 flex items-center justify-between text-xs cursor-pointer ${
+                          idx === selectedIdx ? 'bg-indigo-50 font-extrabold text-indigo-900' : 'text-slate-700'
+                        }`}
+                      >
+                        <span className="truncate">{it.student.name}</span>
+                        <span className="text-[10px] font-bold shrink-0 ml-2">
+                          {it.submission?.teacherScore !== null && it.submission?.teacherScore !== undefined
+                            ? `${it.submission.teacherScore} M`
+                            : it.submission?.status === 'FINALIZED'
+                            ? 'Needs Check'
+                            : 'No Sheet'}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
 
         {/* Workspace Body */}
         <div className="flex-1 flex min-h-0 overflow-hidden flex-col md:flex-row">
-          {/* Left Queue Sidebar (Test-Wise Mode Only) */}
+          {/* Desktop Left Queue Sidebar (Test-Wise Mode Only) */}
           {isBatchMode && (
-            <aside className="w-full md:w-72 border-b md:border-b-0 md:border-r border-slate-200 bg-slate-50/70 overflow-y-auto shrink-0 max-h-32 md:max-h-full divide-y divide-slate-200/70">
+            <aside className="hidden md:block w-64 border-r border-slate-200 bg-slate-50/70 overflow-y-auto shrink-0 divide-y divide-slate-200/70">
               {loadingQueue ? (
                 <div className="p-8 text-center">
                   <Loader2 className="w-6 h-6 animate-spin text-indigo-600 mx-auto" />
@@ -502,295 +599,492 @@ export default function AnswerSheetReviewModal({
             </aside>
           )}
 
-          {/* Right Main Viewer + Grading Panel */}
-          <div className="flex-1 flex flex-col min-w-0 overflow-hidden bg-slate-100/70">
+          {/* Main Area: Center PDF Viewer + Right Question Paper Split (Desktop) & Top Sticky Q-Paper Split (Phone) */}
+          <div className="flex-1 flex flex-col min-w-0 overflow-hidden bg-slate-100/80">
             {!activeItem ? (
               <div className="flex-1 flex items-center justify-center p-8 text-center text-slate-500 text-sm">
-                Select a student attempt from the queue to view their answer sheet.
+                Select a student attempt to inspect their answer sheet alongside the question paper.
               </div>
             ) : (
               <>
-                {/* Student + Audit Strip */}
-                <div className="px-5 py-3.5 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 shrink-0">
-                  <div>
+                {/* Compact Student Info + Audit Strip */}
+                <div className="px-3.5 py-2 sm:px-5 sm:py-3 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
+                  <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-sm font-extrabold text-slate-900">{activeItem.student.name}</span>
-                      {activeItem.student.email && (
-                        <span className="text-xs text-slate-500">({activeItem.student.email})</span>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-3 text-[11px] text-slate-600 mt-0.5 flex-wrap">
-                      <span>
-                        Auto CBT Score: <strong>{(Number(activeItem.score) || 0).toFixed(2)} / {Number(activeItem.maxMarks) || 0}</strong>
+                      <span className="hidden md:inline text-sm font-extrabold text-slate-900">
+                        {activeItem.student.name}
                       </span>
-                      {activeSub?.captureMethod && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-100 font-semibold text-slate-700">
-                          {activeSub.captureMethod === 'PDF_UPLOAD' ? <FileText className="w-3 h-3" /> : <Camera className="w-3 h-3" />}
-                          {activeSub.captureMethod === 'PDF_UPLOAD' ? 'Phone PDF' : 'Live Camera'}
+                      {activeItem.student.email && (
+                        <span className="hidden md:inline text-xs text-slate-500">
+                          ({activeItem.student.email})
                         </span>
                       )}
+                      {activeSub?.captureMethod && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-100 text-[10px] sm:text-[11px] font-bold text-slate-700">
+                          {activeSub.captureMethod === 'PDF_UPLOAD' ? (
+                            <FileText className="w-3 h-3 text-rose-600" />
+                          ) : (
+                            <Camera className="w-3 h-3 text-indigo-600" />
+                          )}
+                          {activeSub.captureMethod === 'PDF_UPLOAD' ? 'Main PDF' : 'Scanned Sheets'}
+                        </span>
+                      )}
+                      <span className="text-[10px] sm:text-[11px] text-slate-600">
+                        Auto CBT: <strong>{(Number(activeItem.score) || 0).toFixed(1)}/{Number(activeItem.maxMarks) || 0}</strong>
+                      </span>
                       {activeSub?.uploadDelaySeconds !== undefined && activeSub?.uploadDelaySeconds !== null && (
-                        <span className="inline-flex items-center gap-1 text-emerald-700 font-bold">
+                        <span className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] text-emerald-700 font-bold">
                           <Clock className="w-3 h-3" />
-                          Uploaded {Math.floor(activeSub.uploadDelaySeconds / 60)}m {activeSub.uploadDelaySeconds % 60}s after submit
+                          +{Math.floor(activeSub.uploadDelaySeconds / 60)}m {activeSub.uploadDelaySeconds % 60}s
                         </span>
                       )}
                     </div>
                   </div>
 
                   {activeSub?.isSuspectTimestamp && (
-                    <div className="px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs font-bold flex items-center gap-1.5">
-                      <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                    <div className="px-2.5 py-1 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-[11px] font-bold flex items-center gap-1.5">
+                      <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                       <span>{activeSub.suspectReason || 'PDF creation timestamp predates test session.'}</span>
                     </div>
                   )}
                 </div>
 
-                {/* Sheet Viewer Area */}
-                <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
-                  {!activeSub || activeSub.status !== 'FINALIZED' ? (
-                    <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-2">
-                      <Clock className="w-10 h-10 text-slate-300 mx-auto" />
-                      <h4 className="text-sm font-extrabold text-slate-800">
-                        {activeSub?.status === 'PENDING'
-                          ? 'Upload Window Still Open (Waiting for Student)'
-                          : 'No Answer Sheet Submitted'}
-                      </h4>
-                      <p className="text-xs text-slate-500 max-w-md mx-auto">
-                        {activeSub?.status === 'EXPIRED'
-                          ? 'The 10-minute upload deadline passed without a finalized submission.'
-                          : 'This student has not uploaded a written answer sheet yet.'}
-                      </p>
-                    </div>
-                  ) : activeFiles.length === 0 ? (
-                    <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs text-slate-500">
-                      Submission locked, but no files metadata found.
-                    </div>
-                  ) : (
-                    <div className="space-y-5">
-                      {fileError && (
-                        <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 font-semibold">
-                          {fileError}
+                {/* Split Content Wrapper: Mobile Stacked Sticky Q-Paper + PDF | Desktop Side-by-Side PDF + Q-Paper */}
+                <div className="flex-1 flex flex-col md:flex-row min-h-0 overflow-hidden">
+                  {/* PHONE-FIRST STICKY QUESTION PAPER PREVIEW (Visible on < md right above the PDF) */}
+                  {referenceQuestions.length > 0 && (
+                    <div className="md:hidden bg-indigo-50/90 border-b-2 border-indigo-200 shrink-0 flex flex-col">
+                      <div className="px-3 py-1.5 flex items-center justify-between gap-2 bg-indigo-100/80 border-b border-indigo-200/80">
+                        <span className="text-[11px] font-black text-indigo-950 flex items-center gap-1.5">
+                          <BookOpen className="w-3.5 h-3.5 text-indigo-700" />
+                          <span>Question Paper ({referenceQuestions.length} Qs)</span>
+                        </span>
+                        <div className="flex items-center gap-1 text-[10px] font-bold">
+                          {(
+                            [
+                              { id: 'split', label: 'Split' },
+                              { id: 'all', label: 'All Qs' },
+                              { id: 'hidden', label: 'Hide Q' },
+                            ] as const
+                          ).map((opt) => (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => setPhoneQMode(opt.id)}
+                              className={`px-2 py-0.5 rounded-md transition cursor-pointer ${
+                                phoneQMode === opt.id
+                                  ? 'bg-indigo-600 text-white'
+                                  : 'bg-white text-indigo-800 border border-indigo-200'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      {phoneQMode === 'split' && activePreviewQ && (
+                        <div className="p-2.5 space-y-2 max-h-[34dvh] overflow-y-auto">
+                          {/* Question Jump Strip */}
+                          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                            {referenceQuestions.map((q) => {
+                              const active = q.questionNumber === activePreviewQ.questionNumber;
+                              return (
+                                <button
+                                  key={q.questionNumber}
+                                  type="button"
+                                  onClick={() => setActiveQNum(q.questionNumber)}
+                                  className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold border shrink-0 transition cursor-pointer ${
+                                    active
+                                      ? 'bg-indigo-600 text-white border-indigo-600'
+                                      : 'bg-white text-slate-700 border-indigo-200'
+                                  }`}
+                                >
+                                  Q.{q.questionNumber} ({q.marks}M)
+                                </button>
+                              );
+                            })}
+                          </div>
+
+                          {/* Active Question Preview Card */}
+                          <div className="bg-white rounded-xl border border-indigo-200 p-2.5 space-y-2 shadow-2xs">
+                            <div className="flex items-center justify-between gap-2 flex-wrap">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="px-2 py-0.5 rounded bg-indigo-700 text-white text-[10px] font-black">
+                                  Q.{activePreviewQ.questionNumber}
+                                </span>
+                                <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-bold">
+                                  {activePreviewQ.marks} Mark{activePreviewQ.marks > 1 ? 's' : ''}
+                                </span>
+                                {activePreviewQ.type && (
+                                  <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-bold">
+                                    {activePreviewQ.type}
+                                  </span>
+                                )}
+                              </div>
+
+                              <div className="flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  disabled={activeQIndex <= 0}
+                                  onClick={() =>
+                                    activeQIndex > 0 &&
+                                    setActiveQNum(referenceQuestions[activeQIndex - 1].questionNumber)
+                                  }
+                                  className="p-1 rounded bg-slate-100 text-slate-700 disabled:opacity-35 cursor-pointer"
+                                  aria-label="Previous question"
+                                >
+                                  <ChevronLeft className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={activeQIndex >= referenceQuestions.length - 1}
+                                  onClick={() =>
+                                    activeQIndex < referenceQuestions.length - 1 &&
+                                    setActiveQNum(referenceQuestions[activeQIndex + 1].questionNumber)
+                                  }
+                                  className="p-1 rounded bg-slate-100 text-slate-700 disabled:opacity-35 cursor-pointer"
+                                  aria-label="Next question"
+                                >
+                                  <ChevronRight className="w-3.5 h-3.5" />
+                                </button>
+                                {activePreviewQ.solution && (
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleSolution(activePreviewQ.questionNumber)}
+                                    className="inline-flex items-center gap-1 px-2 py-1 rounded bg-amber-100 text-amber-950 text-[10px] font-bold cursor-pointer"
+                                  >
+                                    <Lightbulb className="w-3 h-3 text-amber-700" />
+                                    <span>
+                                      {expandedSolutions[activePreviewQ.questionNumber] ? 'Hide Key' : 'Answer Key'}
+                                    </span>
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+
+                            <div className="text-xs text-slate-900 leading-relaxed">
+                              <RichContent content={activePreviewQ.questionText} />
+                            </div>
+
+                            {activePreviewQ.solution && expandedSolutions[activePreviewQ.questionNumber] && (
+                              <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-xs text-slate-900 space-y-1">
+                                <span className="text-[10px] font-black uppercase text-amber-800 block">
+                                  Model Marking Key:
+                                </span>
+                                <RichContent content={activePreviewQ.solution} />
+                              </div>
+                            )}
+                          </div>
                         </div>
                       )}
 
-                      {/* Question-Wise Jump Filter Pills (Shows all Qs uploaded by this student) */}
-                      {hasQuestionWiseUploads && (
-                        <div className="bg-white rounded-2xl border border-slate-200 p-3 flex flex-wrap items-center gap-1.5 shadow-2xs">
-                          <span className="text-[11px] font-black uppercase tracking-wider text-slate-500 mr-1 inline-flex items-center gap-1">
-                            <BookOpen className="w-3.5 h-3.5 text-indigo-600" />
-                            <span>Jump to Q:</span>
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => setSelectedQuestionFilter('ALL')}
-                            className={`px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
-                              selectedQuestionFilter === 'ALL'
-                                ? 'bg-slate-900 text-white'
-                                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                            }`}
-                          >
-                            All Uploaded ({groupedByQuestion.length})
-                          </button>
-                          {groupedByQuestion
-                            .filter((g) => g.questionNumber !== null)
-                            .map((g) => (
-                              <button
-                                key={g.questionNumber}
-                                type="button"
-                                onClick={() => setSelectedQuestionFilter(g.questionNumber!)}
-                                className={`px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
-                                  selectedQuestionFilter === g.questionNumber
-                                    ? 'bg-indigo-600 text-white'
-                                    : 'bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100'
-                                }`}
+                      {phoneQMode === 'all' && (
+                        <div className="p-2.5 space-y-2.5 max-h-[48dvh] overflow-y-auto">
+                          {referenceQuestions.map((q) => {
+                            const solOpen = Boolean(expandedSolutions[q.questionNumber]);
+                            return (
+                              <div
+                                key={q.questionNumber}
+                                className="bg-white rounded-xl border border-indigo-200 p-2.5 space-y-1.5 text-xs"
                               >
-                                Q.{g.questionNumber} ({g.files.length}p)
-                              </button>
-                            ))}
+                                <div className="flex items-center justify-between gap-2">
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="px-2 py-0.5 rounded bg-indigo-700 text-white text-[10px] font-black">
+                                      Q.{q.questionNumber}
+                                    </span>
+                                    <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-bold">
+                                      {q.marks}M
+                                    </span>
+                                  </div>
+                                  {q.solution && (
+                                    <button
+                                      type="button"
+                                      onClick={() => toggleSolution(q.questionNumber)}
+                                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-100 text-amber-950 text-[10px] font-bold cursor-pointer"
+                                    >
+                                      <Lightbulb className="w-3 h-3 text-amber-700" />
+                                      <span>{solOpen ? 'Hide Key' : 'Answer Key'}</span>
+                                    </button>
+                                  )}
+                                </div>
+                                <div className="text-slate-900 leading-relaxed">
+                                  <RichContent content={q.questionText} />
+                                </div>
+                                {q.solution && solOpen && (
+                                  <div className="p-2 rounded-lg bg-amber-50 border border-amber-200 text-slate-900">
+                                    <RichContent content={q.solution} />
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
                         </div>
                       )}
+                    </div>
+                  )}
 
-                      {groupedByQuestion
-                        .filter(
-                          (g) =>
-                            selectedQuestionFilter === 'ALL' || g.questionNumber === selectedQuestionFilter
-                        )
-                        .map((group) => {
-                          const qNum = group.questionNumber;
-                          const refQ = qNum !== null ? questionMap.get(qNum) : undefined;
-                          const solExpanded = qNum !== null ? Boolean(expandedSolutions[qNum]) : false;
+                  {/* CENTER / MAIN STUDENT PDF & FILES VIEWER */}
+                  <div className="flex-1 overflow-y-auto p-3 sm:p-5 space-y-4 min-w-0 min-h-0">
+                    {!activeSub || activeSub.status !== 'FINALIZED' ? (
+                      <div className="bg-white rounded-2xl border border-slate-200 p-8 sm:p-10 text-center space-y-2">
+                        <Clock className="w-10 h-10 text-slate-300 mx-auto" />
+                        <h4 className="text-sm font-extrabold text-slate-800">
+                          {activeSub?.status === 'PENDING'
+                            ? 'Upload Window Still Open (Waiting for Student PDF)'
+                            : 'No Answer Sheet Submitted'}
+                        </h4>
+                        <p className="text-xs text-slate-500 max-w-md mx-auto">
+                          {activeSub?.status === 'EXPIRED'
+                            ? 'The post-submit deadline passed without a finalized PDF submission.'
+                            : 'This student has not uploaded a written answer sheet yet.'}
+                        </p>
+                      </div>
+                    ) : activeFiles.length === 0 ? (
+                      <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs text-slate-500">
+                        Submission locked, but no file metadata found.
+                      </div>
+                    ) : (
+                      <div className="space-y-4">
+                        {fileError && (
+                          <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 font-semibold">
+                            {fileError}
+                          </div>
+                        )}
+
+                        {activeFiles.map((file, fIdx) => {
+                          const cacheKey = `${activeSub.id}:${file.fileKey}`;
+                          const loaded = blobCache[cacheKey];
+                          const isPdf = file.mimeType === 'application/pdf';
+                          const legacyQRef =
+                            hasQuestionWiseLegacy && file.questionNumber
+                              ? referenceQuestions.find((q) => q.questionNumber === file.questionNumber)
+                              : undefined;
 
                           return (
-                            <div key={qNum ?? 'general'} className="space-y-3">
-                              {/* Question Reference Banner right alongside student's scanned sheets */}
-                              {qNum !== null && (
-                                <div className="bg-indigo-50/80 border-2 border-indigo-200 rounded-2xl p-3.5 sm:p-4 space-y-2 shadow-2xs">
-                                  <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <div className="flex items-center gap-2 flex-wrap">
-                                      <span className="px-2.5 py-1 rounded-lg bg-indigo-700 text-white text-xs font-black">
-                                        Question {qNum}
-                                      </span>
-                                      {refQ?.type && (
-                                        <span className="px-2 py-0.5 rounded-lg bg-white text-indigo-800 border border-indigo-200 text-[11px] font-bold">
-                                          {refQ.type}
-                                        </span>
-                                      )}
-                                      {refQ && refQ.marks > 0 && (
-                                        <span className="px-2 py-0.5 rounded-lg bg-amber-100 text-amber-900 border border-amber-200 text-[11px] font-bold">
-                                          {refQ.marks} Mark{refQ.marks > 1 ? 's' : ''}
-                                        </span>
-                                      )}
-                                      {refQ?.topic && (
-                                        <span className="text-[11px] font-semibold text-indigo-900/75">
-                                          {refQ.topic}
-                                        </span>
-                                      )}
-                                    </div>
-
-                                    {refQ?.solution && (
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          setExpandedSolutions((prev) => ({ ...prev, [qNum]: !solExpanded }))
-                                        }
-                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-950 text-[11px] font-bold transition cursor-pointer"
-                                      >
-                                        <Lightbulb className="w-3.5 h-3.5 text-amber-700" />
-                                        <span>{solExpanded ? 'Hide Answer Key' : 'Show Answer Key'}</span>
-                                      </button>
-                                    )}
-                                  </div>
-
-                                  {refQ ? (
-                                    <div className="text-xs sm:text-sm text-slate-900 font-medium leading-relaxed bg-white/90 rounded-xl p-3 border border-indigo-100">
-                                      <RichContent content={refQ.questionText} />
-                                    </div>
-                                  ) : (
-                                    <p className="text-xs text-indigo-800 italic">
-                                      Student uploaded answer sheet(s) tagged for Question {qNum}.
-                                    </p>
-                                  )}
-
-                                  {refQ?.solution && solExpanded && (
-                                    <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs sm:text-sm text-slate-900 space-y-1">
-                                      <span className="text-[10px] font-black uppercase tracking-wider text-amber-800 block">
-                                        Official Marking Key / Solution:
-                                      </span>
-                                      <RichContent content={refQ.solution} />
-                                    </div>
-                                  )}
+                            <div
+                              key={file.fileKey}
+                              className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden"
+                            >
+                              {legacyQRef && (
+                                <div className="px-4 py-2.5 bg-indigo-50/70 border-b border-indigo-200 text-xs text-slate-900">
+                                  <span className="font-black text-indigo-800 mr-2">
+                                    Q.{legacyQRef.questionNumber} ({legacyQRef.marks}M):
+                                  </span>
+                                  <RichContent content={legacyQRef.questionText} />
                                 </div>
                               )}
 
-                              {group.files.map((file, fIdx) => {
-                                const cacheKey = `${activeSub.id}:${file.fileKey}`;
-                                const loaded = blobCache[cacheKey];
-                                const isPdf = file.mimeType === 'application/pdf';
+                              <div className="px-3.5 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                                <div className="flex items-center gap-2 font-bold text-slate-800 min-w-0 flex-1 truncate">
+                                  {isPdf ? (
+                                    <FileText className="w-4 h-4 text-rose-600 shrink-0" />
+                                  ) : (
+                                    <ImageIcon className="w-4 h-4 text-indigo-600 shrink-0" />
+                                  )}
+                                  <span className="truncate">
+                                    {isPdf ? file.fileName : `Page ${fIdx + 1} (${file.fileName})`}
+                                  </span>
+                                  <span className="text-[11px] font-medium text-slate-500 shrink-0">
+                                    · {(file.sizeBytes / 1024).toFixed(0)} KB
+                                  </span>
+                                </div>
 
-                                return (
-                                  <div key={file.fileKey} className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-                                    <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
-                                      <div className="flex items-center gap-2 font-bold text-slate-800 min-w-0 flex-1 truncate">
-                                        {isPdf ? <FileText className="w-4 h-4 text-rose-600" /> : <ImageIcon className="w-4 h-4 text-indigo-600" />}
-                                        <span>
-                                          {qNum !== null
-                                            ? `Q.${qNum} — Scanned Page ${fIdx + 1} (${file.fileName})`
-                                            : isPdf
-                                            ? file.fileName
-                                            : `Page ${fIdx + 1} (${file.fileName})`}
-                                        </span>
-                                        <span className="text-[11px] font-medium text-slate-500">
-                                          · {(file.sizeBytes / 1024).toFixed(0)} KB
-                                        </span>
-                                      </div>
-                                      {loaded && (
-                                        <div className="flex items-center gap-2 shrink-0">
-                                          <a
-                                            href={loaded.url}
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-bold text-[11px]"
-                                          >
-                                            <ExternalLink className="w-3 h-3" />
-                                            <span>Open Tab</span>
-                                          </a>
-                                          <a
-                                            href={loaded.url}
-                                            download={file.fileName}
-                                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 border border-indigo-200 hover:bg-indigo-100 text-indigo-700 font-bold text-[11px]"
-                                          >
-                                            <Download className="w-3 h-3" />
-                                            <span>Download</span>
-                                          </a>
-                                        </div>
-                                      )}
-                                    </div>
-
-                                    {!loaded ? (
-                                      <div className="py-16 text-center">
-                                        <Loader2 className="w-7 h-7 animate-spin text-indigo-600 mx-auto" />
-                                        <p className="text-xs text-slate-500 mt-2">
-                                          {loadingFileKey === cacheKey ? 'Decrypting & streaming sheet...' : 'Loading file...'}
-                                        </p>
-                                      </div>
-                                    ) : isPdf ? (
-                                      <iframe
-                                        src={loaded.url}
-                                        title={file.fileName}
-                                        className="w-full h-[50dvh] sm:h-[540px] bg-slate-800"
-                                      />
-                                    ) : (
-                                      <div className="p-3 bg-slate-900 flex justify-center">
-                                        <img
-                                          src={loaded.url}
-                                          alt={qNum !== null ? `Q.${qNum} Page ${fIdx + 1}` : `Page ${fIdx + 1}`}
-                                          className="max-h-[720px] w-auto object-contain rounded-lg shadow-md bg-white"
-                                        />
-                                      </div>
-                                    )}
+                                {loaded && (
+                                  <div className="flex items-center gap-1.5 shrink-0">
+                                    <a
+                                      href={loaded.url}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-indigo-700 text-white font-bold text-[11px] transition"
+                                    >
+                                      <ExternalLink className="w-3 h-3" />
+                                      <span>Open Full PDF</span>
+                                    </a>
+                                    <a
+                                      href={loaded.url}
+                                      download={file.fileName}
+                                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 border border-indigo-200 hover:bg-indigo-100 text-indigo-700 font-bold text-[11px] transition"
+                                    >
+                                      <Download className="w-3 h-3" />
+                                      <span>Download</span>
+                                    </a>
                                   </div>
-                                );
-                              })}
+                                )}
+                              </div>
+
+                              {!loaded ? (
+                                <div className="py-16 text-center">
+                                  <Loader2 className="w-7 h-7 animate-spin text-indigo-600 mx-auto" />
+                                  <p className="text-xs text-slate-500 mt-2">
+                                    {loadingFileKey === cacheKey
+                                      ? 'Decrypting & streaming answer sheet...'
+                                      : 'Loading file...'}
+                                  </p>
+                                </div>
+                              ) : isPdf ? (
+                                <div>
+                                  <div className="md:hidden px-3 py-1.5 bg-amber-50 border-b border-amber-200 text-[10px] font-semibold text-amber-900">
+                                    Phone Tip: Tap <strong>Open Full PDF</strong> above if your mobile browser only shows Page 1 inside the preview box.
+                                  </div>
+                                  <iframe
+                                    src={loaded.url}
+                                    title={file.fileName}
+                                    className="w-full h-[52dvh] md:h-[62dvh] bg-slate-800"
+                                  />
+                                </div>
+                              ) : (
+                                <div className="p-3 bg-slate-900 flex justify-center">
+                                  <img
+                                    src={loaded.url}
+                                    alt={`Page ${fIdx + 1}`}
+                                    className="max-h-[720px] w-auto object-contain rounded-lg shadow-md bg-white"
+                                  />
+                                </div>
+                              )}
                             </div>
                           );
                         })}
-                    </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* DESKTOP RIGHT SIDE-BY-SIDE QUESTION PAPER + MODEL ANSWER PANEL */}
+                  {showDesktopQuestions && referenceQuestions.length > 0 && (
+                    <aside className="hidden md:flex w-88 lg:w-[420px] border-l border-slate-200 bg-indigo-50/40 flex-col min-h-0 shrink-0">
+                      <div className="px-4 py-3 bg-indigo-100/80 border-b border-indigo-200 space-y-2 shrink-0">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-black text-indigo-950 flex items-center gap-1.5">
+                            <BookOpen className="w-4 h-4 text-indigo-700" />
+                            <span>Official Question Paper ({referenceQuestions.length} Qs)</span>
+                          </span>
+                          <span className="text-[11px] font-bold text-indigo-800">
+                            Max: {testMeta?.totalMarks ?? activeItem.maxMarks} M
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1 flex-wrap">
+                          <button
+                            type="button"
+                            onClick={() => setDesktopQuestionFilter('ALL')}
+                            className={`px-2 py-0.5 rounded-md text-[10px] font-bold cursor-pointer transition ${
+                              desktopQuestionFilter === 'ALL'
+                                ? 'bg-slate-900 text-white'
+                                : 'bg-white text-slate-700 border border-indigo-200 hover:bg-indigo-50'
+                            }`}
+                          >
+                            All Qs
+                          </button>
+                          {referenceQuestions.map((q) => (
+                            <button
+                              key={q.questionNumber}
+                              type="button"
+                              onClick={() => setDesktopQuestionFilter(q.questionNumber)}
+                              className={`px-2 py-0.5 rounded-md text-[10px] font-bold cursor-pointer transition ${
+                                desktopQuestionFilter === q.questionNumber
+                                  ? 'bg-indigo-600 text-white'
+                                  : 'bg-white text-indigo-800 border border-indigo-200 hover:bg-indigo-50'
+                              }`}
+                            >
+                              Q.{q.questionNumber}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="flex-1 overflow-y-auto p-3.5 space-y-3">
+                        {referenceQuestions
+                          .filter(
+                            (q) =>
+                              desktopQuestionFilter === 'ALL' ||
+                              q.questionNumber === desktopQuestionFilter
+                          )
+                          .map((q) => {
+                            const solOpen = Boolean(expandedSolutions[q.questionNumber]);
+                            return (
+                              <div
+                                key={q.questionNumber}
+                                className="bg-white rounded-2xl border border-indigo-200/80 p-3.5 space-y-2 shadow-2xs"
+                              >
+                                <div className="flex items-center justify-between gap-2 flex-wrap">
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <span className="px-2 py-0.5 rounded-lg bg-indigo-700 text-white text-[11px] font-black">
+                                      Q.{q.questionNumber}
+                                    </span>
+                                    <span className="px-2 py-0.5 rounded-lg bg-amber-100 text-amber-900 text-[10px] font-bold">
+                                      {q.marks} Mark{q.marks > 1 ? 's' : ''}
+                                    </span>
+                                    {q.type && (
+                                      <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-bold">
+                                        {q.type}
+                                      </span>
+                                    )}
+                                  </div>
+                                  {q.solution && (
+                                    <button
+                                      type="button"
+                                      onClick={() => toggleSolution(q.questionNumber)}
+                                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-950 text-[10px] font-bold transition cursor-pointer"
+                                    >
+                                      <Lightbulb className="w-3 h-3 text-amber-700" />
+                                      <span>{solOpen ? 'Hide Key' : 'Answer Key'}</span>
+                                    </button>
+                                  )}
+                                </div>
+
+                                <div className="text-xs text-slate-900 leading-relaxed">
+                                  <RichContent content={q.questionText} />
+                                </div>
+
+                                {q.solution && solOpen && (
+                                  <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-slate-900 space-y-1">
+                                    <span className="text-[10px] font-black uppercase tracking-wider text-amber-800 block">
+                                      Model Marking Key:
+                                    </span>
+                                    <RichContent content={q.solution} />
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                      </div>
+                    </aside>
                   )}
                 </div>
 
-                {/* Bottom Sticky Faculty Marks & Remarks Bar */}
+                {/* Bottom Sticky Faculty Marks & Remarks Bar (Thumb-Friendly on Phone) */}
                 {activeSub && (
-                  <div className="px-5 py-3.5 bg-white border-t border-slate-200 shrink-0">
-                    <div className="flex flex-col lg:flex-row items-stretch lg:items-end gap-3">
-                      <div className="w-full lg:w-36">
-                        <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                          Teacher Score (/ {activeItem.maxMarks})
-                        </label>
-                        <input
-                          type="number"
-                          step="0.5"
-                          value={scoreDraft}
-                          onChange={(e) => setScoreDraft(e.target.value)}
-                          placeholder="e.g. 18"
-                          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
-                        />
+                  <div className="px-3.5 py-2.5 sm:px-5 sm:py-3.5 bg-white border-t border-slate-200 shrink-0">
+                    <div className="flex flex-col md:flex-row items-stretch md:items-end gap-2 sm:gap-3">
+                      <div className="flex items-end gap-2 flex-1">
+                        <div className="w-28 sm:w-36 shrink-0">
+                          <label className="block text-[10px] sm:text-[11px] font-bold text-slate-600 mb-0.5 sm:mb-1">
+                            Marks (/ {activeItem.maxMarks})
+                          </label>
+                          <input
+                            type="number"
+                            step="0.5"
+                            value={scoreDraft}
+                            onChange={(e) => setScoreDraft(e.target.value)}
+                            placeholder="e.g. 42"
+                            className="w-full px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl border border-slate-300 text-xs font-extrabold focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
+                          />
+                        </div>
+
+                        <div className="flex-1 min-w-0">
+                          <label className="block text-[10px] sm:text-[11px] font-bold text-slate-600 mb-0.5 sm:mb-1">
+                            Faculty Remarks (Optional)
+                          </label>
+                          <input
+                            type="text"
+                            value={remarksDraft}
+                            onChange={(e) => setRemarksDraft(e.target.value)}
+                            placeholder="Good derivation; minor error in Q.3..."
+                            className="w-full px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl border border-slate-300 text-xs font-medium focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
+                          />
+                        </div>
                       </div>
 
-                      <div className="flex-1">
-                        <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                          Evaluation Remarks / Feedback (Optional)
-                        </label>
-                        <input
-                          type="text"
-                          value={remarksDraft}
-                          onChange={(e) => setRemarksDraft(e.target.value)}
-                          placeholder="Good derivation steps; check sign error in Q3..."
-                          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-medium focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
-                        />
-                      </div>
-
-                      <div className="flex items-center gap-2 shrink-0">
+                      <div className="flex items-center justify-end gap-2 shrink-0">
                         {saveNotice && (
                           <span className="text-xs font-bold text-emerald-700 inline-flex items-center gap-1">
                             <CheckCircle2 className="w-4 h-4" />
@@ -801,9 +1095,13 @@ export default function AnswerSheetReviewModal({
                           type="button"
                           disabled={savingReview}
                           onClick={() => handleSaveEvaluation(false)}
-                          className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50"
+                          className="flex-1 md:flex-none px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-indigo-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-50"
                         >
-                          {savingReview ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                          {savingReview ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Save className="w-3.5 h-3.5" />
+                          )}
                           <span>Save Marks</span>
                         </button>
                         {isBatchMode && selectedIdx < filteredItems.length - 1 && (
@@ -811,7 +1109,7 @@ export default function AnswerSheetReviewModal({
                             type="button"
                             disabled={savingReview}
                             onClick={() => handleSaveEvaluation(true)}
-                            className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1 transition cursor-pointer disabled:opacity-50"
+                            className="flex-1 md:flex-none px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center justify-center gap-1 transition cursor-pointer disabled:opacity-50"
                           >
                             <span>Save &amp; Next</span>
                             <ChevronRight className="w-4 h-4" />

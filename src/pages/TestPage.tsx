@@ -1083,7 +1083,7 @@ export default function TestPage() {
                   </strong>
                   <span className="text-amber-900">
                     {testData.requiresAnswerSheet || testData.examCategory === 'OTHER'
-                      ? `After clicking Submit Test, you will scan and upload photo(s) specifically against Q.${question.id}.`
+                      ? `After clicking Submit Test, combine your written pages into 1 PDF and upload your Main Answer Sheet PDF.`
                       : 'Compare your written derivation or brief response side-by-side with the model marking scheme in the post-test Report Card.'}
                   </span>
                 </div>

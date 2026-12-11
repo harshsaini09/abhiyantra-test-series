@@ -736,7 +736,7 @@ export const PersonalizedDashboard: React.FC = () => {
                     {data.boards.pendingUpload.testTitle}
                   </p>
                   <p className="text-[11px] text-amber-50">
-                    Scan &amp; submit handwritten answer sheets question-wise before timer expires
+                    Upload your combined Main Answer Sheet PDF before the timer expires
                   </p>
                 </div>
                 <button
@@ -744,7 +744,7 @@ export const PersonalizedDashboard: React.FC = () => {
                   onClick={() => navigate('/academics/report-cards')}
                   className="px-3.5 py-2 rounded-xl bg-white hover:bg-amber-50 text-amber-800 text-xs font-black shrink-0 shadow-sm cursor-pointer"
                 >
-                  Scan Qs →
+                  Upload PDF →
                 </button>
               </div>
             )}

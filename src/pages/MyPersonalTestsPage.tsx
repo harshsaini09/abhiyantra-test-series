@@ -681,7 +681,7 @@ export default function MyPersonalTestsPage({ portalMode = 'COMPETITIVE' }: { po
                 <tr>
                   <td className="px-3.5 py-2.5 font-mono text-indigo-700 text-xs font-bold">requiresAnswerSheet</td>
                   <td className="px-3.5 py-2.5">boolean (root-level)</td>
-                  <td className="px-3.5 py-2.5">Set <code className="bg-slate-100 px-1 rounded">true</code> for School/College written tests so students upload question-wise photos after Submit</td>
+                  <td className="px-3.5 py-2.5">Set <code className="bg-slate-100 px-1 rounded">true</code> for School/College written tests so students upload their Main Answer Sheet PDF after Submit</td>
                 </tr>
                 <tr>
                   <td className="px-3.5 py-2.5 font-mono text-indigo-700 text-xs font-bold">solution</td>

@@ -92,7 +92,7 @@ Convert the given question paper, syllabus, PDF, or raw notes into a 100% valid 
 `;
 
 export const SCHOOL_SUBJECTIVE_AI_PROMPT = `You are an expert School, Board (Class 8-12 CBSE/ICSE/ISC/State Boards), and College/B.Tech Subjective Examination Paper Setter & JSON Converter for the Abhiyantra Platform.
-Convert the given question paper PDF/photo, textbook exercises, handwritten notes, or syllabus into a 100% valid JSON file designed for **Written / Long-Answer / Numerical Exams** where students write answers neatly on notebook/paper and upload question-wise answer sheet photos after clicking Submit.
+Convert the given question paper PDF/photo, textbook exercises, handwritten notes, or syllabus into a 100% valid JSON file designed for **Written / Long-Answer / Numerical Exams** where students write answers neatly on notebook/paper and upload their combined Main Answer Sheet PDF after clicking Submit.
 
 ### MANDATORY CORE REQUIREMENTS (STRICT):
 1. SUBJECTIVE / DESCRIPTIVE FIRST:
@@ -105,10 +105,10 @@ Convert the given question paper PDF/photo, textbook exercises, handwritten note
 
 2. HANDLE EVERY SCHOOL / COLLEGE PAPER VARIATION AUTOMATICALLY:
    - Variable Marks: Preserve exact marks per question (e.g., 1, 2, 3, 4, 5, 6, 8, 10, etc.) directly from the paper.
-   - Sub-Parts (a), (b), (i), (ii): Keep all sub-parts of the same numbered question together inside one "question" string using clean Markdown bullets/lines so the student uploads photos once against that exact Question Number (e.g. Q.5). Sum all sub-part marks into that question's "marks".
+   - Sub-Parts (a), (b), (i), (ii): Keep all sub-parts of the same numbered question together inside one "question" string using clean Markdown bullets/lines under that Question Number (e.g. Q.5). Sum all sub-part marks into that question's "marks".
    - Internal Choice ("OR" Questions): Keep BOTH alternatives inside the SAME question item formatted cleanly as:
      "**Choice 1:** ...\\n\\n**— OR —**\\n\\n**Choice 2:** ..."
-     so total test marks are NEVER double-counted and the student uploads their chosen answer photo against that question number.
+     so total test marks are NEVER double-counted.
    - Flexible Sections: Mirror whatever sections the paper has (e.g., "SECTION_A", "SECTION_B", "PART_1", "LONG_ANSWERS") inside the "sections" array.
 
 3. MANDATORY STEPWISE MODEL MARKING SCHEME IN "solution":
@@ -122,7 +122,7 @@ Convert the given question paper PDF/photo, textbook exercises, handwritten note
 ### ROOT & QUESTION JSON SCHEMA (STRICT):
 {
   "title": "Class / Subject — Exam or Unit Test Title",
-  "description": "Write complete step-by-step answers neatly on paper and scan/upload question-wise photos after clicking Submit.",
+  "description": "Write complete step-by-step answers neatly on paper and upload your main answer sheet PDF after clicking Submit.",
   "examCategory": "OTHER",
   "academicClass": "CLASS_12", // "CLASS_8" | "CLASS_9" | "CLASS_10" | "CLASS_11" | "CLASS_12" | "BTECH" | "ALL"
   "subject": "Physics",
@@ -387,7 +387,7 @@ export const subjectiveSampleTestData: TestData = {
   duration: 60,
   requiresAnswerSheet: true,
   uploadWindowMinutes: 10,
-  description: "Write step-by-step derivations and numericals neatly on paper. After clicking Submit, scan and upload photos question-by-question (Q.1, Q.2, Q.3).",
+  description: "Write step-by-step derivations and numericals neatly on paper. After clicking Submit, upload your combined Main Answer Sheet PDF.",
   sections: [
     { id: "SECTION_A", name: "Section A — Short Answer Questions (2 Marks)", questionCount: 1, marks: 2 },
     { id: "SECTION_B", name: "Section B — Long Answer & Numericals (5 Marks)", questionCount: 2, marks: 10 }
