@@ -27,6 +27,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { PaymentModal } from '../components/PaymentModal';
 import { ActionButtonLoadingContent } from '../components/ActionWaveLoader';
+import { hasExamPassAccess } from '../utils/passAccess';
 
 type BuilderMode = 'rules' | 'full-mock';
 
@@ -225,7 +226,7 @@ export default function CustomTestBuilderPage() {
   const [generating, setGenerating] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
-  const isProPassHolder = Boolean(user?.isSubscribed);
+  const isProPassHolder = hasExamPassAccess(user, effectiveExam);
   const hasBuilderAccess = isTeacherOrAdmin || isProPassHolder;
 
   // Load question bank questions & hierarchy (only once user has access and is not OTHER student)
@@ -448,7 +449,7 @@ export default function CustomTestBuilderPage() {
       testData.examCategory = effectiveExam;
 
       // Freemium Gatekeeper: tests with > 15 questions or full mock tests require active pass (unless staff)
-      if ((builderMode === 'full-mock' || testData.questions.length > 15) && !user?.isSubscribed && !isTeacherOrAdmin) {
+      if ((builderMode === 'full-mock' || testData.questions.length > 15) && !hasExamPassAccess(user, effectiveExam) && !isTeacherOrAdmin) {
         setShowPaymentModal(true);
         setGenerating(false);
         return;

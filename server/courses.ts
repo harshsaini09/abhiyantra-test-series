@@ -537,6 +537,23 @@ router.post('/:courseId/enroll', requireAuth, async (req: AuthenticatedRequest, 
   }
 });
 
+// ─── DELETE /api/courses/:courseId/enroll ────────────────────────────────
+router.delete('/:courseId/enroll', requireAuth, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    if (!isDbConfigured || !prisma || !req.user) {
+      res.status(503).json({ error: 'Database unavailable.' });
+      return;
+    }
+    const courseId = String(req.params.courseId || '');
+    await prisma.courseEnrollment.deleteMany({
+      where: { userId: req.user.id, courseId },
+    });
+    res.json({ success: true, courseId });
+  } catch (err: any) {
+    res.status(500).json({ error: err?.message || 'Failed to unenroll from course.' });
+  }
+});
+
 // ─── PUT /api/courses/lessons/:lessonId/progress ─────────────────────────
 router.put('/lessons/:lessonId/progress', requireAuth, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {

@@ -26,6 +26,7 @@ const AnswerSheetReviewModal = lazy(() => import('../components/AnswerSheetRevie
 import type { PreviewTestPayload } from '../components/TestPaperPreviewModal';
 import type { AcademicClassCode, PricingPlan } from '../types';
 import { ACADEMIC_CLASS_OPTIONS, formatAcademicClassLabel } from '../utils/academicClasses';
+import { hasExamPassAccess } from '../utils/passAccess';
 import {
   Layers,
   Sparkles,
@@ -160,12 +161,13 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
     }
     setSearchParams(next, { replace: true });
   };
-  const hasAccess = isTeacherOrAdmin || !!(user && user.isSubscribed);
-
   // Strict portal isolation: Academics only ever uses 'OTHER'; Competitive only uses 'GATE' | 'JEE_MAINS' | 'ALL'
   const [examFilter, setExamFilter] = useState<'GATE' | 'JEE_MAINS' | 'OTHER' | 'ALL'>(
     isAcademics ? 'OTHER' : targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : 'GATE'
   );
+  const hasAccess =
+    isTeacherOrAdmin ||
+    hasExamPassAccess(user, examFilter === 'ALL' ? (targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : 'GATE') : examFilter);
 
   useEffect(() => {
     if (isAcademics) {
@@ -973,7 +975,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
       alert(`This test is locked until ${formatIstUnlockLabel(targetTest.opensAt)} IST.`);
       return;
     }
-    if (!isTeacherOrAdmin && targetTest && targetTest.examCategory !== 'OTHER' && !targetTest.isFree && !user.isSubscribed) {
+    if (!isTeacherOrAdmin && targetTest && targetTest.examCategory !== 'OTHER' && !targetTest.isFree && !hasExamPassAccess(user, targetTest.examCategory)) {
       setIsPaymentModalOpen(true);
       return;
     }
@@ -1517,7 +1519,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
               Boolean(test.opensAt && nowMs < new Date(test.opensAt).getTime());
             const canTakeThisTest =
               !isTimeLocked &&
-              (isTeacherOrAdmin || isOtherTest || Boolean(test.isFree) || Boolean(user?.isSubscribed));
+              (isTeacherOrAdmin || isOtherTest || Boolean(test.isFree) || hasExamPassAccess(user, test.examCategory));
             const isHighlighted = Boolean(highlightedTestId && test.id === highlightedTestId);
             const pendingCount = isTeacherOrAdmin ? test.pendingGradingCount || 0 : 0;
             const isNeedsGradingHighlight = pendingCount > 0;
@@ -1731,7 +1733,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                     </div>
                   ) : canTakeThisTest ? (
                     <div className="space-y-2">
-                      {(test.isFree || isOtherTest) && !user?.isSubscribed && !isTeacherOrAdmin && (
+                      {(test.isFree || isOtherTest) && !hasExamPassAccess(user, test.examCategory) && !isTeacherOrAdmin && (
                         <div className="flex items-center justify-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 py-1 rounded-lg border border-emerald-200">
                           <Unlock className="w-3 h-3 text-emerald-600 shrink-0" />
                           <span>{isOtherTest ? 'Free Test Paper · No Pass Needed' : 'Free Sample Mock · No Pass Needed'}</span>

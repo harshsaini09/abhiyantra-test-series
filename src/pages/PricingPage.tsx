@@ -15,14 +15,26 @@ import { useAuth } from '../context/AuthContext';
 import { fetchPricingPlansApi } from '../utils/api';
 import { PaymentModal } from '../components/PaymentModal';
 import Navbar from '../components/Navbar';
+import { formatPassScopeLabel, getPassExamScope, hasExamPassAccess } from '../utils/passAccess';
 import type { PricingPlan } from '../types';
 
 export const PricingPage: React.FC = () => {
   const navigate = useNavigate();
   const { user, targetExam } = useAuth();
-  const isEnrolledJee = user?.targetExam === 'JEE_MAINS' || (!user?.targetExam && targetExam === 'JEE_MAINS');
-  const isEnrolledGate = user?.targetExam === 'GATE' || (!user?.targetExam && targetExam === 'GATE');
-  const hasSpecificLockedTrack = !!user?.targetExam;
+  const hasSpecificLockedTrack = user?.targetExam === 'GATE' || user?.targetExam === 'JEE_MAINS';
+  const [guestExamTab, setGuestExamTab] = useState<'GATE' | 'JEE_MAINS'>(() =>
+    targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : 'GATE'
+  );
+  const activePricingExam: 'GATE' | 'JEE_MAINS' =
+    user?.targetExam === 'JEE_MAINS'
+      ? 'JEE_MAINS'
+      : user?.targetExam === 'GATE'
+      ? 'GATE'
+      : guestExamTab;
+  const isEnrolledJee = activePricingExam === 'JEE_MAINS';
+  const isEnrolledGate = activePricingExam === 'GATE';
+  const hasActivePassForView = hasExamPassAccess(user, activePricingExam);
+  const existingPassScope = user?.isSubscribed ? getPassExamScope(user) : null;
 
   const [plans, setPlans] = useState<PricingPlan[]>([]);
   const [loading, setLoading] = useState(true);
@@ -31,45 +43,27 @@ export const PricingPage: React.FC = () => {
 
   useEffect(() => {
     let mounted = true;
-    fetchPricingPlansApi(user?.targetExam || targetExam)
+    setLoading(true);
+    fetchPricingPlansApi(activePricingExam)
       .then((data) => {
         if (mounted) {
           const rawPlans: PricingPlan[] = data.plans || [];
           const customized = rawPlans.map((p) => {
-            if (isEnrolledJee && hasSpecificLockedTrack) {
+            if (isEnrolledJee) {
               return {
                 ...p,
-                name: p.name.replace(/GATE/g, 'JEE Mains'),
-                features: p.features.map((f) =>
-                  f
-                    .replace(/GATE/g, 'JEE Mains')
-                    .replace(/65-Question/g, '75-Question')
-                    .replace(/\(\+1, -1\/3 & \+2, -2\/3\)/g, '(+4, -1)')
-                ),
-              };
-            } else if (isEnrolledGate && hasSpecificLockedTrack) {
-              return {
-                ...p,
-                features: [
-                  ...p.features,
-                  'Includes Core Branch (DA / AE / CE) + Complete Engineering Mathematics Pack',
-                ],
-              };
-            } else {
-              // Unenrolled student, guest, or platform explorer: inclusive competitive exams presentation
-              return {
-                ...p,
-                name: p.name.includes('Complete')
-                  ? 'GATE & JEE Mains Complete Mock Series Pass'
-                  : 'Competitive Exam Booster Pass (GATE / JEE Mains)',
-                features: p.features.map((f) =>
-                  f
-                    .replace(/Full 65-Question Authentic GATE CBT Mock Tests/g, 'Full Authentic GATE (65 Qs) & JEE Mains (75 Qs) Mock Tests')
-                    .replace(/GATE Authentic Marking Scheme \(\+1, -1\/3 & \+2, -2\/3\)/g, 'Official Marking Schemes (GATE IIT & JEE Mains NTA Pattern)')
-                    .replace(/Through GATE 2027/g, 'Through 2027 Examinations')
-                ),
+                features: p.features,
               };
             }
+            return {
+              ...p,
+              features: p.features.some((f) => f.includes('Engineering Mathematics'))
+                ? p.features
+                : [
+                    ...p.features,
+                    'Includes Core Branch (DA / AE / CE) + Complete Engineering Mathematics Pack',
+                  ],
+            };
           });
           setPlans(customized);
           setLoading(false);
@@ -82,10 +76,10 @@ export const PricingPage: React.FC = () => {
     return () => {
       mounted = false;
     };
-  }, [user?.targetExam, targetExam, isEnrolledJee, isEnrolledGate, hasSpecificLockedTrack]);
+  }, [activePricingExam, isEnrolledJee]);
 
   const handleSelectPlan = (plan: PricingPlan) => {
-    if (user?.isSubscribed) return;
+    if (hasActivePassForView) return;
     setSelectedPlan(plan);
     setIsModalOpen(true);
   };
@@ -102,23 +96,56 @@ export const PricingPage: React.FC = () => {
         </div>
 
         <h1 className="text-3xl sm:text-5xl font-black text-slate-900 tracking-tight">
-          {hasSpecificLockedTrack
-            ? isEnrolledJee
-              ? 'Supercharge Your JEE Mains Preparation'
-              : 'Supercharge Your GATE Preparation'
-            : 'Supercharge Your GATE & JEE Mains Preparation'}
+          {isEnrolledJee
+            ? 'Supercharge Your JEE Mains Preparation'
+            : 'Supercharge Your GATE Preparation'}
         </h1>
 
         <p className="text-base sm:text-lg text-slate-600 max-w-2xl mx-auto">
-          {hasSpecificLockedTrack
-            ? isEnrolledJee
-              ? 'Practice authentic 75-question JEE Mains NTA CBT mock papers (+4 / -1 marking), master weak concepts with the Mistake Notebook, and track your all-India percentile.'
-              : 'Practice authentic 65-question GATE CBT mock papers, master weak concepts with the Mistake Notebook, and track your all-India percentile.'
-            : 'Practice authentic full-length CBT mock papers for GATE (65 Qs) & JEE Mains (75 Qs) with official marking blueprints (+4 / -1 and GATE IIT rules), master weak concepts with the Mistake Notebook, and track your all-India percentile.'}
+          {isEnrolledJee
+            ? 'Practice authentic 75-question JEE Mains NTA CBT mock papers (+4 / -1 marking), master weak concepts with the Mistake Notebook, and track your all-India percentile.'
+            : 'Practice authentic 65-question GATE CBT mock papers, master weak concepts with the Mistake Notebook, and track your all-India percentile.'}
         </p>
 
+        {!hasSpecificLockedTrack && (
+          <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-200/80 border border-slate-300/80">
+            <button
+              type="button"
+              onClick={() => setGuestExamTab('GATE')}
+              className={`px-4 py-1.5 rounded-lg text-xs font-extrabold transition cursor-pointer ${
+                isEnrolledGate
+                  ? 'bg-white text-indigo-700 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              GATE Pro Plans
+            </button>
+            <button
+              type="button"
+              onClick={() => setGuestExamTab('JEE_MAINS')}
+              className={`px-4 py-1.5 rounded-lg text-xs font-extrabold transition cursor-pointer ${
+                isEnrolledJee
+                  ? 'bg-white text-indigo-700 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              JEE Mains Pro Plans
+            </button>
+          </div>
+        )}
+
         {/* User Active Subscription Banner */}
-        {user?.isSubscribed && (
+        {user?.isSubscribed && existingPassScope && existingPassScope !== activePricingExam && (
+          <div className="mt-4 p-4 bg-amber-50 border border-amber-200 rounded-2xl max-w-xl mx-auto text-left shadow-xs">
+            <p className="text-xs font-extrabold text-amber-900">
+              Active {existingPassScope === 'JEE_MAINS' ? 'JEE Mains' : 'GATE'} Pass Preserved ({formatPassScopeLabel(user)})
+            </p>
+            <p className="text-xs text-amber-800 mt-1">
+              Passes are exam-specific: your existing {existingPassScope === 'JEE_MAINS' ? 'JEE Mains' : 'GATE'} pass remains active, while unlocking {isEnrolledJee ? 'JEE Mains' : 'GATE'} paid tests requires its separate pass below.
+            </p>
+          </div>
+        )}
+        {hasActivePassForView && (
           <div className="mt-6 p-4 bg-emerald-50 border border-emerald-200 rounded-2xl max-w-xl mx-auto text-left flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
@@ -126,10 +153,10 @@ export const PricingPage: React.FC = () => {
               </div>
               <div>
                 <p className="text-sm font-bold text-emerald-950">
-                  Your {isEnrolledJee ? 'JEE Mains' : isEnrolledGate ? 'GATE' : 'Competitive Exam'} Pass is Currently Active!
+                  Your {isEnrolledJee ? 'JEE Mains' : 'GATE'} Pass is Currently Active!
                 </p>
                 <p className="text-xs text-emerald-800">
-                  {user.subscriptionUntil ? (
+                  {user?.subscriptionUntil ? (
                     <>Valid until {new Date(user.subscriptionUntil).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</>
                   ) : (
                     'Unlimited active access'
@@ -205,20 +232,20 @@ export const PricingPage: React.FC = () => {
 
                 <button
                   type="button"
-                  disabled={Boolean(user?.isSubscribed)}
+                  disabled={hasActivePassForView}
                   onClick={() => handleSelectPlan(p)}
                   className={`w-full py-4 px-6 rounded-2xl font-black text-sm flex items-center justify-center gap-2 shadow-lg transition-all ${
-                    user?.isSubscribed
+                    hasActivePassForView
                       ? 'bg-emerald-50 border-2 border-emerald-300 text-emerald-800 shadow-none cursor-not-allowed opacity-90'
                       : isPopular
                       ? 'bg-gradient-to-r from-blue-600 via-indigo-600 to-indigo-700 hover:from-blue-700 hover:to-indigo-800 text-white shadow-indigo-500/25 cursor-pointer active:scale-98'
                       : 'bg-slate-900 hover:bg-slate-800 text-white shadow-slate-900/10 cursor-pointer active:scale-98'
                   }`}
                 >
-                  {user?.isSubscribed ? (
+                  {hasActivePassForView ? (
                     <>
                       <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-                      <span>Pro Pass Already Active</span>
+                      <span>{isEnrolledJee ? 'JEE Mains' : 'GATE'} Pro Pass Already Active</span>
                     </>
                   ) : (
                     <>

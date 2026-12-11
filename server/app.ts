@@ -5,6 +5,7 @@ import { prisma, isDbConfigured } from './db.js';
 import { ingestQuestions, IngestTestInput } from './ingest.js';
 import { computeContentHash } from './contentHash.js';
 import authRouter, { verifyUserToken, resolveLiveAuthUser, requireAuth, requireAdmin, requireTeacherOrAdmin, isStaffUser } from './auth.js';
+import { hasExamPassAccess } from './lib/passAccess.js';
 import reportCardsRouter from './reportCards.js';
 import mistakesRouter from './mistakes.js';
 import bookmarksRouter from './bookmarks.js';
@@ -452,7 +453,7 @@ const handleQuestions = async (req: Request, res: Response) => {
         res.status(403).json({ error: 'Please complete your exam track onboarding before browsing the Question Bank.' });
         return;
       }
-      if (liveUser.targetExam !== 'OTHER' && !liveUser.isSubscribed) {
+      if (liveUser.targetExam !== 'OTHER' && !hasExamPassAccess(liveUser, liveUser.targetExam)) {
         res.status(403).json({ error: 'Subscription required to browse the Question Bank.', requiresSubscription: true });
         return;
       }
@@ -755,7 +756,7 @@ const handleQuestionById = async (req: Request, res: Response) => {
           return;
         }
       }
-      if (question.subject.examCategory !== 'OTHER' && !liveUser.isSubscribed) {
+      if (question.subject.examCategory !== 'OTHER' && !hasExamPassAccess(liveUser, question.subject.examCategory)) {
         res.status(403).json({ error: 'Subscription required to access individual Question Bank items.' });
         return;
       }
@@ -988,7 +989,7 @@ const handleCustomTest = async (req: Request, res: Response) => {
         res.status(403).json({ error: 'Please complete your exam track onboarding first.' });
         return;
       }
-      if (liveUser.targetExam !== 'OTHER' && !liveUser.isSubscribed) {
+      if (liveUser.targetExam !== 'OTHER' && !hasExamPassAccess(liveUser, liveUser.targetExam)) {
         res.status(403).json({ error: 'Subscription required to generate custom tests.', requiresSubscription: true });
         return;
       }

@@ -17,6 +17,7 @@ import {
   createRazorpayOrderApi,
   verifyRazorpayPaymentApi,
 } from '../utils/api';
+import { getTierExamScope, hasExamPassAccess } from '../utils/passAccess';
 import type { PricingPlan } from '../types';
 
 function loadRazorpayCheckoutScript(): Promise<void> {
@@ -60,57 +61,42 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
   const navigate = useNavigate();
   const { user, refreshUser, targetExam } = useAuth();
   const isEnrolledJee = user?.targetExam === 'JEE_MAINS' || (!user?.targetExam && targetExam === 'JEE_MAINS');
-  const hasSpecificExam = !!user?.targetExam;
 
-  const defaultPlan: PricingPlan = hasSpecificExam
-    ? isEnrolledJee
-      ? {
-          id: 'jee-complete-pass',
-          name: 'JEE Mains Complete Mock Test Series (2026/2027)',
-          price: 59,
-          originalPrice: 499,
-          discountBadge: '88% OFF - Limited Special',
-          durationDays: 365,
-          popular: true,
-          features: [
-            'Full 75-Question Authentic JEE Mains NTA CBT Mock Tests',
-            'JEE Mains Authentic Marking Scheme (+4, -1)',
-            'Mistake Revision Notebook & 1-Click Retest',
-            'AI Weak Topic Diagnosis & Ranking Insights',
-          ],
-        }
-      : {
-          id: 'gate-complete-pass',
-          name: 'GATE Complete Mock Test Series (2026/2027)',
-          price: 59,
-          originalPrice: 499,
-          discountBadge: '88% OFF - Limited Special',
-          durationDays: 365,
-          popular: true,
-          features: [
-            'Full 65-Question Authentic GATE CBT Mock Tests',
-            'GATE Authentic Marking Scheme (+1, -1/3 & +2, -2/3)',
-            'Mistake Revision Notebook & 1-Click Retest',
-            'AI Weak Topic Diagnosis & Ranking Insights',
-          ],
-        }
-    : {
-        id: 'complete-pro-pass',
-        name: 'GATE & JEE Mains Complete Mock Test Series (2026/2027)',
+  const defaultPlan: PricingPlan = isEnrolledJee
+    ? {
+        id: 'jee-complete-pass',
+        name: 'JEE Mains Complete Mock Test Series (2026/2027)',
         price: 59,
         originalPrice: 499,
         discountBadge: '88% OFF - Limited Special',
         durationDays: 365,
         popular: true,
         features: [
-          'Full Authentic CBT Mock Tests (GATE 65 Qs / JEE Mains 75 Qs)',
-          'Official Marking Schemes (GATE IIT & JEE Mains NTA Pattern)',
-          'Mistake Revision Notebook & 1-Click Retest Engine',
+          'Full 75-Question Authentic JEE Mains NTA CBT Mock Tests',
+          'JEE Mains Authentic Marking Scheme (+4, -1)',
+          'Mistake Revision Notebook & 1-Click Retest',
+          'AI Weak Topic Diagnosis & Ranking Insights',
+        ],
+      }
+    : {
+        id: 'gate-complete-pass',
+        name: 'GATE Complete Mock Test Series (2026/2027)',
+        price: 59,
+        originalPrice: 499,
+        discountBadge: '88% OFF - Limited Special',
+        durationDays: 365,
+        popular: true,
+        features: [
+          'Full 65-Question Authentic GATE CBT Mock Tests',
+          'GATE Authentic Marking Scheme (+1, -1/3 & +2, -2/3)',
+          'Mistake Revision Notebook & 1-Click Retest',
           'AI Weak Topic Diagnosis & Ranking Insights',
         ],
       };
 
   const plan: PricingPlan = selectedPlan || defaultPlan;
+  const planScope = getTierExamScope(plan.id) || (isEnrolledJee ? 'JEE_MAINS' : 'GATE');
+  const hasActivePassForPlan = hasExamPassAccess(user, planScope);
 
   const [loadingRazorpay, setLoadingRazorpay] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
@@ -136,8 +122,8 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
       return;
     }
 
-    if (user.isSubscribed) {
-      setErrorMessage('You already have an active Pro Pass! No additional purchase is required.');
+    if (hasActivePassForPlan) {
+      setErrorMessage(`You already have an active ${planScope === 'JEE_MAINS' ? 'JEE Mains' : 'GATE'} Pro Pass! No additional purchase is required.`);
       return;
     }
 
@@ -258,10 +244,10 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
           </div>
 
           <h2 className="text-xl sm:text-2xl font-black tracking-tight flex items-center gap-2">
-            Unlock Abhiyantra {hasSpecificExam ? (isEnrolledJee ? 'JEE Mains Pass' : 'GATE Pass') : 'GATE & JEE Mains Pass'}
+            Unlock Abhiyantra {planScope === 'JEE_MAINS' ? 'JEE Mains Pass' : 'GATE Pass'}
           </h2>
           <p className="text-xs sm:text-sm text-indigo-100 mt-1">
-            Instant, automated access to all authentic {hasSpecificExam ? (isEnrolledJee ? 'JEE Mains' : 'GATE') : 'GATE & JEE Mains'} CBT mock tests and mistake revision.
+            Instant, automated access to all authentic {planScope === 'JEE_MAINS' ? 'JEE Mains' : 'GATE'} CBT mock tests and mistake revision.
           </p>
         </div>
 
@@ -353,21 +339,17 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                     <span>
-                      {hasSpecificExam
-                        ? isEnrolledJee
-                          ? '75-Question Authentic JEE Mains NTA CBT Mock Tests'
-                          : '65-Question Authentic GATE CBT Mock Tests'
-                        : 'Authentic CBT Mock Tests (GATE 65 Qs & JEE Mains 75 Qs)'}
+                      {planScope === 'JEE_MAINS'
+                        ? '75-Question Authentic JEE Mains NTA CBT Mock Tests'
+                        : '65-Question Authentic GATE CBT Mock Tests'}
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                     <span>
-                      {hasSpecificExam
-                        ? isEnrolledJee
-                          ? 'Official NTA Marking Scheme (+4, -1) & Detailed Solutions'
-                          : 'Official Marking Scheme (+1, -1/3 & +2, -2/3) + Virtual Calculator'
-                        : 'Official Marking Schemes (GATE IIT & JEE Mains NTA Pattern)'}
+                      {planScope === 'JEE_MAINS'
+                        ? 'Official NTA Marking Scheme (+4, -1) & Detailed Solutions'
+                        : 'Official Marking Scheme (+1, -1/3 & +2, -2/3) + Virtual Calculator'}
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
@@ -394,14 +376,14 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
                 <button
                   type="button"
                   onClick={handleRazorpayCheckout}
-                  disabled={loadingRazorpay || Boolean(user?.isSubscribed)}
+                  disabled={loadingRazorpay || hasActivePassForPlan}
                   className={`w-full py-4 px-4 font-extrabold rounded-xl shadow-lg flex items-center justify-center gap-2.5 text-sm transition-all ${
-                    user?.isSubscribed
+                    hasActivePassForPlan
                       ? 'bg-emerald-50 border-2 border-emerald-300 text-emerald-800 shadow-none cursor-not-allowed opacity-90'
                       : 'bg-gradient-to-r from-blue-600 via-indigo-600 to-indigo-700 hover:from-blue-700 hover:to-indigo-800 text-white shadow-indigo-600/25 cursor-pointer active:scale-[0.99] disabled:opacity-75 disabled:cursor-wait'
                   }`}
                 >
-                  {user?.isSubscribed ? (
+                  {hasActivePassForPlan ? (
                     <>
                       <CheckCircle2 className="w-5 h-5 text-emerald-600" />
                       <span>Pro Pass Already Active For Your Account</span>

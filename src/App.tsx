@@ -117,6 +117,7 @@ const AdminPaymentsPage = lazy(() => import('./pages/AdminPaymentsPage'));
 const BloomscrollPage = lazy(() => import('./pages/BloomscrollPage'));
 const MyPersonalTestsPage = lazy(() => import('./pages/MyPersonalTestsPage'));
 const MobileUploadSheetPage = lazy(() => import('./pages/MobileUploadSheetPage'));
+const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 
 export function prefetchRouteChunk(path: string) {
   if (isLowBandwidthOrSaveData()) return;
@@ -139,6 +140,7 @@ export function prefetchRouteChunk(path: string) {
   else if (path.startsWith('/custom-builder') || path === '/builder') void import('./pages/CustomTestBuilderPage');
   else if (path.startsWith('/report-cards')) void import('./pages/ReportCardsPage');
   else if (path.startsWith('/pricing')) void import('./pages/PricingPage');
+  else if (path.startsWith('/settings')) void import('./pages/SettingsPage');
 }
 
 function PageLoaderFallback() {
@@ -330,6 +332,14 @@ export default function App() {
             }
           />
           <Route path="/pricing" element={<PricingPage />} />
+          <Route
+            path="/settings"
+            element={
+              <RequireAuthView title="Sign in to Open Settings" backTo="/" backLabel="Back to Home">
+                <SettingsPage />
+              </RequireAuthView>
+            }
+          />
           <Route path="/admin/payments" element={<AdminPaymentsPage />} />
           <Route
             path="/bloomscroll"

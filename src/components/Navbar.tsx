@@ -22,11 +22,13 @@ import {
   Search,
   Calendar,
   Flame,
+  Settings,
 } from 'lucide-react';
 import { GoogleLogin } from '@react-oauth/google';
 import { useAuth } from '../context/AuthContext';
 import { formatGatePaperLabel } from '../utils/gatePapers';
 import { formatAcademicClassLabel } from '../utils/academicClasses';
+import { formatPassScopeLabel } from '../utils/passAccess';
 import { prefetchRouteChunk } from '../App';
 import { resolvePortalFromRoute, type PortalMode } from '../utils/portalContext';
 import MobileQuickFinder from './MobileQuickFinder';
@@ -550,7 +552,7 @@ export default function Navbar({ portalOverride }: NavbarProps) {
                           </span>
                         ) : user.isSubscribed ? (
                           <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
-                            PRO PASS
+                            {formatPassScopeLabel(user).toUpperCase()}
                           </span>
                         ) : portal === 'COMPETITIVE' ? (
                           <Link
@@ -571,7 +573,7 @@ export default function Navbar({ portalOverride }: NavbarProps) {
                             : isTeacher
                             ? 'Faculty / Teacher Access'
                             : user.isSubscribed
-                            ? 'Pro Student (Active Pass)'
+                            ? `Active (${formatPassScopeLabel(user)})`
                             : 'Registered Student'}
                         </span>
                       </div>
@@ -822,7 +824,17 @@ export default function Navbar({ portalOverride }: NavbarProps) {
                       )}
                     </div>
 
-                    <div className="border-t border-slate-100 pt-1 mt-1">
+                    <div className="border-t border-slate-100 pt-1 mt-1 space-y-0.5">
+                      <Link
+                        to="/settings"
+                        onMouseEnter={() => prefetchRouteChunk('/settings')}
+                        onFocus={() => prefetchRouteChunk('/settings')}
+                        onClick={() => setDropdownOpen(false)}
+                        className="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
+                      >
+                        <Settings className="w-4 h-4 text-indigo-600" />
+                        Profile &amp; Study Settings
+                      </Link>
                       <button
                         type="button"
                         onClick={() => {

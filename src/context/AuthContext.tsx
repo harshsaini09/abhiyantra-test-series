@@ -9,6 +9,8 @@ import {
   logoutUserApi,
   saveReportCardApi,
   saveStudentOnboardingApi,
+  updateStudySettingsApi,
+  updateUserProfileApi,
 } from '../utils/api';
 
 interface AuthContextType {
@@ -24,6 +26,12 @@ interface AuthContextType {
     academicClass?: AcademicClassCode | null;
     includeSkills?: boolean;
   }) => Promise<void>;
+  updateProfile: (payload: { name?: string; avatarUrl?: string | null }) => Promise<UserProfile>;
+  updateStudySettings: (payload: {
+    competitiveTrack?: 'NONE' | 'GATE' | 'JEE_MAINS';
+    gateSubject?: string | null;
+    academicClass?: AcademicClassCode | 'NONE' | null;
+  }) => Promise<UserProfile>;
   login: (credential: string) => Promise<boolean>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<UserProfile | null>;
@@ -272,6 +280,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setGateSubjectState(null);
   };
 
+  const updateProfile = async (payload: { name?: string; avatarUrl?: string | null }): Promise<UserProfile> => {
+    const res = await updateUserProfileApi(payload);
+    setUser(res.user);
+    return res.user;
+  };
+
+  const updateStudySettings = async (payload: {
+    competitiveTrack?: 'NONE' | 'GATE' | 'JEE_MAINS';
+    gateSubject?: string | null;
+    academicClass?: AcademicClassCode | 'NONE' | null;
+  }): Promise<UserProfile> => {
+    const res = await updateStudySettingsApi(payload);
+    setUser(res.user);
+    return res.user;
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -282,6 +306,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         academicClass: user?.academicClass || null,
         setTargetExam,
         saveOnboarding,
+        updateProfile,
+        updateStudySettings,
         login,
         logout,
         refreshUser,

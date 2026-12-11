@@ -27,6 +27,7 @@ import {
   type OfficialTestItem,
 } from '../utils/api';
 import { fetchCoursesApi, type CourseSummary } from '../utils/coursesApi';
+import { hasExamPassAccess } from '../utils/passAccess';
 import type { PortalMode } from '../utils/portalContext';
 import type { TestData } from '../types';
 
@@ -53,7 +54,6 @@ export default function MobileQuickFinder({
 }: MobileQuickFinderProps) {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const isSubscribed = Boolean(user?.isSubscribed);
   const [query, setQuery] = useState('');
   const [tests, setTests] = useState<OfficialTestItem[]>(() => getCachedOfficialTestSeries('ALL') || []);
   const [courses, setCourses] = useState<CourseSummary[]>([]);
@@ -225,7 +225,7 @@ export default function MobileQuickFinder({
       return;
     }
 
-    const needsPass = item.examCategory !== 'OTHER' && !item.isFree && !isSubscribed && !isTeacherOrAdmin;
+    const needsPass = item.examCategory !== 'OTHER' && !item.isFree && !hasExamPassAccess(user, item.examCategory) && !isTeacherOrAdmin;
     if (needsPass) {
       onClose();
       navigate('/pricing');

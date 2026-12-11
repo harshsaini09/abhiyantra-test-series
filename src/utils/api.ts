@@ -1946,6 +1946,74 @@ export async function updateTargetExamApi(
   return await saveStudentOnboardingApi({ targetExam, gateSubject });
 }
 
+function persistUpdatedUserSnapshot(updatedUser: UserProfile | null | undefined, token?: string): void {
+  if (token) {
+    try {
+      localStorage.setItem(AUTH_TOKEN_KEY, token);
+    } catch {}
+  }
+  if (updatedUser) {
+    try {
+      localStorage.setItem('abhiyantra_user_profile', JSON.stringify(updatedUser));
+      if (updatedUser.targetExam) {
+        localStorage.setItem('abhiyantra_active_exam', updatedUser.targetExam);
+      } else {
+        localStorage.removeItem('abhiyantra_active_exam');
+      }
+      if (updatedUser.gateSubject) {
+        localStorage.setItem('abhiyantra_active_gate_subject', updatedUser.gateSubject);
+      } else {
+        localStorage.removeItem('abhiyantra_active_gate_subject');
+      }
+    } catch {}
+  }
+  invalidateOfficialTestSeriesCache();
+  clearDashboardHomeCache();
+}
+
+export async function updateUserProfileApi(payload: {
+  name?: string;
+  avatarUrl?: string | null;
+}): Promise<{ success: boolean; user: UserProfile; token?: string }> {
+  const res = await fetch(`${API_BASE}/auth/profile`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getAuthHeaders(),
+    },
+    credentials: 'include',
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.error || 'Failed to update profile.');
+  }
+  persistUpdatedUserSnapshot(data.user, data.token);
+  return data;
+}
+
+export async function updateStudySettingsApi(payload: {
+  competitiveTrack?: 'NONE' | 'GATE' | 'JEE_MAINS';
+  gateSubject?: string | null;
+  academicClass?: import('../types').AcademicClassCode | 'NONE' | null;
+}): Promise<{ success: boolean; user: UserProfile; token?: string }> {
+  const res = await fetch(`${API_BASE}/auth/study-settings`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getAuthHeaders(),
+    },
+    credentials: 'include',
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.error || 'Failed to update study settings.');
+  }
+  persistUpdatedUserSnapshot(data.user, data.token);
+  return data;
+}
+
 export interface OfficialTestItem {
   id: string;
   title: string;

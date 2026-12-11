@@ -4,6 +4,7 @@ import crypto from 'crypto';
 import { prisma, isDbConfigured } from './db.js';
 import { AuthenticatedRequest, invalidateLiveAuthUserCache, requireAdmin, requireAuth, verifyUserToken } from './auth.js';
 import { ALL_KNOWN_PLANS } from './payments.js';
+import { getPassExamScope } from './lib/passAccess.js';
 
 const router = Router();
 
@@ -56,8 +57,11 @@ async function ensureUserAndActivateSub(
       user.isSubscribed && user.subscriptionUntil && new Date(user.subscriptionUntil) > new Date()
         ? new Date(user.subscriptionUntil)
         : null;
+    const existingScope = getPassExamScope({ subscriptionTier: user.subscriptionTier });
+    const newScope = getPassExamScope({ subscriptionTier: resolvedPlan.id });
     const isDowngradeTier =
       existingActiveUntil &&
+      existingScope === newScope &&
       user.subscriptionTier &&
       PRO_TIER_IDS.has(user.subscriptionTier) &&
       !PRO_TIER_IDS.has(resolvedPlan.id);

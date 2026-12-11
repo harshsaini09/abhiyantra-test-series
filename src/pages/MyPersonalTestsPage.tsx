@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import type { AcademicClassCode, TestData, TestMode, ValidationError } from '../types';
+import { hasExamPassAccess } from '../utils/passAccess';
 import {
   sampleTestData,
   sampleJSONString,
@@ -362,7 +363,7 @@ export default function MyPersonalTestsPage({ portalMode = 'COMPETITIVE' }: { po
     if (!validatedData || startingValidated) return;
 
     // Freemium Gatekeeper: full mock tests (> 15 questions) require active pass
-    if (validatedData.questions.length > 15 && !user?.isSubscribed && !isTeacherOrAdmin) {
+    if (validatedData.questions.length > 15 && validatedData.examCategory !== 'OTHER' && !hasExamPassAccess(user, validatedData.examCategory) && !isTeacherOrAdmin) {
       setShowPaymentModal(true);
       return;
     }

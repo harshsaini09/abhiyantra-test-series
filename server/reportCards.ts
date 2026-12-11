@@ -2,6 +2,7 @@ import { Router, Response } from 'express';
 import { prisma, isDbConfigured } from './db.js';
 import { requireAuth, requireTeacherOrAdmin, isTeacherOrAdminUser, AuthenticatedRequest } from './auth.js';
 import { computeContentHash } from './contentHash.js';
+import { hasExamPassAccess, isBoosterOnlyTier } from './lib/passAccess.js';
 import {
   deduplicateReportCards,
   computeReportMetrics,
@@ -62,16 +63,14 @@ function validateLinkedTestForStudent(
       return 'Access restricted to your enrolled GATE branch.';
     }
   }
-  if (linkedTest.examCategory !== 'OTHER' && !linkedTest.isFree && !user.isSubscribed) {
+  if (linkedTest.examCategory !== 'OTHER' && !linkedTest.isFree && !hasExamPassAccess(user, linkedTest.examCategory)) {
     return 'Active subscription required for this test series paper.';
   }
-  const BOOSTER_TIERS = new Set(['gate-booster-pass', 'jee-booster-pass', 'subject-booster-pass']);
   if (
     linkedTest.examCategory !== 'OTHER' &&
     !linkedTest.isFree &&
     linkedTest.category === 'FULL_MOCK' &&
-    user.subscriptionTier &&
-    BOOSTER_TIERS.has(user.subscriptionTier)
+    isBoosterOnlyTier(user.subscriptionTier)
   ) {
     return 'Full-length Mock papers require the ₹59 Complete Pro Pass.';
   }

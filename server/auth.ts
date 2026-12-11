@@ -52,12 +52,17 @@ export interface AuthenticatedRequest extends Request {
 
 // ─── Token Sign & Verify Helpers ───
 export function signUserToken(user: AuthUser): string {
+  // Keep JWT small (<4KB cookie limit): never embed base64 data URLs inside JWT claims.
+  const tokenAvatarUrl =
+    user.avatarUrl && !user.avatarUrl.startsWith('data:') && user.avatarUrl.length <= 500
+      ? user.avatarUrl
+      : null;
   return jwt.sign(
     {
       id: user.id,
       email: user.email,
       name: user.name,
-      avatarUrl: user.avatarUrl,
+      avatarUrl: tokenAvatarUrl,
       role: user.role || (isMasterAdminEmail(user.email) ? 'ADMIN' : 'STUDENT'),
       targetExam: user.targetExam || null,
       gateSubject: user.gateSubject || null,
@@ -67,6 +72,19 @@ export function signUserToken(user: AuthUser): string {
     JWT_SECRET,
     { expiresIn: '30d' }
   );
+}
+
+function attachSessionTokenCookie(res: Response, user: AuthUser): string {
+  const updatedToken = signUserToken(user);
+  res.cookie('token', updatedToken, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    path: '/',
+    maxAge: 30 * 24 * 60 * 60 * 1000,
+  });
+  res.setHeader('x-auth-token', updatedToken);
+  return updatedToken;
 }
 
 const LIVE_AUTH_CACHE_TTL_MS = 45 * 1000;
@@ -158,7 +176,7 @@ export async function resolveLiveAuthUser(
           id: dbUser.id,
           email: dbUser.email,
           name: dbUser.name || tokenUser.name,
-          avatarUrl: dbUser.avatarUrl ?? tokenUser.avatarUrl ?? null,
+          avatarUrl: dbUser.avatarUrl !== undefined ? dbUser.avatarUrl : (tokenUser.avatarUrl ?? null),
           role: isMasterAdminEmail(dbUser.email) ? 'ADMIN' : ((dbUser.role as any) || tokenUser.role),
           targetExam: (dbUser.targetExam as any) || null,
           gateSubject: dbUser.gateSubject || null,
@@ -586,21 +604,13 @@ const handleUpdateTargetExam = async (req: AuthenticatedRequest, res: Response):
       return;
     }
 
-    const updatedToken = signUserToken({
+    const updatedToken = attachSessionTokenCookie(res, {
       ...user,
       targetExam: finalTargetExam,
       gateSubject: finalGateSubject,
       academicClass: finalAcademicClass,
       hasCompletedTrackOnboarding: true,
     });
-    res.cookie('token', updatedToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      path: '/',
-      maxAge: 30 * 24 * 60 * 60 * 1000,
-    });
-    res.setHeader('x-auth-token', updatedToken);
 
     res.json({
       success: true,
@@ -619,6 +629,219 @@ const handleUpdateTargetExam = async (req: AuthenticatedRequest, res: Response):
 router.post('/target-exam', requireAuth, handleUpdateTargetExam);
 router.patch('/target-exam', requireAuth, handleUpdateTargetExam);
 router.post('/onboarding', requireAuth, handleUpdateTargetExam);
+
+// ─── 4b. Self-Service Profile Settings (Name & Avatar ONLY; Email & Role read-only) ───
+const MAX_AVATAR_DATA_URL_LENGTH = 220_000;
+const ALLOWED_AVATAR_DATA_URL_REGEX = /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/i;
+
+function sanitizeAvatarInput(raw: unknown): { ok: true; value: string | null } | { ok: false; error: string } {
+  if (raw === null || raw === '') return { ok: true, value: null };
+  if (typeof raw !== 'string') return { ok: false, error: 'Invalid avatar format.' };
+  const trimmed = raw.trim();
+  if (!trimmed) return { ok: true, value: null };
+  if (trimmed.startsWith('data:')) {
+    if (trimmed.length > MAX_AVATAR_DATA_URL_LENGTH) {
+      return { ok: false, error: 'Profile photo is too large. Please upload a smaller image.' };
+    }
+    if (!ALLOWED_AVATAR_DATA_URL_REGEX.test(trimmed)) {
+      return { ok: false, error: 'Only JPEG, PNG, or WebP images are supported.' };
+    }
+    return { ok: true, value: trimmed };
+  }
+  if (trimmed.startsWith('https://') && trimmed.length <= 1024) {
+    return { ok: true, value: trimmed };
+  }
+  return { ok: false, error: 'Invalid avatar URL.' };
+}
+
+router.patch('/profile', requireAuth, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const authUser = req.user;
+    if (!authUser || !authUser.email) {
+      res.status(401).json({ error: 'Unauthorized.' });
+      return;
+    }
+    if (!isDbConfigured || !prisma) {
+      res.status(503).json({ error: 'Database unavailable.' });
+      return;
+    }
+
+    const { name: rawName, avatarUrl: rawAvatar } = req.body || {};
+    const updateData: { name?: string; avatarUrl?: string | null } = {};
+
+    if (rawName !== undefined) {
+      const cleanName = typeof rawName === 'string' ? rawName.trim().replace(/\s+/g, ' ') : '';
+      if (cleanName.length < 2 || cleanName.length > 60) {
+        res.status(400).json({ error: 'Display name must be between 2 and 60 characters.' });
+        return;
+      }
+      updateData.name = cleanName;
+    }
+
+    if (rawAvatar !== undefined) {
+      const sanitized = sanitizeAvatarInput(rawAvatar);
+      if (!sanitized.ok) {
+        res.status(400).json({ error: sanitized.error });
+        return;
+      }
+      updateData.avatarUrl = sanitized.value;
+    }
+
+    if (Object.keys(updateData).length === 0) {
+      res.status(400).json({ error: 'No editable profile fields provided.' });
+      return;
+    }
+
+    const updatedDbUser = await prisma.user.update({
+      where: { email: authUser.email },
+      data: updateData,
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        avatarUrl: true,
+        role: true,
+        targetExam: true,
+        gateSubject: true,
+        academicClass: true,
+        hasCompletedTrackOnboarding: true,
+        isSubscribed: true,
+        subscriptionTier: true,
+        subscriptionUntil: true,
+        githubStudentRepo: true,
+      },
+    });
+
+    invalidateLiveAuthUserCache(authUser.email);
+    const liveUser = await resolveLiveAuthUser(
+      {
+        ...authUser,
+        name: updatedDbUser.name,
+        avatarUrl: updatedDbUser.avatarUrl,
+      },
+      { forceFresh: true }
+    );
+    const finalUser: AuthUser = liveUser || {
+      ...authUser,
+      name: updatedDbUser.name,
+      avatarUrl: updatedDbUser.avatarUrl,
+    };
+    const updatedToken = attachSessionTokenCookie(res, finalUser);
+
+    res.json({
+      success: true,
+      user: finalUser,
+      token: updatedToken,
+    });
+  } catch (err: any) {
+    console.error('PATCH /api/auth/profile error:', err);
+    res.status(500).json({ error: err?.message || 'Failed to update profile.' });
+  }
+});
+
+// ─── 4c. Self-Service Study Settings (Switch/Remove Competitive Exam & Edit/Remove School Class) ───
+// Preserves subscription fields (isSubscribed, subscriptionTier, subscriptionUntil) untouched.
+router.patch('/study-settings', requireAuth, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const authUser = req.user;
+    if (!authUser || !authUser.email) {
+      res.status(401).json({ error: 'Unauthorized.' });
+      return;
+    }
+    if (!isDbConfigured || !prisma) {
+      res.status(503).json({ error: 'Database unavailable.' });
+      return;
+    }
+
+    const existingUser = await prisma.user.findUnique({ where: { email: authUser.email } });
+    if (!existingUser) {
+      res.status(404).json({ error: 'Account not found.' });
+      return;
+    }
+
+    const { competitiveTrack, gateSubject, academicClass } = req.body || {};
+
+    let nextAcademicClass: string | null = existingUser.academicClass || null;
+    if (academicClass !== undefined) {
+      if (academicClass === null || academicClass === '' || academicClass === 'NONE') {
+        nextAcademicClass = null;
+      } else {
+        const normalized = normalizeAcademicClass(academicClass, false);
+        if (!normalized) {
+          res.status(400).json({ error: 'Invalid academicClass. Select Class 8–12 or B.Tech.' });
+          return;
+        }
+        nextAcademicClass = normalized;
+      }
+    }
+
+    let nextTargetExam: 'GATE' | 'JEE_MAINS' | 'OTHER' | 'SKILLS' | null =
+      (existingUser.targetExam as any) || null;
+    let nextGateSubject: string | null = existingUser.gateSubject || null;
+
+    if (competitiveTrack !== undefined) {
+      if (competitiveTrack === 'NONE' || competitiveTrack === null || competitiveTrack === '') {
+        nextTargetExam = nextAcademicClass ? 'OTHER' : 'SKILLS';
+        nextGateSubject = null;
+      } else if (competitiveTrack === 'JEE_MAINS') {
+        nextTargetExam = 'JEE_MAINS';
+        nextGateSubject = null;
+      } else if (competitiveTrack === 'GATE') {
+        const branch = String(gateSubject || existingUser.gateSubject || '').trim().toUpperCase();
+        if (!branch || !ALLOWED_GATE_PAPERS.has(branch)) {
+          res.status(400).json({ error: 'Please select a valid GATE branch (e.g. DA, AE, CE).' });
+          return;
+        }
+        nextTargetExam = 'GATE';
+        nextGateSubject = branch;
+      } else {
+        res.status(400).json({ error: 'Invalid competitiveTrack. Must be "NONE", "GATE", or "JEE_MAINS".' });
+        return;
+      }
+    } else if (academicClass !== undefined && (!nextTargetExam || nextTargetExam === 'OTHER' || nextTargetExam === 'SKILLS')) {
+      nextTargetExam = nextAcademicClass ? 'OTHER' : 'SKILLS';
+    }
+
+    await prisma.user.update({
+      where: { email: authUser.email },
+      data: {
+        targetExam: nextTargetExam as any,
+        gateSubject: nextGateSubject,
+        academicClass: nextAcademicClass,
+        hasCompletedTrackOnboarding: true,
+      },
+    });
+
+    invalidateLiveAuthUserCache(authUser.email);
+    const liveUser = await resolveLiveAuthUser(
+      {
+        ...authUser,
+        targetExam: nextTargetExam,
+        gateSubject: nextGateSubject,
+        academicClass: nextAcademicClass,
+        hasCompletedTrackOnboarding: true,
+      },
+      { forceFresh: true }
+    );
+    const finalUser: AuthUser = liveUser || {
+      ...authUser,
+      targetExam: nextTargetExam,
+      gateSubject: nextGateSubject,
+      academicClass: nextAcademicClass,
+      hasCompletedTrackOnboarding: true,
+    };
+    const updatedToken = attachSessionTokenCookie(res, finalUser);
+
+    res.json({
+      success: true,
+      user: finalUser,
+      token: updatedToken,
+    });
+  } catch (err: any) {
+    console.error('PATCH /api/auth/study-settings error:', err);
+    res.status(500).json({ error: err?.message || 'Failed to update study settings.' });
+  }
+});
 
 // ─── 4. Admin: Get All Users & Roles (GET /api/auth/admin/users) ───
 router.get('/admin/users', requireAdmin, async (_req: AuthenticatedRequest, res: Response): Promise<void> => {

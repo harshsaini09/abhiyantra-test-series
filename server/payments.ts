@@ -1,6 +1,7 @@
 import { Router, Response } from 'express';
 import { prisma, isDbConfigured } from './db.js';
 import { requireAuth, AuthenticatedRequest, invalidateLiveAuthUserCache } from './auth.js';
+import { getPassExamScope } from './lib/passAccess.js';
 
 const router = Router();
 
@@ -161,12 +162,7 @@ export function buildUpiUri(upiId: string, payeeName: string, amount: number, or
 // ─── 1. Get Available Plans & UPI Config (Public) ───
 router.get('/plans', (req, res: Response) => {
   const exam = (req.query.exam as string) || (req.headers['x-target-exam'] as string);
-  let resolvedPlans = COMPREHENSIVE_PLANS;
-  if (exam === 'JEE_MAINS') {
-    resolvedPlans = JEE_PLANS;
-  } else if (exam === 'GATE') {
-    resolvedPlans = GATE_PLANS;
-  }
+  const resolvedPlans = exam === 'JEE_MAINS' ? JEE_PLANS : GATE_PLANS;
 
   res.json({
     success: true,
@@ -499,8 +495,11 @@ router.post('/admin/verify', requireAuth, async (req: AuthenticatedRequest, res:
           ? new Date(targetUser.subscriptionUntil)
           : null;
       const PRO_TIER_IDS = new Set(['complete-pro-pass', 'gate-complete-pass', 'jee-complete-pass']);
+      const existingScope = getPassExamScope({ subscriptionTier: targetUser?.subscriptionTier });
+      const newScope = getPassExamScope({ subscriptionTier: plan.id });
       const keepPro =
         existingUntil &&
+        existingScope === newScope &&
         targetUser?.subscriptionTier &&
         PRO_TIER_IDS.has(targetUser.subscriptionTier) &&
         !PRO_TIER_IDS.has(plan.id);

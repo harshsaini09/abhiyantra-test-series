@@ -5,6 +5,7 @@ import { ingestQuestions } from './ingest.js';
 import { inferSubjectFromContext } from './syllabusNormalizer.js';
 import { computeContentHash } from './contentHash.js';
 import { normalizeAcademicClass } from './academicClasses.js';
+import { hasExamPassAccess, isBoosterOnlyTier } from './lib/passAccess.js';
 
 const router = Router();
 
@@ -440,25 +441,24 @@ router.get('/official/:id', requireAuth, async (req: AuthenticatedRequest, res: 
       }
     }
 
-    // Access check: Free for all if test.isFree OR test.examCategory === 'OTHER', otherwise requires subscribed student or teacher/admin
+    // Access check: Free for all if test.isFree OR test.examCategory === 'OTHER', otherwise requires exam-matched active pass or teacher/admin
     const isOtherExam = test.examCategory === 'OTHER';
-    if (!test.isFree && !isOtherExam && !isTeacherOrAdmin && (!user || !user.isSubscribed)) {
+    if (!test.isFree && !isOtherExam && !isTeacherOrAdmin && !hasExamPassAccess(user, test.examCategory)) {
+      const targetLabel = test.examCategory === 'JEE_MAINS' ? 'JEE Mains' : 'GATE';
       res.status(403).json({
-        error: 'This test series paper is locked for Pro / Test Series Pass subscribers. Please unlock with a pass to start.',
+        error: `This test series paper requires an active ${targetLabel} Pro Pass. Please unlock a ${targetLabel} pass to start.`,
         requiresSubscription: true,
       });
       return;
     }
 
     // Tier enforcement: Full Mock papers require the ₹59 Pro Pass (not a ₹29 Booster Pass)
-    const BOOSTER_TIERS = new Set(['gate-booster-pass', 'jee-booster-pass', 'subject-booster-pass']);
     if (
       !test.isFree &&
       !isOtherExam &&
       !isTeacherOrAdmin &&
       test.category === 'FULL_MOCK' &&
-      user?.subscriptionTier &&
-      BOOSTER_TIERS.has(user.subscriptionTier)
+      isBoosterOnlyTier(user?.subscriptionTier)
     ) {
       res.status(403).json({
         error: 'Full-length Mock papers require the ₹59 Complete Pro Pass. Upgrade from your ₹29 Booster Pass to unlock Full Mocks.',

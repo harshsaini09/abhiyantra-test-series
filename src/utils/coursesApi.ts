@@ -1,7 +1,8 @@
-import { getAuthHeaders } from './api';
+import { clearDashboardHomeCache, getAuthHeaders } from './api';
 import {
   dedupedMemoryFetch,
   readLocalSwrCache,
+  removeLocalSwrPrefix,
   writeLocalSwrCache,
 } from './networkCache';
 
@@ -184,6 +185,18 @@ export async function enrollInCourseApi(courseId: string): Promise<void> {
     credentials: 'include',
   });
   await handleApiResponse(res);
+  clearDashboardHomeCache();
+}
+
+export async function unenrollCourseApi(courseId: string): Promise<void> {
+  const res = await fetch(`/api/courses/${encodeURIComponent(courseId)}/enroll`, {
+    method: 'DELETE',
+    headers: getAuthHeaders(),
+    credentials: 'include',
+  });
+  await handleApiResponse(res);
+  removeLocalSwrPrefix(COURSES_CACHE_PREFIX);
+  clearDashboardHomeCache();
 }
 
 export async function saveLessonProgressApi(
