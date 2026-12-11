@@ -394,7 +394,7 @@ export default function MyPersonalTestsPage({ portalMode = 'COMPETITIVE' }: { po
   );
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-50 to-slate-100 flex flex-col">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-gradient-to-b from-slate-50 to-slate-100 flex flex-col">
       <Navbar portalOverride={portalMode} />
 
       {/* ═══════════ Header Banner ═══════════ */}
@@ -643,7 +643,7 @@ export default function MyPersonalTestsPage({ portalMode = 'COMPETITIVE' }: { po
                   <td className="px-3.5 py-2.5 font-mono text-indigo-700 text-xs font-bold">type</td>
                   <td className="px-3.5 py-2.5">"MCQ" | "MSQ" | "NAT" | "DESCRIPTIVE"</td>
                   <td className="px-3.5 py-2.5">
-                    <strong>MCQ</strong> = single-correct, <strong>MSQ</strong> = multi-select, <strong>NAT</strong> = numerical, <strong>DESCRIPTIVE</strong> = written/long answer (photo sheet upload)
+                    <strong>MCQ</strong> = single-correct, <strong>MSQ</strong> = multi-select, <strong>NAT</strong> = numerical, <strong>DESCRIPTIVE</strong> = written/long answer (Main PDF upload)
                   </td>
                 </tr>
                 <tr>
@@ -737,24 +737,24 @@ export default function MyPersonalTestsPage({ portalMode = 'COMPETITIVE' }: { po
           </div>
 
           {/* Master AI Prompting Studio (Dual Prompt: Competitive Objective vs School/College Subjective) */}
-          <div className="mt-8 rounded-2xl bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950 border border-slate-700 p-5 sm:p-7 text-white shadow-xl space-y-5">
+          <div className="mt-8 rounded-2xl bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950 border border-slate-700 p-4 sm:p-7 text-white shadow-xl space-y-5 min-w-0 overflow-hidden">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-4">
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-3 min-w-0">
                 <div className="w-10 h-10 rounded-xl bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-center text-indigo-400 shrink-0">
                   <Sparkles className="w-5 h-5" />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <h4 className="font-bold text-base sm:text-lg text-white">
                     Master AI Prompt for Converting Papers to JSON
                   </h4>
                   <p className="text-xs text-slate-400">
-                    Choose between Objective Competitive (GATE / JEE) or School &amp; College Written Exams (Photo Sheet Upload)
+                    Choose between Objective Competitive (GATE / JEE) or School &amp; College Written Exams (Main PDF Upload)
                   </p>
                 </div>
               </div>
               <button
                 onClick={handleCopyPrompt}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs sm:text-sm font-bold shadow-lg shadow-indigo-600/30 transition-all cursor-pointer shrink-0"
+                className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs sm:text-sm font-bold shadow-lg shadow-indigo-600/30 transition-all cursor-pointer shrink-0 w-full sm:w-auto"
               >
                 {copiedPrompt ? (
                   <>
@@ -775,18 +775,18 @@ export default function MyPersonalTestsPage({ portalMode = 'COMPETITIVE' }: { po
               <button
                 type="button"
                 onClick={() => setPromptKind('subjective')}
-                className={`px-3.5 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer ${
+                className={`px-3.5 py-2 rounded-xl text-xs font-extrabold text-left transition cursor-pointer ${
                   promptKind === 'subjective'
                     ? 'bg-amber-500 text-slate-950 shadow-md'
                     : 'bg-slate-800 text-slate-300 hover:text-white border border-slate-700'
                 }`}
               >
-                ✍️ School &amp; College Written Exam (Long/Short + Photo Upload)
+                ✍️ School &amp; College Written Exam (Long/Short + Main PDF)
               </button>
               <button
                 type="button"
                 onClick={() => setPromptKind('objective')}
-                className={`px-3.5 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer ${
+                className={`px-3.5 py-2 rounded-xl text-xs font-extrabold text-left transition cursor-pointer ${
                   promptKind === 'objective'
                     ? 'bg-indigo-600 text-white shadow-md'
                     : 'bg-slate-800 text-slate-300 hover:text-white border border-slate-700'
@@ -1067,7 +1067,7 @@ export default function MyPersonalTestsPage({ portalMode = 'COMPETITIVE' }: { po
           </p>
         </div>
 
-        <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+        <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden w-full max-w-full min-w-0">
           <div className="flex border-b border-slate-100">
             <button
               onClick={() => setActiveTab('paste')}
@@ -1093,7 +1093,7 @@ export default function MyPersonalTestsPage({ portalMode = 'COMPETITIVE' }: { po
             </button>
           </div>
 
-          <div className="p-6">
+          <div className="p-3.5 sm:p-6 min-w-0">
             {activeTab === 'paste' ? (
               <textarea
                 value={jsonText}
@@ -1152,13 +1152,13 @@ export default function MyPersonalTestsPage({ portalMode = 'COMPETITIVE' }: { po
             )}
 
             {validatedData && (
-              <div className="mt-4 bg-emerald-50 border border-emerald-200 rounded-xl p-4 text-sm">
+              <div className="mt-4 bg-emerald-50 border border-emerald-200 rounded-xl p-3 sm:p-4 text-sm w-full max-w-full min-w-0 overflow-hidden">
                 <div className="flex items-center gap-2 text-emerald-700 font-semibold mb-3">
-                  <CheckCircle className="w-5 h-5" />
-                  Valid — Ready to Start
+                  <CheckCircle className="w-5 h-5 shrink-0" />
+                  <span>Valid — Ready to Start</span>
                 </div>
 
-                <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3 min-w-0">
                   <SummaryCard
                     icon={<BookOpen className="w-4 h-4" />}
                     label="Test Title"
@@ -1221,7 +1221,7 @@ export default function MyPersonalTestsPage({ portalMode = 'COMPETITIVE' }: { po
             )}
 
             {validatedData && isTeacherOrAdmin && (
-              <div className="mt-5 rounded-2xl border-2 border-indigo-200 bg-indigo-50/50 p-4 sm:p-5 space-y-4">
+              <div className="mt-5 rounded-2xl border-2 border-indigo-200 bg-indigo-50/50 p-3.5 sm:p-5 space-y-4 w-full max-w-full min-w-0 overflow-hidden">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h3 className="text-sm sm:text-base font-black text-slate-900 flex items-center gap-2">
@@ -1456,13 +1456,13 @@ function SummaryCard({
   value: string;
 }) {
   return (
-    <div className="flex items-center gap-3 bg-white rounded-lg px-3 py-2 border border-emerald-100">
-      <div className="text-emerald-600">{icon}</div>
-      <div className="min-w-0">
-        <div className="text-[11px] uppercase tracking-wider text-emerald-500 font-semibold">
+    <div className="flex items-center gap-2.5 sm:gap-3 bg-white rounded-lg px-3 py-2 border border-emerald-100 w-full min-w-0 max-w-full overflow-hidden">
+      <div className="text-emerald-600 shrink-0">{icon}</div>
+      <div className="min-w-0 flex-1">
+        <div className="text-[11px] uppercase tracking-wider text-emerald-500 font-semibold truncate">
           {label}
         </div>
-        <div className="text-slate-800 font-medium truncate">{value}</div>
+        <div className="text-slate-800 font-medium text-xs sm:text-sm truncate">{value}</div>
       </div>
     </div>
   );

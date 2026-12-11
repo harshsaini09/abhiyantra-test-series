@@ -625,7 +625,7 @@ export const PersonalizedDashboard: React.FC = () => {
 
         {/* Staff / Admin Quick Control Strip */}
         {!loading && data?.isStaff && data.staffSummary && (
-          <section className="p-3.5 rounded-2xl bg-slate-900 text-white flex flex-wrap items-center justify-between gap-3 shadow-sm">
+          <section className="p-3.5 rounded-2xl bg-slate-900 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm w-full max-w-full min-w-0 overflow-hidden">
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="p-2 rounded-xl bg-amber-500/20 text-amber-300 shrink-0">
                 <FileCheck2 className="w-4 h-4" />
@@ -639,25 +639,25 @@ export const PersonalizedDashboard: React.FC = () => {
                 </p>
               </div>
             </div>
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto min-w-0">
               <Link
                 to="/academics/test-series"
                 onMouseEnter={() => prefetchRouteChunk('/academics/test-series')}
-                className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black transition"
+                className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black transition whitespace-nowrap"
               >
                 Grade Sheets
               </Link>
               <Link
                 to="/academics/my-tests"
                 onMouseEnter={() => prefetchRouteChunk('/academics/my-tests')}
-                className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-black transition"
+                className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-black transition whitespace-nowrap"
               >
                 AI Prompt &amp; My Tests
               </Link>
               <Link
                 to="/academics/announcements"
                 onMouseEnter={() => prefetchRouteChunk('/academics/announcements')}
-                className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-xs font-bold transition"
+                className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-xs font-bold transition whitespace-nowrap"
               >
                 Announcements
               </Link>
