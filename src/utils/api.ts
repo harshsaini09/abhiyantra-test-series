@@ -717,6 +717,23 @@ export function computeQuestionHash(q: Question): string {
   return `qhash_${Math.abs(hash).toString(16)}`;
 }
 
+export function doesBookmarkMatchQuestion(b: BookmarkItem, q: Question): boolean {
+  const clientHash = computeQuestionHash(q);
+  if (b.questionHash === clientHash) return true;
+  if (q.contentHash && b.questionHash === q.contentHash) return true;
+  const snap = b.questionSnapshotJson as any;
+  if (!snap) return false;
+  if (snap.contentHash && q.contentHash && snap.contentHash === q.contentHash) return true;
+  const normSnapQ = String(snap.question || snap.questionText || '').trim().replace(/\s+/g, ' ');
+  const normQ = String(q.question || (q as any).questionText || '').trim().replace(/\s+/g, ' ');
+  if (normSnapQ && normQ && normSnapQ === normQ) {
+    const snapType = String(snap.type || 'MCQ').toUpperCase();
+    const qType = String(q.type || 'MCQ').toUpperCase();
+    return snapType === qType;
+  }
+  return false;
+}
+
 // ─── Report Cards API Functions ───
 
 function matchesLocalScope(examCategory: string | undefined | null, scope?: string): boolean {
@@ -1219,10 +1236,10 @@ export async function fetchBookmarksApi(scope?: string): Promise<BookmarkItem[]>
 export async function toggleBookmarkApi(
   question: Question,
   note?: string
-): Promise<{ bookmarked: boolean; item?: BookmarkItem }> {
+): Promise<{ bookmarked: boolean; item?: BookmarkItem; deletedQuestionHash?: string }> {
   const qHash = computeQuestionHash(question);
   const list = getLocalBookmarks();
-  const existingIdx = list.findIndex((b) => b.questionHash === qHash);
+  const existingIdx = list.findIndex((b) => doesBookmarkMatchQuestion(b, question));
 
   let isBookmarked = false;
   let bookmarkedItem: BookmarkItem | undefined = undefined;
@@ -1255,7 +1272,19 @@ export async function toggleBookmarkApi(
     });
     if (res.ok) {
       const data = await res.json();
-      return data;
+      const resolvedBookmarked = Boolean(data.bookmarked);
+      const resolvedItem: BookmarkItem | undefined = data.item || data.bookmark || (resolvedBookmarked ? bookmarkedItem : undefined);
+      const latestLocal = getLocalBookmarks().filter((b) => !doesBookmarkMatchQuestion(b, question));
+      if (resolvedBookmarked && resolvedItem) {
+        saveLocalBookmarks([resolvedItem, ...latestLocal]);
+      } else {
+        saveLocalBookmarks(latestLocal);
+      }
+      return {
+        bookmarked: resolvedBookmarked,
+        item: resolvedItem,
+        deletedQuestionHash: data.deletedQuestionHash,
+      };
     }
   } catch {
     // fallback

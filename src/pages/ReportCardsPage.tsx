@@ -50,6 +50,7 @@ import {
   updateBookmarkNoteApi,
   fetchAnalyticsSummaryApi,
   computeQuestionHash,
+  doesBookmarkMatchQuestion,
   syncLocalReportCardsToCloud,
   getLocalReportCards,
   getLocalMistakes,
@@ -743,16 +744,36 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
           isTeacherOrAdmin
             ? undefined
             : async (question) => {
+                const prevBookmarks = bookmarks;
+                const wasBookmarked = prevBookmarks.some((b) => doesBookmarkMatchQuestion(b, question));
+                if (wasBookmarked) {
+                  setBookmarks((prev) => prev.filter((b) => !doesBookmarkMatchQuestion(b, question)));
+                } else {
+                  const optimisticBookmark: BookmarkItem = {
+                    id: `bm_opt_${Date.now()}`,
+                    userId: user?.id || 'student',
+                    questionHash: computeQuestionHash(question),
+                    questionSnapshotJson: question,
+                    subject: question.subject || 'General / Unassigned',
+                    topic: question.topic || 'General',
+                    note: '',
+                    createdAt: new Date().toISOString(),
+                  };
+                  setBookmarks((prev) => [optimisticBookmark, ...prev]);
+                }
                 try {
                   const res = await toggleBookmarkApi(question);
                   if (res.bookmarked && res.item) {
-                    setBookmarks((prev) => [res.item!, ...prev]);
-                  } else {
-                    const qHash = computeQuestionHash(question);
-                    setBookmarks((prev) => prev.filter((b) => b.questionHash !== qHash));
+                    setBookmarks((prev) => [
+                      res.item!,
+                      ...prev.filter((b) => !doesBookmarkMatchQuestion(b, question)),
+                    ]);
+                  } else if (!res.bookmarked) {
+                    setBookmarks((prev) => prev.filter((b) => !doesBookmarkMatchQuestion(b, question)));
                   }
                 } catch (err) {
                   console.error('Failed to toggle bookmark:', err);
+                  setBookmarks(prevBookmarks);
                 }
               }
         }

@@ -21,6 +21,7 @@ import RichContent from './RichContent';
 import { QuestionImage } from './ImageLightbox';
 const AnswerSheetUploader = lazy(() => import('./AnswerSheetUploader'));
 import { ActionButtonLoadingContent } from './ActionWaveLoader';
+import { doesBookmarkMatchQuestion } from '../utils/api';
 import type {
   SavedReportCard,
   QuestionResult,
@@ -38,7 +39,7 @@ interface ReportCardTestReviewProps {
   onRetest?: (rc: SavedReportCard) => void | Promise<void>;
   retesting?: boolean;
   bookmarks?: BookmarkItem[];
-  onToggleBookmark?: (question: Question) => void;
+  onToggleBookmark?: (question: Question) => void | Promise<void>;
   inspectedStudentName?: string;
   onAnswerSheetFinalized?: (sub: AnswerSheetSubmissionSummary) => void;
 }
@@ -62,6 +63,7 @@ export default function ReportCardTestReview({
   const [paletteFilter, setPaletteFilter] = useState<PaletteFilter>('ALL');
   const [showMobilePalette, setShowMobilePalette] = useState(false);
   const [showUploadModal, setShowUploadModal] = useState(false);
+  const [togglingBookmark, setTogglingBookmark] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   useEffect(() => {
@@ -118,8 +120,7 @@ export default function ReportCardTestReview({
   // Helper for checking if current question is bookmarked
   const isBookmarked = useMemo(() => {
     if (!currentQr?.question) return false;
-    const qHash = currentQr.question.contentHash;
-    return bookmarks.some((b) => (qHash ? b.questionHash === qHash : b.questionSnapshotJson?.id === currentQr.question.id));
+    return bookmarks.some((b) => doesBookmarkMatchQuestion(b, currentQr.question));
   }, [bookmarks, currentQr]);
 
   // Overall counts
@@ -745,8 +746,18 @@ export default function ReportCardTestReview({
               {/* Bookmark Toggle in Solution */}
               {onToggleBookmark && (
                 <button
-                  onClick={() => onToggleBookmark(q)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer border shadow-xs ${
+                  type="button"
+                  disabled={togglingBookmark}
+                  onClick={async () => {
+                    if (togglingBookmark) return;
+                    try {
+                      setTogglingBookmark(true);
+                      await onToggleBookmark(q);
+                    } finally {
+                      setTogglingBookmark(false);
+                    }
+                  }}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer border shadow-xs disabled:opacity-60 ${
                     isBookmarked
                       ? 'bg-amber-100 text-amber-900 border-amber-300'
                       : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200'

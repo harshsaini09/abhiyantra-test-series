@@ -33,11 +33,14 @@ import type {
   Question,
   SavedReportCard,
   AnswerSheetSubmissionSummary,
+  BookmarkItem,
 } from '../types';
 import {
   toggleBookmarkApi,
   fetchBookmarksApi,
   computeQuestionHash,
+  doesBookmarkMatchQuestion,
+  getLocalBookmarks,
   initAnswerSheetApi,
 } from '../utils/api';
 import RichContent from '../components/RichContent';
@@ -92,7 +95,7 @@ export default function ReportPage() {
 
   const [activeFilter, setActiveFilter] = useState<FilterTab>('all');
   const [expandedQuestions, setExpandedQuestions] = useState<Set<number>>(new Set());
-  const [bookmarkedHashes, setBookmarkedHashes] = useState<Set<string>>(new Set());
+  const [bookmarks, setBookmarks] = useState<BookmarkItem[]>(() => getLocalBookmarks());
   const [navLoadingAction, setNavLoadingAction] = useState<
     'banner-reports' | 'retake' | 'reports' | 'qbank' | 'builder' | 'upload-another' | null
   >(null);
@@ -117,28 +120,39 @@ export default function ReportPage() {
   useEffect(() => {
     fetchBookmarksApi()
       .then((items) => {
-        setBookmarkedHashes(new Set(items.map((b) => b.questionHash)));
+        setBookmarks(items);
       })
       .catch(() => {});
   }, []);
 
   const handleToggleBookmark = async (q: Question) => {
     const qHash = computeQuestionHash(q);
-    setBookmarkedHashes((prev) => {
-      const next = new Set(prev);
-      if (next.has(qHash)) next.delete(qHash);
-      else next.add(qHash);
-      return next;
-    });
+    const wasMatched = bookmarks.some((b) => doesBookmarkMatchQuestion(b, q));
+    const snapshotBefore = bookmarks;
+    if (wasMatched) {
+      setBookmarks((prev) => prev.filter((b) => !doesBookmarkMatchQuestion(b, q)));
+    } else {
+      const optimisticItem: BookmarkItem = {
+        id: `bm_opt_${Date.now()}`,
+        userId: user?.id || 'student',
+        questionHash: qHash,
+        questionSnapshotJson: q,
+        subject: q.subject || 'General / Unassigned',
+        topic: q.topic || 'General',
+        note: '',
+        createdAt: new Date().toISOString(),
+      };
+      setBookmarks((prev) => [optimisticItem, ...prev]);
+    }
     try {
-      await toggleBookmarkApi(q);
+      const res = await toggleBookmarkApi(q);
+      if (res.bookmarked && res.item) {
+        setBookmarks((prev) => [res.item!, ...prev.filter((b) => !doesBookmarkMatchQuestion(b, q))]);
+      } else if (!res.bookmarked) {
+        setBookmarks((prev) => prev.filter((b) => !doesBookmarkMatchQuestion(b, q)));
+      }
     } catch {
-      setBookmarkedHashes((prev) => {
-        const reverted = new Set(prev);
-        if (reverted.has(qHash)) reverted.delete(qHash);
-        else reverted.add(qHash);
-        return reverted;
-      });
+      setBookmarks(snapshotBefore);
     }
   };
 
@@ -737,15 +751,15 @@ export default function ReportPage() {
                           handleToggleBookmark(qr.question);
                         }}
                         className={`p-1.5 rounded-lg border transition cursor-pointer ${
-                          bookmarkedHashes.has(computeQuestionHash(qr.question))
+                          bookmarks.some((b) => doesBookmarkMatchQuestion(b, qr.question))
                             ? 'bg-amber-50 text-amber-600 border-amber-300'
                             : 'bg-slate-50 text-slate-400 hover:text-slate-600 border-slate-200'
                         }`}
-                        title={bookmarkedHashes.has(computeQuestionHash(qr.question)) ? 'Bookmarked' : 'Bookmark this question'}
+                        title={bookmarks.some((b) => doesBookmarkMatchQuestion(b, qr.question)) ? 'Bookmarked' : 'Bookmark this question'}
                       >
                         <Bookmark
                           className="w-4 h-4"
-                          fill={bookmarkedHashes.has(computeQuestionHash(qr.question)) ? 'currentColor' : 'none'}
+                          fill={bookmarks.some((b) => doesBookmarkMatchQuestion(b, qr.question)) ? 'currentColor' : 'none'}
                         />
                       </button>
                       {isExpanded ? (

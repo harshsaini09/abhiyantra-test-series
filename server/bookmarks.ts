@@ -112,7 +112,13 @@ router.post('/toggle', async (req: AuthenticatedRequest, res: Response): Promise
       await prisma.bookmark.delete({
         where: { id: existingBookmark.id },
       });
-      res.json({ success: true, bookmarked: false, message: 'Bookmark removed.' });
+      res.json({
+        success: true,
+        bookmarked: false,
+        deletedId: existingBookmark.id,
+        deletedQuestionHash: existingBookmark.questionHash,
+        message: 'Bookmark removed.',
+      });
       return;
     }
 
@@ -142,7 +148,13 @@ router.post('/toggle', async (req: AuthenticatedRequest, res: Response): Promise
       },
     });
 
-    res.status(201).json({ success: true, bookmarked: true, bookmark: newBookmark, message: 'Question bookmarked.' });
+    res.status(201).json({
+      success: true,
+      bookmarked: true,
+      item: newBookmark,
+      bookmark: newBookmark,
+      message: 'Question bookmarked.',
+    });
   } catch (error) {
     console.error('Error toggling bookmark:', error);
     res.status(500).json({ error: 'Failed to toggle bookmark.' });
