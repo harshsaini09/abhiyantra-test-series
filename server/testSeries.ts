@@ -189,8 +189,8 @@ router.get('/official', async (req: Request, res: Response): Promise<void> => {
             { gatePaper: null },
           ];
         }
-      } else if (user.targetExam === 'JEE_MAINS') {
-        whereClause.examCategory = 'JEE_MAINS';
+      } else if (user.targetExam === 'JEE_MAINS' || user.targetExam === 'IIT_JAM') {
+        whereClause.examCategory = user.targetExam;
       } else if (user.targetExam === 'OTHER') {
         whereClause.examCategory = 'OTHER';
         if (user.academicClass) {
@@ -198,11 +198,11 @@ router.get('/official', async (req: Request, res: Response): Promise<void> => {
         }
       } else {
         // Un-onboarded student: only free previews
-        if (reqCategory === 'GATE' || reqCategory === 'JEE_MAINS') {
+        if (reqCategory === 'GATE' || reqCategory === 'JEE_MAINS' || reqCategory === 'IIT_JAM') {
           whereClause.examCategory = reqCategory;
           whereClause.isFree = true;
         } else if (reqCategory === 'COMPETITIVE') {
-          whereClause.examCategory = { in: ['GATE', 'JEE_MAINS'] };
+          whereClause.examCategory = { in: ['GATE', 'JEE_MAINS', 'IIT_JAM'] };
           whereClause.isFree = true;
         } else {
           whereClause.isFree = true;
@@ -214,11 +214,11 @@ router.get('/official', async (req: Request, res: Response): Promise<void> => {
         if (reqClassFilter && reqClassFilter !== 'ALL') {
           whereClause.academicClass = reqClassFilter;
         }
-      } else if (reqCategory === 'GATE' || reqCategory === 'JEE_MAINS') {
+      } else if (reqCategory === 'GATE' || reqCategory === 'JEE_MAINS' || reqCategory === 'IIT_JAM') {
         whereClause.examCategory = reqCategory;
         whereClause.isFree = true;
       } else if (reqCategory === 'COMPETITIVE') {
-        whereClause.examCategory = { in: ['GATE', 'JEE_MAINS'] };
+        whereClause.examCategory = { in: ['GATE', 'JEE_MAINS', 'IIT_JAM'] };
         whereClause.isFree = true;
       } else {
         whereClause.OR = [{ examCategory: 'OTHER' }, { isFree: true }];
@@ -226,7 +226,7 @@ router.get('/official', async (req: Request, res: Response): Promise<void> => {
     } else {
       // Faculty or Admin view
       if (reqCategory === 'COMPETITIVE') {
-        whereClause.examCategory = { in: ['GATE', 'JEE_MAINS'] };
+        whereClause.examCategory = { in: ['GATE', 'JEE_MAINS', 'IIT_JAM'] };
       } else if (reqCategory && reqCategory !== 'ALL') {
         whereClause.examCategory = reqCategory;
       }
@@ -413,9 +413,11 @@ router.get('/official/:id', requireAuth, async (req: AuthenticatedRequest, res: 
         return;
       }
       // 'OTHER' category exams can be accessed by all students; GATE & JEE_MAINS require matching track
+      const examLabel = (code?: string | null) =>
+        code === 'JEE_MAINS' ? 'JEE Mains' : code === 'IIT_JAM' ? 'IIT JAM' : 'GATE';
       if (user.targetExam && test.examCategory !== 'OTHER' && test.examCategory !== user.targetExam) {
         res.status(403).json({
-          error: `Access restricted. Your account is enrolled in the ${user.targetExam === 'JEE_MAINS' ? 'JEE Mains' : 'GATE'} track. You cannot access ${test.examCategory === 'JEE_MAINS' ? 'JEE Mains' : 'GATE'} test papers.`,
+          error: `Access restricted. Your account is enrolled in the ${examLabel(user.targetExam)} track. You cannot access ${examLabel(test.examCategory)} test papers.`,
         });
         return;
       }
@@ -445,7 +447,7 @@ router.get('/official/:id', requireAuth, async (req: AuthenticatedRequest, res: 
     // Access check: Free for all if test.isFree OR test.examCategory === 'OTHER', otherwise requires exam-matched active pass or teacher/admin
     const isOtherExam = test.examCategory === 'OTHER';
     if (!test.isFree && !isOtherExam && !isTeacherOrAdmin && !hasExamPassAccess(user, test.examCategory)) {
-      const targetLabel = test.examCategory === 'JEE_MAINS' ? 'JEE Mains' : 'GATE';
+      const targetLabel = test.examCategory === 'JEE_MAINS' ? 'JEE Mains' : test.examCategory === 'IIT_JAM' ? 'IIT JAM' : 'GATE';
       res.status(403).json({
         error: `This test series paper requires an active ${targetLabel} Pro Pass. Please unlock a ${targetLabel} pass to start.`,
         requiresSubscription: true,
@@ -551,7 +553,7 @@ router.post('/upload', requireTeacherOrAdmin, async (req: AuthenticatedRequest, 
       return;
     }
 
-    const effectiveExamCategory = (examCategory === 'JEE_MAINS' || examCategory === 'OTHER') ? examCategory : 'GATE';
+    const effectiveExamCategory = (examCategory === 'JEE_MAINS' || examCategory === 'IIT_JAM' || examCategory === 'OTHER') ? examCategory : 'GATE';
     const rawPaper = gatePaper ? String(gatePaper).trim().toUpperCase() : null;
     const effectiveGatePaper = effectiveExamCategory === 'GATE'
       ? (rawPaper === 'ENG_MATH'
@@ -792,7 +794,7 @@ router.post('/save-personal', requireAuth, async (req: AuthenticatedRequest, res
     }
 
     const { title, description, category = 'PERSONAL', examCategory = 'GATE', gatePaper, subject, testData } = req.body;
-    const requestedExamCategory = examCategory === 'JEE_MAINS' || examCategory === 'OTHER' ? examCategory : 'GATE';
+    const requestedExamCategory = examCategory === 'JEE_MAINS' || examCategory === 'IIT_JAM' || examCategory === 'OTHER' ? examCategory : 'GATE';
     const enforcedExamCategory =
       !isTeacherOrAdmin && user.role === 'STUDENT' && user.targetExam
         ? user.targetExam === 'OTHER'
@@ -954,7 +956,7 @@ router.put('/:id', requireTeacherOrAdmin, async (req: AuthenticatedRequest, res:
     if (description !== undefined) updateData.description = String(description).trim();
     if (category !== undefined) updateData.category = category;
     if (examCategory !== undefined) {
-      updateData.examCategory = (examCategory === 'JEE_MAINS' || examCategory === 'OTHER') ? examCategory : 'GATE';
+      updateData.examCategory = (examCategory === 'JEE_MAINS' || examCategory === 'IIT_JAM' || examCategory === 'OTHER') ? examCategory : 'GATE';
     }
     if (gatePaper !== undefined) {
       const upper = gatePaper ? String(gatePaper).trim().toUpperCase() : '';

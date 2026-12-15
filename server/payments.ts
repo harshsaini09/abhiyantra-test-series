@@ -98,6 +98,43 @@ export const JEE_PLANS: PlanDefinition[] = [
   },
 ];
 
+export const JAM_PLANS: PlanDefinition[] = [
+  {
+    id: 'jam-complete-pass',
+    name: 'IIT JAM Complete Mock Test Series (2026/2027)',
+    price: 59,
+    originalPrice: 499,
+    discountBadge: '88% OFF - Limited Special',
+    durationDays: 365,
+    popular: true,
+    features: [
+      'Full 60-Question Authentic IIT JAM CBT Mock Tests (MCQ + MSQ + NAT)',
+      'IIT JAM Official Marking Scheme (+1, -1/3 & +2, -2/3)',
+      'Step-by-Step Solutions with Mathematical Formulations',
+      'Mistake Notebook & 1-Click Retest on Missed Questions',
+      'AI-Powered Weak Topic Diagnosis & Ranking Insights',
+      'Unlimited Retakes on all Mock & Subject Papers',
+      'Valid for 1 Full Year (Through IIT JAM 2027)',
+    ],
+  },
+  {
+    id: 'jam-booster-pass',
+    name: 'IIT JAM Subject & Topic-Wise Booster Pass',
+    price: 29,
+    originalPrice: 199,
+    discountBadge: 'Special Offer',
+    durationDays: 180,
+    popular: false,
+    features: [
+      'All IIT JAM Chapter-Wise & Subject-Wise Practice Papers',
+      'Custom Test Builder with Question Pool',
+      'Detailed Explanations & Scientific Calculator Practice',
+      'Personal Question Bookmarks & Error Notes',
+      'Valid for 6 Months',
+    ],
+  },
+];
+
 export const COMPREHENSIVE_PLANS: PlanDefinition[] = [
   {
     id: 'complete-pro-pass',
@@ -162,7 +199,12 @@ export function buildUpiUri(upiId: string, payeeName: string, amount: number, or
 // ─── 1. Get Available Plans & UPI Config (Public) ───
 router.get('/plans', (req, res: Response) => {
   const exam = (req.query.exam as string) || (req.headers['x-target-exam'] as string);
-  const resolvedPlans = exam === 'JEE_MAINS' ? JEE_PLANS : GATE_PLANS;
+  const resolvedPlans =
+    exam === 'JEE_MAINS'
+      ? JEE_PLANS
+      : exam === 'IIT_JAM'
+      ? JAM_PLANS
+      : GATE_PLANS;
 
   res.json({
     success: true,

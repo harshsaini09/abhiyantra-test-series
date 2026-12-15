@@ -2,15 +2,16 @@ import { prisma, isDbConfigured } from '../db.js';
 import { announcementMatchesStudentClass, normalizeAcademicClass } from '../academicClasses.js';
 import { getIstDateKey } from './announcementSchedule.js';
 
-export type AnnouncementTrack = 'ALL' | 'BOARDS' | 'GATE' | 'JEE_MAINS' | 'SKILLS';
+export type AnnouncementTrack = 'ALL' | 'BOARDS' | 'GATE' | 'JEE_MAINS' | 'IIT_JAM' | 'SKILLS';
 
-const VALID_TRACKS = new Set<AnnouncementTrack>(['ALL', 'BOARDS', 'GATE', 'JEE_MAINS', 'SKILLS']);
+const VALID_TRACKS = new Set<AnnouncementTrack>(['ALL', 'BOARDS', 'GATE', 'JEE_MAINS', 'IIT_JAM', 'SKILLS']);
 
 export function normalizeAnnouncementTrack(raw: unknown, fallback: AnnouncementTrack = 'BOARDS'): AnnouncementTrack {
   if (typeof raw !== 'string') return fallback;
   const upper = raw.trim().toUpperCase();
   if (upper === 'OTHER' || upper === 'SCHOOL_COLLEGE' || upper === 'ACADEMICS') return 'BOARDS';
   if (upper === 'JEE') return 'JEE_MAINS';
+  if (upper === 'JAM' || upper === 'IIT-JAM') return 'IIT_JAM';
   if (VALID_TRACKS.has(upper as AnnouncementTrack)) return upper as AnnouncementTrack;
   return fallback;
 }
@@ -44,6 +45,7 @@ function resolveEffectiveTrack(a: ScopedAnnouncementCandidate): AnnouncementTrac
   if (rawTrack && rawTrack !== 'BOARDS') return rawTrack;
   if (a.linkedTest?.examCategory === 'GATE') return 'GATE';
   if (a.linkedTest?.examCategory === 'JEE_MAINS') return 'JEE_MAINS';
+  if (a.linkedTest?.examCategory === 'IIT_JAM') return 'IIT_JAM';
   return rawTrack || 'BOARDS';
 }
 
@@ -82,6 +84,10 @@ export function announcementMatchesStudentContext(
 
   if (track === 'JEE_MAINS') {
     return studentExam === 'JEE_MAINS';
+  }
+
+  if (track === 'IIT_JAM') {
+    return studentExam === 'IIT_JAM';
   }
 
   if (track === 'SKILLS') {
@@ -136,6 +142,8 @@ export async function syncAnnouncementForScheduledTest(
       ? 'GATE'
       : test.examCategory === 'JEE_MAINS'
       ? 'JEE_MAINS'
+      : test.examCategory === 'IIT_JAM'
+      ? 'IIT_JAM'
       : 'BOARDS';
 
   const targetClass =
@@ -173,7 +181,7 @@ export async function syncAnnouncementForScheduledTest(
 
   const desc =
     (test.description && test.description.trim()) ||
-    `${test.subject || (targetTrack === 'GATE' ? 'GATE Mock Paper' : targetTrack === 'JEE_MAINS' ? 'JEE Mains Mock Paper' : 'Scheduled Exam')} · ${test.durationMinutes} mins · ${test.totalMarks} Marks`;
+    `${test.subject || (targetTrack === 'GATE' ? 'GATE Mock Paper' : targetTrack === 'JEE_MAINS' ? 'JEE Mains Mock Paper' : targetTrack === 'IIT_JAM' ? 'IIT JAM Mock Paper' : 'Scheduled Exam')} · ${test.durationMinutes} mins · ${test.totalMarks} Marks`;
 
   await prisma.academicAnnouncement.create({
     data: {

@@ -162,18 +162,18 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
     setSearchParams(next, { replace: true });
   };
   // Strict portal isolation: Academics only ever uses 'OTHER'; Competitive only uses 'GATE' | 'JEE_MAINS' | 'ALL'
-  const [examFilter, setExamFilter] = useState<'GATE' | 'JEE_MAINS' | 'OTHER' | 'ALL'>(
-    isAcademics ? 'OTHER' : targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : 'GATE'
+  const [examFilter, setExamFilter] = useState<'GATE' | 'JEE_MAINS' | 'IIT_JAM' | 'OTHER' | 'ALL'>(
+    isAcademics ? 'OTHER' : targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : targetExam === 'IIT_JAM' ? 'IIT_JAM' : 'GATE'
   );
   const hasAccess =
     isTeacherOrAdmin ||
-    hasExamPassAccess(user, examFilter === 'ALL' ? (targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : 'GATE') : examFilter);
+    hasExamPassAccess(user, examFilter === 'ALL' ? (targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : targetExam === 'IIT_JAM' ? 'IIT_JAM' : 'GATE') : examFilter);
 
   useEffect(() => {
     if (isAcademics) {
       setExamFilter('OTHER');
     } else {
-      setExamFilter(targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : 'GATE');
+      setExamFilter(targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : targetExam === 'IIT_JAM' ? 'IIT_JAM' : 'GATE');
     }
   }, [targetExam, isAcademics]);
 
@@ -184,10 +184,10 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
       return;
     }
     if (examFilter === 'OTHER') {
-      setExamFilter(user?.targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : 'GATE');
+      setExamFilter(user?.targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : user?.targetExam === 'IIT_JAM' ? 'IIT_JAM' : 'GATE');
       return;
     }
-    if (!isTeacherOrAdmin && user?.targetExam && (user.targetExam === 'GATE' || user.targetExam === 'JEE_MAINS')) {
+    if (!isTeacherOrAdmin && user?.targetExam && (user.targetExam === 'GATE' || user.targetExam === 'JEE_MAINS' || user.targetExam === 'IIT_JAM')) {
       if (examFilter !== user.targetExam) {
         setExamFilter(user.targetExam);
       }

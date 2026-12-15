@@ -68,6 +68,7 @@ const TARGET_TRACK_OPTIONS: Array<{ code: AnnouncementTrack; label: string; pill
   { code: 'BOARDS', label: 'School & College', pillClass: 'bg-amber-100 text-amber-800 border-amber-200' },
   { code: 'GATE', label: 'GATE', pillClass: 'bg-indigo-100 text-indigo-800 border-indigo-200' },
   { code: 'JEE_MAINS', label: 'JEE Mains', pillClass: 'bg-sky-100 text-sky-800 border-sky-200' },
+  { code: 'IIT_JAM', label: 'IIT JAM', pillClass: 'bg-violet-100 text-violet-800 border-violet-200' },
   { code: 'SKILLS', label: 'Skill Courses', pillClass: 'bg-emerald-100 text-emerald-800 border-emerald-200' },
   { code: 'ALL', label: 'All Platform', pillClass: 'bg-slate-100 text-slate-700 border-slate-200' },
 ];
@@ -75,11 +76,12 @@ const GATE_PAPER_SCOPES = ['ALL', 'ENG_MATH', ...ACTIVE_GATE_PAPERS.map((p) => p
 
 function resolveAnnouncementTrack(item: AcademicAnnouncementItem): AnnouncementTrack {
   const raw = String(item.targetTrack || '').toUpperCase();
-  if (raw === 'GATE' || raw === 'JEE_MAINS' || raw === 'SKILLS' || raw === 'ALL' || raw === 'BOARDS') {
+  if (raw === 'GATE' || raw === 'JEE_MAINS' || raw === 'IIT_JAM' || raw === 'SKILLS' || raw === 'ALL' || raw === 'BOARDS') {
     if (raw !== 'BOARDS') return raw;
   }
   if (item.linkedTest?.examCategory === 'GATE') return 'GATE';
   if (item.linkedTest?.examCategory === 'JEE_MAINS') return 'JEE_MAINS';
+  if (item.linkedTest?.examCategory === 'IIT_JAM') return 'IIT_JAM';
   return (raw as AnnouncementTrack) || 'BOARDS';
 }
 
@@ -95,6 +97,9 @@ function formatTrackBadgeLabel(item: AcademicAnnouncementItem): { label: string;
   }
   if (track === 'JEE_MAINS') {
     return { label: 'JEE Mains', className: 'bg-sky-100 text-sky-800 border-sky-200' };
+  }
+  if (track === 'IIT_JAM') {
+    return { label: 'IIT JAM', className: 'bg-violet-100 text-violet-800 border-violet-200' };
   }
   if (track === 'SKILLS') {
     return { label: 'Skill Courses', className: 'bg-emerald-100 text-emerald-800 border-emerald-200' };
@@ -249,6 +254,7 @@ export default function AcademicAnnouncementsPage() {
     if (targetTrack === 'BOARDS') return allOfficialTests.filter((t) => t.examCategory === 'OTHER');
     if (targetTrack === 'GATE') return allOfficialTests.filter((t) => t.examCategory === 'GATE');
     if (targetTrack === 'JEE_MAINS') return allOfficialTests.filter((t) => t.examCategory === 'JEE_MAINS');
+    if (targetTrack === 'IIT_JAM') return allOfficialTests.filter((t) => t.examCategory === 'IIT_JAM');
     return allOfficialTests;
   }, [allOfficialTests, targetTrack]);
 
@@ -259,6 +265,8 @@ export default function AcademicAnnouncementsPage() {
       pills.push({ code: 'GATE', label: user.gateSubject ? `GATE ${user.gateSubject}` : 'GATE', pillClass: 'bg-indigo-100 text-indigo-800 border-indigo-200' });
     } else if (user.targetExam === 'JEE_MAINS') {
       pills.push({ code: 'JEE_MAINS', label: 'JEE Mains', pillClass: 'bg-sky-100 text-sky-800 border-sky-200' });
+    } else if (user.targetExam === 'IIT_JAM') {
+      pills.push({ code: 'IIT_JAM', label: 'IIT JAM', pillClass: 'bg-violet-100 text-violet-800 border-violet-200' });
     }
     if (user.academicClass || user.targetExam === 'OTHER') {
       pills.push({ code: 'BOARDS', label: formatAcademicClassLabel(user.academicClass), pillClass: 'bg-amber-100 text-amber-800 border-amber-200' });
@@ -332,7 +340,7 @@ export default function AcademicAnnouncementsPage() {
       return;
     }
     const linkedObj = allOfficialTests.find((t) => t.id === linkedTestId);
-    const linkedIsCompetitive = linkedObj?.examCategory === 'GATE' || linkedObj?.examCategory === 'JEE_MAINS';
+    const linkedIsCompetitive = linkedObj?.examCategory === 'GATE' || linkedObj?.examCategory === 'JEE_MAINS' || linkedObj?.examCategory === 'IIT_JAM';
     const payload = {
       title: title.trim(),
       description: description.trim(),
@@ -776,6 +784,8 @@ export default function AcademicAnnouncementsPage() {
                   ? `GATE ${user.gateSubject || ''}`.trim()
                   : user.targetExam === 'JEE_MAINS'
                   ? 'JEE Mains'
+                  : user.targetExam === 'IIT_JAM'
+                  ? 'IIT JAM'
                   : null,
                 user.academicClass ? formatAcademicClassLabel(user.academicClass) : null,
                 user.targetExam === 'SKILLS' ? 'Skill Courses' : null,
@@ -811,7 +821,7 @@ export default function AcademicAnnouncementsPage() {
               const isTimeLocked = !isTeacherOrAdmin && isScheduledFuture;
               const trackBadge = formatTrackBadgeLabel(item);
               const isCompetitiveLinked =
-                item.linkedTest?.examCategory === 'GATE' || item.linkedTest?.examCategory === 'JEE_MAINS';
+                item.linkedTest?.examCategory === 'GATE' || item.linkedTest?.examCategory === 'JEE_MAINS' || item.linkedTest?.examCategory === 'IIT_JAM';
               const testSeriesPath = isCompetitiveLinked ? '/test-series' : '/academics/test-series';
               const needsProPass = Boolean(
                 item.linkedTest &&
@@ -1069,7 +1079,7 @@ export default function AcademicAnnouncementsPage() {
           const target = pendingAnnouncementLaunch;
           setPendingAnnouncementLaunch(null);
           if (!target) return;
-          const isComp = target.examCategory === 'GATE' || target.examCategory === 'JEE_MAINS';
+          const isComp = target.examCategory === 'GATE' || target.examCategory === 'JEE_MAINS' || target.examCategory === 'IIT_JAM';
           const fallbackPath = isComp ? '/test-series' : '/academics/test-series';
           try {
             setOpeningAnnouncementId(target.announcementId);

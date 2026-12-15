@@ -36,7 +36,7 @@ export interface AuthUser {
   name: string;
   avatarUrl?: string | null;
   role?: 'STUDENT' | 'TEACHER' | 'ADMIN' | string;
-  targetExam?: 'GATE' | 'JEE_MAINS' | 'OTHER' | 'SKILLS' | null;
+  targetExam?: 'GATE' | 'JEE_MAINS' | 'IIT_JAM' | 'OTHER' | 'SKILLS' | null;
   gateSubject?: string | null;
   academicClass?: string | null;
   hasCompletedTrackOnboarding?: boolean;
@@ -461,7 +461,7 @@ router.post('/logout', (_req: Request, res: Response): void => {
 });
 
 // ─── 4. Update Target Examination & Academic Class Onboarding ───
-const ALLOWED_TARGET_EXAMS = new Set(['GATE', 'JEE_MAINS', 'OTHER', 'SKILLS']);
+const ALLOWED_TARGET_EXAMS = new Set(['GATE', 'JEE_MAINS', 'IIT_JAM', 'OTHER', 'SKILLS']);
 
 const handleUpdateTargetExam = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
@@ -473,13 +473,13 @@ const handleUpdateTargetExam = async (req: AuthenticatedRequest, res: Response):
 
     const { targetExam, gateSubject, academicClass: rawAcademicClass, includeSkills } = req.body || {};
 
-    let requestedExam: 'GATE' | 'JEE_MAINS' | 'OTHER' | 'SKILLS' | undefined;
+    let requestedExam: 'GATE' | 'JEE_MAINS' | 'IIT_JAM' | 'OTHER' | 'SKILLS' | undefined;
     if (targetExam !== undefined && targetExam !== null && targetExam !== '') {
       if (!ALLOWED_TARGET_EXAMS.has(String(targetExam))) {
-        res.status(400).json({ error: 'Invalid targetExam. Must be "GATE", "JEE_MAINS", "OTHER", or "SKILLS".' });
+        res.status(400).json({ error: 'Invalid targetExam. Must be "GATE", "JEE_MAINS", "IIT_JAM", "OTHER", or "SKILLS".' });
         return;
       }
-      requestedExam = targetExam as 'GATE' | 'JEE_MAINS' | 'OTHER' | 'SKILLS';
+      requestedExam = targetExam as 'GATE' | 'JEE_MAINS' | 'IIT_JAM' | 'OTHER' | 'SKILLS';
     }
 
     let requestedClass: string | null = null;
@@ -513,7 +513,7 @@ const handleUpdateTargetExam = async (req: AuthenticatedRequest, res: Response):
         if (requestedExam) {
           const prevExam = existingUser.targetExam;
           const isCompetitiveSwitch =
-            (prevExam === 'GATE' || prevExam === 'JEE_MAINS') && prevExam !== requestedExam;
+            (prevExam === 'GATE' || prevExam === 'JEE_MAINS' || prevExam === 'IIT_JAM') && prevExam !== requestedExam;
           const isLockedNonCompetitiveChange =
             prevExam &&
             prevExam !== requestedExam &&
@@ -775,7 +775,7 @@ router.patch('/study-settings', requireAuth, async (req: AuthenticatedRequest, r
       }
     }
 
-    let nextTargetExam: 'GATE' | 'JEE_MAINS' | 'OTHER' | 'SKILLS' | null =
+    let nextTargetExam: 'GATE' | 'JEE_MAINS' | 'IIT_JAM' | 'OTHER' | 'SKILLS' | null =
       (existingUser.targetExam as any) || null;
     let nextGateSubject: string | null = existingUser.gateSubject || null;
 
@@ -786,6 +786,9 @@ router.patch('/study-settings', requireAuth, async (req: AuthenticatedRequest, r
       } else if (competitiveTrack === 'JEE_MAINS') {
         nextTargetExam = 'JEE_MAINS';
         nextGateSubject = null;
+      } else if (competitiveTrack === 'IIT_JAM') {
+        nextTargetExam = 'IIT_JAM';
+        nextGateSubject = null;
       } else if (competitiveTrack === 'GATE') {
         const branch = String(gateSubject || existingUser.gateSubject || '').trim().toUpperCase();
         if (!branch || !ALLOWED_GATE_PAPERS.has(branch)) {
@@ -795,7 +798,7 @@ router.patch('/study-settings', requireAuth, async (req: AuthenticatedRequest, r
         nextTargetExam = 'GATE';
         nextGateSubject = branch;
       } else {
-        res.status(400).json({ error: 'Invalid competitiveTrack. Must be "NONE", "GATE", or "JEE_MAINS".' });
+        res.status(400).json({ error: 'Invalid competitiveTrack. Must be "NONE", "GATE", "JEE_MAINS", or "IIT_JAM".' });
         return;
       }
     } else if (academicClass !== undefined && (!nextTargetExam || nextTargetExam === 'OTHER' || nextTargetExam === 'SKILLS')) {

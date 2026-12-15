@@ -192,6 +192,8 @@ router.post('/', requireTeacherOrAdmin, async (req: AuthenticatedRequest, res: R
             ? 'GATE'
             : foundTest.examCategory === 'JEE_MAINS'
             ? 'JEE_MAINS'
+            : foundTest.examCategory === 'IIT_JAM'
+            ? 'IIT_JAM'
             : 'BOARDS';
       }
       if (targetTrack === 'GATE' && !req.body?.gatePaper && foundTest.gatePaper) {

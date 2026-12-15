@@ -36,7 +36,7 @@ async function ensureUserAndActivateSub(
   const userName = name || normalizedEmail.split('@')[0];
   const resolvedPlan = resolveKnownPlan(planId) || ALL_KNOWN_PLANS[0];
   const newExpiry = new Date(Date.now() + resolvedPlan.durationDays * 24 * 60 * 60 * 1000);
-  const PRO_TIER_IDS = new Set(['complete-pro-pass', 'gate-complete-pass', 'jee-complete-pass']);
+  const PRO_TIER_IDS = new Set(['complete-pro-pass', 'gate-complete-pass', 'jee-complete-pass', 'jam-complete-pass']);
 
   let user = await prisma.user.findUnique({ where: { email: normalizedEmail } });
   if (!user) {

@@ -100,7 +100,7 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
       if (targetExam === 'OTHER' || Boolean(academicClass) || Boolean(hasBoardActivity)) {
         tracksSet.add('BOARDS');
       }
-      if (targetExam === 'GATE' || targetExam === 'JEE_MAINS') {
+      if (targetExam === 'GATE' || targetExam === 'JEE_MAINS' || targetExam === 'IIT_JAM') {
         tracksSet.add('COMPETITIVE');
       } else if (targetExam === 'SKILLS') {
         tracksSet.add('SKILLS');
@@ -400,16 +400,16 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
             const scopedExam =
               targetExam === 'JEE_MAINS'
                 ? 'JEE_MAINS'
-                : targetExam === 'GATE'
-                ? 'GATE'
+                : targetExam === 'IIT_JAM'
+                ? 'IIT_JAM'
                 : 'GATE';
             const reportWhere: any = {
               userId: dbUser.id,
-              examCategory: isStaff ? { in: ['GATE', 'JEE_MAINS'] } : scopedExam,
+              examCategory: isStaff ? { in: ['GATE', 'JEE_MAINS', 'IIT_JAM'] } : scopedExam,
             };
             const testWhere: any = {
               isOfficial: true,
-              examCategory: isStaff ? { in: ['GATE', 'JEE_MAINS'] } : scopedExam,
+              examCategory: isStaff ? { in: ['GATE', 'JEE_MAINS', 'IIT_JAM'] } : scopedExam,
             };
             if (!isStaff && scopedExam === 'GATE' && gateSubject) {
               testWhere.OR = [
@@ -480,7 +480,7 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
               }),
               prisma.academicAnnouncement.findMany({
                 where: {
-                  targetTrack: isStaff ? { in: ['GATE', 'JEE_MAINS', 'ALL'] } : { in: [scopedExam, 'ALL'] },
+                  targetTrack: isStaff ? { in: ['GATE', 'JEE_MAINS', 'IIT_JAM', 'ALL'] } : { in: [scopedExam, 'ALL'] },
                 },
                 orderBy: [{ isPinned: 'desc' }, { scheduledDate: 'asc' }, { createdAt: 'desc' }],
                 take: 25,
@@ -515,13 +515,13 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
                 where: {
                   userId: dbUser.id,
                   status: 'NEEDS_REVIEW',
-                  examCategory: isStaff ? { in: ['GATE', 'JEE_MAINS'] } : scopedExam,
+                  examCategory: isStaff ? { in: ['GATE', 'JEE_MAINS', 'IIT_JAM'] } : scopedExam,
                 },
               }),
               prisma.bookmark.count({
                 where: {
                   userId: dbUser.id,
-                  examCategory: isStaff ? { in: ['GATE', 'JEE_MAINS'] } : scopedExam,
+                  examCategory: isStaff ? { in: ['GATE', 'JEE_MAINS', 'IIT_JAM'] } : scopedExam,
                 },
               }),
             ]);

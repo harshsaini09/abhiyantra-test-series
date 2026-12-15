@@ -66,7 +66,8 @@ export default function Navbar({ portalOverride }: NavbarProps) {
   const isPassUnlocked = isTeacherOrAdmin || isProPassHolder;
 
   // Competitive track state strictly excludes 'OTHER'
-  const competitiveExam: 'GATE' | 'JEE_MAINS' = targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : 'GATE';
+  const competitiveExam: 'GATE' | 'JEE_MAINS' | 'IIT_JAM' =
+    targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : targetExam === 'IIT_JAM' ? 'IIT_JAM' : 'GATE';
 
   useEffect(() => {
     document.body.classList.add('has-mobile-bottom-nav');
@@ -102,7 +103,7 @@ export default function Navbar({ portalOverride }: NavbarProps) {
       ? [
           {
             to: '/pricing',
-            label: competitiveExam === 'JEE_MAINS' ? 'JEE Pass' : 'GATE Pass',
+            label: competitiveExam === 'JEE_MAINS' ? 'JEE Pass' : competitiveExam === 'IIT_JAM' ? 'JAM Pass' : 'GATE Pass',
             shortLabel: 'Pass',
             icon: <Sparkles className="w-4 h-4 text-amber-500" />,
           },
@@ -163,7 +164,7 @@ export default function Navbar({ portalOverride }: NavbarProps) {
   );
   const studentTrack = user && !isTeacherOrAdmin ? user.targetExam ?? null : null;
   const studentHasBoards = Boolean(user && !isTeacherOrAdmin && (user.academicClass || studentTrack === 'OTHER'));
-  const studentHasComp = Boolean(studentTrack === 'GATE' || studentTrack === 'JEE_MAINS');
+  const studentHasComp = Boolean(studentTrack === 'GATE' || studentTrack === 'JEE_MAINS' || studentTrack === 'IIT_JAM');
 
   const links =
     portal === 'HUB'
@@ -174,7 +175,7 @@ export default function Navbar({ portalOverride }: NavbarProps) {
             { to: '/', label: 'Home', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
             { to: '/academics/test-series', label: 'Board Tests', shortLabel: 'Boards', icon: <School className="w-4 h-4" /> },
             { to: '/announcements', label: 'Schedule', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
-            { to: '/test-series', label: competitiveExam === 'JEE_MAINS' ? 'JEE Mocks' : 'GATE Mocks', shortLabel: competitiveExam === 'JEE_MAINS' ? 'JEE' : 'GATE', icon: <GraduationCap className="w-4 h-4" /> },
+            { to: '/test-series', label: competitiveExam === 'JEE_MAINS' ? 'JEE Mocks' : competitiveExam === 'IIT_JAM' ? 'JAM Mocks' : 'GATE Mocks', shortLabel: competitiveExam === 'JEE_MAINS' ? 'JEE' : competitiveExam === 'IIT_JAM' ? 'JAM' : 'GATE', icon: <GraduationCap className="w-4 h-4" /> },
             { to: '/report-cards', label: 'Reports', shortLabel: 'Reports', icon: <Award className="w-4 h-4" /> },
           ]
         : studentTrack === 'OTHER' || studentHasBoards
@@ -207,7 +208,7 @@ export default function Navbar({ portalOverride }: NavbarProps) {
   const subtitleLabel =
     portal === 'HUB'
       ? studentHasBoards && studentHasComp && user?.academicClass
-        ? `${formatAcademicClassLabel(user.academicClass)} + ${competitiveExam === 'JEE_MAINS' ? 'JEE' : user.gateSubject ? `GATE ${user.gateSubject}` : 'GATE'}`
+        ? `${formatAcademicClassLabel(user.academicClass)} + ${competitiveExam === 'JEE_MAINS' ? 'JEE' : competitiveExam === 'IIT_JAM' ? 'JAM' : user.gateSubject ? `GATE ${user.gateSubject}` : 'GATE'}`
         : user?.academicClass && studentTrack === 'OTHER'
         ? formatAcademicClassLabel(user.academicClass)
         : 'Learning Hub'
@@ -219,6 +220,8 @@ export default function Navbar({ portalOverride }: NavbarProps) {
         : 'School & College'
       : competitiveExam === 'JEE_MAINS'
       ? 'JEE Mains'
+      : competitiveExam === 'IIT_JAM'
+      ? 'IIT JAM'
       : user?.gateSubject
       ? `GATE ${user.gateSubject}`
       : 'GATE & JEE';
@@ -232,6 +235,8 @@ export default function Navbar({ portalOverride }: NavbarProps) {
       ? 'Boards'
       : competitiveExam === 'JEE_MAINS'
       ? 'JEE'
+      : competitiveExam === 'IIT_JAM'
+      ? 'JAM'
       : user?.gateSubject
       ? `GATE`
       : 'Exams';
@@ -263,7 +268,7 @@ export default function Navbar({ portalOverride }: NavbarProps) {
         ? [
             { to: '/', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
             { to: '/academics/test-series', shortLabel: 'Boards', icon: <School className="w-4 h-4" /> },
-            { to: '/test-series', shortLabel: competitiveExam === 'JEE_MAINS' ? 'JEE' : 'GATE', icon: <GraduationCap className="w-4 h-4" /> },
+            { to: '/test-series', shortLabel: competitiveExam === 'JEE_MAINS' ? 'JEE' : competitiveExam === 'IIT_JAM' ? 'JAM' : 'GATE', icon: <GraduationCap className="w-4 h-4" /> },
             { to: '/announcements', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
             { to: '/report-cards', shortLabel: 'Reports', icon: <Award className="w-4 h-4" /> },
           ]
@@ -711,6 +716,8 @@ export default function Navbar({ portalOverride }: NavbarProps) {
                             <Layers className="w-4 h-4 text-indigo-600" />
                             {competitiveExam === 'JEE_MAINS'
                               ? 'JEE Mains Test Series'
+                              : competitiveExam === 'IIT_JAM'
+                              ? 'IIT JAM Test Series'
                               : 'GATE Test Series'}
                           </Link>
                           {!isPassUnlocked && (
@@ -720,7 +727,7 @@ export default function Navbar({ portalOverride }: NavbarProps) {
                               className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition-colors"
                             >
                               <Sparkles className="w-4 h-4 text-amber-500" />
-                              {competitiveExam === 'JEE_MAINS' ? 'JEE Mains Passes' : 'GATE Test Series Passes'}
+                              {competitiveExam === 'JEE_MAINS' ? 'JEE Mains Passes' : competitiveExam === 'IIT_JAM' ? 'IIT JAM Passes' : 'GATE Test Series Passes'}
                             </Link>
                           )}
                           <Link

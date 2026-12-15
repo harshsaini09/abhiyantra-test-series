@@ -175,7 +175,14 @@ export async function ingestQuestions(data: IngestTestInput): Promise<IngestResu
   const insertedIds: number[] = [];
 
   const testTitle = data.title?.trim() || 'Imported Test';
-  const examCat = data.examCategory === 'JEE_MAINS' ? 'JEE_MAINS' : data.examCategory === 'OTHER' ? 'OTHER' : 'GATE';
+  const examCat =
+    data.examCategory === 'JEE_MAINS'
+      ? 'JEE_MAINS'
+      : data.examCategory === 'IIT_JAM'
+      ? 'IIT_JAM'
+      : data.examCategory === 'OTHER'
+      ? 'OTHER'
+      : 'GATE';
   const defaultSub = canonicalizeSubject(
     data.defaultSubject?.trim() || data.subject?.trim() || inferSubjectFromContext(data.title, examCat),
     examCat,

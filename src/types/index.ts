@@ -223,8 +223,8 @@ export interface ValidationError {
 
 
 // ─── Authentication & Report Card Types ───
-export type TargetExamTrack = 'GATE' | 'JEE_MAINS' | 'OTHER' | 'SKILLS';
-export type ReportScope = 'ALL' | 'COMPETITIVE' | 'ACADEMICS' | 'GATE' | 'JEE_MAINS' | 'OTHER';
+export type TargetExamTrack = 'GATE' | 'JEE_MAINS' | 'IIT_JAM' | 'OTHER' | 'SKILLS';
+export type ReportScope = 'ALL' | 'COMPETITIVE' | 'ACADEMICS' | 'GATE' | 'JEE_MAINS' | 'IIT_JAM' | 'OTHER';
 export type AcademicClassCode = 'CLASS_8' | 'CLASS_9' | 'CLASS_10' | 'CLASS_11' | 'CLASS_12' | 'BTECH';
 
 export interface UserProfile {
@@ -551,7 +551,7 @@ export interface DashboardHomePayload {
     githubStudentRepo: string | null;
   };
   competitive?: {
-    examCategory: 'GATE' | 'JEE_MAINS';
+    examCategory: 'GATE' | 'JEE_MAINS' | 'IIT_JAM';
     gatePaper: string | null;
     stats: {
       testsAttempted: number;

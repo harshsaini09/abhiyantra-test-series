@@ -28,7 +28,7 @@ interface AuthContextType {
   }) => Promise<void>;
   updateProfile: (payload: { name?: string; avatarUrl?: string | null }) => Promise<UserProfile>;
   updateStudySettings: (payload: {
-    competitiveTrack?: 'NONE' | 'GATE' | 'JEE_MAINS';
+    competitiveTrack?: 'NONE' | 'GATE' | 'JEE_MAINS' | 'IIT_JAM';
     gateSubject?: string | null;
     academicClass?: AcademicClassCode | 'NONE' | null;
   }) => Promise<UserProfile>;
@@ -74,7 +74,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [targetExam, setTargetExamState] = useState<TargetExamTrack>(() => {
     try {
       const saved = localStorage.getItem('abhiyantra_active_exam');
-      if (saved === 'JEE_MAINS' || saved === 'GATE' || saved === 'OTHER' || saved === 'SKILLS') return saved;
+      if (saved === 'JEE_MAINS' || saved === 'GATE' || saved === 'IIT_JAM' || saved === 'OTHER' || saved === 'SKILLS') return saved;
     } catch {}
     return 'GATE';
   });
@@ -117,7 +117,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const isCompetitiveSwitch =
       user &&
       !isStaff &&
-      (user.targetExam === 'GATE' || user.targetExam === 'JEE_MAINS') &&
+      (user.targetExam === 'GATE' || user.targetExam === 'JEE_MAINS' || user.targetExam === 'IIT_JAM') &&
       user.targetExam !== exam;
     if (isCompetitiveSwitch) {
       console.warn(`Target exam is locked to ${user.targetExam} for student accounts.`);
@@ -287,7 +287,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const updateStudySettings = async (payload: {
-    competitiveTrack?: 'NONE' | 'GATE' | 'JEE_MAINS';
+    competitiveTrack?: 'NONE' | 'GATE' | 'JEE_MAINS' | 'IIT_JAM';
     gateSubject?: string | null;
     academicClass?: AcademicClassCode | 'NONE' | null;
   }): Promise<UserProfile> => {

@@ -61,6 +61,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
   const navigate = useNavigate();
   const { user, refreshUser, targetExam } = useAuth();
   const isEnrolledJee = user?.targetExam === 'JEE_MAINS' || (!user?.targetExam && targetExam === 'JEE_MAINS');
+  const isEnrolledJam = user?.targetExam === 'IIT_JAM' || (!user?.targetExam && targetExam === 'IIT_JAM');
 
   const defaultPlan: PricingPlan = isEnrolledJee
     ? {
@@ -74,6 +75,22 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
         features: [
           'Full 75-Question Authentic JEE Mains NTA CBT Mock Tests',
           'JEE Mains Authentic Marking Scheme (+4, -1)',
+          'Mistake Revision Notebook & 1-Click Retest',
+          'AI Weak Topic Diagnosis & Ranking Insights',
+        ],
+      }
+    : isEnrolledJam
+    ? {
+        id: 'jam-complete-pass',
+        name: 'IIT JAM Complete Mock Test Series (2026/2027)',
+        price: 59,
+        originalPrice: 499,
+        discountBadge: '88% OFF - Limited Special',
+        durationDays: 365,
+        popular: true,
+        features: [
+          'Full 60-Question Authentic IIT JAM CBT Mock Tests (MCQ + MSQ + NAT)',
+          'IIT JAM Official Marking Scheme (+1, -1/3 & +2, -2/3)',
           'Mistake Revision Notebook & 1-Click Retest',
           'AI Weak Topic Diagnosis & Ranking Insights',
         ],
@@ -95,7 +112,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
       };
 
   const plan: PricingPlan = selectedPlan || defaultPlan;
-  const planScope = getTierExamScope(plan.id) || (isEnrolledJee ? 'JEE_MAINS' : 'GATE');
+  const planScope = getTierExamScope(plan.id) || (isEnrolledJee ? 'JEE_MAINS' : isEnrolledJam ? 'IIT_JAM' : 'GATE');
   const hasActivePassForPlan = hasExamPassAccess(user, planScope);
 
   const [loadingRazorpay, setLoadingRazorpay] = useState(false);
@@ -123,7 +140,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
     }
 
     if (hasActivePassForPlan) {
-      setErrorMessage(`You already have an active ${planScope === 'JEE_MAINS' ? 'JEE Mains' : 'GATE'} Pro Pass! No additional purchase is required.`);
+      setErrorMessage(`You already have an active ${planScope === 'JEE_MAINS' ? 'JEE Mains' : planScope === 'IIT_JAM' ? 'IIT JAM' : 'GATE'} Pro Pass! No additional purchase is required.`);
       return;
     }
 
@@ -244,10 +261,10 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
           </div>
 
           <h2 className="text-xl sm:text-2xl font-black tracking-tight flex items-center gap-2">
-            Unlock Abhiyantra {planScope === 'JEE_MAINS' ? 'JEE Mains Pass' : 'GATE Pass'}
+            Unlock Abhiyantra {planScope === 'JEE_MAINS' ? 'JEE Mains Pass' : planScope === 'IIT_JAM' ? 'IIT JAM Pass' : 'GATE Pass'}
           </h2>
           <p className="text-xs sm:text-sm text-indigo-100 mt-1">
-            Instant, automated access to all authentic {planScope === 'JEE_MAINS' ? 'JEE Mains' : 'GATE'} CBT mock tests and mistake revision.
+            Instant, automated access to all authentic {planScope === 'JEE_MAINS' ? 'JEE Mains' : planScope === 'IIT_JAM' ? 'IIT JAM' : 'GATE'} CBT mock tests and mistake revision.
           </p>
         </div>
 
@@ -341,6 +358,8 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
                     <span>
                       {planScope === 'JEE_MAINS'
                         ? '75-Question Authentic JEE Mains NTA CBT Mock Tests'
+                        : planScope === 'IIT_JAM'
+                        ? '60-Question Authentic IIT JAM CBT Mock Tests'
                         : '65-Question Authentic GATE CBT Mock Tests'}
                     </span>
                   </div>
@@ -349,6 +368,8 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
                     <span>
                       {planScope === 'JEE_MAINS'
                         ? 'Official NTA Marking Scheme (+4, -1) & Detailed Solutions'
+                        : planScope === 'IIT_JAM'
+                        ? 'Official IIT JAM Marking Scheme (+1, -1/3 & +2, -2/3)'
                         : 'Official Marking Scheme (+1, -1/3 & +2, -2/3) + Virtual Calculator'}
                     </span>
                   </div>

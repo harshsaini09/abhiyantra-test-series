@@ -302,7 +302,7 @@ export const PersonalizedDashboard: React.FC = () => {
   // Multi-select Combo Track Picker state
   const [pickSchool, setPickSchool] = useState(false);
   const [pickedClass, setPickedClass] = useState<AcademicClassCode | null>(null);
-  const [pickComp, setPickComp] = useState<'NONE' | 'JEE_MAINS' | 'GATE'>('NONE');
+  const [pickComp, setPickComp] = useState<'NONE' | 'JEE_MAINS' | 'GATE' | 'IIT_JAM'>('NONE');
   const [selectedGatePaper, setSelectedGatePaper] = useState<string>('DA');
   const [pickSkills, setPickSkills] = useState(false);
   const [savingOnboarding, setSavingOnboarding] = useState(false);
@@ -310,7 +310,7 @@ export const PersonalizedDashboard: React.FC = () => {
 
   // One-time Combo Adder for existing single-track users
   const [comboAddMode, setComboAddMode] = useState<'NONE' | 'ADD_COMPETITIVE'>('NONE');
-  const [comboCompChoice, setComboCompChoice] = useState<'JEE_MAINS' | 'GATE'>('JEE_MAINS');
+  const [comboCompChoice, setComboCompChoice] = useState<'JEE_MAINS' | 'GATE' | 'IIT_JAM'>('JEE_MAINS');
   const [comboGatePaper, setComboGatePaper] = useState<string>('DA');
   const [savingComboAdd, setSavingComboAdd] = useState(false);
   const [comboAddError, setComboAddError] = useState<string | null>(null);
@@ -377,6 +377,8 @@ export const PersonalizedDashboard: React.FC = () => {
     const targetExam: TargetExamTrack =
       pickComp === 'JEE_MAINS'
         ? 'JEE_MAINS'
+        : pickComp === 'IIT_JAM'
+        ? 'IIT_JAM'
         : pickComp === 'GATE'
         ? 'GATE'
         : pickSchool
@@ -436,13 +438,14 @@ export const PersonalizedDashboard: React.FC = () => {
     const clsLabel = data?.academicClass ? formatAcademicClassLabel(data.academicClass) : null;
     if (tracks.length > 1) {
       return clsLabel && tracks.includes('COMPETITIVE')
-        ? `${clsLabel} + ${data?.competitive?.examCategory === 'JEE_MAINS' ? 'JEE Mains' : `GATE ${data?.competitive?.gatePaper || ''}`.trim()}`
+        ? `${clsLabel} + ${data?.competitive?.examCategory === 'JEE_MAINS' ? 'JEE Mains' : data?.competitive?.examCategory === 'IIT_JAM' ? 'IIT JAM' : `GATE ${data?.competitive?.gatePaper || ''}`.trim()}`
         : 'My Learning Hub';
     }
     if (tracks[0] === 'BOARDS') return clsLabel ? `${clsLabel} Hub` : 'School & College Hub';
     if (tracks[0] === 'SKILLS') return 'Coding & Skills Workspace';
     if (tracks[0] === 'COMPETITIVE') {
       if (data?.competitive?.examCategory === 'JEE_MAINS') return 'JEE Mains Prep Hub';
+      if (data?.competitive?.examCategory === 'IIT_JAM') return 'IIT JAM Prep Hub';
       if (data?.competitive?.gatePaper) return `GATE ${data.competitive.gatePaper} Command`;
       return 'Competitive Exam Hub';
     }
@@ -495,6 +498,8 @@ export const PersonalizedDashboard: React.FC = () => {
                         ? `GATE ${data.gateSubject}`
                         : data.targetExam === 'JEE_MAINS'
                         ? 'JEE Mains'
+                        : data.targetExam === 'IIT_JAM'
+                        ? 'IIT JAM'
                         : !data.academicClass && data.targetExam === 'OTHER'
                         ? 'Boards Track'
                         : null,
@@ -652,6 +657,17 @@ export const PersonalizedDashboard: React.FC = () => {
                     </button>
                     <button
                       type="button"
+                      onClick={() => setPickComp((prev) => (prev === 'IIT_JAM' ? 'NONE' : 'IIT_JAM'))}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-black border transition cursor-pointer ${
+                        pickComp === 'IIT_JAM'
+                          ? 'bg-violet-600 border-violet-700 text-white'
+                          : 'bg-white border-slate-200 text-slate-700 hover:bg-violet-50'
+                      }`}
+                    >
+                      IIT JAM
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => setPickComp((prev) => (prev === 'GATE' ? 'NONE' : 'GATE'))}
                       className={`px-3 py-1.5 rounded-xl text-xs font-black border transition cursor-pointer ${
                         pickComp === 'GATE'
@@ -773,6 +789,17 @@ export const PersonalizedDashboard: React.FC = () => {
                       </button>
                       <button
                         type="button"
+                        onClick={() => setComboCompChoice('IIT_JAM')}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold border cursor-pointer ${
+                          comboCompChoice === 'IIT_JAM'
+                            ? 'bg-violet-600 border-violet-700 text-white'
+                            : 'bg-slate-50 border-slate-200 text-slate-700'
+                        }`}
+                      >
+                        IIT JAM
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => setComboCompChoice('GATE')}
                         className={`px-3 py-1.5 rounded-xl text-xs font-bold border cursor-pointer ${
                           comboCompChoice === 'GATE'
@@ -806,7 +833,7 @@ export const PersonalizedDashboard: React.FC = () => {
                     >
                       {savingComboAdd && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                       <span>
-                        Lock &amp; Add {comboCompChoice === 'JEE_MAINS' ? 'JEE Mains' : `GATE ${comboGatePaper}`}
+                        Lock &amp; Add {comboCompChoice === 'JEE_MAINS' ? 'JEE Mains' : comboCompChoice === 'IIT_JAM' ? 'IIT JAM' : `GATE ${comboGatePaper}`}
                       </span>
                     </button>
                   </div>
@@ -1298,8 +1325,8 @@ export const PersonalizedDashboard: React.FC = () => {
                   nowMs={nowMs}
                   isStaff={data.isStaff}
                   testSeriesPath="/test-series"
-                  browseLabel={data.competitive!.examCategory === 'JEE_MAINS' ? 'Browse JEE Mocks' : 'Browse GATE Mocks'}
-                  emptyDescription={`There is no scheduled ${data.competitive!.examCategory === 'JEE_MAINS' ? 'JEE Mains' : 'GATE'} test today right now. Practice any live mock series anytime.`}
+                  browseLabel={data.competitive!.examCategory === 'JEE_MAINS' ? 'Browse JEE Mocks' : data.competitive!.examCategory === 'IIT_JAM' ? 'Browse IIT JAM Mocks' : 'Browse GATE Mocks'}
+                  emptyDescription={`There is no scheduled ${data.competitive!.examCategory === 'JEE_MAINS' ? 'JEE Mains' : data.competitive!.examCategory === 'IIT_JAM' ? 'IIT JAM' : 'GATE'} test today right now. Practice any live mock series anytime.`}
                   accent="indigo"
                 />
               );
@@ -1322,7 +1349,7 @@ export const PersonalizedDashboard: React.FC = () => {
                   {data.competitive.stats.testsAttempted}
                 </p>
                 <p className="text-[11px] text-slate-500">
-                  {data.competitive.examCategory === 'JEE_MAINS' ? 'JEE Mains' : 'GATE'} scope
+                  {data.competitive.examCategory === 'JEE_MAINS' ? 'JEE Mains' : data.competitive.examCategory === 'IIT_JAM' ? 'IIT JAM' : 'GATE'} scope
                 </p>
               </div>
               <Link

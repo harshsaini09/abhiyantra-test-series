@@ -19,7 +19,7 @@ export function invalidateAnnouncementsCache() {
 }
 
 export type AnnouncementCategory = 'PROCTORED_TEST' | 'MOCK_TEST' | 'PLAN' | 'NOTICE';
-export type AnnouncementTrack = 'ALL' | 'BOARDS' | 'GATE' | 'JEE_MAINS' | 'SKILLS';
+export type AnnouncementTrack = 'ALL' | 'BOARDS' | 'GATE' | 'JEE_MAINS' | 'IIT_JAM' | 'SKILLS';
 
 export interface LinkedAnnouncementTest {
   id: string;

@@ -50,9 +50,9 @@ router.get('/', async (req: AuthenticatedRequest, res: Response): Promise<void> 
         whereClause.examCategory = 'OTHER';
       } else if (scope === 'COMPETITIVE') {
         whereClause.examCategory =
-          user.targetExam === 'GATE' || user.targetExam === 'JEE_MAINS'
+          user.targetExam === 'GATE' || user.targetExam === 'JEE_MAINS' || user.targetExam === 'IIT_JAM'
             ? user.targetExam
-            : { in: ['GATE', 'JEE_MAINS'] };
+            : { in: ['GATE', 'JEE_MAINS', 'IIT_JAM'] };
       } else if (scope !== 'ALL') {
         Object.assign(whereClause, buildPrismaExamCategoryWhere(scope));
       }

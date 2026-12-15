@@ -21,17 +21,20 @@ import type { PricingPlan } from '../types';
 export const PricingPage: React.FC = () => {
   const navigate = useNavigate();
   const { user, targetExam } = useAuth();
-  const hasSpecificLockedTrack = user?.targetExam === 'GATE' || user?.targetExam === 'JEE_MAINS';
-  const [guestExamTab, setGuestExamTab] = useState<'GATE' | 'JEE_MAINS'>(() =>
-    targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : 'GATE'
+  const hasSpecificLockedTrack = user?.targetExam === 'GATE' || user?.targetExam === 'JEE_MAINS' || user?.targetExam === 'IIT_JAM';
+  const [guestExamTab, setGuestExamTab] = useState<'GATE' | 'JEE_MAINS' | 'IIT_JAM'>(() =>
+    targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : targetExam === 'IIT_JAM' ? 'IIT_JAM' : 'GATE'
   );
-  const activePricingExam: 'GATE' | 'JEE_MAINS' =
+  const activePricingExam: 'GATE' | 'JEE_MAINS' | 'IIT_JAM' =
     user?.targetExam === 'JEE_MAINS'
       ? 'JEE_MAINS'
+      : user?.targetExam === 'IIT_JAM'
+      ? 'IIT_JAM'
       : user?.targetExam === 'GATE'
       ? 'GATE'
       : guestExamTab;
   const isEnrolledJee = activePricingExam === 'JEE_MAINS';
+  const isEnrolledJam = activePricingExam === 'IIT_JAM';
   const isEnrolledGate = activePricingExam === 'GATE';
   const hasActivePassForView = hasExamPassAccess(user, activePricingExam);
   const existingPassScope = user?.isSubscribed ? getPassExamScope(user) : null;
@@ -49,7 +52,7 @@ export const PricingPage: React.FC = () => {
         if (mounted) {
           const rawPlans: PricingPlan[] = data.plans || [];
           const customized = rawPlans.map((p) => {
-            if (isEnrolledJee) {
+            if (isEnrolledJee || isEnrolledJam) {
               return {
                 ...p,
                 features: p.features,
@@ -76,7 +79,7 @@ export const PricingPage: React.FC = () => {
     return () => {
       mounted = false;
     };
-  }, [activePricingExam, isEnrolledJee]);
+  }, [activePricingExam, isEnrolledJee, isEnrolledJam]);
 
   const handleSelectPlan = (plan: PricingPlan) => {
     if (hasActivePassForView) return;
@@ -98,12 +101,16 @@ export const PricingPage: React.FC = () => {
         <h1 className="text-3xl sm:text-5xl font-black text-slate-900 tracking-tight">
           {isEnrolledJee
             ? 'Supercharge Your JEE Mains Preparation'
+            : isEnrolledJam
+            ? 'Supercharge Your IIT JAM Preparation'
             : 'Supercharge Your GATE Preparation'}
         </h1>
 
         <p className="text-base sm:text-lg text-slate-600 max-w-2xl mx-auto">
           {isEnrolledJee
             ? 'Practice authentic 75-question JEE Mains NTA CBT mock papers (+4 / -1 marking), master weak concepts with the Mistake Notebook, and track your all-India percentile.'
+            : isEnrolledJam
+            ? 'Practice authentic 60-question IIT JAM CBT mock papers (MCQ, MSQ & NAT), master weak concepts with the Mistake Notebook, and track your all-India rank.'
             : 'Practice authentic 65-question GATE CBT mock papers, master weak concepts with the Mistake Notebook, and track your all-India percentile.'}
         </p>
 
@@ -131,6 +138,17 @@ export const PricingPage: React.FC = () => {
             >
               JEE Mains Pro Plans
             </button>
+            <button
+              type="button"
+              onClick={() => setGuestExamTab('IIT_JAM')}
+              className={`px-4 py-1.5 rounded-lg text-xs font-extrabold transition cursor-pointer ${
+                isEnrolledJam
+                  ? 'bg-white text-violet-700 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              IIT JAM Pro Plans
+            </button>
           </div>
         )}
 
@@ -138,10 +156,10 @@ export const PricingPage: React.FC = () => {
         {user?.isSubscribed && existingPassScope && existingPassScope !== activePricingExam && (
           <div className="mt-4 p-4 bg-amber-50 border border-amber-200 rounded-2xl max-w-xl mx-auto text-left shadow-xs">
             <p className="text-xs font-extrabold text-amber-900">
-              Active {existingPassScope === 'JEE_MAINS' ? 'JEE Mains' : 'GATE'} Pass Preserved ({formatPassScopeLabel(user)})
+              Active {existingPassScope === 'JEE_MAINS' ? 'JEE Mains' : existingPassScope === 'IIT_JAM' ? 'IIT JAM' : 'GATE'} Pass Preserved ({formatPassScopeLabel(user)})
             </p>
             <p className="text-xs text-amber-800 mt-1">
-              Passes are exam-specific: your existing {existingPassScope === 'JEE_MAINS' ? 'JEE Mains' : 'GATE'} pass remains active, while unlocking {isEnrolledJee ? 'JEE Mains' : 'GATE'} paid tests requires its separate pass below.
+              Passes are exam-specific: your existing {existingPassScope === 'JEE_MAINS' ? 'JEE Mains' : existingPassScope === 'IIT_JAM' ? 'IIT JAM' : 'GATE'} pass remains active, while unlocking {isEnrolledJee ? 'JEE Mains' : isEnrolledJam ? 'IIT JAM' : 'GATE'} paid tests requires its separate pass below.
             </p>
           </div>
         )}
@@ -153,7 +171,7 @@ export const PricingPage: React.FC = () => {
               </div>
               <div>
                 <p className="text-sm font-bold text-emerald-950">
-                  Your {isEnrolledJee ? 'JEE Mains' : 'GATE'} Pass is Currently Active!
+                  Your {isEnrolledJee ? 'JEE Mains' : isEnrolledJam ? 'IIT JAM' : 'GATE'} Pass is Currently Active!
                 </p>
                 <p className="text-xs text-emerald-800">
                   {user?.subscriptionUntil ? (
@@ -245,7 +263,7 @@ export const PricingPage: React.FC = () => {
                   {hasActivePassForView ? (
                     <>
                       <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-                      <span>{isEnrolledJee ? 'JEE Mains' : 'GATE'} Pro Pass Already Active</span>
+                      <span>{isEnrolledJee ? 'JEE Mains' : isEnrolledJam ? 'IIT JAM' : 'GATE'} Pro Pass Already Active</span>
                     </>
                   ) : (
                     <>

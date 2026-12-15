@@ -1993,7 +1993,7 @@ export async function updateUserProfileApi(payload: {
 }
 
 export async function updateStudySettingsApi(payload: {
-  competitiveTrack?: 'NONE' | 'GATE' | 'JEE_MAINS';
+  competitiveTrack?: 'NONE' | 'GATE' | 'JEE_MAINS' | 'IIT_JAM';
   gateSubject?: string | null;
   academicClass?: import('../types').AcademicClassCode | 'NONE' | null;
 }): Promise<{ success: boolean; user: UserProfile; token?: string }> {

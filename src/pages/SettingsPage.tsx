@@ -89,13 +89,15 @@ export default function SettingsPage() {
   const [savingClass, setSavingClass] = useState(false);
   const [classNotice, setClassNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
-  const initialCompTrack: 'NONE' | 'GATE' | 'JEE_MAINS' =
+  const initialCompTrack: 'NONE' | 'GATE' | 'JEE_MAINS' | 'IIT_JAM' =
     user?.targetExam === 'GATE'
       ? 'GATE'
       : user?.targetExam === 'JEE_MAINS'
       ? 'JEE_MAINS'
+      : user?.targetExam === 'IIT_JAM'
+      ? 'IIT_JAM'
       : 'NONE';
-  const [compTrack, setCompTrack] = useState<'NONE' | 'GATE' | 'JEE_MAINS'>(initialCompTrack);
+  const [compTrack, setCompTrack] = useState<'NONE' | 'GATE' | 'JEE_MAINS' | 'IIT_JAM'>(initialCompTrack);
   const [gateBranch, setGateBranch] = useState<string>(user?.gateSubject || ACTIVE_GATE_PAPERS[0]?.code || 'DA');
   const [savingComp, setSavingComp] = useState(false);
   const [compNotice, setCompNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -119,6 +121,8 @@ export default function SettingsPage() {
         ? 'GATE'
         : user?.targetExam === 'JEE_MAINS'
         ? 'JEE_MAINS'
+        : user?.targetExam === 'IIT_JAM'
+        ? 'IIT_JAM'
         : 'NONE'
     );
     if (user?.gateSubject) setGateBranch(user.gateSubject);
@@ -211,6 +215,8 @@ export default function SettingsPage() {
             ? 'Competitive Exam track removed. Any active Pro Pass remains safely preserved.'
             : compTrack === 'GATE'
             ? `Competitive track updated to GATE (${formatGatePaperLabel(gateBranch)}).`
+            : compTrack === 'IIT_JAM'
+            ? 'Competitive track updated to IIT JAM.'
             : 'Competitive track updated to JEE Mains.',
       });
     } catch (err: any) {
@@ -518,7 +524,7 @@ export default function SettingsPage() {
                 </div>
                 <span
                   className={`shrink-0 px-2.5 py-1 rounded-full text-[11px] font-extrabold border ${
-                    user?.targetExam === 'GATE' || user?.targetExam === 'JEE_MAINS'
+                    user?.targetExam === 'GATE' || user?.targetExam === 'JEE_MAINS' || user?.targetExam === 'IIT_JAM'
                       ? 'bg-blue-50 text-blue-700 border-blue-200'
                       : 'bg-slate-100 text-slate-600 border-slate-200'
                   }`}
@@ -527,6 +533,8 @@ export default function SettingsPage() {
                     ? `GATE · ${user.gateSubject || 'Branch'}`
                     : user?.targetExam === 'JEE_MAINS'
                     ? 'JEE Mains'
+                    : user?.targetExam === 'IIT_JAM'
+                    ? 'IIT JAM'
                     : 'Not Enrolled'}
                 </span>
               </div>
@@ -539,16 +547,17 @@ export default function SettingsPage() {
                   </p>
                   <p className="text-amber-800 leading-relaxed">
                     Switching or removing your Competitive Exam <strong>never deletes or expires</strong> your active Pro Pass.
-                    However, passes are strictly exam-specific: a {passScope === 'JEE_MAINS' ? 'JEE Mains' : 'GATE'} pass only unlocks{' '}
-                    {passScope === 'JEE_MAINS' ? 'JEE Mains' : 'GATE'} paid tests.
+                    However, passes are strictly exam-specific: a {passScope === 'JEE_MAINS' ? 'JEE Mains' : passScope === 'IIT_JAM' ? 'IIT JAM' : 'GATE'} pass only unlocks{' '}
+                    {passScope === 'JEE_MAINS' ? 'JEE Mains' : passScope === 'IIT_JAM' ? 'IIT JAM' : 'GATE'} paid tests.
                   </p>
                 </div>
               )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
                 {[
                   { id: 'GATE' as const, title: 'GATE Exam', desc: 'Branch mocks + Eng. Maths' },
                   { id: 'JEE_MAINS' as const, title: 'JEE Mains', desc: 'NTA pattern PCM mocks' },
+                  { id: 'IIT_JAM' as const, title: 'IIT JAM', desc: 'M.Sc. entrance mocks' },
                   { id: 'NONE' as const, title: 'None / Opt Out', desc: 'Hide competitive exam' },
                 ].map((opt) => {
                   const isActive = compTrack === opt.id;
