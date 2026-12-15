@@ -83,7 +83,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
     ? {
         id: 'jam-complete-pass',
         name: 'IIT JAM Complete Mock Test Series (2026/2027)',
-        price: 59,
+        price: 99,
         originalPrice: 499,
         discountBadge: '88% OFF - Limited Special',
         durationDays: 365,
