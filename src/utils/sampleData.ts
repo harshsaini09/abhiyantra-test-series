@@ -270,10 +270,15 @@ Convert the given question paper PDF/photo, textbook exercises, handwritten note
   ]
 }
 
-### FORMATTING RULES (LATEX, TABLES & CODE):
+### FORMATTING RULES (LATEX, CHEMISTRY EQUATIONS, TABLES & CODE):
 - Enclose inline math in $...$ and block equations in $$...$$ with double-escaped backslashes in JSON (e.g. \\\\frac{a}{b}, \\\\int, \\\\sum, \\\\rightarrow, \\\\begin{bmatrix} ... \\\\end{bmatrix}).
+- CRITICAL JSON ESCAPE RULE: Always double-escape backslashes in LaTeX commands (write \\\\text{...}, \\\\ce{...}, \\\\times, \\\\theta) — NEVER single backslash \\t which JSON turns into a Tab character!
 - Never nest $$ inside $...$. Always leave a space after a command before an environment.
-- Chemical equations: Use KaTeX math mode like "$2\\\\text{H}_2 + \\\\text{O}_2 \\\\rightarrow 2\\\\text{H}_2\\\\text{O}$".
+- Chemical Equations: Use KaTeX mhchem or math mode with reaction arrows & conditions, e.g.:
+  "$$\\\\ce{CH3-CH2-Br + KOH (alc.) ->[\\\\Delta] CH2=CH2 + KBr + H2O}$$" or "$2\\\\text{H}_2 + \\\\text{O}_2 \\\\rightarrow 2\\\\text{H}_2\\\\text{O}$".
+- **SUBJECT-SPECIFIC CHEMISTRY RULES (STRICT — DO NOT VIOLATE):**
+  - **Organic & Inorganic Chemistry** (e.g. Haloalkanes, Alcohols, Phenols, Ethers, Aldehydes, Ketones, Carboxylic Acids, Amines, Biomolecules, d/f-Block, Coordination Compounds): **NEVER** invent artificial gram/mass/mole/titration/yield/rate-constant numericals! Follow authentic Board PYQ patterns: Named Reactions with balanced equations & reagents above the arrow, "Complete the reaction / Predict Major & Minor product", 2–3 step Organic Conversions, Chemical Distinguish Tests, Ionic Redox Equations ($\\\\ce{MnO4- / Cr2O7^{2-}}$), IUPAC/CFT/Isomerism, and Conceptual Reasoning.
+  - **Physical Chemistry** (e.g. Solutions, Electrochemistry, Chemical Kinetics): Include balanced cell/electrode/rate chemical equations and conceptual theory alongside standard NCERT numericals.
 - Tables: Markdown tables with a bold title header.
 - Code questions: Fenced code blocks with language tag (\`\`\`python ... \`\`\`).
 `;
