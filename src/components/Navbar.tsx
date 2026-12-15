@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import {
   Database,
   Wrench,
@@ -26,7 +26,6 @@ import {
 import { GoogleLogin } from '@react-oauth/google';
 import { useAuth } from '../context/AuthContext';
 import { formatGatePaperLabel } from '../utils/gatePapers';
-import { formatAcademicClassLabel } from '../utils/academicClasses';
 import { formatPassScopeLabel } from '../utils/passAccess';
 import { prefetchRouteChunk } from '../App';
 import { resolvePortalFromRoute, type PortalMode } from '../utils/portalContext';
@@ -47,15 +46,12 @@ export default function Navbar({ portalOverride }: NavbarProps) {
       routeState.testData?.examCategory || routeState.results?.examCategory
     );
 
-  const navigate = useNavigate();
   const { user, login, logout, loading, targetExam, setTargetExam } = useAuth();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [examDropdownOpen, setExamDropdownOpen] = useState(false);
-  const [trackDropdownOpen, setTrackDropdownOpen] = useState(false);
   const [quickFinderOpen, setQuickFinderOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const examDropdownRef = useRef<HTMLDivElement>(null);
-  const trackDropdownRef = useRef<HTMLDivElement>(null);
 
   const isMasterAdmin =
     user?.role === 'ADMIN' ||
@@ -83,9 +79,6 @@ export default function Navbar({ portalOverride }: NavbarProps) {
       }
       if (examDropdownRef.current && !examDropdownRef.current.contains(event.target as Node)) {
         setExamDropdownOpen(false);
-      }
-      if (trackDropdownRef.current && !trackDropdownRef.current.contains(event.target as Node)) {
-        setTrackDropdownOpen(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -205,42 +198,6 @@ export default function Navbar({ portalOverride }: NavbarProps) {
     return false;
   };
 
-  const subtitleLabel =
-    portal === 'HUB'
-      ? studentHasBoards && studentHasComp && user?.academicClass
-        ? `${formatAcademicClassLabel(user.academicClass)} + ${competitiveExam === 'JEE_MAINS' ? 'JEE' : competitiveExam === 'IIT_JAM' ? 'JAM' : user.gateSubject ? `GATE ${user.gateSubject}` : 'GATE'}`
-        : user?.academicClass && studentTrack === 'OTHER'
-        ? formatAcademicClassLabel(user.academicClass)
-        : 'Learning Hub'
-      : portal === 'SKILLS'
-      ? 'Skills Lab'
-      : portal === 'ACADEMICS'
-      ? user?.academicClass && !isTeacherOrAdmin
-        ? formatAcademicClassLabel(user.academicClass)
-        : 'School & College'
-      : competitiveExam === 'JEE_MAINS'
-      ? 'JEE Mains'
-      : competitiveExam === 'IIT_JAM'
-      ? 'IIT JAM'
-      : user?.gateSubject
-      ? `GATE ${user.gateSubject}`
-      : 'GATE & JEE';
-
-  const shortSubtitleLabel =
-    portal === 'HUB'
-      ? 'Hub'
-      : portal === 'SKILLS'
-      ? 'Skills'
-      : portal === 'ACADEMICS'
-      ? 'Boards'
-      : competitiveExam === 'JEE_MAINS'
-      ? 'JEE'
-      : competitiveExam === 'IIT_JAM'
-      ? 'JAM'
-      : user?.gateSubject
-      ? `GATE`
-      : 'Exams';
-
   const canSwitchCompetitiveTrack =
     portal === 'COMPETITIVE' && (isTeacherOrAdmin || !user);
 
@@ -250,15 +207,6 @@ export default function Navbar({ portalOverride }: NavbarProps) {
       : portal === 'ACADEMICS'
       ? 'bg-amber-50 text-amber-800 border border-amber-200/80 shadow-2xs'
       : 'bg-indigo-50 text-indigo-700 border border-indigo-200/80 shadow-2xs';
-
-  const subtitleBadgeClass =
-    portal === 'SKILLS'
-      ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-      : portal === 'ACADEMICS'
-      ? 'bg-amber-50 border-amber-200 text-amber-800'
-      : portal === 'COMPETITIVE'
-      ? 'bg-indigo-50 border-indigo-200 text-indigo-800'
-      : 'bg-teal-50 border-teal-200 text-teal-800';
 
   const mobileBottomLinks =
     portal === 'HUB'
@@ -348,108 +296,6 @@ export default function Navbar({ portalOverride }: NavbarProps) {
                 className="h-6 sm:h-9 w-auto object-contain group-hover:scale-105 transition-transform shrink-0"
               />
             </Link>
-
-            <div className="relative z-50" ref={trackDropdownRef}>
-              <button
-                type="button"
-                onClick={() => setTrackDropdownOpen((prev) => !prev)}
-                className={`inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-full border text-[11px] font-bold tracking-tight whitespace-nowrap cursor-pointer transition ${subtitleBadgeClass}`}
-                title="Switch portal track in 1 tap"
-              >
-                <span className="sm:hidden">{shortSubtitleLabel}</span>
-                <span className="hidden sm:inline truncate max-w-[140px]">{subtitleLabel}</span>
-                <ChevronDown className="w-3 h-3 opacity-70 shrink-0" />
-              </button>
-
-              {trackDropdownOpen && (
-                <div className="absolute left-0 mt-2 w-56 bg-white rounded-2xl shadow-2xl border border-slate-200 py-1.5 z-50 animate-in fade-in zoom-in-95 duration-100">
-                  <div className="px-3 py-1 text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">
-                    1-Tap Portal Switcher
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setTrackDropdownOpen(false);
-                      navigate('/academics/test-series');
-                    }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-bold text-slate-800 hover:bg-amber-50 hover:text-amber-800 cursor-pointer"
-                  >
-                    <School className="w-4 h-4 text-amber-600 shrink-0" />
-                    <span>School &amp; College Tests</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setTrackDropdownOpen(false);
-                      navigate('/test-series');
-                    }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-bold text-slate-800 hover:bg-indigo-50 hover:text-indigo-700 cursor-pointer"
-                  >
-                    <GraduationCap className="w-4 h-4 text-indigo-600 shrink-0" />
-                    <span>GATE / JEE Mock Series</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setTrackDropdownOpen(false);
-                      navigate('/skills');
-                    }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-bold text-slate-800 hover:bg-emerald-50 hover:text-emerald-700 cursor-pointer"
-                  >
-                    <Code2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <span>Skill Courses &amp; Python IDE</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setTrackDropdownOpen(false);
-                      navigate('/announcements');
-                    }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-bold text-slate-800 hover:bg-amber-50 hover:text-amber-800 border-t border-slate-100 mt-1 pt-2 cursor-pointer"
-                  >
-                    <Megaphone className="w-4 h-4 text-amber-600 shrink-0" />
-                    <span>Upcoming Test Schedule</span>
-                  </button>
-                  {canSwitchCompetitiveTrack && (
-                    <div className="sm:hidden border-t border-slate-100 mt-1 pt-1.5 px-3 pb-1">
-                      <div className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-1">
-                        Exam Preview Track
-                      </div>
-                      <div className="grid grid-cols-2 gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setTargetExam('GATE');
-                            setTrackDropdownOpen(false);
-                          }}
-                          className={`py-1.5 px-2 rounded-lg text-[11px] font-bold cursor-pointer ${
-                            competitiveExam === 'GATE'
-                              ? 'bg-indigo-600 text-white'
-                              : 'bg-slate-100 text-slate-700'
-                          }`}
-                        >
-                          GATE
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setTargetExam('JEE_MAINS');
-                            setTrackDropdownOpen(false);
-                          }}
-                          className={`py-1.5 px-2 rounded-lg text-[11px] font-bold cursor-pointer ${
-                            competitiveExam === 'JEE_MAINS'
-                              ? 'bg-cyan-600 text-white'
-                              : 'bg-slate-100 text-slate-700'
-                          }`}
-                        >
-                          JEE Mains
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
           </div>
 
           {/* Center Navigation Links (Desktop >= 1024px) */}
