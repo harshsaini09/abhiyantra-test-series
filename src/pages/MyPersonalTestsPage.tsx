@@ -34,8 +34,9 @@ import {
   sampleJSONString,
   subjectiveSampleTestData,
   subjectiveSampleJSONString,
-  AI_SYSTEM_PROMPT,
+  buildObjectiveAiPrompt,
   buildSubjectiveAiPrompt,
+  type ObjectivePromptExam,
   type SubjectivePaperMode,
   type SubjectivePaperPattern,
 } from '../utils/sampleData';
@@ -101,6 +102,15 @@ export default function MyPersonalTestsPage({ portalMode = 'COMPETITIVE' }: { po
   const [promptKind, setPromptKind] = useState<'subjective' | 'objective'>(() =>
     isAcademics ? 'subjective' : 'objective'
   );
+  const [objectiveExamTarget, setObjectiveExamTarget] = useState<ObjectivePromptExam>(() =>
+    user?.targetExam === 'JEE_MAINS'
+      ? 'JEE_MAINS'
+      : user?.targetExam === 'IIT_JAM'
+      ? 'IIT_JAM'
+      : user?.targetExam === 'GATE'
+      ? 'GATE'
+      : 'AUTO'
+  );
   const [subjectiveMode, setSubjectiveMode] = useState<SubjectivePaperMode>('EXISTING_PAPER');
   const [subjSubjectClass, setSubjSubjectClass] = useState('');
   const [subjTopics, setSubjTopics] = useState('');
@@ -135,7 +145,7 @@ export default function MyPersonalTestsPage({ portalMode = 'COMPETITIVE' }: { po
           durationMinutes: subjDuration,
           pattern: subjPattern,
         })
-      : AI_SYSTEM_PROMPT;
+      : buildObjectiveAiPrompt(objectiveExamTarget);
 
   const activeSampleData = sampleKind === 'subjective' ? subjectiveSampleTestData : sampleTestData;
   const activeSampleJson = sampleKind === 'subjective' ? subjectiveSampleJSONString : sampleJSONString;
@@ -751,7 +761,7 @@ export default function MyPersonalTestsPage({ portalMode = 'COMPETITIVE' }: { po
                     Master AI Prompt for Converting Papers to JSON
                   </h4>
                   <p className="text-xs text-slate-400">
-                    Choose between Objective Competitive (GATE / JEE) or School &amp; College Written Exams (Main PDF Upload)
+                    Choose between Objective Competitive (GATE / IIT JAM / JEE Mains) or School &amp; College Written Exams (Main PDF Upload)
                   </p>
                 </div>
               </div>
@@ -795,7 +805,7 @@ export default function MyPersonalTestsPage({ portalMode = 'COMPETITIVE' }: { po
                     : 'bg-slate-800 text-slate-300 hover:text-white border border-slate-700'
                 }`}
               >
-                🎯 Competitive Objective (GATE / JEE — MCQ, MSQ, NAT)
+                🎯 Competitive Objective (GATE / IIT JAM / JEE — MCQ, MSQ, NAT)
               </button>
             </div>
 
@@ -931,7 +941,46 @@ export default function MyPersonalTestsPage({ portalMode = 'COMPETITIVE' }: { po
                 </div>
               </div>
             ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 text-[11px]">
+              <div className="space-y-3">
+                <div className="rounded-xl bg-slate-950/90 border border-indigo-500/40 p-3.5 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-extrabold text-indigo-300 uppercase tracking-wider text-[11px]">
+                      Select Exam Pattern (Strict — Never Mixes Patterns)
+                    </span>
+                    <span className="text-[10px] text-slate-400">
+                      {objectiveExamTarget === 'GATE'
+                        ? '65 Qs • 100 Marks • GA + Core'
+                        : objectiveExamTarget === 'IIT_JAM'
+                        ? '60 Qs • 100 Marks • 30 MCQ + 10 MSQ + 20 NAT'
+                        : objectiveExamTarget === 'JEE_MAINS'
+                        ? '75 Qs • 300 Marks • +4/-1 PCM'
+                        : 'Auto-detects exam & locks to its official blueprint'}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {[
+                      { id: 'GATE' as const, label: '🎓 GATE (65 Qs / 100M)' },
+                      { id: 'IIT_JAM' as const, label: '🔬 IIT JAM (60 Qs / 100M)' },
+                      { id: 'JEE_MAINS' as const, label: '⚛️ JEE Mains (75 Qs / 300M)' },
+                      { id: 'AUTO' as const, label: '✨ Auto-Detect Exam' },
+                    ].map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setObjectiveExamTarget(opt.id)}
+                        className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                          objectiveExamTarget === opt.id
+                            ? 'bg-indigo-600 text-white shadow-sm'
+                            : 'bg-slate-800 text-slate-300 hover:text-white border border-slate-700'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 text-[11px]">
                 <div className="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800">
                   <span className="font-bold text-indigo-300 block mb-1">1. MCQ</span>
                   <span className="text-slate-400">answer: <code className="text-emerald-400 font-mono">0..3</code> (0-idx)</span>
@@ -963,6 +1012,7 @@ export default function MyPersonalTestsPage({ portalMode = 'COMPETITIVE' }: { po
                 <div className="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800">
                   <span className="font-bold text-indigo-300 block mb-1">8. Fill Blank</span>
                   <span className="text-slate-400">Six <code className="text-emerald-400 font-mono">______</code></span>
+                </div>
                 </div>
               </div>
             )}

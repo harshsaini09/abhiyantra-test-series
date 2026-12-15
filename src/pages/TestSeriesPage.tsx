@@ -56,7 +56,7 @@ import {
   Camera,
   FileText,
 } from 'lucide-react';
-import { AI_SYSTEM_PROMPT, SCHOOL_SUBJECTIVE_AI_PROMPT } from '../utils/sampleData';
+import { buildObjectiveAiPrompt, SCHOOL_SUBJECTIVE_AI_PROMPT } from '../utils/sampleData';
 import { getGatePaperBadge } from '../utils/gatePapers';
 
 interface OfficialTestItem {
@@ -381,7 +381,14 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
 
   const handleCopyPrompt = async (kind: 'objective' | 'subjective' = isAcademics ? 'subjective' : 'objective') => {
     try {
-      const promptText = kind === 'subjective' ? SCHOOL_SUBJECTIVE_AI_PROMPT : AI_SYSTEM_PROMPT;
+      const promptText =
+        kind === 'subjective'
+          ? SCHOOL_SUBJECTIVE_AI_PROMPT
+          : buildObjectiveAiPrompt(
+              uploadExamCategory === 'GATE' || uploadExamCategory === 'JEE_MAINS' || uploadExamCategory === 'IIT_JAM'
+                ? uploadExamCategory
+                : 'AUTO'
+            );
       await navigator.clipboard.writeText(promptText);
       setCopiedPrompt(true);
       setCopiedPromptKind(kind);
@@ -805,12 +812,18 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
           if (count === 65 && detectedExam === 'GATE') {
             calculatedDuration = 180;
             calculatedPerQMin = 2.77;
+          } else if (count === 60 && detectedExam === 'IIT_JAM') {
+            calculatedDuration = 180;
+            calculatedPerQMin = 3.0;
           } else if (count === 75 && detectedExam === 'JEE_MAINS') {
             calculatedDuration = 180;
             calculatedPerQMin = 2.4;
           } else if (detectedExam === 'JEE_MAINS') {
             calculatedPerQMin = 2.4;
             calculatedDuration = Math.max(5, Math.round(count * 2.4));
+          } else if (detectedExam === 'IIT_JAM') {
+            calculatedPerQMin = 3.0;
+            calculatedDuration = Math.max(5, Math.round(count * 3.0));
           } else if (detectedExam === 'OTHER') {
             calculatedPerQMin = 2.0;
             calculatedDuration = Math.max(15, Math.round(count * 2.0));
@@ -824,7 +837,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
         let detectedCategory: 'FULL_MOCK' | 'SUBJECT_PACK' | 'TOPIC_TEST' = 'FULL_MOCK';
         if (parsed.category === 'SUBJECT_PACK' || parsed.category === 'TOPIC_TEST' || parsed.category === 'FULL_MOCK') {
           detectedCategory = parsed.category;
-        } else if (count >= 50 || (detectedExam === 'GATE' && count >= 60) || (detectedExam === 'JEE_MAINS' && count >= 70)) {
+        } else if (count >= 50 || (detectedExam === 'GATE' && count >= 60) || (detectedExam === 'IIT_JAM' && count >= 55) || (detectedExam === 'JEE_MAINS' && count >= 70)) {
           detectedCategory = 'FULL_MOCK';
         } else if (count >= 15) {
           detectedCategory = 'SUBJECT_PACK';
@@ -848,7 +861,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
         // 8. Format clean Description
         let cleanDesc = parsed.description || parsed.test?.description || parsed.testData?.description || '';
         if (!cleanDesc) {
-          cleanDesc = `Official ${detectedExam === 'JEE_MAINS' ? 'JEE Mains (NTA Pattern)' : 'GATE (IIT Pattern)'} ${
+          cleanDesc = `Official ${detectedExam === 'JEE_MAINS' ? 'JEE Mains (NTA Pattern)' : detectedExam === 'IIT_JAM' ? 'IIT JAM (Official Pattern)' : 'GATE (IIT Pattern)'} ${
             detectedCategory === 'FULL_MOCK' ? 'Full Mock Test' : detectedSubject ? `${detectedSubject} Test` : 'Mock Test'
           } containing ${count} questions (${computedMarks} Marks). Allocated test duration: ${calculatedDuration} minutes (~${calculatedPerQMin} min/question).`;
         }
