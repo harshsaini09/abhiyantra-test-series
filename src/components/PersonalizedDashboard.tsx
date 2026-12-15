@@ -30,6 +30,7 @@ import { prefetchRouteChunk } from '../App';
 import { hasInProgressTest } from '../utils/storage';
 import { ACTIVE_GATE_PAPERS, formatGatePaperLabel } from '../utils/gatePapers';
 import { ACADEMIC_CLASS_OPTIONS, formatAcademicClassLabel } from '../utils/academicClasses';
+import { formatPassScopeLabel, hasExamPassAccess } from '../utils/passAccess';
 import {
   classifyAnnouncementDay,
   filterTodayAndUpcomingAnnouncements,
@@ -286,7 +287,7 @@ export const PersonalizedDashboard: React.FC = () => {
   const navigate = useNavigate();
   const { user, saveOnboarding } = useAuth();
   const cacheKeySuffix = user
-    ? `${user.id || user.email}_${user.hasCompletedTrackOnboarding ? 'on' : 'off'}`
+    ? `${user.id || user.email}_${user.hasCompletedTrackOnboarding ? 'on' : 'off'}_${user.targetExam || 'NONE'}_${user.gateSubject || 'NONE'}_${user.academicClass || 'NONE'}`
     : 'me';
   const [data, setData] = useState<DashboardHomePayload | null>(() =>
     user ? getCachedDashboardHome(cacheKeySuffix) : null
@@ -320,8 +321,11 @@ export const PersonalizedDashboard: React.FC = () => {
       if (!user) return;
       const cachedSnapshot = !forceRefresh ? getCachedDashboardHome(cacheKeySuffix) : null;
       if (cachedSnapshot) {
-        setData((prev) => prev ?? cachedSnapshot);
+        setData(cachedSnapshot);
         setLoading(false);
+      } else {
+        setData(null);
+        setLoading(true);
       }
       try {
         setError(null);
@@ -1246,6 +1250,8 @@ export const PersonalizedDashboard: React.FC = () => {
                       <span className="px-2.5 py-0.5 rounded-full bg-indigo-500/30 border border-indigo-400/30 text-indigo-200 text-[10px] font-extrabold uppercase tracking-wider">
                         {data.competitive!.examCategory === 'JEE_MAINS'
                           ? 'JEE Mains Track'
+                          : data.competitive!.examCategory === 'IIT_JAM'
+                          ? 'IIT JAM Track'
                           : data.competitive!.gatePaper
                           ? `GATE ${data.competitive!.gatePaper} Track`
                           : 'GATE Prep'}
@@ -1261,7 +1267,7 @@ export const PersonalizedDashboard: React.FC = () => {
                       <h2 className="text-base sm:text-lg font-black text-white">
                         {topTest
                           ? topTest.title
-                          : `Practice ${data.competitive!.examCategory === 'JEE_MAINS' ? 'JEE Mains' : 'GATE'} Mock Series`}
+                          : `Practice ${data.competitive!.examCategory === 'JEE_MAINS' ? 'JEE Mains' : data.competitive!.examCategory === 'IIT_JAM' ? 'IIT JAM' : 'GATE'} Mock Series`}
                       </h2>
                       <p className="text-xs text-indigo-200 mt-0.5">
                         Real CBT exam interface, accuracy analytics &amp; weak-topic review.
@@ -1290,6 +1296,41 @@ export const PersonalizedDashboard: React.FC = () => {
                 );
               })()}
             </div>
+
+            {/* Exam-Specific Pro Pass Unlock Prompt */}
+            {!data.isStaff && !hasExamPassAccess(user, data.competitive!.examCategory) && (() => {
+              const compExam = data.competitive!.examCategory;
+              const examName = compExam === 'JEE_MAINS' ? 'JEE Mains' : compExam === 'IIT_JAM' ? 'IIT JAM' : 'GATE';
+              const passPrice = compExam === 'IIT_JAM' ? '₹99' : '₹59';
+              return (
+                <div className="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-r from-amber-50 via-white to-indigo-50 border border-amber-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-start gap-3 min-w-0">
+                    <div className="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0">
+                      <Lock className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs sm:text-sm font-black text-slate-900">
+                        Unlock {examName} Pro Pass ({passPrice})
+                      </p>
+                      <p className="text-[11px] text-slate-600 mt-0.5">
+                        {user?.isSubscribed
+                          ? `Your ${formatPassScopeLabel(user)} remains preserved. Unlocking ${examName} paid mocks requires the ${examName} Pass.`
+                          : `Get full access to all ${examName} mock tests, AI weak-topic diagnosis, and custom builder.`}
+                      </p>
+                    </div>
+                  </div>
+                  <Link
+                    to="/pricing"
+                    onTouchStart={() => prefetchRouteChunk('/pricing')}
+                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black transition shrink-0"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>Upgrade for {passPrice}</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
+                </div>
+              );
+            })()}
 
             {/* Featured Competitive Scheduled Test + Upcoming Plan */}
             {(() => {

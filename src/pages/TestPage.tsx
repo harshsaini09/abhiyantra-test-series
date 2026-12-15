@@ -577,6 +577,8 @@ export default function TestPage() {
               <strong className="text-white font-bold">
                 {user?.targetExam === 'JEE_MAINS'
                   ? 'JEE Mains'
+                  : user?.targetExam === 'IIT_JAM'
+                  ? 'IIT JAM'
                   : user?.targetExam === 'OTHER'
                   ? 'School & College'
                   : user?.gateSubject
@@ -592,7 +594,7 @@ export default function TestPage() {
             }
             className="w-full py-3 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold transition shadow-sm cursor-pointer"
           >
-            Return to My {user?.targetExam === 'OTHER' ? 'School & College' : user?.targetExam === 'JEE_MAINS' ? 'JEE Mains' : 'GATE'} Test Series
+            Return to My {user?.targetExam === 'OTHER' ? 'School & College' : user?.targetExam === 'JEE_MAINS' ? 'JEE Mains' : user?.targetExam === 'IIT_JAM' ? 'IIT JAM' : 'GATE'} Test Series
           </button>
         </div>
       </div>

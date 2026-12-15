@@ -26,7 +26,7 @@ import {
 import { GoogleLogin } from '@react-oauth/google';
 import { useAuth } from '../context/AuthContext';
 import { formatGatePaperLabel } from '../utils/gatePapers';
-import { formatPassScopeLabel } from '../utils/passAccess';
+import { formatPassScopeLabel, hasExamPassAccess } from '../utils/passAccess';
 import { prefetchRouteChunk } from '../App';
 import { resolvePortalFromRoute, type PortalMode } from '../utils/portalContext';
 import MobileQuickFinder from './MobileQuickFinder';
@@ -58,12 +58,15 @@ export default function Navbar({ portalOverride }: NavbarProps) {
     ['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(user?.email?.toLowerCase() || '');
   const isTeacher = user?.role === 'TEACHER';
   const isTeacherOrAdmin = isMasterAdmin || isTeacher;
-  const isProPassHolder = Boolean(user?.isSubscribed);
-  const isPassUnlocked = isTeacherOrAdmin || isProPassHolder;
-
   // Competitive track state strictly excludes 'OTHER'
   const competitiveExam: 'GATE' | 'JEE_MAINS' | 'IIT_JAM' =
     targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : targetExam === 'IIT_JAM' ? 'IIT_JAM' : 'GATE';
+  const hasCompetitiveExamTrack =
+    user?.targetExam === 'GATE' || user?.targetExam === 'JEE_MAINS' || user?.targetExam === 'IIT_JAM';
+  const isProPassHolder = hasCompetitiveExamTrack
+    ? Boolean(user && hasExamPassAccess(user, competitiveExam))
+    : Boolean(user?.isSubscribed);
+  const isPassUnlocked = isTeacherOrAdmin || isProPassHolder;
 
   useEffect(() => {
     document.body.classList.add('has-mobile-bottom-nav');
@@ -373,7 +376,7 @@ export default function Navbar({ portalOverride }: NavbarProps) {
                         <span className="px-1.5 py-0.2 rounded text-[9px] font-black bg-blue-600 text-white shrink-0">
                           TEACHER
                         </span>
-                      ) : user.isSubscribed ? (
+                      ) : isProPassHolder ? (
                         <span className="px-1.5 py-0.2 rounded text-[9px] font-black bg-gradient-to-r from-amber-500 to-orange-500 text-white shrink-0">
                           PRO
                         </span>
@@ -405,11 +408,11 @@ export default function Navbar({ portalOverride }: NavbarProps) {
                           <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-blue-100 text-blue-800 border border-blue-200">
                             FACULTY / TEACHER
                           </span>
-                        ) : user.isSubscribed ? (
+                        ) : isProPassHolder ? (
                           <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
                             {formatPassScopeLabel(user).toUpperCase()}
                           </span>
-                        ) : portal === 'COMPETITIVE' ? (
+                        ) : (portal === 'COMPETITIVE' || hasCompetitiveExamTrack) ? (
                           <Link
                             to="/pricing"
                             onClick={() => setDropdownOpen(false)}
@@ -427,8 +430,10 @@ export default function Navbar({ portalOverride }: NavbarProps) {
                             ? 'Master Administrator'
                             : isTeacher
                             ? 'Faculty / Teacher Access'
-                            : user.isSubscribed
+                            : isProPassHolder
                             ? `Active (${formatPassScopeLabel(user)})`
+                            : user.isSubscribed
+                            ? `${formatPassScopeLabel(user)} saved · Upgrade for ${competitiveExam === 'JEE_MAINS' ? 'JEE' : competitiveExam === 'IIT_JAM' ? 'IIT JAM' : 'GATE'}`
                             : 'Registered Student'}
                         </span>
                       </div>
@@ -445,6 +450,8 @@ export default function Navbar({ portalOverride }: NavbarProps) {
                             className={`text-[10px] font-bold px-1.5 py-0.2 rounded-full border ${
                               competitiveExam === 'JEE_MAINS'
                                 ? 'bg-cyan-100/70 border-cyan-200 text-cyan-800'
+                                : competitiveExam === 'IIT_JAM'
+                                ? 'bg-violet-100/70 border-violet-200 text-violet-800'
                                 : 'bg-indigo-100/70 border-indigo-200 text-indigo-800'
                             }`}
                           >
@@ -452,6 +459,10 @@ export default function Navbar({ portalOverride }: NavbarProps) {
                               ? isTeacherOrAdmin
                                 ? 'JEE Mains Active'
                                 : 'JEE Mains (Locked)'
+                              : competitiveExam === 'IIT_JAM'
+                              ? isTeacherOrAdmin
+                                ? 'IIT JAM Active'
+                                : 'IIT JAM (Locked)'
                               : isTeacherOrAdmin
                               ? 'GATE Active'
                               : user?.gateSubject
@@ -460,20 +471,20 @@ export default function Navbar({ portalOverride }: NavbarProps) {
                           </span>
                         </div>
                         {isTeacherOrAdmin ? (
-                          <div className="grid grid-cols-2 gap-1.5 p-1 bg-white border border-slate-200 rounded-xl shadow-2xs">
+                          <div className="grid grid-cols-3 gap-1 p-1 bg-white border border-slate-200 rounded-xl shadow-2xs">
                             <button
                               type="button"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 setTargetExam('GATE');
                               }}
-                              className={`flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                              className={`flex items-center justify-center gap-1 py-1.5 px-1.5 rounded-lg text-[10px] font-bold transition-all cursor-pointer ${
                                 competitiveExam === 'GATE'
                                   ? 'bg-indigo-600 text-white shadow-xs'
                                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                               }`}
                             >
-                              <GraduationCap className="w-3.5 h-3.5" />
+                              <GraduationCap className="w-3 h-3" />
                               <span>GATE</span>
                             </button>
                             <button
@@ -482,14 +493,29 @@ export default function Navbar({ portalOverride }: NavbarProps) {
                                 e.stopPropagation();
                                 setTargetExam('JEE_MAINS');
                               }}
-                              className={`flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                              className={`flex items-center justify-center gap-1 py-1.5 px-1.5 rounded-lg text-[10px] font-bold transition-all cursor-pointer ${
                                 competitiveExam === 'JEE_MAINS'
                                   ? 'bg-cyan-600 text-white shadow-xs'
                                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                               }`}
                             >
-                              <Atom className="w-3.5 h-3.5" />
-                              <span>JEE Mains</span>
+                              <Atom className="w-3 h-3" />
+                              <span>JEE</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setTargetExam('IIT_JAM');
+                              }}
+                              className={`flex items-center justify-center gap-1 py-1.5 px-1.5 rounded-lg text-[10px] font-bold transition-all cursor-pointer ${
+                                competitiveExam === 'IIT_JAM'
+                                  ? 'bg-violet-600 text-white shadow-xs'
+                                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                              }`}
+                            >
+                              <Sparkles className="w-3 h-3" />
+                              <span>JAM</span>
                             </button>
                           </div>
                         ) : (
@@ -498,6 +524,11 @@ export default function Navbar({ portalOverride }: NavbarProps) {
                               <>
                                 <Atom className="w-4 h-4 text-cyan-600 shrink-0" />
                                 <span>JEE Mains Examination</span>
+                              </>
+                            ) : user?.targetExam === 'IIT_JAM' ? (
+                              <>
+                                <Sparkles className="w-4 h-4 text-violet-600 shrink-0" />
+                                <span>IIT JAM Examination</span>
                               </>
                             ) : user?.targetExam === 'OTHER' ? (
                               <>
@@ -720,6 +751,8 @@ export default function Navbar({ portalOverride }: NavbarProps) {
                       className={`flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-full border text-[11px] sm:text-xs font-bold transition-all cursor-pointer ${
                         competitiveExam === 'JEE_MAINS'
                           ? 'bg-cyan-50 border-cyan-200 text-cyan-800 hover:bg-cyan-100/80'
+                          : competitiveExam === 'IIT_JAM'
+                          ? 'bg-violet-50 border-violet-200 text-violet-800 hover:bg-violet-100/80'
                           : 'bg-indigo-50 border-indigo-200 text-indigo-800 hover:bg-indigo-100/80'
                       }`}
                       title="Switch Competitive Exam"
@@ -728,6 +761,11 @@ export default function Navbar({ portalOverride }: NavbarProps) {
                         <>
                           <Atom className="w-3.5 h-3.5 text-cyan-600 shrink-0" />
                           <span>JEE</span>
+                        </>
+                      ) : competitiveExam === 'IIT_JAM' ? (
+                        <>
+                          <Sparkles className="w-3.5 h-3.5 text-violet-600 shrink-0" />
+                          <span>IIT JAM</span>
                         </>
                       ) : (
                         <>
@@ -777,6 +815,22 @@ export default function Navbar({ portalOverride }: NavbarProps) {
                             <span>JEE Mains</span>
                           </div>
                           {competitiveExam === 'JEE_MAINS' && <Check className="w-3.5 h-3.5 text-cyan-600" />}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setTargetExam('IIT_JAM');
+                            setExamDropdownOpen(false);
+                          }}
+                          className={`w-full flex items-center justify-between px-3 py-2 text-xs font-semibold hover:bg-slate-50 transition cursor-pointer ${
+                            competitiveExam === 'IIT_JAM' ? 'text-violet-600 bg-violet-50/50 font-bold' : 'text-slate-700'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2">
+                            <Sparkles className="w-4 h-4 text-violet-600" />
+                            <span>IIT JAM</span>
+                          </div>
+                          {competitiveExam === 'IIT_JAM' && <Check className="w-3.5 h-3.5 text-violet-600" />}
                         </button>
                       </div>
                     )}

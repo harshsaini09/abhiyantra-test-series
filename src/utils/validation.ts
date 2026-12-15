@@ -254,7 +254,7 @@ export function validateTestJSON(data: unknown): { valid: boolean; errors: Valid
       defaultSubject: obj.defaultSubject ? (obj.defaultSubject as string).trim() : undefined,
       defaultTopic: obj.defaultTopic ? (obj.defaultTopic as string).trim() : undefined,
       examCategory:
-        obj.examCategory === 'JEE_MAINS' || obj.examCategory === 'OTHER' || obj.examCategory === 'GATE'
+        obj.examCategory === 'JEE_MAINS' || obj.examCategory === 'IIT_JAM' || obj.examCategory === 'OTHER' || obj.examCategory === 'GATE'
           ? obj.examCategory
           : undefined,
       gatePaper: typeof obj.gatePaper === 'string' ? obj.gatePaper : undefined,

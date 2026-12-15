@@ -1143,6 +1143,11 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                   <Atom className="w-3.5 h-3.5 text-cyan-400" />
                   <span>Teacher-Curated JEE Mains 2026/2027 Papers</span>
                 </>
+              ) : examFilter === 'IIT_JAM' ? (
+                <>
+                  <Sparkles className="w-3.5 h-3.5 text-violet-400" />
+                  <span>Teacher-Curated IIT JAM 2026/2027 Papers</span>
+                </>
               ) : examFilter === 'OTHER' ? (
                 <>
                   <BookOpen className="w-3.5 h-3.5 text-amber-400" />
@@ -1159,6 +1164,8 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
             <h1 className="text-3xl sm:text-5xl font-black tracking-tight text-white">
               {examFilter === 'JEE_MAINS'
                 ? 'Official JEE Mains Test Series'
+                : examFilter === 'IIT_JAM'
+                ? 'Official IIT JAM Test Series'
                 : examFilter === 'OTHER'
                 ? 'Class 8th–12th, B.Tech & Custom Exams'
                 : 'Official GATE Test Series'}
@@ -1167,6 +1174,8 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
             <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
               {examFilter === 'JEE_MAINS'
                 ? 'Full 75-question mock simulations and subject packs (Physics, Chemistry, Mathematics). Modeled strictly after the NTA CBT interface with +4 / -1 marking and section-wise analysis.'
+                : examFilter === 'IIT_JAM'
+                ? 'Full 60-question IIT JAM mock simulations (MCQ, MSQ & NAT) and subject packs. Modeled after the official IIT JAM CBT interface with real-time rank and topic-wise analytics.'
                 : examFilter === 'OTHER'
                 ? 'Dynamic test papers with teacher-defined questions, custom marks per question (1m, 2m, 3m, 5m, 10m), multiple sections, and zero negative marking.'
                 : 'Full-length 65-question mocks and sectional subject packs crafted strictly by IIT & GATE faculty. Experience the identical TCS-iON CBT screen, official marking scheme, and real-time percentile analysis.'}
@@ -1177,6 +1186,8 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                 <ShieldCheck className="w-4 h-4 text-emerald-400" />
                 {examFilter === 'JEE_MAINS'
                   ? 'Authentic NTA JEE Pattern'
+                  : examFilter === 'IIT_JAM'
+                  ? 'Authentic IIT JAM Pattern'
                   : examFilter === 'OTHER'
                   ? 'Dynamic Sectional Pattern'
                   : 'Authentic GATE IIT Pattern'}
@@ -1189,6 +1200,8 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                 <Award className="w-4 h-4 text-indigo-400" />
                 {examFilter === 'JEE_MAINS'
                   ? 'Physics · Chemistry · Maths'
+                  : examFilter === 'IIT_JAM'
+                  ? 'MCQ · MSQ · NAT Sections'
                   : examFilter === 'OTHER'
                   ? 'Board & University Subjects'
                   : 'DA / AE / CE · Aptitude / Math'}
@@ -1216,7 +1229,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                 className="px-6 py-3.5 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-bold rounded-2xl text-xs sm:text-sm shadow-lg shadow-amber-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-95"
               >
                 <Sparkles className="w-4 h-4" />
-                <span>Unlock All Papers (₹29)</span>
+                <span>{examFilter === 'IIT_JAM' ? 'Unlock IIT JAM Papers (₹99)' : 'Unlock All Papers (₹29)'}</span>
               </button>
             ) : (
               <div className="px-4 py-3 bg-emerald-950/60 border border-emerald-500/30 rounded-2xl text-emerald-300 text-xs font-semibold flex items-center gap-2">
@@ -1239,10 +1252,18 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
               </div>
               <div className="space-y-0.5">
                 <h3 className="font-bold text-sm sm:text-base text-slate-900">
-                  Unlock Full Access to All Teacher-Made Test Series
+                  Unlock Full Access to All {examFilter === 'IIT_JAM' ? 'IIT JAM' : examFilter === 'JEE_MAINS' ? 'JEE Mains' : 'GATE'} Test Series
                 </h3>
                 <p className="text-xs text-slate-600">
-                  Get instant unlimited access to all locked papers for just <strong className="text-indigo-700">₹29</strong> (Subject & Topic Booster) or <strong className="text-indigo-700">₹59</strong> (Complete Pro Pass with Personal Test Builder). Free sample mocks can be taken anytime without a pass.
+                  {examFilter === 'IIT_JAM' ? (
+                    <>
+                      Get instant unlimited access to all locked IIT JAM papers for <strong className="text-violet-700">₹99</strong> (IIT JAM Complete Pro Pass). Free sample mocks can be taken anytime without a pass.
+                    </>
+                  ) : (
+                    <>
+                      Get instant unlimited access to all locked papers for just <strong className="text-indigo-700">₹29</strong> (Subject &amp; Topic Booster) or <strong className="text-indigo-700">₹59</strong> (Complete Pro Pass with Personal Test Builder). Free sample mocks can be taken anytime without a pass.
+                    </>
+                  )}
                 </p>
               </div>
             </div>
@@ -1250,7 +1271,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
               onClick={() => setIsPaymentModalOpen(true)}
               className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-md transition-all shrink-0 cursor-pointer"
             >
-              Unlock Now for ₹29 &rarr;
+              {examFilter === 'IIT_JAM' ? 'Unlock Now for ₹99 →' : 'Unlock Now for ₹29 →'}
             </button>
           </div>
         )}
@@ -1268,7 +1289,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
               ) : (
                 <>
                   {/* GATE Toggle: shown if faculty/admin, OR student enrolled in GATE, OR guest on GATE track */}
-                  {(isTeacherOrAdmin || (!user ? targetExam !== 'JEE_MAINS' : user.targetExam === 'GATE')) && (
+                  {(isTeacherOrAdmin || (!user ? targetExam === 'GATE' : user.targetExam === 'GATE')) && (
                     <button
                       type="button"
                       onClick={() => setExamFilter('GATE')}
@@ -1378,7 +1399,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
               <div className="flex flex-wrap items-center gap-1.5">
                 {[
                   { id: 'ALL', label: 'All Series' },
-                  { id: 'FULL_MOCK', label: examFilter === 'JEE_MAINS' ? 'Full Mocks (75 Qs)' : 'Full Mocks (65 Qs)' },
+                  { id: 'FULL_MOCK', label: examFilter === 'JEE_MAINS' ? 'Full Mocks (75 Qs)' : examFilter === 'IIT_JAM' ? 'Full Mocks (60 Qs)' : 'Full Mocks (65 Qs)' },
                   { id: 'SUBJECT_PACK', label: 'Subject Packs' },
                   { id: 'TOPIC_TEST', label: 'Chapter Tests' },
                 ].map((cat) => (
@@ -1503,11 +1524,13 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
 
             <div className="space-y-2 max-w-md mx-auto">
               <h2 className="text-2xl font-bold text-slate-900 tracking-tight">
-                {tests.length === 0 ? 'Official Test Series Under Preparation' : 'No Matching Tests Found'}
+                {tests.length === 0
+                  ? `${examFilter === 'IIT_JAM' ? 'IIT JAM' : examFilter === 'JEE_MAINS' ? 'JEE Mains' : examFilter === 'OTHER' ? 'School & College' : 'GATE'} Test Series Under Preparation`
+                  : 'No Matching Tests Found'}
               </h2>
               <p className="text-xs sm:text-sm text-slate-500 leading-relaxed">
                 {tests.length === 0
-                  ? 'Faculty mock tests and national level papers are being curated. Check back soon or upload new papers if you are an instructor.'
+                  ? `Faculty mock tests for ${examFilter === 'IIT_JAM' ? 'IIT JAM' : examFilter === 'JEE_MAINS' ? 'JEE Mains' : examFilter === 'OTHER' ? 'School & College' : 'GATE'} are being curated. Check back soon or upload new papers if you are an instructor.`
                   : 'Try adjusting your search query or switching categories.'}
               </p>
             </div>
@@ -1635,6 +1658,11 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                         <span>⚛️</span>
                         <span>JEE Mains</span>
                       </span>
+                    ) : test.examCategory === 'IIT_JAM' ? (
+                      <span className="px-2.5 py-1 rounded-lg text-[11px] font-extrabold tracking-wide border bg-violet-50 text-violet-800 border-violet-200 whitespace-nowrap inline-flex items-center gap-1">
+                        <span>🔬</span>
+                        <span>IIT JAM</span>
+                      </span>
                     ) : test.examCategory === 'OTHER' ? (
                       <span className="px-2.5 py-1 rounded-lg text-[11px] font-extrabold tracking-wide border bg-amber-50 text-amber-800 border-amber-200 whitespace-nowrap inline-flex items-center gap-1">
                         <span>📚</span>
@@ -1648,7 +1676,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                     )}
                     <span className="px-2.5 py-1 rounded-lg text-[11px] font-bold uppercase tracking-wider bg-slate-100 text-slate-700 border border-slate-200/80 whitespace-nowrap">
                       {test.category === 'FULL_MOCK'
-                        ? (test.examCategory === 'JEE_MAINS' ? 'Full 75-Q Mock' : test.examCategory === 'OTHER' ? 'Mock Test' : 'Full 65-Q Mock')
+                        ? (test.examCategory === 'JEE_MAINS' ? 'Full 75-Q Mock' : test.examCategory === 'IIT_JAM' ? 'Full 60-Q Mock' : test.examCategory === 'OTHER' ? 'Mock Test' : 'Full 65-Q Mock')
                         : test.category === 'SUBJECT_PACK'
                         ? 'Subject Pack'
                         : 'Topic Test'}
@@ -1666,7 +1694,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                       {test.title}
                     </h3>
                     <p className="text-xs text-slate-500 line-clamp-2 mt-1.5 leading-relaxed">
-                      {test.description || `Teacher-prepared official mock paper for All-India ${test.examCategory === 'JEE_MAINS' ? 'JEE Mains' : 'GATE'} preparation.`}
+                      {test.description || `Teacher-prepared official mock paper for All-India ${test.examCategory === 'JEE_MAINS' ? 'JEE Mains' : test.examCategory === 'IIT_JAM' ? 'IIT JAM' : 'GATE'} preparation.`}
                     </p>
                   </div>
 
@@ -2165,7 +2193,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                     required
                     value={uploadTitle}
                     onChange={(e) => setUploadTitle(e.target.value)}
-                    placeholder={uploadExamCategory === 'JEE_MAINS' ? 'e.g. JEE Mains 2026 All India Full Mock #1' : 'e.g. GATE CS 2026 All India Full Mock #1'}
+                    placeholder={uploadExamCategory === 'JEE_MAINS' ? 'e.g. JEE Mains 2026 All India Full Mock #1' : uploadExamCategory === 'IIT_JAM' ? 'e.g. IIT JAM 2026 All India Full Mock #1' : 'e.g. GATE CS 2026 All India Full Mock #1'}
                     className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium"
                   />
                 </div>
@@ -2196,7 +2224,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                       className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 font-semibold"
                     >
                       <option value="FULL_MOCK">
-                        {uploadExamCategory === 'JEE_MAINS' ? 'Full 75-Q Mock' : uploadExamCategory === 'OTHER' ? 'Full Mock Test' : 'Full 65-Q Mock'}
+                        {uploadExamCategory === 'JEE_MAINS' ? 'Full 75-Q Mock' : uploadExamCategory === 'IIT_JAM' ? 'Full 60-Q Mock' : uploadExamCategory === 'OTHER' ? 'Full Mock Test' : 'Full 65-Q Mock'}
                       </option>
                       <option value="SUBJECT_PACK">Subject Pack</option>
                       <option value="TOPIC_TEST">Topic Test</option>
@@ -2311,10 +2339,10 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                     <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mr-1">Presets:</span>
                     <button
                       type="button"
-                      onClick={() => applyPacingPreset(uploadExamCategory === 'JEE_MAINS' ? 2.4 : 2.77)}
+                      onClick={() => applyPacingPreset(uploadExamCategory === 'JEE_MAINS' ? 2.4 : uploadExamCategory === 'IIT_JAM' ? 3.0 : 2.77)}
                       className="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-white hover:bg-indigo-50 hover:text-indigo-700 text-slate-600 border border-slate-200 transition cursor-pointer"
                     >
-                      Exam Standard ({uploadExamCategory === 'JEE_MAINS' ? '2.4 min' : '2.77 min'})
+                      Exam Standard ({uploadExamCategory === 'JEE_MAINS' ? '2.4 min' : uploadExamCategory === 'IIT_JAM' ? '3.0 min' : '2.77 min'})
                     </button>
                     <button
                       type="button"
@@ -2733,7 +2761,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                       className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 font-semibold"
                     >
                       <option value="FULL_MOCK">
-                        {editExamCategory === 'JEE_MAINS' ? 'Full 75-Q Mock' : editExamCategory === 'OTHER' ? 'Full Mock Test' : 'Full 65-Q Mock'}
+                        {editExamCategory === 'JEE_MAINS' ? 'Full 75-Q Mock' : editExamCategory === 'IIT_JAM' ? 'Full 60-Q Mock' : editExamCategory === 'OTHER' ? 'Full Mock Test' : 'Full 65-Q Mock'}
                       </option>
                       <option value="SUBJECT_PACK">Subject Pack</option>
                       <option value="TOPIC_TEST">Topic Test</option>
@@ -2821,10 +2849,10 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                     <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mr-1">Presets:</span>
                     <button
                       type="button"
-                      onClick={() => applyEditPacingPreset(editExamCategory === 'JEE_MAINS' ? 2.4 : 2.77)}
+                      onClick={() => applyEditPacingPreset(editExamCategory === 'JEE_MAINS' ? 2.4 : editExamCategory === 'IIT_JAM' ? 3.0 : 2.77)}
                       className="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-white hover:bg-indigo-50 hover:text-indigo-700 text-slate-600 border border-slate-200 transition cursor-pointer"
                     >
-                      Exam Standard ({editExamCategory === 'JEE_MAINS' ? '2.4 min' : '2.77 min'})
+                      Exam Standard ({editExamCategory === 'JEE_MAINS' ? '2.4 min' : editExamCategory === 'IIT_JAM' ? '3.0 min' : '2.77 min'})
                     </button>
                     <button
                       type="button"

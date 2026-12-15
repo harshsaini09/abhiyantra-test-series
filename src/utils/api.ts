@@ -52,6 +52,7 @@ export function clearUserScopedCaches(): void {
   clearAllMemoryCache();
   removeLocalSwrPrefix('abhiyantra_courses_v1_');
   removeLocalSwrPrefix('abhiyantra_official_tests_v3_');
+  removeLocalSwrPrefix(OFFICIAL_TESTS_CACHE_PREFIX);
   removeLocalSwrPrefix('abhiyantra_announcements_');
   removeLocalSwrPrefix(DASHBOARD_HOME_CACHE_PREFIX);
   removeLocalSwrPrefix('cbt_');

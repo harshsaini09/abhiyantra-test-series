@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import type { UserProfile, TestResults, TargetExamTrack, AcademicClassCode } from '../types';
 import {
   clearDashboardHomeCache,
+  clearUserScopedCaches,
   fetchCurrentUser,
   invalidateOfficialTestSeriesCache,
   loginWithGoogleApi,
@@ -292,7 +293,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     academicClass?: AcademicClassCode | 'NONE' | null;
   }): Promise<UserProfile> => {
     const res = await updateStudySettingsApi(payload);
+    clearUserScopedCaches();
     setUser(res.user);
+    if (res.user.targetExam) {
+      setTargetExamState(res.user.targetExam as TargetExamTrack);
+    }
+    setGateSubjectState(res.user.gateSubject ?? null);
     return res.user;
   };
 

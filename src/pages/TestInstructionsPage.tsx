@@ -258,6 +258,8 @@ export const TestInstructionsPage: React.FC = () => {
             <strong>
               {user?.targetExam === 'JEE_MAINS'
                 ? 'JEE Mains'
+                : user?.targetExam === 'IIT_JAM'
+                ? 'IIT JAM'
                 : user?.targetExam === 'OTHER'
                 ? 'School & College'
                 : user?.gateSubject

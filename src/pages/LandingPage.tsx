@@ -15,6 +15,7 @@ import { AuthGateModal } from '../components/AuthGate';
 import { sampleTestData } from '../utils/sampleData';
 import { hasInProgressTest } from '../utils/storage';
 import { useAuth } from '../context/AuthContext';
+import { hasExamPassAccess } from '../utils/passAccess';
 import { prefetchRouteChunk } from '../App';
 
 const PaymentModal = lazy(() =>
@@ -23,7 +24,9 @@ const PaymentModal = lazy(() =>
 
 export default function LandingPage() {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, targetExam } = useAuth();
+  const activeLandingExam = targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : targetExam === 'IIT_JAM' ? 'IIT_JAM' : 'GATE';
+  const hasActivePassForLanding = Boolean(user && hasExamPassAccess(user, activeLandingExam));
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showResumeBanner, setShowResumeBanner] = useState(false);
@@ -137,12 +140,12 @@ export default function LandingPage() {
             The Engine of Engineering Excellence
           </h1>
           <p className="mt-3 text-xs sm:text-base text-slate-300 max-w-2xl mx-auto leading-relaxed">
-            Real exam simulation environment for <strong className="text-white font-bold">GATE</strong> &amp; <strong className="text-white font-bold">JEE Mains</strong> with official marking blueprints, TCS-iON / NTA user interfaces, virtual calculator, and deep performance analytics.
+            Real exam simulation environment for <strong className="text-white font-bold">GATE</strong>, <strong className="text-white font-bold">IIT JAM</strong> &amp; <strong className="text-white font-bold">JEE Mains</strong> with official marking blueprints, TCS-iON / NTA user interfaces, virtual calculator, and deep performance analytics.
           </p>
 
           {/* Quick Action CTAs */}
           <div className="mt-8 flex flex-col sm:flex-row flex-wrap justify-center gap-3 w-full sm:w-auto max-w-md sm:max-w-none">
-            {user?.isSubscribed ? (
+            {hasActivePassForLanding ? (
               <div className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-sm font-bold rounded-xl shadow-xs cursor-default">
                 <CheckCircle className="w-4 h-4 text-emerald-400" />
                 <span>Pro Pass Active</span>
@@ -153,7 +156,7 @@ export default function LandingPage() {
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:from-amber-500 hover:to-amber-700 text-slate-950 text-sm font-black rounded-xl shadow-lg hover:shadow-amber-500/25 transition-all cursor-pointer"
               >
                 <Sparkles className="w-4 h-4 text-slate-950 fill-current" />
-                Get Full Pass (₹59)
+                {activeLandingExam === 'IIT_JAM' ? 'Get IIT JAM Pass (₹99)' : 'Get Full Pass (₹59)'}
               </button>
             )}
             <button
