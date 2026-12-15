@@ -490,6 +490,7 @@ export interface DashboardHomePayload {
         durationMinutes: number;
         opensAt: string | null;
         requiresAnswerSheet: boolean;
+        isAttempted?: boolean;
       } | null;
     }>;
     recentReports: Array<{
@@ -607,6 +608,7 @@ export interface DashboardHomePayload {
         durationMinutes: number;
         isFree?: boolean;
         opensAt: string | null;
+        isAttempted?: boolean;
       } | null;
     }>;
     recentReports: Array<{

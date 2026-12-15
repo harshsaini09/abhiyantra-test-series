@@ -25,6 +25,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import Navbar from './Navbar';
+import { DoneHangTag, DoneMiniTag } from './DoneHangTag';
 import { useAuth } from '../context/AuthContext';
 import { prefetchRouteChunk } from '../App';
 import { hasInProgressTest } from '../utils/storage';
@@ -79,6 +80,7 @@ interface ScheduleGridItem {
     totalMarks: number;
     durationMinutes: number;
     opensAt: string | null;
+    isAttempted?: boolean;
   } | null;
 }
 
@@ -157,8 +159,9 @@ function AnnouncementScheduleGrid({
         (() => {
           const isTodayHero = topStatus === 'TODAY';
           return (
-            <div className={`md:col-span-7 p-4 sm:p-5 rounded-2xl bg-white border-2 ${heroBorder} shadow-2xs flex flex-col justify-between space-y-3`}>
-              <div className="space-y-2">
+            <div className={`relative md:col-span-7 p-4 sm:p-5 rounded-2xl bg-white border-2 ${linked?.isAttempted ? 'border-emerald-300' : heroBorder} shadow-2xs flex flex-col justify-between space-y-3`}>
+              {linked?.isAttempted && <DoneHangTag />}
+              <div className={`space-y-2 ${linked?.isAttempted ? 'pr-12' : ''}`}>
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <span
                     className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${
@@ -263,13 +266,16 @@ function AnnouncementScheduleGrid({
                     <span className="text-[9px] font-bold">{badge ? badge.month : 'PLAN'}</span>
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <p className="text-xs font-bold text-slate-900 truncate">{item.title}</p>
-                      {isTodayItem && (
-                        <span className={`px-1.5 py-0.2 rounded text-[9px] font-black shrink-0 ${todayBadgeBg}`}>
-                          TODAY
-                        </span>
-                      )}
+                    <div className="flex items-center justify-between gap-1.5 min-w-0">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <p className="text-xs font-bold text-slate-900 truncate">{item.title}</p>
+                        {isTodayItem && (
+                          <span className={`px-1.5 py-0.2 rounded text-[9px] font-black shrink-0 ${todayBadgeBg}`}>
+                            TODAY
+                          </span>
+                        )}
+                      </div>
+                      {item.linkedTest?.isAttempted && <DoneMiniTag />}
                     </div>
                     <p className="text-[11px] text-slate-500 truncate">{item.timeSlot || item.targetClass}</p>
                   </div>
@@ -1357,6 +1363,7 @@ export const PersonalizedDashboard: React.FC = () => {
                           totalMarks: t.totalMarks,
                           durationMinutes: t.durationMinutes,
                           opensAt: t.opensAt,
+                          isAttempted: (t as any).isAttempted,
                         },
                       };
                     });

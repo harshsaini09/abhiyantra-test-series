@@ -67,7 +67,7 @@ router.get('/', async (req: Request, res: Response) => {
       where.targetClass = normalizeAcademicClass(targetClassRaw, true) || targetClassRaw;
     }
 
-    const [rawAnnouncements, skillEnrollment] = await Promise.all([
+    const [rawAnnouncements, skillEnrollment, userReports] = await Promise.all([
       prisma.academicAnnouncement.findMany({
         where,
         orderBy: [
@@ -100,6 +100,12 @@ router.get('/', async (req: Request, res: Response) => {
             select: { id: true },
           })
         : Promise.resolve(null),
+      liveUser && !isStaff
+        ? prisma.reportCard.findMany({
+            where: { userId: liveUser.id },
+            select: { publishedTestId: true, testTitle: true },
+          })
+        : Promise.resolve([]),
     ]);
 
     // Strict Track & Class Isolation: each student only sees announcements for their enrolled track(s)/class
@@ -129,12 +135,30 @@ router.get('/', async (req: Request, res: Response) => {
       announcements = announcements.slice(0, limit);
     }
 
+    const attemptedTestIds = new Set(
+      userReports.map((r) => r.publishedTestId).filter((id): id is string => Boolean(id))
+    );
+    const attemptedTitles = new Set(
+      userReports.map((r) => r.testTitle.trim().toLowerCase()).filter(Boolean)
+    );
+    const enrichedAnnouncements = announcements.map((a) => ({
+      ...a,
+      linkedTest: a.linkedTest
+        ? {
+            ...a.linkedTest,
+            isAttempted:
+              attemptedTestIds.has(a.linkedTest.id) ||
+              attemptedTitles.has(a.linkedTest.title.trim().toLowerCase()),
+          }
+        : null,
+    }));
+
     if (liveUser) {
       res.setHeader('Cache-Control', 'private, no-store');
     } else {
       res.setHeader('Cache-Control', 'public, max-age=30, s-maxage=60, stale-while-revalidate=120');
     }
-    return res.json({ announcements, serverNow: new Date().toISOString() });
+    return res.json({ announcements: enrichedAnnouncements, serverNow: new Date().toISOString() });
   } catch (err) {
     console.error('GET /api/announcements error:', err);
     return res.status(500).json({ error: 'Failed to load announcements.' });

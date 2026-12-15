@@ -193,6 +193,12 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
 
             const dedupedBoardReports = deduplicateReportCards(rawBoardReports);
             const boardMetrics = computeReportMetrics(dedupedBoardReports);
+            const attemptedBoardTestIds = new Set(
+              rawBoardReports.map((r) => r.publishedTestId).filter((id): id is string => Boolean(id))
+            );
+            const attemptedBoardTitles = new Set(
+              rawBoardReports.map((r) => r.testTitle.trim().toLowerCase()).filter(Boolean)
+            );
             const boardReports = dedupedBoardReports.slice(0, 3);
             const totalBoardsCount = boardMetrics.totalTests;
             const avgScorePercent = boardMetrics.avgScorePercent;
@@ -239,6 +245,9 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
                   ? {
                       ...a.linkedTest,
                       opensAt: a.linkedTest.opensAt ? a.linkedTest.opensAt.toISOString() : null,
+                      isAttempted:
+                        attemptedBoardTestIds.has(a.linkedTest.id) ||
+                        attemptedBoardTitles.has(a.linkedTest.title.trim().toLowerCase()),
                     }
                   : null,
               })),
@@ -526,6 +535,15 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
               }),
             ]);
 
+            const attemptedCompTestIds = new Set(
+              rawCompReports.map((r) => r.publishedTestId).filter((id): id is string => Boolean(id))
+            );
+            const attemptedCompTitles = new Set(
+              rawCompReports.map((r) => r.testTitle.trim().toLowerCase()).filter(Boolean)
+            );
+            const isCompTestAttempted = (id: string, title: string) =>
+              attemptedCompTestIds.has(id) || attemptedCompTitles.has(title.trim().toLowerCase());
+
             const todayIstKey = getIstDateKey(now);
             const scheduledTests = scheduledCompRaw
               .filter((t) => {
@@ -537,6 +555,7 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
               .map((t) => ({
                 ...t,
                 opensAt: t.opensAt!.toISOString(),
+                isAttempted: isCompTestAttempted(t.id, t.title),
               }));
 
             const nowMs = now.getTime();
@@ -569,6 +588,7 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
                   ? {
                       ...a.linkedTest,
                       opensAt: a.linkedTest.opensAt ? a.linkedTest.opensAt.toISOString() : null,
+                      isAttempted: isCompTestAttempted(a.linkedTest.id, a.linkedTest.title),
                     }
                   : null,
               }));

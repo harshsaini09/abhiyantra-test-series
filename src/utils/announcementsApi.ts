@@ -31,6 +31,7 @@ export interface LinkedAnnouncementTest {
   gatePaper?: string | null;
   academicClass?: string | null;
   opensAt?: string | null;
+  isAttempted?: boolean;
 }
 
 export interface AcademicAnnouncementItem {

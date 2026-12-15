@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
+import { DoneHangTag } from '../components/DoneHangTag';
 import { ActionButtonLoadingContent } from '../components/ActionWaveLoader';
 import { AnnouncementListSkeleton } from '../components/MobileSkeletons';
 import QuickStartSheet from '../components/QuickStartSheet';
@@ -834,15 +835,18 @@ export default function AcademicAnnouncementsPage() {
               return (
                 <article
                   key={item.id}
-                  className={`bg-white rounded-2xl border p-4 sm:p-5 shadow-xs hover:border-amber-300 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
-                    dayStatus === 'TODAY'
+                  className={`relative bg-white rounded-2xl border p-4 sm:p-5 shadow-xs hover:border-amber-300 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+                    item.linkedTest?.isAttempted
+                      ? 'border-emerald-300'
+                      : dayStatus === 'TODAY'
                       ? 'border-amber-400 ring-2 ring-amber-400/40'
                       : dayStatus === 'PAST'
                       ? 'border-slate-200/80 opacity-85'
                       : 'border-slate-200'
                   }`}
                 >
-                  <div className="flex items-start gap-3.5 min-w-0">
+                  {item.linkedTest?.isAttempted && <DoneHangTag />}
+                  <div className={`flex items-start gap-3.5 min-w-0 ${item.linkedTest?.isAttempted ? 'pr-12 sm:pr-0' : ''}`}>
                     <div
                       className={`w-14 h-14 rounded-2xl flex flex-col items-center justify-center shrink-0 shadow-xs ${meta.dateBgClass}`}
                     >
