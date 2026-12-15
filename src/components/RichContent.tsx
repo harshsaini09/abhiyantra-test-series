@@ -121,6 +121,38 @@ function preprocessMath(raw: string): string {
 function cleanMathForKatex(rawMath: string): string {
   let math = rawMath.trim();
 
+  // 0. Repair accidental literal tab (\t) from single-escaped JSON LaTeX commands (\text, \times, \to, \theta, \tau)
+  math = math.replace(/\t(extbf|extit|ext|imes|heta|au|riangle|o\b)/g, '\\t$1');
+
+  // Protect \ce{...} and \text{...}/\mathrm{...} blocks (with arbitrary brace depth) from heuristic replacements
+  const protectedBlocks: string[] = [];
+  const maskMacros = (input: string): string => {
+    const macroPattern = /\\(?:ce|text|textbf|textit|mathrm)\{/g;
+    let out = '';
+    let cursor = 0;
+    let match: RegExpExecArray | null;
+    while ((match = macroPattern.exec(input)) !== null) {
+      if (match.index < cursor) continue;
+      out += input.slice(cursor, match.index);
+      let depth = 1;
+      let i = match.index + match[0].length;
+      while (i < input.length && depth > 0) {
+        if (input[i] === '{' && input[i - 1] !== '\\') depth++;
+        else if (input[i] === '}' && input[i - 1] !== '\\') depth--;
+        i++;
+      }
+      const block = input.slice(match.index, i);
+      const tokenIdx = protectedBlocks.length;
+      protectedBlocks.push(block);
+      out += `__KATEX_PROTECTED_${tokenIdx}__`;
+      cursor = i;
+      macroPattern.lastIndex = i;
+    }
+    return out + input.slice(cursor);
+  };
+
+  math = maskMacros(math);
+
   // 1. Unicode superscripts: x², x³, xⁿ, x⁺¹, x⁻²
   const sups: Record<string, string> = {
     '\u00b0': '0',
@@ -192,6 +224,9 @@ function cleanMathForKatex(rawMath: string): string {
 
   // 6. Algebraic fractions: (A) / (B) -> \frac{A}{B}
   math = math.replace(/\(([^()]+)\)\s*\/\s*\(([^()]+)\)/g, (_m, p1, p2) => `\\frac{${p1.trim()}}{${p2.trim()}}`);
+
+  // Restore protected \ce{...} and \text{...} blocks untouched by math shorthands
+  math = math.replace(/__KATEX_PROTECTED_(\d+)__/g, (_m, idx) => protectedBlocks[Number(idx)] ?? '');
 
   // 7. Clean up double-escaped LaTeX slashes (e.g. \\times -> \times)
   math = math.replace(/\\\\([a-zA-Z]+)/g, '\\$1');
