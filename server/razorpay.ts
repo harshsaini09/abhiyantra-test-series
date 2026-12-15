@@ -300,12 +300,34 @@ export async function handleVerifyPayment(req: AuthenticatedRequest, res: Respon
         return;
       }
 
-      await ensureUserAndActivateSub(authUser.email, authUser.name, resolvedPlan.id);
-      const refreshedUser = await prisma.user.findUnique({
-        where: { id: userId },
-        select: { subscriptionUntil: true },
-      });
-      subscriptionUntilIso = refreshedUser?.subscriptionUntil?.toISOString();
+      if (resolvedPlan.id.startsWith('skill-')) {
+        // Skill course purchase unlocks the specific course without overwriting competitive exam passes
+        if (resolvedPlan.id === 'skill-python-basic') {
+          const pyCourse = await prisma.course.findFirst({
+            where: { slug: 'python-basic' },
+            select: { id: true },
+          });
+          if (pyCourse) {
+            await prisma.courseEnrollment.upsert({
+              where: { userId_courseId: { userId, courseId: pyCourse.id } },
+              update: {},
+              create: { userId, courseId: pyCourse.id },
+            });
+          }
+        }
+        const existingUser = await prisma.user.findUnique({
+          where: { id: userId },
+          select: { subscriptionUntil: true },
+        });
+        subscriptionUntilIso = existingUser?.subscriptionUntil?.toISOString();
+      } else {
+        await ensureUserAndActivateSub(authUser.email, authUser.name, resolvedPlan.id);
+        const refreshedUser = await prisma.user.findUnique({
+          where: { id: userId },
+          select: { subscriptionUntil: true },
+        });
+        subscriptionUntilIso = refreshedUser?.subscriptionUntil?.toISOString();
+      }
 
       await prisma.paymentRecord.upsert({
         where: { utrNumber: razorpay_payment_id },

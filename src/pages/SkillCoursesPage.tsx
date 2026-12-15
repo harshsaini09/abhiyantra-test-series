@@ -496,16 +496,32 @@ export default function SkillCoursesPage() {
                         <span>
                           {course.moduleCount} Modules &bull; {course.lessonCount} Lessons
                         </span>
-                        <span className="font-bold text-emerald-700">Free</span>
+                        {course.isFree ? (
+                          <span className="font-bold text-emerald-700">Free</span>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 font-black text-[11px]">
+                            ₹299 &bull; Pro
+                          </span>
+                        )}
                       </div>
 
                       <div className="flex items-center gap-2">
                         <Link
                           to={`/skills/course/${course.slug}`}
-                          className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold transition-colors"
+                          className={`flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-white text-xs font-extrabold transition-colors ${
+                            !course.isFree && !course.enrolled
+                              ? 'bg-indigo-600 hover:bg-indigo-700'
+                              : 'bg-emerald-600 hover:bg-emerald-700'
+                          }`}
                         >
                           <PlayCircle className="w-4 h-4" />
-                          <span>{course.enrolled ? 'Continue Course' : 'Start Learning'}</span>
+                          <span>
+                            {course.enrolled
+                              ? 'Continue Course'
+                              : !course.isFree
+                              ? 'Unlock for ₹299'
+                              : 'Start Learning'}
+                          </span>
                         </Link>
                         {isTeacherOrAdmin && (
                           <button

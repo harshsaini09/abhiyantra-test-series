@@ -585,11 +585,11 @@ const handleUpdateTargetExam = async (req: AuthenticatedRequest, res: Response):
         });
         invalidateLiveAuthUserCache(user.email);
 
-        // If student opted into Skill Courses alongside School/Competitive, auto-enroll in default Python course
+        // If student opted into Skill Courses alongside School/Competitive, auto-enroll only if starter course is free
         if (includeSkills) {
           const starterCourse =
-            (await prisma.course.findFirst({ where: { slug: 'python-basic', isPublished: true }, select: { id: true } })) ||
-            (await prisma.course.findFirst({ where: { track: 'SKILL', isPublished: true }, select: { id: true } }));
+            (await prisma.course.findFirst({ where: { slug: 'python-basic', isPublished: true, isFree: true }, select: { id: true } })) ||
+            (await prisma.course.findFirst({ where: { track: 'SKILL', isPublished: true, isFree: true }, select: { id: true } }));
           if (starterCourse) {
             await prisma.courseEnrollment.upsert({
               where: { userId_courseId: { userId: existingUser.id, courseId: starterCourse.id } },

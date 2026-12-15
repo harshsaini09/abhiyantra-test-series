@@ -15,6 +15,7 @@ import Navbar from '../components/Navbar';
 import { VideoLessonPlayer } from '../components/VideoLessonPlayer';
 import { PythonWorkspaceIDE } from '../components/PythonWorkspaceIDE';
 import { LessonQuizCard } from '../components/LessonQuizCard';
+import { PaymentModal } from '../components/PaymentModal';
 import { useAuth } from '../context/AuthContext';
 import {
   createProjectApi,
@@ -59,6 +60,7 @@ export default function CourseWorkspacePage() {
   const [requiresEnrollment, setRequiresEnrollment] = useState(false);
   const [requiresSubscription, setRequiresSubscription] = useState(false);
   const [enrolling, setEnrolling] = useState(false);
+  const [showCoursePaymentModal, setShowCoursePaymentModal] = useState(false);
   const [progressByLesson, setProgressByLesson] = useState<Record<string, LessonProgressRecord>>({});
   const [activeLessonId, setActiveLessonId] = useState<string | null>(null);
   const [lessonNotes, setLessonNotes] = useState('');
@@ -177,7 +179,7 @@ export default function CourseWorkspacePage() {
   const handleExplicitEnroll = async () => {
     if (!course || !slug) return;
     if (requiresSubscription) {
-      navigate('/pricing');
+      setShowCoursePaymentModal(true);
       return;
     }
     try {
@@ -430,16 +432,16 @@ export default function CourseWorkspacePage() {
                   </div>
                   <div className="space-y-1.5">
                     <span className="inline-block px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-extrabold uppercase tracking-wider">
-                      {requiresSubscription ? 'Pro Course • Subscription Required' : course.isFree ? 'Free Course • Enrollment Required' : 'Enrollment Required'}
+                      {requiresSubscription ? '₹299 Skill Course • Paywall' : course.isFree ? 'Free Course • Enrollment Required' : 'Enrollment Required'}
                     </span>
                     <h2 className="text-lg font-black text-slate-900">
                       {requiresSubscription
-                        ? 'Upgrade to Unlock Course Lectures & Practice'
+                        ? 'Unlock Python Course & Coding Lab (₹299)'
                         : 'Enroll to Unlock Video Lectures & Coding Lab'}
                     </h2>
                     <p className="text-xs sm:text-sm text-slate-600 max-w-md mx-auto">
                       {requiresSubscription
-                        ? 'You can preview the full syllabus below. Activate a Pro Pass to access lectures, quizzes, and saved workspaces in this course.'
+                        ? 'You can preview the full syllabus below. Purchase the ₹299 Python Skill Course pass to unlock all video lectures, quizzes, and cloud workspaces.'
                         : 'Enroll in this course to unlock video streams, lesson quizzes, starter code, and cloud progress tracking.'}
                     </p>
                   </div>
@@ -455,7 +457,7 @@ export default function CourseWorkspacePage() {
                         {enrolling
                           ? 'Enrolling...'
                           : requiresSubscription
-                          ? 'View Pro Plans & Unlock'
+                          ? 'Unlock Course for ₹299'
                           : 'Enroll Now to Unlock'}
                       </span>
                     </button>
@@ -651,6 +653,39 @@ export default function CourseWorkspacePage() {
           />
         )}
       </main>
+
+      <PaymentModal
+        isOpen={showCoursePaymentModal}
+        onClose={() => setShowCoursePaymentModal(false)}
+        selectedPlan={{
+          id: 'skill-python-basic',
+          name: `${course?.title || 'Python Basic'} — Skill Course & Coding Lab`,
+          price: 299,
+          originalPrice: 999,
+          discountBadge: '70% OFF - Skill Special',
+          durationDays: 365,
+          popular: true,
+          features: [
+            'Full Python Basic Video Lectures & Guided Modules',
+            'In-Browser Python IDE & Cloud Project Sync',
+            'Interactive Lesson Quizzes & Starter Notebooks',
+            '1 Full Year Unlimited Access',
+          ],
+        }}
+        onSuccess={() => {
+          setShowCoursePaymentModal(false);
+          if (slug) {
+            void fetchCourseBySlugApi(slug).then((refreshed) => {
+              setCourse(refreshed.course);
+              setEnrollment(refreshed.enrollment || null);
+              setRequiresEnrollment(Boolean(refreshed.requiresEnrollment));
+              setRequiresSubscription(Boolean(refreshed.requiresSubscription));
+              setProgressByLesson(refreshed.progressByLesson || {});
+              setStatusMessage('Course unlocked! All lectures, quizzes, and coding labs are now available.');
+            });
+          }
+        }}
+      />
     </div>
   );
 }

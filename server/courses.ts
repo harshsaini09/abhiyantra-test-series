@@ -350,6 +350,23 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
   }
 });
 
+async function hasPaidCourseAccess(
+  userId: string,
+  course: { id: string; slug: string; isFree: boolean }
+): Promise<boolean> {
+  if (course.isFree) return true;
+  if (!prisma) return false;
+  const paid = await prisma.paymentRecord.findFirst({
+    where: {
+      userId,
+      status: 'VERIFIED',
+      planId: { in: [`skill-${course.slug}`, `course-${course.id}`, 'skill-python-basic'] },
+    },
+    select: { id: true },
+  });
+  return Boolean(paid);
+}
+
 // ─── GET /api/courses/:slug ──────────────────────────────────────────────
 router.get('/:slug', async (req: Request, res: Response): Promise<void> => {
   try {
@@ -450,9 +467,14 @@ router.get('/:slug', async (req: Request, res: Response): Promise<void> => {
       }
     }
 
-    // Strict Course Enrollment Isolation: Student MUST be explicitly enrolled in this course (and have pass if paid)
+    // Strict Course Enrollment Isolation: Student MUST be explicitly enrolled AND have paid access if paid course
+    const paidAccess =
+      isStaff || !user
+        ? isStaff
+        : await hasPaidCourseAccess(user.id, { id: course.id, slug: course.slug, isFree: course.isFree });
+
     const canAccessPaidContent = Boolean(
-      isStaff || (user && enrollment && (course.isFree || user.isSubscribed))
+      isStaff || (user && enrollment && paidAccess)
     );
 
     const safeCourse = !canAccessPaidContent
@@ -492,7 +514,7 @@ router.get('/:slug', async (req: Request, res: Response): Promise<void> => {
       success: true,
       requiresAuth: !user,
       requiresEnrollment: Boolean(!enrollment && !isStaff),
-      requiresSubscription: Boolean(user && !course.isFree && !user.isSubscribed && !isStaff),
+      requiresSubscription: Boolean(user && !paidAccess && !isStaff),
       course: safeCourse,
       enrollment,
       progressByLesson,
@@ -514,14 +536,15 @@ router.post('/:courseId/enroll', requireAuth, async (req: AuthenticatedRequest, 
     const isStaff = isTeacherOrAdminUser(req.user);
     const course = await prisma.course.findUnique({
       where: { id: courseId },
-      select: { id: true, isPublished: true, isFree: true },
+      select: { id: true, slug: true, isPublished: true, isFree: true },
     });
     if (!course || (!course.isPublished && !isStaff)) {
       res.status(404).json({ error: 'Course not found.' });
       return;
     }
-    if (!course.isFree && !req.user.isSubscribed && !isStaff) {
-      res.status(403).json({ error: 'Subscription required to enroll in this course.' });
+    const paidAccess = isStaff || (await hasPaidCourseAccess(req.user.id, course));
+    if (!paidAccess) {
+      res.status(403).json({ error: 'Please unlock this ₹299 Skill Course to enroll.' });
       return;
     }
 
@@ -565,14 +588,15 @@ router.put('/lessons/:lessonId/progress', requireAuth, async (req: Authenticated
     const isStaff = isTeacherOrAdminUser(req.user);
     const lesson = await prisma.courseLesson.findUnique({
       where: { id: lessonId },
-      include: { module: { select: { courseId: true, course: { select: { isPublished: true, isFree: true } } } } },
+      include: { module: { select: { courseId: true, course: { select: { id: true, slug: true, isPublished: true, isFree: true } } } } },
     });
     if (!lesson || (!lesson.module.course.isPublished && !isStaff)) {
       res.status(404).json({ error: 'Lesson not found.' });
       return;
     }
-    if (!lesson.module.course.isFree && !req.user.isSubscribed && !isStaff) {
-      res.status(403).json({ error: 'Subscription required to access this lesson.' });
+    const paidAccess = isStaff || (await hasPaidCourseAccess(req.user.id, lesson.module.course));
+    if (!paidAccess) {
+      res.status(403).json({ error: 'Course purchase (₹299) required to access this lesson.' });
       return;
     }
 

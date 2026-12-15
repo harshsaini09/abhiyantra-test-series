@@ -111,8 +111,26 @@ export const COMPREHENSIVE_PLANS: PlanDefinition[] = [
   },
 ];
 
+export const SKILL_COURSE_PLANS: PlanDefinition[] = [
+  {
+    id: 'skill-python-basic',
+    name: 'Python Basic — Skill Course & Coding Lab',
+    price: 299,
+    originalPrice: 999,
+    discountBadge: '70% OFF - Skill Special',
+    durationDays: 365,
+    popular: true,
+    features: [
+      'Full Python Basic Video Lectures & Guided Modules',
+      'In-Browser Python IDE & Cloud Project Sync',
+      'Interactive Lesson Quizzes & Starter Notebooks',
+      '1 Full Year Unlimited Access',
+    ],
+  },
+];
+
 export const PLANS: PlanDefinition[] = COMPREHENSIVE_PLANS;
-export const ALL_KNOWN_PLANS: PlanDefinition[] = [...GATE_PLANS, ...JEE_PLANS, ...JAM_PLANS, ...COMPREHENSIVE_PLANS];
+export const ALL_KNOWN_PLANS: PlanDefinition[] = [...GATE_PLANS, ...JEE_PLANS, ...JAM_PLANS, ...COMPREHENSIVE_PLANS, ...SKILL_COURSE_PLANS];
 
 // Helper: generate unique Order ID
 function generateOrderId(planId: string): string {

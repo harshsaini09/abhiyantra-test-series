@@ -112,8 +112,9 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
       };
 
   const plan: PricingPlan = selectedPlan || defaultPlan;
+  const isSkillPlan = plan.id.startsWith('skill-');
   const planScope = getTierExamScope(plan.id) || (isEnrolledJee ? 'JEE_MAINS' : isEnrolledJam ? 'IIT_JAM' : 'GATE');
-  const hasActivePassForPlan = hasExamPassAccess(user, planScope);
+  const hasActivePassForPlan = isSkillPlan ? false : hasExamPassAccess(user, planScope);
 
   const [loadingRazorpay, setLoadingRazorpay] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
