@@ -74,8 +74,8 @@ export default function QuestionBankPage() {
   const [loading, setLoading] = useState<boolean>(() => getLocalQuestions().length === 0);
 
   // Filters
-  const [selectedExamTab, setSelectedExamTab] = useState<'ALL' | 'GATE' | 'JEE_MAINS' | 'OTHER'>(
-    targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : targetExam === 'GATE' ? 'GATE' : 'ALL'
+  const [selectedExamTab, setSelectedExamTab] = useState<'ALL' | 'GATE' | 'JEE_MAINS' | 'IIT_JAM' | 'OTHER'>(
+    targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : targetExam === 'IIT_JAM' ? 'IIT_JAM' : targetExam === 'GATE' ? 'GATE' : 'ALL'
   );
   const [selectedGateBranch, setSelectedGateBranch] = useState<'ALL' | 'DA' | 'AE' | 'CE'>(
     user?.gateSubject === 'AE' ? 'AE' : user?.gateSubject === 'CE' ? 'CE' : user?.gateSubject === 'DA' ? 'DA' : 'ALL'
@@ -88,7 +88,7 @@ export default function QuestionBankPage() {
   const [includeArchived, setIncludeArchived] = useState(false);
   const [visibleCount, setVisibleCount] = useState(25);
 
-  const handleExamTabChange = (tab: 'ALL' | 'GATE' | 'JEE_MAINS' | 'OTHER') => {
+  const handleExamTabChange = (tab: 'ALL' | 'GATE' | 'JEE_MAINS' | 'IIT_JAM' | 'OTHER') => {
     setSelectedExamTab(tab);
     setSelectedSubjectId(undefined);
     setSelectedTopicId(undefined);
@@ -97,7 +97,7 @@ export default function QuestionBankPage() {
   // Guard: strictly lock student accounts to their enrolled competitive exam track
   useEffect(() => {
     if (!isTeacherOrAdmin && user?.targetExam) {
-      const allowed = user.targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : 'GATE';
+      const allowed = user.targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : user.targetExam === 'IIT_JAM' ? 'IIT_JAM' : 'GATE';
       if (selectedExamTab !== allowed) {
         setSelectedExamTab(allowed);
       }
@@ -164,7 +164,7 @@ export default function QuestionBankPage() {
   const [modalError, setModalError] = useState('');
 
   // Form fields for Add Question
-  const [formExamCategory, setFormExamCategory] = useState<'GATE' | 'JEE_MAINS' | 'OTHER'>('GATE');
+  const [formExamCategory, setFormExamCategory] = useState<'GATE' | 'JEE_MAINS' | 'IIT_JAM' | 'OTHER'>('GATE');
   const [formGatePaper, setFormGatePaper] = useState<string>('DA');
   const [formSubject, setFormSubject] = useState('');
   const [formTopic, setFormTopic] = useState('');
@@ -454,7 +454,7 @@ export default function QuestionBankPage() {
               onClick={() => navigate('/test-series')}
               className="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl text-xs transition cursor-pointer"
             >
-              Explore {targetExam === 'JEE_MAINS' ? 'JEE Mains' : 'GATE'} Mock Tests
+              Explore {targetExam === 'JEE_MAINS' ? 'JEE Mains' : targetExam === 'IIT_JAM' ? 'IIT JAM' : 'GATE'} Mock Tests
             </button>
           </div>
         </div>
@@ -715,6 +715,19 @@ export default function QuestionBankPage() {
                   >
                     <GraduationCap className="w-3.5 h-3.5" />
                     <span>GATE Exam</span>
+                  </button>
+                )}
+                {(isTeacherOrAdmin || (!user ? targetExam === 'IIT_JAM' : user.targetExam === 'IIT_JAM')) && (
+                  <button
+                    type="button"
+                    onClick={() => handleExamTabChange('IIT_JAM')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                      selectedExamTab === 'IIT_JAM'
+                        ? 'bg-violet-600 text-white shadow-xs'
+                        : 'text-slate-600 hover:text-violet-700'
+                    }`}
+                  >
+                    <span>IIT JAM</span>
                   </button>
                 )}
                 {(isTeacherOrAdmin || (!user ? targetExam === 'JEE_MAINS' : user.targetExam === 'JEE_MAINS')) && (
@@ -1254,7 +1267,7 @@ export default function QuestionBankPage() {
                   <select
                     value={formExamCategory}
                     onChange={(e) => {
-                      const next = e.target.value as 'GATE' | 'JEE_MAINS' | 'OTHER';
+                      const next = e.target.value as 'GATE' | 'JEE_MAINS' | 'IIT_JAM' | 'OTHER';
                       setFormExamCategory(next);
                       if (next === 'JEE_MAINS') setFormMarks(4 as MarkValue);
                       else if (formMarks === 4) setFormMarks(1);
@@ -1263,6 +1276,7 @@ export default function QuestionBankPage() {
                   >
                     <option value="GATE">GATE Examination</option>
                     <option value="JEE_MAINS">JEE Mains</option>
+                    <option value="IIT_JAM">IIT JAM</option>
                     <option value="OTHER">School &amp; College (Other)</option>
                   </select>
                 </div>

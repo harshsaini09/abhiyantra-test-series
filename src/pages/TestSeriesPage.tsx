@@ -269,8 +269,8 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
   // Upload form fields
   const [uploadTitle, setUploadTitle] = useState('');
   const [uploadDescription, setUploadDescription] = useState('');
-  const [uploadExamCategory, setUploadExamCategory] = useState<'GATE' | 'JEE_MAINS' | 'OTHER'>(
-    isAcademics ? 'OTHER' : targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : 'GATE'
+  const [uploadExamCategory, setUploadExamCategory] = useState<'GATE' | 'JEE_MAINS' | 'IIT_JAM' | 'OTHER'>(
+    isAcademics ? 'OTHER' : targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : targetExam === 'IIT_JAM' ? 'IIT_JAM' : 'GATE'
   );
   const [uploadAcademicClass, setUploadAcademicClass] = useState<AcademicClassCode>('CLASS_12');
   const [uploadCategory, setUploadCategory] = useState<'FULL_MOCK' | 'SUBJECT_PACK' | 'TOPIC_TEST'>('FULL_MOCK');
@@ -418,7 +418,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
   const [editingTestId, setEditingTestId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
   const [editDescription, setEditDescription] = useState('');
-  const [editExamCategory, setEditExamCategory] = useState<'GATE' | 'JEE_MAINS' | 'OTHER'>('GATE');
+  const [editExamCategory, setEditExamCategory] = useState<'GATE' | 'JEE_MAINS' | 'IIT_JAM' | 'OTHER'>('GATE');
   const [editAcademicClass, setEditAcademicClass] = useState<AcademicClassCode>('CLASS_12');
   const [editCategory, setEditCategory] = useState<'FULL_MOCK' | 'SUBJECT_PACK' | 'TOPIC_TEST'>('FULL_MOCK');
   const [editSubject, setEditSubject] = useState('');
@@ -446,7 +446,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
     setEditingTestId(test.id);
     setEditTitle(test.title || '');
     setEditDescription(test.description || '');
-    setEditExamCategory(test.examCategory === 'JEE_MAINS' ? 'JEE_MAINS' : test.examCategory === 'OTHER' ? 'OTHER' : 'GATE');
+    setEditExamCategory(test.examCategory === 'JEE_MAINS' ? 'JEE_MAINS' : test.examCategory === 'IIT_JAM' ? 'IIT_JAM' : test.examCategory === 'OTHER' ? 'OTHER' : 'GATE');
     setEditAcademicClass((test.academicClass as AcademicClassCode) || 'CLASS_12');
     setEditGatePaper(
       test.gatePaper === 'ENG_MATH' || test.gatePaper === 'ALL' || !test.gatePaper
@@ -501,7 +501,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
     handleEditPerQuestionMinutesChange(minutesPerQ);
   };
 
-  const handleEditExamCategoryChange = (newExam: 'GATE' | 'JEE_MAINS' | 'OTHER') => {
+  const handleEditExamCategoryChange = (newExam: 'GATE' | 'JEE_MAINS' | 'IIT_JAM' | 'OTHER') => {
     setEditExamCategory(newExam);
     if (newExam === 'OTHER') {
       setEditIsFree(true);
@@ -635,7 +635,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
     handlePerQuestionMinutesChange(minutesPerQ);
   };
 
-  const handleExamCategoryChange = (newExam: 'GATE' | 'JEE_MAINS' | 'OTHER') => {
+  const handleExamCategoryChange = (newExam: 'GATE' | 'JEE_MAINS' | 'IIT_JAM' | 'OTHER') => {
     setUploadExamCategory(newExam);
     if (newExam === 'OTHER') {
       setUploadIsFree(true);
@@ -697,9 +697,17 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
 
         // 2. Auto-detect Target Examination (isolated strictly by portalMode)
         const textToAnalyze = `${file.name} ${parsed.title || ''} ${parsed.description || ''} ${parsed.subject || ''} ${parsed.test?.title || ''}`.toLowerCase();
-        let detectedExam: 'GATE' | 'JEE_MAINS' | 'OTHER' = isAcademics ? 'OTHER' : 'GATE';
+        let detectedExam: 'GATE' | 'JEE_MAINS' | 'IIT_JAM' | 'OTHER' = isAcademics ? 'OTHER' : 'GATE';
         if (isAcademics) {
           detectedExam = 'OTHER';
+        } else if (
+          parsed.examCategory === 'IIT_JAM' ||
+          parsed.targetExam === 'IIT_JAM' ||
+          parsed.test?.examCategory === 'IIT_JAM' ||
+          parsed.testData?.examCategory === 'IIT_JAM' ||
+          /\b(iit[\s_-]*jam)\b/i.test(String(parsed.title || parsed.testTitle || ''))
+        ) {
+          detectedExam = 'IIT_JAM';
         } else if (
           parsed.examCategory === 'JEE_MAINS' ||
           parsed.targetExam === 'JEE_MAINS' ||
@@ -1270,6 +1278,19 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                     >
                       <GraduationCap className="w-3.5 h-3.5" />
                       <span>GATE</span>
+                    </button>
+                  )}
+
+                  {/* IIT JAM Toggle */}
+                  {(isTeacherOrAdmin || (!user ? targetExam === 'IIT_JAM' : user.targetExam === 'IIT_JAM')) && (
+                    <button
+                      type="button"
+                      onClick={() => setExamFilter('IIT_JAM')}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                        examFilter === 'IIT_JAM' ? 'bg-violet-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      <span>IIT JAM</span>
                     </button>
                   )}
 
@@ -2108,6 +2129,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                       <>
                         <option value="GATE">🎓 GATE Examination (IIT Pattern)</option>
                         <option value="JEE_MAINS">⚛️ JEE Mains Examination (NTA Pattern)</option>
+                        <option value="IIT_JAM">🔬 IIT JAM Examination (M.Sc. Entrance)</option>
                       </>
                     )}
                   </select>
@@ -2607,6 +2629,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                       <>
                         <option value="GATE">🎓 GATE Examination (IIT Pattern)</option>
                         <option value="JEE_MAINS">⚛️ JEE Mains Examination (NTA Pattern)</option>
+                        <option value="IIT_JAM">🔬 IIT JAM Examination (M.Sc. Entrance)</option>
                       </>
                     )}
                   </select>

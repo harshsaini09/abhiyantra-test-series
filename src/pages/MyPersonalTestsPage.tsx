@@ -112,7 +112,7 @@ export default function MyPersonalTestsPage({ portalMode = 'COMPETITIVE' }: { po
   );
 
   // Teacher & Admin Direct Publish state
-  const [pubExamCategory, setPubExamCategory] = useState<'GATE' | 'JEE_MAINS' | 'OTHER'>(() =>
+  const [pubExamCategory, setPubExamCategory] = useState<'GATE' | 'JEE_MAINS' | 'IIT_JAM' | 'OTHER'>(() =>
     isAcademics ? 'OTHER' : 'GATE'
   );
   const [pubAcademicClass, setPubAcademicClass] = useState<AcademicClassCode>('CLASS_12');
@@ -216,11 +216,13 @@ export default function MyPersonalTestsPage({ portalMode = 'COMPETITIVE' }: { po
       const vd = result.testData!;
       setValidatedData(vd);
       const hasDesc = vd.questions.some((q) => q.type === 'DESCRIPTIVE');
-      const detCat: 'GATE' | 'JEE_MAINS' | 'OTHER' =
+      const detCat: 'GATE' | 'JEE_MAINS' | 'IIT_JAM' | 'OTHER' =
         vd.examCategory === 'OTHER' || hasDesc
           ? 'OTHER'
           : vd.examCategory === 'JEE_MAINS'
           ? 'JEE_MAINS'
+          : vd.examCategory === 'IIT_JAM'
+          ? 'IIT_JAM'
           : vd.examCategory === 'GATE'
           ? 'GATE'
           : isAcademics
@@ -496,7 +498,7 @@ export default function MyPersonalTestsPage({ portalMode = 'COMPETITIVE' }: { po
                         ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
                         : 'bg-indigo-50 text-indigo-700 border-indigo-200'
                     }`}>
-                      {t.examCategory === 'JEE_MAINS' ? 'JEE Mains' : t.examCategory === 'OTHER' ? 'Other / Board' : 'GATE'}
+                      {t.examCategory === 'JEE_MAINS' ? 'JEE Mains' : t.examCategory === 'IIT_JAM' ? 'IIT JAM' : t.examCategory === 'OTHER' ? 'Other / Board' : 'GATE'}
                     </span>
                     <button
                       type="button"
@@ -1241,7 +1243,7 @@ export default function MyPersonalTestsPage({ portalMode = 'COMPETITIVE' }: { po
                     <select
                       value={pubExamCategory}
                       onChange={(e) => {
-                        const val = e.target.value as 'GATE' | 'JEE_MAINS' | 'OTHER';
+                        const val = e.target.value as 'GATE' | 'JEE_MAINS' | 'IIT_JAM' | 'OTHER';
                         setPubExamCategory(val);
                         if (val === 'OTHER') {
                           setPubIsFree(true);
@@ -1253,6 +1255,7 @@ export default function MyPersonalTestsPage({ portalMode = 'COMPETITIVE' }: { po
                       <option value="OTHER">School &amp; College (OTHER)</option>
                       <option value="GATE">GATE Examination</option>
                       <option value="JEE_MAINS">JEE Mains</option>
+                      <option value="IIT_JAM">IIT JAM</option>
                     </select>
                   </div>
 
