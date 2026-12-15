@@ -193,7 +193,7 @@ export const PricingPage: React.FC = () => {
       </div>
 
       {/* Pricing Cards Grid */}
-      <div className="max-w-5xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-8 items-stretch mb-16">
+      <div className={`${plans.length === 1 ? 'max-w-lg mx-auto grid grid-cols-1' : 'max-w-5xl mx-auto grid grid-cols-1 md:grid-cols-2'} gap-8 items-stretch mb-16`}>
         {loading ? (
           <div className="col-span-1 md:col-span-2 text-center py-16 text-slate-400">Loading plans...</div>
         ) : (

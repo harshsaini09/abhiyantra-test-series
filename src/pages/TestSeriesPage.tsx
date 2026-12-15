@@ -601,12 +601,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
   useEffect(() => {
     fetchPricingPlansApi(user?.targetExam || targetExam)
       .then((data) => {
-        const plan29 = (data.plans || []).find(
-          (p: any) => p.id === 'gate-booster-pass' || p.id === 'jee-booster-pass' || p.price === 29
-        );
-        if (plan29) {
-          setBoosterPlan(plan29);
-        } else if (data.plans && data.plans.length > 0) {
+        if (data.plans && data.plans.length > 0) {
           setBoosterPlan(data.plans[0]);
         }
       })
@@ -1229,7 +1224,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                 className="px-6 py-3.5 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-bold rounded-2xl text-xs sm:text-sm shadow-lg shadow-amber-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-95"
               >
                 <Sparkles className="w-4 h-4" />
-                <span>{examFilter === 'IIT_JAM' ? 'Unlock IIT JAM Papers (₹99)' : 'Unlock All Papers (₹29)'}</span>
+                <span>{examFilter === 'IIT_JAM' ? 'Unlock IIT JAM Papers (₹99)' : 'Unlock All Papers (₹59)'}</span>
               </button>
             ) : (
               <div className="px-4 py-3 bg-emerald-950/60 border border-emerald-500/30 rounded-2xl text-emerald-300 text-xs font-semibold flex items-center gap-2">
@@ -1261,7 +1256,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                     </>
                   ) : (
                     <>
-                      Get instant unlimited access to all locked papers for just <strong className="text-indigo-700">₹29</strong> (Subject &amp; Topic Booster) or <strong className="text-indigo-700">₹59</strong> (Complete Pro Pass with Personal Test Builder). Free sample mocks can be taken anytime without a pass.
+                      Get instant unlimited access to all locked {examFilter === 'JEE_MAINS' ? 'JEE Mains' : 'GATE'} papers &amp; Custom Test Builder for <strong className="text-indigo-700">₹59</strong> (Complete Pro Pass). Free sample mocks can be taken anytime without a pass.
                     </>
                   )}
                 </p>
@@ -1271,7 +1266,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
               onClick={() => setIsPaymentModalOpen(true)}
               className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-md transition-all shrink-0 cursor-pointer"
             >
-              {examFilter === 'IIT_JAM' ? 'Unlock Now for ₹99 →' : 'Unlock Now for ₹29 →'}
+              {examFilter === 'IIT_JAM' ? 'Unlock Now for ₹99 →' : 'Unlock Now for ₹59 →'}
             </button>
           </div>
         )}
@@ -1828,14 +1823,14 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                     <div className="space-y-2">
                       <div className="flex items-center justify-center gap-1.5 text-[11px] font-semibold text-amber-700 bg-amber-50 py-1.5 rounded-xl border border-amber-200/60">
                         <Lock className="w-3.5 h-3.5 text-amber-600" />
-                        <span>Included in Pro / Booster Pass</span>
+                        <span>Included in Pro Pass</span>
                       </div>
                       <button
                         onClick={() => setIsPaymentModalOpen(true)}
                         className="w-full py-2.5 px-3 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md shadow-amber-500/20 transition cursor-pointer active:scale-98"
                       >
                         <Sparkles className="w-3.5 h-3.5" />
-                        <span>Unlock for ₹29</span>
+                        <span>Unlock for {test.examCategory === 'IIT_JAM' ? '₹99' : '₹59'}</span>
                       </button>
                     </div>
                   )}
@@ -3063,7 +3058,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
         </div>
       )}
 
-      {/* Payment Modal for ₹29 Booster Pass (Lazy Loaded) */}
+      {/* Payment Modal for Single Pro Pass (Lazy Loaded) */}
       {isPaymentModalOpen && (
         <Suspense fallback={null}>
           <PaymentModal
