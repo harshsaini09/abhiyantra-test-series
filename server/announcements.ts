@@ -103,7 +103,16 @@ router.get('/', async (req: Request, res: Response) => {
       liveUser && !isStaff
         ? prisma.reportCard.findMany({
             where: { userId: liveUser.id },
-            select: { publishedTestId: true, testTitle: true },
+            orderBy: { submittedAt: 'desc' },
+            select: {
+              id: true,
+              publishedTestId: true,
+              testTitle: true,
+              score: true,
+              maxMarks: true,
+              accuracy: true,
+              submittedAt: true,
+            },
           })
         : Promise.resolve([]),
     ]);
@@ -135,23 +144,42 @@ router.get('/', async (req: Request, res: Response) => {
       announcements = announcements.slice(0, limit);
     }
 
-    const attemptedTestIds = new Set(
-      userReports.map((r) => r.publishedTestId).filter((id): id is string => Boolean(id))
-    );
-    const attemptedTitles = new Set(
-      userReports.map((r) => r.testTitle.trim().toLowerCase()).filter(Boolean)
-    );
-    const enrichedAnnouncements = announcements.map((a) => ({
-      ...a,
-      linkedTest: a.linkedTest
-        ? {
-            ...a.linkedTest,
-            isAttempted:
-              attemptedTestIds.has(a.linkedTest.id) ||
-              attemptedTitles.has(a.linkedTest.title.trim().toLowerCase()),
-          }
-        : null,
-    }));
+    const reportByTestId = new Map<string, (typeof userReports)[number]>();
+    const reportByTitle = new Map<string, (typeof userReports)[number]>();
+    for (const r of userReports) {
+      if (r.publishedTestId && !reportByTestId.has(r.publishedTestId)) {
+        reportByTestId.set(r.publishedTestId, r);
+      }
+      const normTitle = r.testTitle.trim().toLowerCase();
+      if (normTitle && !reportByTitle.has(normTitle)) {
+        reportByTitle.set(normTitle, r);
+      }
+    }
+    const enrichedAnnouncements = announcements.map((a) => {
+      const matchedReport = a.linkedTest
+        ? reportByTestId.get(a.linkedTest.id) ||
+          reportByTitle.get(a.linkedTest.title.trim().toLowerCase()) ||
+          null
+        : null;
+      return {
+        ...a,
+        linkedTest: a.linkedTest
+          ? {
+              ...a.linkedTest,
+              isAttempted: Boolean(matchedReport),
+              latestAttempt: matchedReport
+                ? {
+                    reportCardId: matchedReport.id,
+                    score: matchedReport.score,
+                    maxMarks: matchedReport.maxMarks,
+                    accuracy: matchedReport.accuracy,
+                    submittedAt: matchedReport.submittedAt.toISOString(),
+                  }
+                : null,
+            }
+          : null,
+      };
+    });
 
     if (liveUser) {
       res.setHeader('Cache-Control', 'private, no-store');

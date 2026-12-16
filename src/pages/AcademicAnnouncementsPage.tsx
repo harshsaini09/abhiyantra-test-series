@@ -3,15 +3,18 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
   ArrowRight,
+  BarChart3,
   Calendar,
   CheckCircle2,
   Clock,
+  Eye,
   Lock,
   Megaphone,
   Pencil,
   Pin,
   Play,
   Plus,
+  RotateCcw,
   ShieldAlert,
   Trash2,
   X,
@@ -929,7 +932,7 @@ export default function AcademicAnnouncementsPage() {
                           ) : isScheduleExpired ? (
                             <span className="px-2.5 py-0.5 rounded-full bg-slate-800 text-white text-[11px] font-extrabold inline-flex items-center gap-1">
                               <Lock className="w-3 h-3 text-amber-400" />
-                              {isTeacherOrAdmin ? 'ENDED • LOCKED FOR STUDENTS' : 'LOCKED • WINDOW CLOSED'}
+                              {isTeacherOrAdmin ? 'ENDED • CLOSED FOR STUDENTS' : 'CLOSED'}
                             </span>
                           ) : (
                             <span className="px-2.5 py-0.5 rounded-full bg-emerald-600 text-white text-[11px] font-extrabold">
@@ -941,6 +944,11 @@ export default function AcademicAnnouncementsPage() {
                             LOCKED
                           </span>
                         ) : null}
+                        {isAttempted && item.linkedTest?.latestAttempt && (
+                          <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-black">
+                            Marks: {Number(item.linkedTest.latestAttempt.score.toFixed(2))} / {item.linkedTest.latestAttempt.maxMarks}
+                          </span>
+                        )}
                         <span
                           className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${meta.badgeClass}`}
                         >
@@ -1007,22 +1015,38 @@ export default function AcademicAnnouncementsPage() {
                             title={`Schedule window closed at ${formatIstUnlockLabel(item.closesAt)} IST`}
                             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 border border-slate-300 text-slate-700 text-xs font-extrabold cursor-not-allowed"
                           >
-                            <Lock className="w-3.5 h-3.5 text-amber-600" />
-                            <span>Locked &bull; Ended {formatIstUnlockLabel(item.closesAt)} IST</span>
+                            <Lock className="w-3.5 h-3.5 text-rose-600" />
+                            <span>Closed &bull; Ended {formatIstUnlockLabel(item.closesAt)} IST</span>
                           </span>
                           <span className="text-[10px] font-semibold text-slate-400">
-                            Schedule closed (Available in Test Series)
+                            Window closed (Available in Test Series)
                           </span>
                         </div>
                       ) : isAttempted && isScheduleExpired && !isTeacherOrAdmin ? (
-                        <Link
-                          to={reportCardsPath}
-                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black transition-colors shadow-xs"
-                        >
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                          <span>Done &bull; View Report</span>
-                          <ArrowRight className="w-3.5 h-3.5" />
-                        </Link>
+                        <div className="flex flex-col items-stretch sm:items-end gap-1.5 w-full sm:w-auto">
+                          <span className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-slate-100 border border-slate-300 text-slate-700 text-xs font-extrabold">
+                            <Lock className="w-3.5 h-3.5 text-slate-500" />
+                            <span>Done &bull; Closed</span>
+                          </span>
+                          <div className="flex items-center gap-1.5">
+                            {item.linkedTest?.latestAttempt?.reportCardId && (
+                              <Link
+                                to={`${reportCardsPath}?reportId=${encodeURIComponent(item.linkedTest.latestAttempt.reportCardId)}`}
+                                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 text-[11px] font-extrabold transition-colors"
+                              >
+                                <Eye className="w-3.5 h-3.5" />
+                                <span>Inspect</span>
+                              </Link>
+                            )}
+                            <Link
+                              to={reportCardsPath}
+                              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-[11px] font-extrabold transition-colors"
+                            >
+                              <BarChart3 className="w-3.5 h-3.5" />
+                              <span>Report</span>
+                            </Link>
+                          </div>
+                        </div>
                       ) : needsProPass ? (
                         <Link
                           to="/pricing"
@@ -1031,6 +1055,70 @@ export default function AcademicAnnouncementsPage() {
                           <Lock className="w-3.5 h-3.5" />
                           <span>Pro Pass Required · Unlock</span>
                         </Link>
+                      ) : isAttempted ? (
+                        <div className="flex flex-col items-stretch sm:items-end gap-1.5 w-full sm:w-auto">
+                          <button
+                            type="button"
+                            disabled={openingAnnouncementId === item.id}
+                            onClick={async () => {
+                              const testId = item.linkedTest!.id;
+                              const targetExamCat = item.linkedTest!.examCategory || 'OTHER';
+                              if (!user) {
+                                setPendingAnnouncementLaunch({ announcementId: item.id, testId, examCategory: targetExamCat });
+                                return;
+                              }
+                              try {
+                                setOpeningAnnouncementId(item.id);
+                                setQuickStartPortalMode(isCompetitiveLinked ? 'COMPETITIVE' : 'ACADEMICS');
+                                const res = await fetchOfficialTestByIdApi(testId);
+                                if (res?.test) {
+                                  setQuickStartTest(res.test);
+                                } else {
+                                  navigate(`${testSeriesPath}?testId=${encodeURIComponent(testId)}`);
+                                }
+                              } catch {
+                                navigate(`${testSeriesPath}?testId=${encodeURIComponent(testId)}`);
+                              } finally {
+                                setOpeningAnnouncementId(null);
+                              }
+                            }}
+                            className={`relative overflow-hidden inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-white text-xs font-extrabold transition-all shadow-xs cursor-pointer ${
+                              openingAnnouncementId === item.id
+                                ? 'bg-slate-900 cursor-wait scale-[0.98]'
+                                : 'bg-emerald-600 hover:bg-emerald-700'
+                            }`}
+                          >
+                            {openingAnnouncementId === item.id ? (
+                              <ActionButtonLoadingContent tone="emerald" label="Opening Test..." size="xs" />
+                            ) : (
+                              <>
+                                <RotateCcw className="w-3.5 h-3.5" />
+                                <span>Re-attempt</span>
+                              </>
+                            )}
+                          </button>
+
+                          <div className="flex items-center gap-1.5">
+                            {item.linkedTest?.latestAttempt?.reportCardId && (
+                              <Link
+                                to={`${reportCardsPath}?reportId=${encodeURIComponent(item.linkedTest.latestAttempt.reportCardId)}`}
+                                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 text-[11px] font-extrabold transition-colors"
+                                title="Inspect full question-by-question marks & solutions"
+                              >
+                                <Eye className="w-3.5 h-3.5" />
+                                <span>Inspect</span>
+                              </Link>
+                            )}
+                            <Link
+                              to={reportCardsPath}
+                              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-[11px] font-extrabold transition-colors"
+                              title="Open Reports & Analytics"
+                            >
+                              <BarChart3 className="w-3.5 h-3.5 text-emerald-600" />
+                              <span>Report</span>
+                            </Link>
+                          </div>
+                        </div>
                       ) : (
                         <button
                           type="button"

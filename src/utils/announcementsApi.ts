@@ -21,6 +21,14 @@ export function invalidateAnnouncementsCache() {
 export type AnnouncementCategory = 'PROCTORED_TEST' | 'MOCK_TEST' | 'PLAN' | 'NOTICE';
 export type AnnouncementTrack = 'ALL' | 'BOARDS' | 'GATE' | 'JEE_MAINS' | 'IIT_JAM' | 'SKILLS';
 
+export interface LinkedAnnouncementAttempt {
+  reportCardId: string;
+  score: number;
+  maxMarks: number;
+  accuracy: number;
+  submittedAt: string;
+}
+
 export interface LinkedAnnouncementTest {
   id: string;
   title: string;
@@ -32,6 +40,7 @@ export interface LinkedAnnouncementTest {
   academicClass?: string | null;
   opensAt?: string | null;
   isAttempted?: boolean;
+  latestAttempt?: LinkedAnnouncementAttempt | null;
 }
 
 export interface AcademicAnnouncementItem {

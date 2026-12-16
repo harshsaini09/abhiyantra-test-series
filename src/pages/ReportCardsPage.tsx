@@ -403,6 +403,24 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
     });
   }, [studentsList, studentSearchQuery, studentTrackFilter]);
 
+  const targetReportId = searchParams.get('reportId');
+
+  useEffect(() => {
+    if (!targetReportId || isTeacherOrAdmin) return;
+    let active = true;
+    fetchReportCardDetailApi(targetReportId)
+      .then((detail) => {
+        if (active && detail) {
+          setSelectedCard(detail);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [targetReportId, isTeacherOrAdmin]);
+
   // Handle open full report card detail
   const handleOpenDetail = async (rc: SavedReportCard) => {
     setLoadingDetailId(rc.id);
