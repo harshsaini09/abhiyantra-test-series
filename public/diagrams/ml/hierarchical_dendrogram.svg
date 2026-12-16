@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 290" width="500" height="290" style="background:#ffffff;font-family:Inter,system-ui,-apple-system,sans-serif;">
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L7,3 z" fill="#334155"/>
+    </marker>
+    <marker id="arrow-blue" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L7,3 z" fill="#2563eb"/>
+    </marker>
+  </defs>
+  
+  <text x="250" y="22" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">Agglomerative Hierarchical Clustering Dendrogram</text>
+  <!-- Y-axis height -->
+  <line x1="65" y1="245" x2="65" y2="45" stroke="#334155" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="24" y="145" text-anchor="middle" font-size="12" font-weight="700" fill="#334155" transform="rotate(-90 24 145)">Linkage Distance</text>
+
+  <!-- Y ticks: height 0 at y=245, 1 unit = 32px -> h=1: 213, h=2: 181, h=3: 149, h=5: 85 -->
+  <line x1="60" y1="213" x2="70" y2="213" stroke="#475569"/>
+  <text x="53" y="217" text-anchor="end" font-size="11" fill="#334155">1</text>
+  <line x1="60" y1="181" x2="70" y2="181" stroke="#475569"/>
+  <text x="53" y="185" text-anchor="end" font-size="11" fill="#334155">2</text>
+  <line x1="60" y1="149" x2="70" y2="149" stroke="#475569"/>
+  <text x="53" y="153" text-anchor="end" font-size="11" fill="#334155">3</text>
+  <line x1="60" y1="85" x2="70" y2="85" stroke="#475569"/>
+  <text x="53" y="89" text-anchor="end" font-size="11" fill="#334155">5</text>
+
+  <!-- Leaves A(120), B(180), C(260), D(340), E(410) at y=245 -->
+  <!-- Merge (A,B) at h=1 (y=213) -->
+  <polyline points="120,245 120,213 180,213 180,245" fill="none" stroke="#2563eb" stroke-width="2.4"/>
+  <!-- Merge (D,E) at h=2 (y=181) -->
+  <polyline points="340,245 340,181 410,181 410,245" fill="none" stroke="#059669" stroke-width="2.4"/>
+  <!-- Merge ((A,B), C) at h=3 (y=149) -->
+  <polyline points="150,213 150,149 260,149 260,245" fill="none" stroke="#2563eb" stroke-width="2.4"/>
+  <!-- Merge all at h=5 (y=85) -->
+  <polyline points="205,149 205,85 375,85 375,181" fill="none" stroke="#0f172a" stroke-width="2.4"/>
+
+  <!-- Horizontal cut line at h=2.5 (y=165) -->
+  <line x1="75" y1="165" x2="445" y2="165" stroke="#dc2626" stroke-width="1.8" stroke-dasharray="6,4"/>
+  <text x="448" y="169" font-size="11" font-weight="700" fill="#dc2626">Cut h = 2.5</text>
+
+  <!-- Leaf labels -->
+  <text x="120" y="264" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">A</text>
+  <text x="180" y="264" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">B</text>
+  <text x="260" y="264" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">C</text>
+  <text x="340" y="264" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">D</text>
+  <text x="410" y="264" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">E</text>
+
+</svg>

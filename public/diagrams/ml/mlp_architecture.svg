@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 270" width="520" height="270" style="background:#ffffff;font-family:Inter,system-ui,-apple-system,sans-serif;">
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L7,3 z" fill="#334155"/>
+    </marker>
+    <marker id="arrow-blue" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L7,3 z" fill="#2563eb"/>
+    </marker>
+  </defs>
+  
+  <text x="260" y="22" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">2-2-1 Feed-Forward Neural Network</text>
+  <!-- Edges Input -> Hidden -->
+  <line x1="115" y1="90" x2="245" y2="90" stroke="#64748b" stroke-width="1.8"/>
+  <text x="178" y="82" font-size="10" font-weight="700" fill="#1e293b">w₁₁ = 1</text>
+  <line x1="115" y1="90" x2="245" y2="190" stroke="#64748b" stroke-width="1.8"/>
+  <text x="155" y="132" font-size="10" font-weight="700" fill="#1e293b">w₁₂ = -1</text>
+
+  <line x1="115" y1="190" x2="245" y2="90" stroke="#64748b" stroke-width="1.8"/>
+  <text x="195" y="148" font-size="10" font-weight="700" fill="#1e293b">w₂₁ = 2</text>
+  <line x1="115" y1="190" x2="245" y2="190" stroke="#64748b" stroke-width="1.8"/>
+  <text x="178" y="206" font-size="10" font-weight="700" fill="#1e293b">w₂₂ = 1</text>
+
+  <!-- Edges Hidden -> Output -->
+  <line x1="275" y1="90" x2="405" y2="140" stroke="#2563eb" stroke-width="2"/>
+  <text x="345" y="103" font-size="10" font-weight="700" fill="#1d4ed8">v₁ = 2</text>
+  <line x1="275" y1="190" x2="405" y2="140" stroke="#2563eb" stroke-width="2"/>
+  <text x="345" y="182" font-size="10" font-weight="700" fill="#1d4ed8">v₂ = -3</text>
+
+  <!-- Input nodes -->
+  <circle cx="95" cy="90" r="20" fill="#f1f5f9" stroke="#334155" stroke-width="2"/>
+  <text x="95" y="94" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">x₁</text>
+  <circle cx="95" cy="190" r="20" fill="#f1f5f9" stroke="#334155" stroke-width="2"/>
+  <text x="95" y="194" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">x₂</text>
+
+  <!-- Hidden nodes -->
+  <circle cx="260" cy="90" r="22" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+  <text x="260" y="88" text-anchor="middle" font-size="11" font-weight="700" fill="#1e3a8a">h₁</text>
+  <text x="260" y="102" text-anchor="middle" font-size="9" fill="#1e3a8a">b₁ = 0</text>
+
+  <circle cx="260" cy="190" r="22" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+  <text x="260" y="188" text-anchor="middle" font-size="11" font-weight="700" fill="#1e3a8a">h₂</text>
+  <text x="260" y="202" text-anchor="middle" font-size="9" fill="#1e3a8a">b₂ = 1</text>
+
+  <!-- Output node -->
+  <circle cx="425" cy="140" r="22" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/>
+  <text x="425" y="138" text-anchor="middle" font-size="11" font-weight="700" fill="#166534">ŷ</text>
+  <text x="425" y="152" text-anchor="middle" font-size="9" fill="#166534">b₀ = 0.5</text>
+
+  <text x="95" y="245" text-anchor="middle" font-size="11" font-weight="700" fill="#475569">Input Layer</text>
+  <text x="260" y="245" text-anchor="middle" font-size="11" font-weight="700" fill="#1d4ed8">Hidden (ReLU)</text>
+  <text x="425" y="245" text-anchor="middle" font-size="11" font-weight="700" fill="#15803d">Output (Linear)</text>
+
+</svg>

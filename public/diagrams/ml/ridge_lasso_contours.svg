@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 300" width="500" height="300" style="background:#ffffff;font-family:Inter,system-ui,-apple-system,sans-serif;">
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L7,3 z" fill="#334155"/>
+    </marker>
+    <marker id="arrow-blue" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L7,3 z" fill="#2563eb"/>
+    </marker>
+  </defs>
+  
+  <text x="250" y="22" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">Constrained Regularization Geometry in (w₁, w₂)</text>
+  <!-- Axes -->
+  <line x1="60" y1="165" x2="440" y2="165" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <line x1="210" y1="280" x2="210" y2="42" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="448" y="169" font-size="12" font-weight="700" fill="#334155">w₁</text>
+  <text x="216" y="48" font-size="12" font-weight="700" fill="#334155">w₂</text>
+
+  <!-- Constraint Region P1 (L2 disk) -->
+  <circle cx="210" cy="165" r="68" fill="#dbeafe" fill-opacity="0.55" stroke="#2563eb" stroke-width="2.5"/>
+  <text x="148" y="220" font-size="11" font-weight="700" fill="#1d4ed8">Region R (‖w‖₂ ≤ t)</text>
+
+  <!-- RSS Ellipses centered at w_OLS = (340, 88) -->
+  <g transform="translate(340, 88) rotate(-28)">
+    <ellipse cx="0" cy="0" rx="38" ry="20" fill="none" stroke="#dc2626" stroke-width="1.6"/>
+    <ellipse cx="0" cy="0" rx="74" ry="38" fill="none" stroke="#dc2626" stroke-width="1.6"/>
+    <ellipse cx="0" cy="0" rx="112" ry="56" fill="none" stroke="#dc2626" stroke-width="2"/>
+  </g>
+  <circle cx="340" cy="88" r="4" fill="#dc2626"/>
+  <text x="348" y="84" font-size="12" font-weight="700" fill="#dc2626">ŵ_OLS</text>
+  <circle cx="261" cy="120" r="4.5" fill="#0f172a"/>
+  <text x="268" y="136" font-size="11" font-weight="700" fill="#0f172a">ŵ_reg</text>
+
+</svg>
