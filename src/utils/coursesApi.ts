@@ -1,6 +1,7 @@
 import { clearDashboardHomeCache, getAuthHeaders } from './api';
 import {
   dedupedMemoryFetch,
+  invalidateMemoryCachePrefix,
   readLocalSwrCache,
   removeLocalSwrPrefix,
   writeLocalSwrCache,
@@ -227,7 +228,24 @@ export async function createCourseApi(payload: {
     credentials: 'include',
     body: JSON.stringify(payload),
   });
-  return handleApiResponse(res);
+  const data = await handleApiResponse<{ course: FullCourseDetail }>(res);
+  invalidateMemoryCachePrefix('courses_');
+  removeLocalSwrPrefix(COURSES_CACHE_PREFIX);
+  clearDashboardHomeCache();
+  return data;
+}
+
+export async function deleteCourseApi(courseId: string): Promise<{ success: boolean }> {
+  const res = await fetch(`/api/courses/${encodeURIComponent(courseId)}`, {
+    method: 'DELETE',
+    headers: getAuthHeaders(),
+    credentials: 'include',
+  });
+  const data = await handleApiResponse<{ success: boolean }>(res);
+  invalidateMemoryCachePrefix('courses_');
+  removeLocalSwrPrefix(COURSES_CACHE_PREFIX);
+  clearDashboardHomeCache();
+  return data;
 }
 
 export async function createModuleApi(

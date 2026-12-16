@@ -9,6 +9,7 @@ import {
   PlayCircle,
   Plus,
   Terminal,
+  Trash2,
   Wrench,
   X,
 } from 'lucide-react';
@@ -19,6 +20,7 @@ import {
   createCourseApi,
   createLessonApi,
   createModuleApi,
+  deleteCourseApi,
   fetchCourseBySlugApi,
   fetchCoursesApi,
   getCachedCourses,
@@ -55,6 +57,9 @@ export default function SkillCoursesPage() {
   >({});
   const [editingYoutubeByLesson, setEditingYoutubeByLesson] = useState<Record<string, string>>({});
   const [builderStatus, setBuilderStatus] = useState<string | null>(null);
+  const [confirmDeleteCourseId, setConfirmDeleteCourseId] = useState<string | null>(null);
+  const [deletingCourseId, setDeletingCourseId] = useState<string | null>(null);
+  const [courseActionError, setCourseActionError] = useState<string | null>(null);
 
   const loadCourses = async () => {
     try {
@@ -151,6 +156,24 @@ export default function SkillCoursesPage() {
       await loadCourses();
     } catch (err: any) {
       setBuilderStatus(err?.message || 'Failed to add lesson.');
+    }
+  };
+
+  const handleDeleteCourse = async (courseId: string, courseTitle: string) => {
+    setCourseActionError(null);
+    try {
+      setDeletingCourseId(courseId);
+      await deleteCourseApi(courseId);
+      setCourses((prev) => prev.filter((c) => c.id !== courseId));
+      setConfirmDeleteCourseId(null);
+      if (managedCourse?.id === courseId) {
+        setManagedCourse(null);
+      }
+      setBuilderStatus(`Deleted course "${courseTitle}".`);
+    } catch (err: any) {
+      setCourseActionError(err?.message || 'Could not delete course.');
+    } finally {
+      setDeletingCourseId(null);
     }
   };
 
@@ -441,6 +464,20 @@ export default function SkillCoursesPage() {
             </div>
           </div>
 
+          {courseActionError && (
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center justify-between gap-2">
+              <span>{courseActionError}</span>
+              <button
+                type="button"
+                onClick={() => setCourseActionError(null)}
+                className="text-rose-600 hover:text-rose-900 cursor-pointer"
+                aria-label="Dismiss error"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+
           {loading ? (
             <CourseCardsSkeleton count={3} />
           ) : (
@@ -524,14 +561,52 @@ export default function SkillCoursesPage() {
                           </span>
                         </Link>
                         {isTeacherOrAdmin && (
-                          <button
-                            type="button"
-                            onClick={() => void openManageCourse(course.slug)}
-                            className="px-3 py-2 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold cursor-pointer"
-                            title="Add modules or attach YouTube links"
-                          >
-                            Edit Videos
-                          </button>
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => void openManageCourse(course.slug)}
+                              className="px-3 py-2 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold cursor-pointer whitespace-nowrap"
+                              title="Add modules or attach YouTube links"
+                            >
+                              Edit Videos
+                            </button>
+                            {confirmDeleteCourseId === course.id ? (
+                              <div className="flex items-center gap-1 shrink-0">
+                                <button
+                                  type="button"
+                                  disabled={deletingCourseId === course.id}
+                                  onClick={() => void handleDeleteCourse(course.id, course.title)}
+                                  className="px-2.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold cursor-pointer disabled:opacity-60 inline-flex items-center gap-1 whitespace-nowrap"
+                                  title="Confirm delete course"
+                                >
+                                  {deletingCourseId === course.id ? (
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                  ) : (
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  )}
+                                  <span>Delete?</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteCourseId(null)}
+                                  className="px-2 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-xs font-bold cursor-pointer"
+                                  title="Cancel"
+                                >
+                                  <X className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteCourseId(course.id)}
+                                className="p-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-600 hover:text-rose-700 transition cursor-pointer shrink-0"
+                                title="Delete Course"
+                                aria-label={`Delete ${course.title}`}
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            )}
+                          </>
                         )}
                       </div>
                     </div>

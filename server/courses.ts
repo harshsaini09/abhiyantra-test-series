@@ -734,13 +734,9 @@ router.delete('/:id', requireTeacherOrAdmin, async (req: AuthenticatedRequest, r
       return;
     }
     const id = String(req.params.id || '');
-    const existingCourse = await prisma.course.findUnique({ where: { id }, select: { id: true, createdById: true } });
+    const existingCourse = await prisma.course.findUnique({ where: { id }, select: { id: true } });
     if (!existingCourse) {
       res.status(404).json({ error: 'Course not found.' });
-      return;
-    }
-    if (req.user?.role !== 'ADMIN' && existingCourse.createdById && existingCourse.createdById !== req.user?.id) {
-      res.status(403).json({ error: 'You can only delete courses you created.' });
       return;
     }
     await prisma.course.delete({ where: { id } });
