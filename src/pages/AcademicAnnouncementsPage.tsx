@@ -3,7 +3,6 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
   ArrowRight,
-  BarChart3,
   Calendar,
   CheckCircle2,
   Clock,
@@ -1028,24 +1027,15 @@ export default function AcademicAnnouncementsPage() {
                             <Lock className="w-3.5 h-3.5 text-slate-500" />
                             <span>Done &bull; Closed</span>
                           </span>
-                          <div className="flex items-center gap-1.5">
-                            {item.linkedTest?.latestAttempt?.reportCardId && (
-                              <Link
-                                to={`${reportCardsPath}?reportId=${encodeURIComponent(item.linkedTest.latestAttempt.reportCardId)}`}
-                                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 text-[11px] font-extrabold transition-colors"
-                              >
-                                <Eye className="w-3.5 h-3.5" />
-                                <span>Inspect</span>
-                              </Link>
-                            )}
+                          {item.linkedTest?.latestAttempt?.reportCardId && (
                             <Link
-                              to={reportCardsPath}
-                              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-[11px] font-extrabold transition-colors"
+                              to={`${reportCardsPath}?reportId=${encodeURIComponent(item.linkedTest.latestAttempt.reportCardId)}`}
+                              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 text-xs font-extrabold transition-colors"
                             >
-                              <BarChart3 className="w-3.5 h-3.5" />
-                              <span>Report</span>
+                              <Eye className="w-3.5 h-3.5" />
+                              <span>Inspect</span>
                             </Link>
-                          </div>
+                          )}
                         </div>
                       ) : needsProPass ? (
                         <Link
@@ -1098,26 +1088,16 @@ export default function AcademicAnnouncementsPage() {
                             )}
                           </button>
 
-                          <div className="flex items-center gap-1.5">
-                            {item.linkedTest?.latestAttempt?.reportCardId && (
-                              <Link
-                                to={`${reportCardsPath}?reportId=${encodeURIComponent(item.linkedTest.latestAttempt.reportCardId)}`}
-                                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 text-[11px] font-extrabold transition-colors"
-                                title="Inspect full question-by-question marks & solutions"
-                              >
-                                <Eye className="w-3.5 h-3.5" />
-                                <span>Inspect</span>
-                              </Link>
-                            )}
+                          {item.linkedTest?.latestAttempt?.reportCardId && (
                             <Link
-                              to={reportCardsPath}
-                              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-[11px] font-extrabold transition-colors"
-                              title="Open Reports & Analytics"
+                              to={`${reportCardsPath}?reportId=${encodeURIComponent(item.linkedTest.latestAttempt.reportCardId)}`}
+                              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 text-xs font-extrabold transition-colors"
+                              title="Inspect full question-by-question marks & solutions"
                             >
-                              <BarChart3 className="w-3.5 h-3.5 text-emerald-600" />
-                              <span>Report</span>
+                              <Eye className="w-3.5 h-3.5" />
+                              <span>Inspect</span>
                             </Link>
-                          </div>
+                          )}
                         </div>
                       ) : (
                         <button
