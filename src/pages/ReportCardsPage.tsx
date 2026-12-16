@@ -1530,32 +1530,45 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
                                 )}
                               </button>
 
-                              {isTeacherOrAdmin && rc.answerSheetSubmission && (
-                                <button
-                                  type="button"
-                                  onClick={() => setInspectSheetCard(rc)}
-                                  className={`px-3 py-2 rounded-xl text-xs font-bold transition shadow-xs flex items-center justify-center gap-1.5 cursor-pointer shrink-0 border ${
-                                    rc.answerSheetSubmission.status === 'FINALIZED'
-                                      ? rc.answerSheetSubmission.teacherScore !== null &&
-                                        rc.answerSheetSubmission.teacherScore !== undefined
+                              {isTeacherOrAdmin && rc.answerSheetSubmission && (() => {
+                                const sub = rc.answerSheetSubmission;
+                                const deadlineMs = sub.uploadDeadlineAt
+                                  ? new Date(sub.uploadDeadlineAt).getTime()
+                                  : 0;
+                                const isExpired =
+                                  sub.status === 'EXPIRED' ||
+                                  (sub.status === 'PENDING' && deadlineMs > 0 && nowMs > deadlineMs);
+                                const isGraded =
+                                  sub.status === 'FINALIZED' &&
+                                  sub.teacherScore !== null &&
+                                  sub.teacherScore !== undefined;
+                                return (
+                                  <button
+                                    type="button"
+                                    onClick={() => setInspectSheetCard(rc)}
+                                    className={`w-full sm:w-auto px-3 py-2 rounded-xl text-xs font-bold transition shadow-xs flex items-center justify-center gap-1.5 cursor-pointer shrink-0 border whitespace-nowrap ${
+                                      isGraded
                                         ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
-                                        : 'bg-indigo-600 text-white border-indigo-600 hover:bg-indigo-700'
-                                      : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
-                                  }`}
-                                >
-                                  <FileText className="w-3.5 h-3.5" />
-                                  <span>
-                                    {rc.answerSheetSubmission.status === 'FINALIZED'
-                                      ? rc.answerSheetSubmission.teacherScore !== null &&
-                                        rc.answerSheetSubmission.teacherScore !== undefined
-                                        ? `Sheet Graded (${rc.answerSheetSubmission.teacherScore})`
-                                        : 'View Answer Sheet'
-                                      : rc.answerSheetSubmission.status === 'PENDING'
-                                      ? 'Sheet Uploading...'
-                                      : 'Sheet Missing / Expired'}
-                                  </span>
-                                </button>
-                              )}
+                                        : sub.status === 'FINALIZED'
+                                        ? 'bg-indigo-600 text-white border-indigo-600 hover:bg-indigo-700'
+                                        : isExpired
+                                        ? 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'
+                                        : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
+                                    }`}
+                                  >
+                                    <FileText className="w-3.5 h-3.5 shrink-0" />
+                                    <span>
+                                      {isGraded
+                                        ? `Sheet Graded (${sub.teacherScore})`
+                                        : sub.status === 'FINALIZED'
+                                        ? 'View Answer Sheet'
+                                        : isExpired
+                                        ? 'Not Uploaded'
+                                        : 'Sheet Uploading...'}
+                                    </span>
+                                  </button>
+                                );
+                              })()}
 
                               {!isTeacherOrAdmin && rc.answerSheetSubmission && (() => {
                                 const sub = rc.answerSheetSubmission;

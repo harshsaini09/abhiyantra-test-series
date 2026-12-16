@@ -688,13 +688,21 @@ router.get('/', async (req: AuthenticatedRequest, res: Response): Promise<void> 
       },
     });
 
+    const nowMs = Date.now();
     const deduplicated = deduplicateReportCards(reportCards).map((rc: any) => {
       if (!rc.answerSheetSubmission) return rc;
       const { checkedFileJson, ...restSub } = rc.answerSheetSubmission;
+      const effectiveStatus =
+        restSub.status === 'PENDING' &&
+        restSub.uploadDeadlineAt &&
+        nowMs > new Date(restSub.uploadDeadlineAt).getTime()
+          ? 'EXPIRED'
+          : restSub.status;
       return {
         ...rc,
         answerSheetSubmission: {
           ...restSub,
+          status: effectiveStatus,
           checkedFile: formatCheckedFileSummary(checkedFileJson),
         },
       };
@@ -756,10 +764,17 @@ router.get('/:id', async (req: AuthenticatedRequest, res: Response): Promise<voi
     const formatted = reportCard.answerSheetSubmission
       ? (() => {
           const { checkedFileJson, ...restSub } = reportCard.answerSheetSubmission as any;
+          const effectiveStatus =
+            restSub.status === 'PENDING' &&
+            restSub.uploadDeadlineAt &&
+            Date.now() > new Date(restSub.uploadDeadlineAt).getTime()
+              ? 'EXPIRED'
+              : restSub.status;
           return {
             ...reportCard,
             answerSheetSubmission: {
               ...restSub,
+              status: effectiveStatus,
               checkedFile: formatCheckedFileSummary(checkedFileJson),
             },
           };
