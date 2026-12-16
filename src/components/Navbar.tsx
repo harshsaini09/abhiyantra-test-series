@@ -91,7 +91,6 @@ export default function Navbar({ portalOverride }: NavbarProps) {
   // Build strictly segregated portal links
   const competitiveBaseLinks = [
     { to: '/', label: 'Home', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
-    { to: '/competitive', label: 'Overview', shortLabel: 'Hub', icon: <GraduationCap className="w-4 h-4" /> },
     { to: '/test-series', label: 'Test Series', shortLabel: 'Series', icon: <Layers className="w-4 h-4" /> },
     { to: '/announcements', label: 'Schedule', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
     { to: '/my-personal-tests', label: 'My Tests', shortLabel: 'My Tests', icon: <BookOpen className="w-4 h-4" /> },
@@ -141,17 +140,15 @@ export default function Navbar({ portalOverride }: NavbarProps) {
     ? [
         competitiveBaseLinks[0],
         competitiveBaseLinks[1],
-        competitiveBaseLinks[2],
         ...facultyCompetitiveLinks,
-        ...competitiveBaseLinks.slice(3),
+        ...competitiveBaseLinks.slice(2),
       ]
     : isProPassHolder
     ? [
         competitiveBaseLinks[0],
         competitiveBaseLinks[1],
-        competitiveBaseLinks[2],
         customBuilderLink,
-        ...competitiveBaseLinks.slice(3),
+        ...competitiveBaseLinks.slice(2),
       ]
     : competitiveBaseLinks;
 

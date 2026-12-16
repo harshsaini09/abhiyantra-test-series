@@ -60,12 +60,6 @@ export default function HomeHubPage() {
 
   const competitiveSubsections = [
     {
-      title: 'Competitive Portal Overview',
-      subtitle: 'GATE (DA, AE, CE), JEE Mains mentors & patterns',
-      to: '/competitive',
-      icon: <GraduationCap className="w-4 h-4 text-indigo-600" />,
-    },
-    {
       title: 'Official Mock Test Series',
       subtitle: 'Full-length & subject tests with real CBT UI',
       to: '/test-series',
@@ -294,11 +288,11 @@ export default function HomeHubPage() {
                 GATE (DA, AE, CE) &amp; JEE Mains real CBT mock tests, scientific calculator, Bloomscroll &amp; analytics.
               </p>
               <Link
-                to="/competitive"
-                onMouseEnter={() => prefetchRouteChunk('/competitive')}
+                to="/test-series"
+                onMouseEnter={() => prefetchRouteChunk('/test-series')}
                 className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white text-indigo-950 text-xs sm:text-sm font-extrabold hover:bg-indigo-50 transition-colors"
               >
-                <span>Open Competitive Hub</span>
+                <span>Browse Test Series</span>
                 <ArrowRight className="w-4 h-4" />
               </Link>
             </div>

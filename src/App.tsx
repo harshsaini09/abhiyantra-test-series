@@ -1,5 +1,5 @@
 import { Component, Suspense, lazy, useEffect, useLayoutEffect, useState, type ErrorInfo, type ReactNode } from 'react';
-import { Link, Routes, Route, useLocation } from 'react-router-dom';
+import { Link, Navigate, Routes, Route, useLocation } from 'react-router-dom';
 import ExamOnboardingModal from './components/ExamOnboardingModal';
 import { RequireAuthView } from './components/AuthGate';
 import { isLowBandwidthOrSaveData } from './utils/networkCache';
@@ -99,7 +99,6 @@ function NotFoundView() {
 }
 
 const HomeHubPage = lazy(() => import('./pages/HomeHubPage'));
-const LandingPage = lazy(() => import('./pages/LandingPage'));
 const AcademicsHubPage = lazy(() => import('./pages/AcademicsHubPage'));
 const AcademicAnnouncementsPage = lazy(() => import('./pages/AcademicAnnouncementsPage'));
 const SkillCoursesPage = lazy(() => import('./pages/SkillCoursesPage'));
@@ -122,7 +121,6 @@ const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 export function prefetchRouteChunk(path: string) {
   if (isLowBandwidthOrSaveData()) return;
   if (path === '/' || path === '') void import('./pages/HomeHubPage');
-  else if (path === '/competitive' || path === '/exams') void import('./pages/LandingPage');
   else if (path === '/academics' || path === '/school-college') void import('./pages/AcademicsHubPage');
   else if (path.startsWith('/academics/announcements') || path.startsWith('/announcements'))
     void import('./pages/AcademicAnnouncementsPage');
@@ -200,9 +198,9 @@ export default function App() {
         <Suspense fallback={<PageLoaderFallback />}>
           <Routes>
           <Route path="/" element={<HomeHubPage />} />
-          <Route path="/competitive" element={<LandingPage />} />
+          <Route path="/competitive" element={<Navigate to="/" replace />} />
           <Route path="/competitive/test-series" element={<TestSeriesPage portalMode="COMPETITIVE" />} />
-          <Route path="/exams" element={<LandingPage />} />
+          <Route path="/exams" element={<Navigate to="/" replace />} />
           <Route path="/academics" element={<AcademicsHubPage />} />
           <Route path="/academics/announcements" element={<AcademicAnnouncementsPage />} />
           <Route path="/announcements" element={<AcademicAnnouncementsPage />} />
@@ -288,7 +286,7 @@ export default function App() {
           <Route
             path="/report-cards"
             element={
-              <RequireAuthView title="Sign in to View Saved Report Cards" backTo="/competitive" backLabel="Back to Competitive Hub">
+              <RequireAuthView title="Sign in to View Saved Report Cards" backTo="/" backLabel="Back to Home">
                 <ReportCardsPage portalMode="COMPETITIVE" />
               </RequireAuthView>
             }
@@ -296,7 +294,7 @@ export default function App() {
           <Route
             path="/question-bank"
             element={
-              <RequireAuthView title="Sign in to Access Question Bank" backTo="/competitive" backLabel="Back to Competitive Hub">
+              <RequireAuthView title="Sign in to Access Question Bank" backTo="/" backLabel="Back to Home">
                 <QuestionBankPage />
               </RequireAuthView>
             }
@@ -304,7 +302,7 @@ export default function App() {
           <Route
             path="/qbank"
             element={
-              <RequireAuthView title="Sign in to Access Question Bank" backTo="/competitive" backLabel="Back to Competitive Hub">
+              <RequireAuthView title="Sign in to Access Question Bank" backTo="/" backLabel="Back to Home">
                 <QuestionBankPage />
               </RequireAuthView>
             }
@@ -312,7 +310,7 @@ export default function App() {
           <Route
             path="/custom-builder"
             element={
-              <RequireAuthView title="Sign in to Use Custom Test Builder" backTo="/competitive" backLabel="Back to Competitive Hub">
+              <RequireAuthView title="Sign in to Use Custom Test Builder" backTo="/" backLabel="Back to Home">
                 <CustomTestBuilderPage />
               </RequireAuthView>
             }
@@ -320,7 +318,7 @@ export default function App() {
           <Route
             path="/test-builder"
             element={
-              <RequireAuthView title="Sign in to Use Custom Test Builder" backTo="/competitive" backLabel="Back to Competitive Hub">
+              <RequireAuthView title="Sign in to Use Custom Test Builder" backTo="/" backLabel="Back to Home">
                 <CustomTestBuilderPage />
               </RequireAuthView>
             }
@@ -328,7 +326,7 @@ export default function App() {
           <Route
             path="/builder"
             element={
-              <RequireAuthView title="Sign in to Use Custom Test Builder" backTo="/competitive" backLabel="Back to Competitive Hub">
+              <RequireAuthView title="Sign in to Use Custom Test Builder" backTo="/" backLabel="Back to Home">
                 <CustomTestBuilderPage />
               </RequireAuthView>
             }
@@ -346,7 +344,7 @@ export default function App() {
           <Route
             path="/bloomscroll"
             element={
-              <RequireAuthView title="Sign in to Start Bloomscroll" backTo="/competitive" backLabel="Back to Competitive Hub">
+              <RequireAuthView title="Sign in to Start Bloomscroll" backTo="/" backLabel="Back to Home">
                 <BloomscrollPage />
               </RequireAuthView>
             }
@@ -354,7 +352,7 @@ export default function App() {
           <Route
             path="/my-personal-tests"
             element={
-              <RequireAuthView title="Sign in to Access My Personal Tests" backTo="/competitive" backLabel="Back to Competitive Hub">
+              <RequireAuthView title="Sign in to Access My Personal Tests" backTo="/" backLabel="Back to Home">
                 <MyPersonalTestsPage portalMode="COMPETITIVE" />
               </RequireAuthView>
             }
