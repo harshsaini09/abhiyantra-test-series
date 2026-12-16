@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import {
   ArrowRight,
   BookOpen,
@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import { CourseCardsSkeleton } from '../components/MobileSkeletons';
+import { DirectYoutubeUploadButton, YoutubeChannelBanner } from '../components/DirectYoutubeUploader';
 import { useAuth } from '../context/AuthContext';
 import {
   createCourseApi,
@@ -77,6 +78,8 @@ export default function JamLecturesPage() {
     (!user && targetExam === 'IIT_JAM');
 
   const managerRef = useRef<HTMLElement | null>(null);
+  const location = useLocation();
+  const [ytConnected, setYtConnected] = useState(false);
   const [courses, setCourses] = useState<CourseSummary[]>(() => getCachedCourses('IIT_JAM') || []);
   const [loading, setLoading] = useState(() => !(getCachedCourses('IIT_JAM')?.length));
   const [linkableTests, setLinkableTests] = useState<LinkedTestSummary[]>([]);
@@ -84,6 +87,13 @@ export default function JamLecturesPage() {
 
   const [showBuilder, setShowBuilder] = useState(false);
   const [builderMode, setBuilderMode] = useState<'create' | 'edit'>('create');
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (isTeacherOrAdmin && (params.get('yt_connected') || params.get('yt_error'))) {
+      setShowBuilder(true);
+    }
+  }, [isTeacherOrAdmin, location.search]);
 
   // Create New IIT JAM Subject / Lecture Series
   const [newTitle, setNewTitle] = useState('');
@@ -549,6 +559,13 @@ export default function JamLecturesPage() {
               </div>
             </div>
 
+            {isTeacherOrAdmin && (
+              <YoutubeChannelBanner
+                returnPath="/jam/lectures"
+                onStatusChange={(s) => setYtConnected(Boolean(s?.connected))}
+              />
+            )}
+
             {builderStatus && (
               <div
                 className={`px-4 py-2.5 rounded-xl text-xs font-semibold border ${
@@ -900,6 +917,22 @@ export default function JamLecturesPage() {
                                         />
                                       </div>
 
+                                      <DirectYoutubeUploadButton
+                                        lectureTitle={draft.title}
+                                        lectureDescription={draft.description}
+                                        channelConnected={ytConnected}
+                                        onUploaded={(ytUrl, _vidId, detectedDur) =>
+                                          setEditingLessons((prev) => ({
+                                            ...prev,
+                                            [lesson.id]: {
+                                              ...draft,
+                                              youtubeUrl: ytUrl,
+                                              durationLabel: draft.durationLabel || detectedDur || '',
+                                            },
+                                          }))
+                                        }
+                                      />
+
                                       {/* Linked IIT JAM Practice Test Selector */}
                                       <div className="rounded-xl bg-violet-50/70 border border-violet-200 p-2.5 space-y-1">
                                         <label className="block text-[10px] font-black uppercase tracking-wider text-violet-800">
@@ -1036,6 +1069,22 @@ export default function JamLecturesPage() {
                                   className="md:col-span-2 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs"
                                 />
                               </div>
+
+                              <DirectYoutubeUploadButton
+                                lectureTitle={newDraft.title}
+                                lectureDescription={newDraft.description}
+                                channelConnected={ytConnected}
+                                onUploaded={(ytUrl, _vidId, detectedDur) =>
+                                  setLessonForms((prev) => ({
+                                    ...prev,
+                                    [mod.id]: {
+                                      ...newDraft,
+                                      youtubeUrl: ytUrl,
+                                      durationLabel: newDraft.durationLabel || detectedDur || '',
+                                    },
+                                  }))
+                                }
+                              />
 
                               <select
                                 value={newDraft.linkedTestId}

@@ -19,6 +19,7 @@ import coursesRouter from './courses.js';
 import workspaceRouter from './workspace.js';
 import announcementsRouter from './announcements.js';
 import dashboardRouter from './dashboard.js';
+import youtubeRouter from './youtube.js';
 import path from 'path';
 
 const app = express();
@@ -98,6 +99,10 @@ app.use('/announcements', announcementsRouter);
 // ─── Personalized Post-Login Dashboard Route ───
 app.use('/api/dashboard', dashboardRouter);
 app.use('/dashboard', dashboardRouter);
+
+// ─── Direct YouTube Channel OAuth & Resumable Upload Routes ───
+app.use('/api/youtube', youtubeRouter);
+app.use('/youtube', youtubeRouter);
 
 // ─── Diagram Upload & Management Routes ───
 app.use('/api/diagrams', diagramsRouter);

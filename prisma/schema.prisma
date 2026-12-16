@@ -425,3 +425,16 @@ model AcademicAnnouncement {
   @@index([isPinned(sort: Desc), scheduledDate(sort: Asc), createdAt(sort: Desc)])
 }
 
+model YoutubeChannelConnection {
+  id               String   @id @default("primary")
+  channelId        String?
+  channelTitle     String?
+  channelHandle    String?
+  connectedEmail   String?
+  refreshToken     String
+  scope            String?
+  connectedById    String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+

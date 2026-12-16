@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import {
   ArrowRight,
   CheckCircle2,
@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import { CourseCardsSkeleton } from '../components/MobileSkeletons';
+import { DirectYoutubeUploadButton, YoutubeChannelBanner } from '../components/DirectYoutubeUploader';
 import { useAuth } from '../context/AuthContext';
 import {
   createCourseApi,
@@ -59,10 +60,19 @@ export default function SkillCoursesPage() {
     ['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(user?.email?.toLowerCase() || '');
 
   const managerRef = useRef<HTMLElement | null>(null);
+  const location = useLocation();
+  const [ytConnected, setYtConnected] = useState(false);
   const [courses, setCourses] = useState<CourseSummary[]>(() => getCachedCourses('SKILL') || []);
   const [loading, setLoading] = useState(() => !(getCachedCourses('SKILL')?.length));
   const [showBuilder, setShowBuilder] = useState(false);
   const [builderMode, setBuilderMode] = useState<'create' | 'edit'>('create');
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (isTeacherOrAdmin && (params.get('yt_connected') || params.get('yt_error'))) {
+      setShowBuilder(true);
+    }
+  }, [isTeacherOrAdmin, location.search]);
 
   // Create New Course State
   const [newTitle, setNewTitle] = useState('');
@@ -457,6 +467,13 @@ export default function SkillCoursesPage() {
                 </button>
               </div>
             </div>
+
+            {isTeacherOrAdmin && (
+              <YoutubeChannelBanner
+                returnPath="/skills"
+                onStatusChange={(s) => setYtConnected(Boolean(s?.connected))}
+              />
+            )}
 
             {builderStatus && (
               <div
@@ -866,6 +883,23 @@ export default function SkillCoursesPage() {
                                       />
                                     </div>
                                     <div className="sm:col-span-12">
+                                      <DirectYoutubeUploadButton
+                                        lectureTitle={draft.title}
+                                        lectureDescription={draft.description}
+                                        channelConnected={ytConnected}
+                                        onUploaded={(ytUrl, _vidId, detectedDur) =>
+                                          setEditingLessons((prev) => ({
+                                            ...prev,
+                                            [lesson.id]: {
+                                              ...draft,
+                                              youtubeUrl: ytUrl,
+                                              durationLabel: draft.durationLabel || detectedDur || '',
+                                            },
+                                          }))
+                                        }
+                                      />
+                                    </div>
+                                    <div className="sm:col-span-12">
                                       <input
                                         type="text"
                                         value={draft.description}
@@ -933,6 +967,21 @@ export default function SkillCoursesPage() {
                                 <span>+ Add</span>
                               </button>
                             </div>
+                            <DirectYoutubeUploadButton
+                              lectureTitle={lf.title}
+                              lectureDescription={lf.description}
+                              channelConnected={ytConnected}
+                              onUploaded={(ytUrl, _vidId, detectedDur) =>
+                                setLessonForms((p) => ({
+                                  ...p,
+                                  [mod.id]: {
+                                    ...lf,
+                                    youtubeUrl: ytUrl,
+                                    durationLabel: lf.durationLabel || detectedDur || '',
+                                  },
+                                }))
+                              }
+                            />
                           </div>
                         </div>
                       );
