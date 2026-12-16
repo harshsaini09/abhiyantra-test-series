@@ -39,6 +39,7 @@ import type {
 } from '../types';
 import RichContent from './RichContent';
 import CheckedSheetViewerModal from './CheckedSheetViewerModal';
+import PdfCanvasViewer from './PdfCanvasViewer';
 
 interface AnswerSheetReviewModalProps {
   isOpen: boolean;
@@ -1064,16 +1065,11 @@ export default function AnswerSheetReviewModal({
                                   </p>
                                 </div>
                               ) : isPdf ? (
-                                <div>
-                                  <div className="md:hidden px-3 py-1.5 bg-amber-50 border-b border-amber-200 text-[10px] font-semibold text-amber-900">
-                                    Phone Tip: Tap <strong>Open Full PDF</strong> above if your mobile browser only shows Page 1 inside the preview box.
-                                  </div>
-                                  <iframe
-                                    src={loaded.url}
-                                    title={file.fileName}
-                                    className="w-full h-[52dvh] md:h-[62dvh] bg-slate-800"
-                                  />
-                                </div>
+                                <PdfCanvasViewer
+                                  blobUrl={loaded.url}
+                                  fileName={file.fileName}
+                                  maxHeightClass="h-[54dvh] md:h-[62dvh]"
+                                />
                               ) : (
                                 <div className="p-3 bg-slate-900 flex justify-center">
                                   <img

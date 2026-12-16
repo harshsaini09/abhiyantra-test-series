@@ -869,6 +869,15 @@ router.post('/:id/finalize', requireStudentOrHandoff, async (req: HandoffRequest
         res.status(400).json({ error: `File "${sorted[0].fileName}" failed integrity verification.` });
         return;
       }
+      if (mimeType === 'application/pdf') {
+        const tailStr = fullBuffer.subarray(Math.max(0, fullBuffer.length - 16384)).toString('ascii');
+        if (!tailStr.includes('%%EOF')) {
+          res.status(400).json({
+            error: `PDF "${sorted[0].fileName}" is incomplete or corrupted (missing %%EOF). Please re-upload a valid PDF or scan pages using the camera.`,
+          });
+          return;
+        }
+      }
 
       totalBytes += fullBuffer.length;
       if (totalBytes > MAX_TOTAL_BYTES) {

@@ -245,6 +245,13 @@ export default function AnswerSheetUploader({
         e.target.value = '';
         return;
       }
+      const tailStart = Math.max(0, file.size - 8192);
+      const tailSlice = await file.slice(tailStart, file.size).text();
+      if (!tailSlice.includes('%%EOF')) {
+        setErrorMsg('This PDF file appears incomplete or corrupted (missing PDF end marker). Please re-export the PDF or use the Camera Scanner.');
+        e.target.value = '';
+        return;
+      }
     } catch {
       // ignore if slice fails on older browsers
     }

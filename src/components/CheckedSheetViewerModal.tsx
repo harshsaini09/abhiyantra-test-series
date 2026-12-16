@@ -1,11 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Award, Download, FileCheck2, Loader2, MessageSquare, X, ZoomIn, ZoomOut } from 'lucide-react';
-import * as pdfjsLib from 'pdfjs-dist';
-import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { fetchCheckedAnswerSheetBlobUrlApi } from '../utils/api';
 import type { CheckedAnswerSheetMeta } from '../types';
-
-pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
+import PdfCanvasViewer from './PdfCanvasViewer';
 
 interface CheckedSheetViewerModalProps {
   isOpen: boolean;
@@ -16,13 +13,6 @@ interface CheckedSheetViewerModalProps {
   teacherScore?: number | null;
   maxMarks?: number | null;
   teacherRemarks?: string | null;
-}
-
-interface RenderedPdfPage {
-  pageNumber: number;
-  dataUrl: string;
-  width: number;
-  height: number;
 }
 
 export default function CheckedSheetViewerModal({
@@ -39,7 +29,7 @@ export default function CheckedSheetViewerModal({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
   const [mimeType, setMimeType] = useState<string>('application/pdf');
-  const [pdfPages, setPdfPages] = useState<RenderedPdfPage[]>([]);
+  const [pageCount, setPageCount] = useState<number>(0);
   const [zoomPercent, setZoomPercent] = useState<number>(100);
 
   useEffect(() => {
@@ -49,47 +39,18 @@ export default function CheckedSheetViewerModal({
     setLoading(true);
     setErrorMsg(null);
     setBlobUrl(null);
-    setPdfPages([]);
+    setPageCount(0);
     setZoomPercent(100);
 
     fetchCheckedAnswerSheetBlobUrlApi(submissionId)
-      .then(async (res) => {
+      .then((res) => {
         if (!active) {
           URL.revokeObjectURL(res.blobUrl);
           return;
         }
         createdUrl = res.blobUrl;
         setBlobUrl(res.blobUrl);
-        const resolvedMime = res.mimeType || checkedFile?.mimeType || 'application/pdf';
-        setMimeType(resolvedMime);
-
-        const isPdf = resolvedMime.includes('pdf') || (checkedFile?.fileName || '').toLowerCase().endsWith('.pdf');
-        if (isPdf) {
-          const resp = await fetch(res.blobUrl);
-          const arrayBuffer = await resp.arrayBuffer();
-          const pdfDoc = await pdfjsLib.getDocument({ data: new Uint8Array(arrayBuffer) }).promise;
-          const rendered: RenderedPdfPage[] = [];
-          const renderScale = Math.min(2, Math.max(1.5, window.devicePixelRatio || 1.5));
-
-          for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
-            if (!active) return;
-            const page = await pdfDoc.getPage(pageNum);
-            const viewport = page.getViewport({ scale: renderScale });
-            const canvas = document.createElement('canvas');
-            canvas.width = Math.floor(viewport.width);
-            canvas.height = Math.floor(viewport.height);
-            const ctx = canvas.getContext('2d');
-            if (!ctx) continue;
-            await page.render({ canvasContext: ctx, viewport, canvas }).promise;
-            rendered.push({
-              pageNumber: pageNum,
-              dataUrl: canvas.toDataURL('image/jpeg', 0.9),
-              width: canvas.width,
-              height: canvas.height,
-            });
-          }
-          if (active) setPdfPages(rendered);
-        }
+        setMimeType(res.mimeType || checkedFile?.mimeType || 'application/pdf');
       })
       .catch((err: any) => {
         if (active) setErrorMsg(err?.message || 'Could not load checked answer sheet.');
@@ -168,11 +129,11 @@ export default function CheckedSheetViewerModal({
             )}
           </div>
 
-          {!loading && !errorMsg && (pdfPages.length > 0 || blobUrl) && (
+          {!loading && !errorMsg && blobUrl && (
             <div className="flex items-center gap-1.5 shrink-0">
-              {pdfPages.length > 0 && (
+              {pageCount > 0 && (
                 <span className="text-[11px] font-bold text-slate-600 mr-1">
-                  {pdfPages.length} Page{pdfPages.length > 1 ? 's' : ''}
+                  {pageCount} Page{pageCount > 1 ? 's' : ''}
                 </span>
               )}
               <button
@@ -197,39 +158,29 @@ export default function CheckedSheetViewerModal({
         </div>
 
         {/* Inline Page Viewer (Works identically on Mobile & Desktop) */}
-        <div className="flex-1 min-h-0 bg-slate-200/80 overflow-auto p-2.5 sm:p-5">
+        <div className="flex-1 min-h-0 bg-slate-200/80 overflow-hidden">
           {loading ? (
             <div className="h-full flex flex-col items-center justify-center gap-2 text-slate-600">
               <Loader2 className="w-7 h-7 animate-spin text-indigo-600" />
-              <p className="text-xs font-bold">Rendering your checked answer sheet...</p>
+              <p className="text-xs font-bold">Loading checked answer sheet...</p>
             </div>
           ) : errorMsg ? (
-            <div className="h-full flex items-center justify-center">
+            <div className="h-full flex items-center justify-center p-4">
               <div className="p-5 bg-rose-50 border border-rose-200 rounded-2xl text-xs font-semibold text-rose-700 max-w-md text-center">
                 {errorMsg}
               </div>
             </div>
-          ) : isPdf && pdfPages.length > 0 ? (
-            <div className="space-y-4 flex flex-col items-center">
-              {pdfPages.map((pg) => (
-                <div
-                  key={pg.pageNumber}
-                  style={{ width: `${zoomPercent}%`, maxWidth: '100%' }}
-                  className="bg-white rounded-xl shadow-md border border-slate-300 overflow-hidden"
-                >
-                  <div className="px-3 py-1 bg-slate-100 border-b border-slate-200 text-[10px] font-extrabold text-slate-500">
-                    Page {pg.pageNumber} of {pdfPages.length}
-                  </div>
-                  <img
-                    src={pg.dataUrl}
-                    alt={`Checked Page ${pg.pageNumber}`}
-                    className="w-full h-auto block"
-                  />
-                </div>
-              ))}
-            </div>
+          ) : blobUrl && isPdf ? (
+            <PdfCanvasViewer
+              blobUrl={blobUrl}
+              fileName={downloadName}
+              maxHeightClass="h-full"
+              externalZoomPercent={zoomPercent}
+              hideToolbar
+              onPagesRendered={setPageCount}
+            />
           ) : blobUrl ? (
-            <div className="h-full flex items-center justify-center">
+            <div className="h-full overflow-auto p-3 sm:p-5 flex items-center justify-center">
               <img
                 src={blobUrl}
                 alt="Checked Answer Sheet"
