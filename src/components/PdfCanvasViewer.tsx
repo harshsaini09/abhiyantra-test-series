@@ -10,6 +10,41 @@ interface RenderedPdfPage {
   dataUrl: string;
 }
 
+function extractEmbeddedJpegsFromTruncatedPdf(bytes: Uint8Array): string[] {
+  const urls: string[] = [];
+  let i = 0;
+  while (i < bytes.length - 3) {
+    if (bytes[i] === 0xff && bytes[i + 1] === 0xd8 && bytes[i + 2] === 0xff) {
+      let endPos = -1;
+      for (let j = i + 3; j < bytes.length - 1; j++) {
+        if (bytes[j] === 0xff && bytes[j + 1] === 0xd9) {
+          endPos = j + 2;
+          break;
+        }
+      }
+      if (endPos !== -1) {
+        if (endPos - i >= 5000) {
+          const slice = bytes.slice(i, endPos);
+          urls.push(URL.createObjectURL(new Blob([slice], { type: 'image/jpeg' })));
+        }
+        i = endPos;
+        continue;
+      } else if (bytes.length - i >= 10_000) {
+        // Last truncated JPEG stream: append EOI marker (FF D9) so browser renders recovered portion
+        const partial = bytes.slice(i);
+        const patched = new Uint8Array(partial.length + 2);
+        patched.set(partial, 0);
+        patched[partial.length] = 0xff;
+        patched[partial.length + 1] = 0xd9;
+        urls.push(URL.createObjectURL(new Blob([patched], { type: 'image/jpeg' })));
+        break;
+      }
+    }
+    i++;
+  }
+  return urls;
+}
+
 interface PdfCanvasViewerProps {
   blobUrl: string;
   fileName?: string;
@@ -30,6 +65,7 @@ export default function PdfCanvasViewer({
   const [loading, setLoading] = useState(true);
   const [totalPages, setTotalPages] = useState(0);
   const [pages, setPages] = useState<RenderedPdfPage[]>([]);
+  const [recoveredNotice, setRecoveredNotice] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [internalZoom, setInternalZoom] = useState(100);
 
@@ -38,8 +74,10 @@ export default function PdfCanvasViewer({
   useEffect(() => {
     if (!blobUrl) return;
     let active = true;
+    const createdUrls: string[] = [];
     setLoading(true);
     setErrorMsg(null);
+    setRecoveredNotice(null);
     setPages([]);
     setTotalPages(0);
 
@@ -54,31 +92,52 @@ export default function PdfCanvasViewer({
           throw new Error('This file does not start with a valid %PDF- header.');
         }
 
-        const pdfDoc = await pdfjsLib.getDocument({ data: bytes }).promise;
-        if (!active) return;
-
-        setTotalPages(pdfDoc.numPages);
-        onPagesRendered?.(pdfDoc.numPages);
-        const renderScale = Math.min(2, Math.max(1.4, window.devicePixelRatio || 1.5));
-
-        for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
-          if (!active) return;
-          const page = await pdfDoc.getPage(pageNum);
-          const viewport = page.getViewport({ scale: renderScale });
-          const canvas = document.createElement('canvas');
-          canvas.width = Math.floor(viewport.width);
-          canvas.height = Math.floor(viewport.height);
-          const ctx = canvas.getContext('2d');
-          if (!ctx) continue;
-
-          await page.render({ canvasContext: ctx, viewport, canvas }).promise;
+        try {
+          const pdfDoc = await pdfjsLib.getDocument({ data: bytes }).promise;
           if (!active) return;
 
-          const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
-          setPages((prev) => [...prev, { pageNumber: pageNum, dataUrl }]);
-          if (pageNum === 1) {
-            setLoading(false);
+          setTotalPages(pdfDoc.numPages);
+          onPagesRendered?.(pdfDoc.numPages);
+          const renderScale = Math.min(2, Math.max(1.4, window.devicePixelRatio || 1.5));
+
+          for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
+            if (!active) return;
+            const page = await pdfDoc.getPage(pageNum);
+            const viewport = page.getViewport({ scale: renderScale });
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.floor(viewport.width);
+            canvas.height = Math.floor(viewport.height);
+            const ctx = canvas.getContext('2d');
+            if (!ctx) continue;
+
+            await page.render({ canvasContext: ctx, viewport, canvas }).promise;
+            if (!active) return;
+
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
+            setPages((prev) => [...prev, { pageNumber: pageNum, dataUrl }]);
+            if (pageNum === 1) {
+              setLoading(false);
+            }
           }
+        } catch (pdfErr: any) {
+          if (!active) return;
+          const recoveredUrls = extractEmbeddedJpegsFromTruncatedPdf(bytes);
+          if (recoveredUrls.length > 0) {
+            createdUrls.push(...recoveredUrls);
+            setTotalPages(recoveredUrls.length);
+            onPagesRendered?.(recoveredUrls.length);
+            setPages(
+              recoveredUrls.map((url, idx) => ({
+                pageNumber: idx + 1,
+                dataUrl: url,
+              }))
+            );
+            setRecoveredNotice(
+              `PDF file had a truncated end marker — recovered ${recoveredUrls.length} embedded page(s) for evaluation.`
+            );
+            return;
+          }
+          throw pdfErr;
         }
       } catch (err: any) {
         if (!active) return;
@@ -99,6 +158,13 @@ export default function PdfCanvasViewer({
 
     return () => {
       active = false;
+      createdUrls.forEach((u) => {
+        try {
+          URL.revokeObjectURL(u);
+        } catch {
+          // ignore
+        }
+      });
     };
   }, [blobUrl]);
 
@@ -132,6 +198,13 @@ export default function PdfCanvasViewer({
               <ZoomIn className="w-3.5 h-3.5" />
             </button>
           </div>
+        </div>
+      )}
+
+      {recoveredNotice && (
+        <div className="px-3 py-1.5 bg-amber-50 border-b border-amber-200 text-[11px] font-bold text-amber-800 flex items-center gap-1.5">
+          <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-amber-600" />
+          <span>{recoveredNotice}</span>
         </div>
       )}
 
