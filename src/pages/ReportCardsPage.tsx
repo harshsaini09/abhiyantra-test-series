@@ -73,6 +73,7 @@ import type {
   ReportScope,
 } from '../types';
 import { formatDurationHuman } from '../utils/scoring';
+import { formatPassScopeLabel, hasExamPassAccess } from '../utils/passAccess';
 import RichContent from '../components/RichContent';
 import { QuestionImage } from '../components/ImageLightbox';
 
@@ -121,11 +122,22 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
   const [inspectSheetCard, setInspectSheetCard] = useState<SavedReportCard | null>(null);
   const [viewingCheckedCard, setViewingCheckedCard] = useState<SavedReportCard | null>(null);
 
+  const hasBothTracks =
+    !isTeacherOrAdmin &&
+    Boolean(user?.academicClass) &&
+    Boolean(user?.targetExam && user.targetExam !== 'OTHER' && user.targetExam !== 'SKILLS');
+
+  const [studentPortalScope, setStudentPortalScope] = useState<'ALL' | 'COMPETITIVE' | 'ACADEMICS'>(() =>
+    isAcademics ? 'ACADEMICS' : hasBothTracks ? 'ALL' : 'COMPETITIVE'
+  );
+
+  useEffect(() => {
+    setStudentPortalScope(isAcademics ? 'ACADEMICS' : hasBothTracks ? 'ALL' : 'COMPETITIVE');
+  }, [isAcademics, hasBothTracks]);
+
   const activeScope: ReportScope = isTeacherOrAdmin
     ? adminScope
-    : isAcademics
-    ? 'ACADEMICS'
-    : 'COMPETITIVE';
+    : studentPortalScope;
 
   // Personal Test Series State
   const [personalTests, setPersonalTests] = useState<any[]>([]);
@@ -184,7 +196,7 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
     }
   };
 
-  const initialLocalScope = isAcademics ? 'ACADEMICS' : 'COMPETITIVE';
+  const initialLocalScope = isAcademics ? 'ACADEMICS' : hasBothTracks ? 'ALL' : 'COMPETITIVE';
 
   // Instant Stale-While-Revalidate initialization (only for Students / Guests, never for Admin/Teacher)
   const [reportCards, setReportCards] = useState<SavedReportCard[]>(() =>
@@ -290,9 +302,9 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
 
     const loadStudentData = async () => {
       try {
-        const studentScope = isAcademics ? 'ACADEMICS' : 'COMPETITIVE';
+        const studentScope = studentPortalScope;
         const [cards, mList, bList, aSummary] = await Promise.all([
-          fetchReportCardsApi(undefined, isAcademics ? 'OTHER' : undefined, studentScope),
+          fetchReportCardsApi(undefined, studentScope === 'ACADEMICS' ? 'OTHER' : undefined, studentScope),
           fetchMistakesApi(undefined, studentScope),
           fetchBookmarksApi(studentScope),
           fetchAnalyticsSummaryApi(undefined, studentScope),
@@ -315,7 +327,7 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
     return () => {
       mounted = false;
     };
-  }, [user, isTeacherOrAdmin, isAcademics, adminScope, refreshNonce]);
+  }, [user, isTeacherOrAdmin, studentPortalScope, adminScope, refreshNonce]);
 
   // Faculty/Admin: Load selected student's report cards, analytics, and mistakes in exact matching scope
   useEffect(() => {
@@ -890,10 +902,10 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
                 )}
                 {!isTeacherOrAdmin && (
                   <>
-                    {user?.isSubscribed ? (
+                    {hasExamPassAccess(user, isAcademics ? 'OTHER' : targetExam) && user?.isSubscribed ? (
                       <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/20 text-emerald-300 text-xs font-bold border border-emerald-400/30">
                         <CheckCircle className="w-3.5 h-3.5" />
-                        <span>PRO PASS ACTIVE</span>
+                        <span>{formatPassScopeLabel(user).toUpperCase()} ACTIVE</span>
                       </span>
                     ) : !isAcademics ? (
                       <Link
@@ -901,7 +913,7 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
                         className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-500 hover:to-amber-600 text-slate-950 text-xs font-black transition-all shadow-xs"
                       >
                         <Sparkles className="w-3.5 h-3.5 fill-current text-slate-950" />
-                        <span>Get {targetExam === 'JEE_MAINS' ? 'JEE Pass' : 'GATE Pass'}</span>
+                        <span>Get {targetExam === 'JEE_MAINS' ? 'JEE Pass' : targetExam === 'IIT_JAM' ? 'JAM Pass' : 'GATE Pass'}</span>
                       </Link>
                     ) : null}
                     <Link
@@ -1235,6 +1247,36 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
                   )}
                 </div>
               )}
+            </div>
+          )}
+
+          {/* Dual-Track Student Scope Filter (Competitive + School & Boards) */}
+          {!isTeacherOrAdmin && hasBothTracks && (
+            <div className="bg-white rounded-2xl border border-slate-200 px-3.5 py-2.5 flex flex-wrap items-center gap-2 shadow-2xs">
+              <span className="text-[11px] font-bold text-slate-500 mr-1">Report Track:</span>
+              {(
+                [
+                  { id: 'ALL', label: 'All Reports' },
+                  {
+                    id: 'COMPETITIVE',
+                    label: targetExam === 'JEE_MAINS' ? 'JEE Mains' : targetExam === 'IIT_JAM' ? 'IIT JAM' : 'GATE',
+                  },
+                  { id: 'ACADEMICS', label: 'School & Boards' },
+                ] as const
+              ).map((pill) => (
+                <button
+                  key={pill.id}
+                  type="button"
+                  onClick={() => setStudentPortalScope(pill.id)}
+                  className={`px-3 py-1.5 rounded-xl text-[11px] font-extrabold transition cursor-pointer ${
+                    studentPortalScope === pill.id
+                      ? 'bg-indigo-600 text-white shadow-xs'
+                      : 'bg-slate-50 text-slate-700 border border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  {pill.label}
+                </button>
+              ))}
             </div>
           )}
 
