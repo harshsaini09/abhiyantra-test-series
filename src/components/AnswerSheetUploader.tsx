@@ -21,8 +21,8 @@ import {
 } from '../utils/api';
 import {
   buildPdfFromJpegPages,
+  cropAndScanDataUrl,
   fileToPreviewDataUrl,
-  scanImageFileToDocument,
   type ScanFilterMode,
 } from '../utils/documentScanner';
 import type { AnswerSheetQuestionRef, AnswerSheetSubmissionSummary } from '../types';
@@ -194,16 +194,17 @@ export default function AnswerSheetUploader({
     try {
       setProcessingPhoto(true);
       if (files.length === 1) {
-        const preview = await fileToPreviewDataUrl(files[0], 1800);
+        const preview = await fileToPreviewDataUrl(files[0], 1400);
         setCropDraft({
           rawDataUrl: preview.dataUrl,
           initialFilter: 'color',
         });
       } else {
         const added: ScannedPageItem[] = [];
-        for (const f of files) {
-          const preview = await fileToPreviewDataUrl(f, 1800);
-          const scanned = await scanImageFileToDocument(f, 'color');
+        for (let idx = 0; idx < files.length; idx++) {
+          const f = files[idx];
+          const preview = await fileToPreviewDataUrl(f, 1500);
+          const scanned = await cropAndScanDataUrl(preview.dataUrl, { x: 0, y: 0, w: 1, h: 1 }, 'color');
           added.push({
             id: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
             rawDataUrl: preview.dataUrl,
@@ -213,6 +214,9 @@ export default function AnswerSheetUploader({
             sizeBytes: scanned.sizeBytes,
             scanMode: scanned.scanMode,
           });
+          if (idx < files.length - 1) {
+            await new Promise((resolve) => setTimeout(resolve, 30));
+          }
         }
         setScannedPages((prev) => [...prev, ...added]);
       }
@@ -263,7 +267,7 @@ export default function AnswerSheetUploader({
 
   const handleSubmitAndLock = async () => {
     setErrorMsg(null);
-    let pdfToUpload = selectedPdf;
+    let pdfToUpload: File | null = selectedPdf;
 
     if (!pdfToUpload && scannedPages.length === 0) {
       setErrorMsg('Please scan pages with your camera or choose a PDF file before submitting.');
@@ -283,8 +287,9 @@ export default function AnswerSheetUploader({
       if (!pdfToUpload) return;
 
       const captureMethod = scannedPages.length > 0 ? 'LIVE_CAMERA' : 'PDF_UPLOAD';
-      const buffer = await pdfToUpload.arrayBuffer();
-      const totalChunks = Math.max(1, Math.ceil(buffer.byteLength / RAW_CHUNK_SIZE));
+      const totalBytes = pdfToUpload.size;
+      const pdfFileName = pdfToUpload.name || 'answer_sheet.pdf';
+      const totalChunks = Math.max(1, Math.ceil(totalBytes / RAW_CHUNK_SIZE));
       for (let c = 0; c < totalChunks; c++) {
         setUploadProgressText(
           totalChunks > 1
@@ -292,13 +297,15 @@ export default function AnswerSheetUploader({
             : 'Uploading Answer Sheet PDF...'
         );
         const start = c * RAW_CHUNK_SIZE;
-        const end = Math.min(buffer.byteLength, start + RAW_CHUNK_SIZE);
-        const sliceB64 = arrayBufferToBase64(buffer.slice(start, end));
+        const end = Math.min(totalBytes, start + RAW_CHUNK_SIZE);
+        // Stream only the active 1.4 MB slice instead of buffering the entire PDF in mobile RAM
+        const sliceBuffer = await pdfToUpload.slice(start, end).arrayBuffer();
+        const sliceB64 = arrayBufferToBase64(sliceBuffer);
         await uploadAnswerSheetPartApi(
           submissionId,
           {
             fileKey: 'pdf_main',
-            fileName: pdfToUpload.name || 'answer_sheet.pdf',
+            fileName: pdfFileName,
             mimeType: 'application/pdf',
             pageOrder: 0,
             chunkIndex: c,
@@ -310,8 +317,11 @@ export default function AnswerSheetUploader({
         );
       }
 
+      pdfToUpload = null;
       setUploadProgressText('Verifying & locking PDF submission...');
       const res = await finalizeAnswerSheetApi(submissionId, captureMethod, handoffToken);
+      setScannedPages([]);
+      setSelectedPdf(null);
       setStatus('FINALIZED');
       setFinalMeta(res.submission);
       onFinalized?.(res.submission);

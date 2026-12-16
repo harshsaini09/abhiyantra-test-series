@@ -44,14 +44,18 @@ export default function PageCropFilterModal({
   } | null>(null);
 
   useEffect(() => {
-    if (!isOpen || !rawDataUrl) return;
+    if (!isOpen || !rawDataUrl) {
+      setWorkingRaw('');
+      setPreviewUrl('');
+      return;
+    }
     setWorkingRaw(rawDataUrl);
     setCrop(DEFAULT_CROP);
     setScanMode(initialFilter);
     setShowCropBox(true);
   }, [isOpen, rawDataUrl, initialFilter]);
 
-  // Live preview of selected filter (full image preview while crop overlay stays on top)
+  // Live preview of selected filter at compact display resolution to save mobile RAM
   useEffect(() => {
     if (!isOpen || !workingRaw) return;
     let active = true;
@@ -59,7 +63,7 @@ export default function PageCropFilterModal({
       setPreviewUrl(workingRaw);
       return;
     }
-    cropAndScanDataUrl(workingRaw, { x: 0, y: 0, w: 1, h: 1 }, 'color')
+    cropAndScanDataUrl(workingRaw, { x: 0, y: 0, w: 1, h: 1 }, 'color', 900)
       .then((res) => {
         if (active) setPreviewUrl(res.dataUrl);
       })
