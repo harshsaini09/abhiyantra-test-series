@@ -2117,6 +2117,7 @@ export async function uploadOfficialTestSeriesApi(payload: {
   requiresAnswerSheet?: boolean;
   uploadWindowMinutes?: number;
   opensAt?: string | null;
+  scheduleClosesAt?: string | null;
   testData: any;
 }): Promise<{ success: boolean; message: string; test: any; qbResult?: any }> {
   const res = await fetch(`${API_BASE}/test-series/upload`, {
@@ -2304,6 +2305,7 @@ export async function updateTestSeriesApi(
     requiresAnswerSheet?: boolean;
     uploadWindowMinutes?: number;
     opensAt?: string | null;
+    scheduleClosesAt?: string | null;
     questions?: any[];
   }
 ): Promise<{ success: boolean; message: string; test?: any }> {

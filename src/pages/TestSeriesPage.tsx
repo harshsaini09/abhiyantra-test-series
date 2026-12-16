@@ -77,6 +77,7 @@ interface OfficialTestItem {
   requiresAnswerSheet?: boolean;
   uploadWindowMinutes?: number;
   opensAt?: string | null;
+  scheduleClosesAt?: string | null;
   isTimeLocked?: boolean;
   pendingGradingCount?: number;
   _count?: {
@@ -292,6 +293,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
   const [uploadRequiresAnswerSheet, setUploadRequiresAnswerSheet] = useState<boolean>(isAcademics);
   const [uploadWindowMinutes, setUploadWindowMinutes] = useState<number>(10);
   const [uploadOpensAt, setUploadOpensAt] = useState<string>('');
+  const [uploadClosesAt, setUploadClosesAt] = useState<string>('');
   const [uploadDuration, setUploadDuration] = useState<number>(180);
   const [perQuestionMinutes, setPerQuestionMinutes] = useState<number>(2.77);
 
@@ -428,6 +430,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
     setUploadRequiresAnswerSheet(isAcademics);
     setUploadWindowMinutes(10);
     setUploadOpensAt('');
+    setUploadClosesAt('');
     setUploadDuration(180);
     setPerQuestionMinutes(2.77);
     setTotalMarks(0);
@@ -451,6 +454,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
   const [editRequiresAnswerSheet, setEditRequiresAnswerSheet] = useState(false);
   const [editUploadWindowMinutes, setEditUploadWindowMinutes] = useState(10);
   const [editOpensAt, setEditOpensAt] = useState<string>('');
+  const [editClosesAt, setEditClosesAt] = useState<string>('');
   const [editingLoading, setEditingLoading] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
   const [editSuccess, setEditSuccess] = useState<string | null>(null);
@@ -485,6 +489,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
     setEditRequiresAnswerSheet(Boolean(test.requiresAnswerSheet));
     setEditUploadWindowMinutes(Number(test.uploadWindowMinutes) || 10);
     setEditOpensAt(toIstDatetimeLocalValue(test.opensAt));
+    setEditClosesAt(toIstDatetimeLocalValue(test.scheduleClosesAt));
     setEditDiagramCount(0);
     setEditError(null);
     setEditSuccess(null);
@@ -554,6 +559,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
         requiresAnswerSheet: editRequiresAnswerSheet,
         uploadWindowMinutes: Math.max(1, Math.min(120, Number(editUploadWindowMinutes) || 10)),
         opensAt: fromIstDatetimeLocalValue(editOpensAt),
+        scheduleClosesAt: fromIstDatetimeLocalValue(editClosesAt),
       });
 
       setEditSuccess('Test series updated successfully!');
@@ -950,6 +956,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
         requiresAnswerSheet: uploadRequiresAnswerSheet,
         uploadWindowMinutes: Math.max(1, Math.min(120, Number(uploadWindowMinutes) || 10)),
         opensAt: fromIstDatetimeLocalValue(uploadOpensAt),
+        scheduleClosesAt: fromIstDatetimeLocalValue(uploadClosesAt),
         testData: {
           title: uploadTitle.trim(),
           description: uploadDescription.trim(),
@@ -2525,6 +2532,33 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                     onChange={(e) => setUploadOpensAt(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white text-xs font-bold text-slate-800"
                   />
+                  {uploadOpensAt && (
+                    <div className="pt-2 space-y-1.5 border-t border-amber-200/70">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-[11px] font-extrabold text-slate-700">
+                          Schedule End Date &amp; Time (Optional, IST)
+                        </p>
+                        {uploadClosesAt && (
+                          <button
+                            type="button"
+                            onClick={() => setUploadClosesAt('')}
+                            className="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer"
+                          >
+                            Clear End Time
+                          </button>
+                        )}
+                      </div>
+                      <input
+                        type="datetime-local"
+                        value={uploadClosesAt}
+                        onChange={(e) => setUploadClosesAt(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-800"
+                      />
+                      <p className="text-[10px] text-slate-500">
+                        After this time, unattempted students see it locked in Schedule (Test Series stays open).
+                      </p>
+                    </div>
+                  )}
                 </div>
 
                 {/* Errors & Success Alerts */}
@@ -3035,6 +3069,33 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                     onChange={(e) => setEditOpensAt(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white text-xs font-bold text-slate-800"
                   />
+                  {editOpensAt && (
+                    <div className="pt-2 space-y-1.5 border-t border-amber-200/70">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-[11px] font-extrabold text-slate-700">
+                          Schedule End Date &amp; Time (Optional, IST)
+                        </p>
+                        {editClosesAt && (
+                          <button
+                            type="button"
+                            onClick={() => setEditClosesAt('')}
+                            className="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer"
+                          >
+                            Clear End Time
+                          </button>
+                        )}
+                      </div>
+                      <input
+                        type="datetime-local"
+                        value={editClosesAt}
+                        onChange={(e) => setEditClosesAt(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-800"
+                      />
+                      <p className="text-[10px] text-slate-500">
+                        After this time, unattempted students see it locked in Schedule (Test Series stays open).
+                      </p>
+                    </div>
+                  )}
                 </div>
 
                 {/* Errors & Success Alerts */}

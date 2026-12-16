@@ -97,14 +97,29 @@ export function announcementMatchesStudentContext(
   return false;
 }
 
-export function formatIstOpensSlot(opensAt: Date, durationMinutes?: number, totalMarks?: number): string {
-  const istTime = opensAt.toLocaleString('en-IN', {
+export function formatIstOpensSlot(
+  opensAt: Date,
+  durationMinutes?: number,
+  totalMarks?: number,
+  closesAt?: Date | null
+): string {
+  const istOpen = opensAt.toLocaleString('en-IN', {
     timeZone: 'Asia/Kolkata',
     hour: 'numeric',
     minute: '2-digit',
     hour12: true,
   }).toUpperCase();
-  const parts = [`Opens ${istTime} IST`];
+  let windowPart = `Opens ${istOpen} IST`;
+  if (closesAt) {
+    const istClose = closesAt.toLocaleString('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+    }).toUpperCase();
+    windowPart = `${istOpen} – ${istClose} IST`;
+  }
+  const parts = [windowPart];
   if (durationMinutes && durationMinutes > 0) parts.push(`${durationMinutes} mins`);
   if (totalMarks && totalMarks > 0) parts.push(`${totalMarks} Marks`);
   return parts.join(' • ');
@@ -130,6 +145,7 @@ export interface TestScheduleSyncInput {
   requiresAnswerSheet?: boolean;
   creatorId: string;
   opensAt?: Date | null;
+  closesAt?: Date | null;
 }
 
 export async function syncAnnouncementForScheduledTest(
@@ -156,14 +172,15 @@ export async function syncAnnouncementForScheduledTest(
       ? normalizeGatePaperScope(test.gatePaper) || 'ALL'
       : null;
 
-  const scheduledDate = toScheduledDateUtcMidnightFromIst(test.opensAt);
-  const timeSlot = formatIstOpensSlot(test.opensAt, test.durationMinutes, test.totalMarks);
-  const category = test.requiresAnswerSheet ? 'PROCTORED_TEST' : 'MOCK_TEST';
-
   const existing = await prisma.academicAnnouncement.findFirst({
     where: { linkedTestId: test.id },
-    select: { id: true },
+    select: { id: true, closesAt: true },
   });
+
+  const effectiveClosesAt = test.closesAt !== undefined ? test.closesAt : existing?.closesAt ?? null;
+  const scheduledDate = toScheduledDateUtcMidnightFromIst(test.opensAt);
+  const timeSlot = formatIstOpensSlot(test.opensAt, test.durationMinutes, test.totalMarks, effectiveClosesAt);
+  const category = test.requiresAnswerSheet ? 'PROCTORED_TEST' : 'MOCK_TEST';
 
   if (existing) {
     await prisma.academicAnnouncement.update({
@@ -173,6 +190,7 @@ export async function syncAnnouncementForScheduledTest(
         targetClass,
         gatePaper,
         scheduledDate,
+        ...(test.closesAt !== undefined ? { closesAt: test.closesAt } : {}),
         timeSlot,
       },
     });
@@ -192,6 +210,7 @@ export async function syncAnnouncementForScheduledTest(
       targetClass,
       gatePaper,
       scheduledDate,
+      ...(test.closesAt !== undefined ? { closesAt: test.closesAt } : {}),
       timeSlot,
       linkedTestId: test.id,
       isPinned: false,

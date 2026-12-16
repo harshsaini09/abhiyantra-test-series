@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Calendar,
+  CheckCircle2,
   Clock,
   Lock,
   Megaphone,
@@ -191,6 +192,7 @@ export default function AcademicAnnouncementsPage() {
   const [timeSlot, setTimeSlot] = useState('Opens at 2:00 PM IST');
   const [linkedTestId, setLinkedTestId] = useState('');
   const [opensAt, setOpensAt] = useState('');
+  const [closesAt, setClosesAt] = useState('');
   const [allOfficialTests, setAllOfficialTests] = useState<
     Array<{
       id: string;
@@ -311,6 +313,7 @@ export default function AcademicAnnouncementsPage() {
     setTimeSlot('Opens at 2:00 PM IST');
     setLinkedTestId('');
     setOpensAt('');
+    setClosesAt('');
     setIsPinned(false);
     setErrorMsg(null);
   };
@@ -327,6 +330,7 @@ export default function AcademicAnnouncementsPage() {
     setTimeSlot(item.timeSlot || '');
     setLinkedTestId(item.linkedTestId || '');
     setOpensAt(toIstDatetimeLocalValue(item.linkedTest?.opensAt));
+    setClosesAt(toIstDatetimeLocalValue(item.closesAt));
     setIsPinned(Boolean(item.isPinned));
     setErrorMsg(null);
     setShowCreateForm(true);
@@ -350,6 +354,7 @@ export default function AcademicAnnouncementsPage() {
       targetClass: targetTrack === 'BOARDS' ? targetClass : 'ALL',
       gatePaper: targetTrack === 'GATE' ? gatePaper : null,
       scheduledDate: scheduledDate || null,
+      closesAt: fromIstDatetimeLocalValue(closesAt),
       timeSlot: timeSlot.trim() || null,
       actionUrl: linkedTestId
         ? `${linkedIsCompetitive ? '/test-series' : '/academics/test-series'}?testId=${encodeURIComponent(linkedTestId)}`
@@ -627,27 +632,55 @@ export default function AcademicAnnouncementsPage() {
               </div>
 
               {isTeacherOrAdmin && linkedTestId && (
-                <div className="sm:col-span-2">
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                      Test Opening Date &amp; Time (IST)
-                    </label>
-                    {opensAt && (
-                      <button
-                        type="button"
-                        onClick={() => setOpensAt('')}
-                        className="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer"
-                      >
-                        Unlock Now
-                      </button>
-                    )}
+                <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                        Test Opening Date &amp; Time (IST)
+                      </label>
+                      {opensAt && (
+                        <button
+                          type="button"
+                          onClick={() => setOpensAt('')}
+                          className="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer"
+                        >
+                          Unlock Now
+                        </button>
+                      )}
+                    </div>
+                    <input
+                      type="datetime-local"
+                      value={opensAt}
+                      onChange={(e) => setOpensAt(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-amber-300 bg-amber-50/40 text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500"
+                    />
                   </div>
-                  <input
-                    type="datetime-local"
-                    value={opensAt}
-                    onChange={(e) => setOpensAt(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-amber-300 bg-amber-50/40 text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500"
-                  />
+
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                        Schedule End Time (Optional, IST)
+                      </label>
+                      {closesAt && (
+                        <button
+                          type="button"
+                          onClick={() => setClosesAt('')}
+                          className="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer"
+                        >
+                          Clear End Time
+                        </button>
+                      )}
+                    </div>
+                    <input
+                      type="datetime-local"
+                      value={closesAt}
+                      onChange={(e) => setClosesAt(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500"
+                    />
+                    <p className="text-[10px] text-slate-400 mt-1">
+                      After this time, unattempted tests lock in Schedule (Test Series stays open).
+                    </p>
+                  </div>
                 </div>
               )}
             </div>
@@ -816,14 +849,20 @@ export default function AcademicAnnouncementsPage() {
               const meta = CATEGORY_META[item.category] || CATEGORY_META.MOCK_TEST;
               const cal = formatCalendarBadge(item.scheduledDate);
               const dayStatus = classifyAnnouncementDay(item, nowMs);
+              const isAttempted = Boolean(item.linkedTest?.isAttempted);
               const isScheduledFuture = Boolean(
                 item.linkedTest?.opensAt && nowMs < new Date(item.linkedTest.opensAt).getTime()
               );
+              const isScheduleExpired = Boolean(
+                item.closesAt && nowMs > new Date(item.closesAt).getTime()
+              );
               const isTimeLocked = !isTeacherOrAdmin && isScheduledFuture;
+              const isEndLockedForStudent = !isTeacherOrAdmin && !isAttempted && isScheduleExpired;
               const trackBadge = formatTrackBadgeLabel(item);
               const isCompetitiveLinked =
                 item.linkedTest?.examCategory === 'GATE' || item.linkedTest?.examCategory === 'JEE_MAINS' || item.linkedTest?.examCategory === 'IIT_JAM';
               const testSeriesPath = isCompetitiveLinked ? '/test-series' : '/academics/test-series';
+              const reportCardsPath = isCompetitiveLinked ? '/report-cards' : '/academics/report-cards';
               const needsProPass = Boolean(
                 item.linkedTest &&
                   !isTeacherOrAdmin &&
@@ -835,18 +874,20 @@ export default function AcademicAnnouncementsPage() {
               return (
                 <article
                   key={item.id}
-                  className={`relative bg-white rounded-2xl border p-4 sm:p-5 shadow-xs hover:border-amber-300 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
-                    item.linkedTest?.isAttempted
-                      ? 'border-emerald-300'
+                  className={`relative rounded-2xl border p-4 sm:p-5 shadow-xs transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+                    isAttempted
+                      ? 'bg-white border-emerald-300'
+                      : isScheduleExpired
+                      ? 'bg-slate-50/80 border-slate-300 opacity-90'
                       : dayStatus === 'TODAY'
-                      ? 'border-amber-400 ring-2 ring-amber-400/40'
+                      ? 'bg-white border-amber-400 ring-2 ring-amber-400/40 hover:border-amber-300'
                       : dayStatus === 'PAST'
-                      ? 'border-slate-200/80 opacity-85'
-                      : 'border-slate-200'
+                      ? 'bg-white border-slate-200/80 opacity-85 hover:border-amber-300'
+                      : 'bg-white border-slate-200 hover:border-amber-300'
                   }`}
                 >
-                  {item.linkedTest?.isAttempted && <DoneHangTag />}
-                  <div className={`flex items-start gap-3.5 min-w-0 ${item.linkedTest?.isAttempted ? 'pr-12 sm:pr-0' : ''}`}>
+                  {isAttempted && <DoneHangTag />}
+                  <div className={`flex items-start gap-3.5 min-w-0 ${isAttempted ? 'pr-12 sm:pr-0' : ''}`}>
                     <div
                       className={`w-14 h-14 rounded-2xl flex flex-col items-center justify-center shrink-0 shadow-xs ${meta.dateBgClass}`}
                     >
@@ -875,10 +916,20 @@ export default function AcademicAnnouncementsPage() {
                           </span>
                         )}
                         {item.linkedTest ? (
-                          isScheduledFuture ? (
+                          isAttempted ? (
+                            <span className="px-2.5 py-0.5 rounded-full bg-emerald-600 text-white text-[11px] font-black inline-flex items-center gap-1">
+                              <CheckCircle2 className="w-3 h-3" />
+                              DONE
+                            </span>
+                          ) : isScheduledFuture ? (
                             <span className="px-2.5 py-0.5 rounded-full bg-slate-800 text-white text-[11px] font-extrabold inline-flex items-center gap-1">
                               <Lock className="w-3 h-3 text-amber-400" />
                               {isTeacherOrAdmin ? 'SCHEDULED • LOCKED' : 'LOCKED'}
+                            </span>
+                          ) : isScheduleExpired ? (
+                            <span className="px-2.5 py-0.5 rounded-full bg-slate-800 text-white text-[11px] font-extrabold inline-flex items-center gap-1">
+                              <Lock className="w-3 h-3 text-amber-400" />
+                              {isTeacherOrAdmin ? 'ENDED • LOCKED FOR STUDENTS' : 'LOCKED • WINDOW CLOSED'}
                             </span>
                           ) : (
                             <span className="px-2.5 py-0.5 rounded-full bg-emerald-600 text-white text-[11px] font-extrabold">
@@ -904,6 +955,11 @@ export default function AcademicAnnouncementsPage() {
                           <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500">
                             <Clock className="w-3 h-3" />
                             {item.timeSlot}
+                          </span>
+                        )}
+                        {item.closesAt && !isAttempted && !isScheduleExpired && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-[10px] font-extrabold">
+                            Ends {formatIstUnlockLabel(item.closesAt)} IST
                           </span>
                         )}
                         {item.isPinned && (
@@ -945,6 +1001,28 @@ export default function AcademicAnnouncementsPage() {
                             </Link>
                           )}
                         </div>
+                      ) : isEndLockedForStudent ? (
+                        <div className="flex flex-col items-start sm:items-end gap-1">
+                          <span
+                            title={`Schedule window closed at ${formatIstUnlockLabel(item.closesAt)} IST`}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 border border-slate-300 text-slate-700 text-xs font-extrabold cursor-not-allowed"
+                          >
+                            <Lock className="w-3.5 h-3.5 text-amber-600" />
+                            <span>Locked &bull; Ended {formatIstUnlockLabel(item.closesAt)} IST</span>
+                          </span>
+                          <span className="text-[10px] font-semibold text-slate-400">
+                            Schedule closed (Available in Test Series)
+                          </span>
+                        </div>
+                      ) : isAttempted && isScheduleExpired && !isTeacherOrAdmin ? (
+                        <Link
+                          to={reportCardsPath}
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black transition-colors shadow-xs"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          <span>Done &bull; View Report</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </Link>
                       ) : needsProPass ? (
                         <Link
                           to="/pricing"

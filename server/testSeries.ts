@@ -285,6 +285,11 @@ router.get('/official', async (req: Request, res: Response): Promise<void> => {
         uploadWindowMinutes: true,
         opensAt: true,
         createdAt: true,
+        academicAnnouncements: {
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+          select: { closesAt: true },
+        },
         ...(isTeacherOrAdmin
           ? {
               _count: {
@@ -321,13 +326,18 @@ router.get('/official', async (req: Request, res: Response): Promise<void> => {
     }
 
     const currentMs = Date.now();
-    const sanitizedTests = tests.map((t: any) => ({
-      ...t,
-      opensAt: t.opensAt ? t.opensAt.toISOString() : null,
-      isTimeLocked: !isTeacherOrAdmin && Boolean(t.opensAt && currentMs < t.opensAt.getTime()),
-      pendingGradingCount: isTeacherOrAdmin ? pendingGradingMap.get(t.id) || 0 : 0,
-      subject: t.subject || inferSubjectFromTitle(t.title, t.examCategory),
-    }));
+    const sanitizedTests = tests.map((t: any) => {
+      const annClose = t.academicAnnouncements?.[0]?.closesAt || null;
+      const { academicAnnouncements: _omit, ...rest } = t;
+      return {
+        ...rest,
+        opensAt: t.opensAt ? t.opensAt.toISOString() : null,
+        scheduleClosesAt: annClose ? annClose.toISOString() : null,
+        isTimeLocked: !isTeacherOrAdmin && Boolean(t.opensAt && currentMs < t.opensAt.getTime()),
+        pendingGradingCount: isTeacherOrAdmin ? pendingGradingMap.get(t.id) || 0 : 0,
+        subject: t.subject || inferSubjectFromTitle(t.title, t.examCategory),
+      };
+    });
 
     setOfficialTestsCache(cacheKey, { tests: sanitizedTests, ts: currentMs });
     res.setHeader(
@@ -538,6 +548,8 @@ router.post('/upload', requireTeacherOrAdmin, async (req: AuthenticatedRequest, 
       requiresAnswerSheet,
       uploadWindowMinutes,
       opensAt,
+      scheduleClosesAt,
+      closesAt,
       testData,
     } = req.body;
     const rawData = testData || req.body;
@@ -572,6 +584,7 @@ router.post('/upload', requireTeacherOrAdmin, async (req: AuthenticatedRequest, 
     const parsedWindow = Number(uploadWindowMinutes);
     const effectiveWindowMinutes = !isNaN(parsedWindow) && parsedWindow >= 1 ? Math.min(120, Math.round(parsedWindow)) : 10;
     const parsedOpensAt = parseOptionalDate(opensAt);
+    const parsedScheduleClosesAt = parseOptionalDate(scheduleClosesAt ?? closesAt);
 
     const created = await prisma.publishedTest.create({
       data: {
@@ -598,7 +611,10 @@ router.post('/upload', requireTeacherOrAdmin, async (req: AuthenticatedRequest, 
     clearOfficialTestsCache();
 
     if (created.opensAt) {
-      await syncAnnouncementForScheduledTest(created).catch((syncErr) => {
+      await syncAnnouncementForScheduledTest({
+        ...created,
+        ...(parsedScheduleClosesAt ? { closesAt: parsedScheduleClosesAt } : {}),
+      }).catch((syncErr) => {
         console.warn('Non-critical: failed to auto-sync scheduled test announcement:', syncErr);
       });
     }
@@ -1026,7 +1042,17 @@ router.put('/:id', requireTeacherOrAdmin, async (req: AuthenticatedRequest, res:
     clearOfficialTestsCache();
 
     if (updated.isOfficial && updated.opensAt) {
-      await syncAnnouncementForScheduledTest(updated).catch((syncErr) => {
+      const rawCloseInput = req.body?.scheduleClosesAt ?? req.body?.closesAt;
+      const syncCloseArg =
+        rawCloseInput !== undefined
+          ? rawCloseInput === null || String(rawCloseInput).trim() === ''
+            ? null
+            : parseOptionalDate(rawCloseInput)
+          : undefined;
+      await syncAnnouncementForScheduledTest({
+        ...updated,
+        ...(syncCloseArg !== undefined ? { closesAt: syncCloseArg } : {}),
+      }).catch((syncErr) => {
         console.warn('Non-critical: failed to auto-sync updated test schedule announcement:', syncErr);
       });
     }

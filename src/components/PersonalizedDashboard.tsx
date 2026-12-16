@@ -73,6 +73,7 @@ interface ScheduleGridItem {
   description: string;
   targetClass: string;
   scheduledDate: string | null;
+  closesAt?: string | null;
   timeSlot: string | null;
   isPinned?: boolean;
   createdAt?: string;
@@ -83,6 +84,18 @@ interface ScheduleGridItem {
     opensAt: string | null;
     isAttempted?: boolean;
   } | null;
+}
+
+function formatIstEndShort(iso?: string | null): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleString('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  }).toUpperCase();
 }
 
 function AnnouncementScheduleGrid({
@@ -108,8 +121,12 @@ function AnnouncementScheduleGrid({
   const topAnn = upcomingSchedule[0] || null;
   const topStatus = topAnn ? classifyAnnouncementDay(topAnn, nowMs) : null;
   const linked = topAnn?.linkedTest;
+  const isHeroAttempted = Boolean(linked?.isAttempted);
   const opensAtMs = linked?.opensAt ? new Date(linked.opensAt).getTime() : 0;
-  const isLocked = Boolean(opensAtMs && opensAtMs > nowMs && !isStaff);
+  const closesAtMs = topAnn?.closesAt ? new Date(topAnn.closesAt).getTime() : 0;
+  const isFutureLocked = Boolean(opensAtMs && opensAtMs > nowMs && !isStaff);
+  const isEndLocked = Boolean(!isHeroAttempted && closesAtMs && nowMs > closesAtMs && !isStaff);
+  const isLocked = isFutureLocked || isEndLocked;
   const topBadge = topAnn ? formatScheduledBadge(topAnn.scheduledDate) : null;
   const upcomingList = upcomingSchedule.slice(0, 3);
 
@@ -160,20 +177,31 @@ function AnnouncementScheduleGrid({
         (() => {
           const isTodayHero = topStatus === 'TODAY';
           return (
-            <div className={`relative md:col-span-7 p-4 sm:p-5 rounded-2xl bg-white border-2 ${linked?.isAttempted ? 'border-emerald-300' : heroBorder} shadow-2xs flex flex-col justify-between space-y-3`}>
-              {linked?.isAttempted && <DoneHangTag />}
-              <div className={`space-y-2 ${linked?.isAttempted ? 'pr-12' : ''}`}>
+            <div className={`relative md:col-span-7 p-4 sm:p-5 rounded-2xl border-2 ${isHeroAttempted ? 'bg-white border-emerald-300' : isEndLocked ? 'bg-slate-50/90 border-slate-300' : `bg-white ${heroBorder}`} shadow-2xs flex flex-col justify-between space-y-3`}>
+              {isHeroAttempted && <DoneHangTag />}
+              <div className={`space-y-2 ${isHeroAttempted ? 'pr-12' : ''}`}>
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <span
                     className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${
-                      isLocked
+                      isHeroAttempted
+                        ? 'bg-emerald-600 text-white'
+                        : isEndLocked
+                        ? 'bg-slate-800 text-white'
+                        : isFutureLocked
                         ? isTodayHero
                           ? 'bg-amber-50 border border-amber-200 text-amber-800'
                           : 'bg-indigo-50 border border-indigo-200 text-indigo-800'
                         : 'bg-emerald-50 border border-emerald-200 text-emerald-700'
                     }`}
                   >
-                    {isLocked ? (
+                    {isHeroAttempted ? (
+                      <span>✓ DONE • {isTodayHero ? 'COMPLETED TODAY' : 'COMPLETED'}</span>
+                    ) : isEndLocked ? (
+                      <>
+                        <Lock className="w-3 h-3 text-amber-400" />
+                        <span>LOCKED • Ended {formatIstEndShort(topAnn.closesAt)} IST</span>
+                      </>
+                    ) : isFutureLocked ? (
                       <>
                         <Lock className="w-3 h-3" />{' '}
                         {isTodayHero
@@ -181,7 +209,9 @@ function AnnouncementScheduleGrid({
                           : `NEXT UPCOMING${topBadge ? ` • ${topBadge.day} ${topBadge.month}` : ''} • Opens in ${formatCountdown(linked!.opensAt!, nowMs)}`}
                       </>
                     ) : isTodayHero ? (
-                      <span>LIVE TODAY • {topAnn.timeSlot || 'READY NOW'}</span>
+                      <span>
+                        LIVE TODAY • {topAnn.closesAt ? `Ends ${formatIstEndShort(topAnn.closesAt)} IST` : topAnn.timeSlot || 'READY NOW'}
+                      </span>
                     ) : (
                       <span>
                         NEXT UPCOMING{topBadge ? ` • ${topBadge.day} ${topBadge.month}` : ''} • {topAnn.timeSlot || 'SCHEDULED'}
@@ -200,18 +230,28 @@ function AnnouncementScheduleGrid({
               </div>
 
               <div className="flex items-center gap-2 pt-1">
-                <Link
-                  to={
-                    linked && !isLocked
-                      ? `${testSeriesPath}?testId=${encodeURIComponent(linked.id)}`
-                      : testSeriesPath
-                  }
-                  onTouchStart={() => prefetchRouteChunk(testSeriesPath)}
-                  className="flex-1 min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black transition"
-                >
-                  <span>{linked && !isLocked ? 'Go to Test' : browseLabel}</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </Link>
+                {isEndLocked ? (
+                  <span
+                    className="flex-1 min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-slate-200 text-slate-700 text-xs font-black cursor-not-allowed"
+                    title={`Locked in Schedule after ${formatIstEndShort(topAnn.closesAt)} IST`}
+                  >
+                    <Lock className="w-3.5 h-3.5 text-amber-600" />
+                    <span>Schedule Locked (Ended {formatIstEndShort(topAnn.closesAt)} IST)</span>
+                  </span>
+                ) : (
+                  <Link
+                    to={
+                      linked && !isLocked
+                        ? `${testSeriesPath}?testId=${encodeURIComponent(linked.id)}`
+                        : testSeriesPath
+                    }
+                    onTouchStart={() => prefetchRouteChunk(testSeriesPath)}
+                    className="flex-1 min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black transition"
+                  >
+                    <span>{linked && !isLocked ? 'Go to Test' : browseLabel}</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
+                )}
                 <Link
                   to="/announcements"
                   onTouchStart={() => prefetchRouteChunk('/announcements')}
@@ -250,12 +290,22 @@ function AnnouncementScheduleGrid({
             {upcomingList.map((item) => {
               const badge = formatScheduledBadge(item.scheduledDate);
               const isTodayItem = classifyAnnouncementDay(item, nowMs) === 'TODAY';
+              const isItemEndLocked = Boolean(
+                !item.linkedTest?.isAttempted &&
+                  item.closesAt &&
+                  nowMs > new Date(item.closesAt).getTime() &&
+                  !isStaff
+              );
               return (
                 <Link
                   key={item.id}
                   to="/announcements"
                   className={`flex items-center gap-2.5 p-2 rounded-xl border transition ${
-                    isTodayItem ? todayCardBg : `bg-slate-50 ${defaultCardHover} border-slate-100`
+                    isItemEndLocked
+                      ? 'bg-slate-100/80 border-slate-200 opacity-80'
+                      : isTodayItem
+                      ? todayCardBg
+                      : `bg-slate-50 ${defaultCardHover} border-slate-100`
                   }`}
                 >
                   <div
@@ -270,13 +320,20 @@ function AnnouncementScheduleGrid({
                     <div className="flex items-center justify-between gap-1.5 min-w-0">
                       <div className="flex items-center gap-1.5 min-w-0">
                         <p className="text-xs font-bold text-slate-900 truncate">{item.title}</p>
-                        {isTodayItem && (
+                        {isTodayItem && !isItemEndLocked && (
                           <span className={`px-1.5 py-0.2 rounded text-[9px] font-black shrink-0 ${todayBadgeBg}`}>
                             TODAY
                           </span>
                         )}
                       </div>
-                      {item.linkedTest?.isAttempted && <DoneMiniTag />}
+                      {item.linkedTest?.isAttempted ? (
+                        <DoneMiniTag />
+                      ) : isItemEndLocked ? (
+                        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-slate-800 text-amber-300 text-[9px] font-black shrink-0">
+                          <Lock className="w-2.5 h-2.5" />
+                          <span>LOCKED</span>
+                        </span>
+                      ) : null}
                     </div>
                     <p className="text-[11px] text-slate-500 truncate">{item.timeSlot || item.targetClass}</p>
                   </div>

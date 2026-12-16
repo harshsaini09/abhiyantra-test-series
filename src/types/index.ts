@@ -480,6 +480,7 @@ export interface DashboardHomePayload {
       category: string;
       targetClass: string;
       scheduledDate: string | null;
+      closesAt?: string | null;
       timeSlot: string | null;
       isPinned: boolean;
       linkedTest: {
@@ -595,6 +596,7 @@ export interface DashboardHomePayload {
       targetClass: string;
       gatePaper?: string | null;
       scheduledDate: string | null;
+      closesAt?: string | null;
       timeSlot: string | null;
       isPinned: boolean;
       createdAt: string;

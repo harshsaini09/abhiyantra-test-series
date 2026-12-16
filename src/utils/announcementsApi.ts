@@ -1,4 +1,4 @@
-import { getAuthHeaders } from './api';
+import { clearDashboardHomeCache, getAuthHeaders } from './api';
 import {
   dedupedMemoryFetch,
   invalidateMemoryCachePrefix,
@@ -43,6 +43,7 @@ export interface AcademicAnnouncementItem {
   targetClass: string;
   gatePaper?: string | null;
   scheduledDate?: string | null;
+  closesAt?: string | null;
   timeSlot?: string | null;
   actionUrl?: string | null;
   linkedTestId?: string | null;
@@ -65,6 +66,7 @@ export interface CreateAnnouncementPayload {
   targetClass: string;
   gatePaper?: string | null;
   scheduledDate?: string | null;
+  closesAt?: string | null;
   timeSlot?: string | null;
   actionUrl?: string | null;
   linkedTestId?: string | null;
@@ -118,6 +120,7 @@ export async function createAnnouncementApi(
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || 'Failed to publish announcement');
   invalidateAnnouncementsCache();
+  clearDashboardHomeCache();
   return data.announcement;
 }
 
@@ -137,6 +140,7 @@ export async function updateAnnouncementApi(
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || 'Failed to update announcement');
   invalidateAnnouncementsCache();
+  clearDashboardHomeCache();
   return data.announcement;
 }
 
@@ -149,4 +153,5 @@ export async function deleteAnnouncementApi(id: string): Promise<void> {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || 'Failed to delete announcement');
   invalidateAnnouncementsCache();
+  clearDashboardHomeCache();
 }

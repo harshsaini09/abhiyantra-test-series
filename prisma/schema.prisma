@@ -407,6 +407,7 @@ model AcademicAnnouncement {
   targetClass   String    @default("ALL")       // "ALL" | "CLASS_8".."BTECH" (used when targetTrack is "BOARDS")
   gatePaper     String?                         // "ALL" | "ENG_MATH" | "DA" | "AE" | "CE" (used when targetTrack is "GATE")
   scheduledDate DateTime?
+  closesAt      DateTime? // Optional Schedule end time; when passed, unattempted tests lock in Schedule (still open in Test Series)
   timeSlot      String?
   actionUrl     String?
   linkedTestId  String?

@@ -195,6 +195,7 @@ router.post('/', requireTeacherOrAdmin, async (req: AuthenticatedRequest, res: R
     let targetClass = targetTrack === 'BOARDS' ? normalizeAcademicClass(req.body?.targetClass, true) || 'ALL' : 'ALL';
     let gatePaper = targetTrack === 'GATE' ? normalizeGatePaperScope(req.body?.gatePaper) || 'ALL' : null;
     const scheduledDate = parseScheduledDate(req.body?.scheduledDate);
+    const closesAt = isPrivileged ? parseScheduledDate(req.body?.closesAt) : null;
     const timeSlot = req.body?.timeSlot ? String(req.body.timeSlot).trim().slice(0, 80) : null;
     const actionUrl = isPrivileged ? sanitizeActionUrl(req.body?.actionUrl) : null;
     const rawLinkedTestId = isPrivileged && req.body?.linkedTestId ? String(req.body.linkedTestId).trim() : null;
@@ -245,6 +246,7 @@ router.post('/', requireTeacherOrAdmin, async (req: AuthenticatedRequest, res: R
         targetClass,
         gatePaper,
         scheduledDate,
+        closesAt,
         timeSlot,
         actionUrl,
         linkedTestId,
@@ -325,6 +327,7 @@ router.patch('/:id', requireTeacherOrAdmin, async (req: AuthenticatedRequest, re
       data.gatePaper = normalizeGatePaperScope(req.body.gatePaper);
     }
     if (req.body?.scheduledDate !== undefined) data.scheduledDate = parseScheduledDate(req.body.scheduledDate);
+    if (req.body?.closesAt !== undefined) data.closesAt = parseScheduledDate(req.body.closesAt);
     if (req.body?.timeSlot !== undefined) data.timeSlot = req.body.timeSlot ? String(req.body.timeSlot).trim().slice(0, 80) : null;
     if (req.body?.actionUrl !== undefined) data.actionUrl = sanitizeActionUrl(req.body.actionUrl);
     if (req.body?.linkedTestId !== undefined) {
