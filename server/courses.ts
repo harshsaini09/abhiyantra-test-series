@@ -2,12 +2,14 @@ import { Router, Request, Response } from 'express';
 import { prisma, isDbConfigured } from './db.js';
 import {
   AuthenticatedRequest,
+  AuthUser,
   isTeacherOrAdminUser,
   requireAuth,
   requireTeacherOrAdmin,
   resolveLiveAuthUser,
   verifyUserToken,
 } from './auth.js';
+import { hasExamPassAccess } from './lib/passAccess.js';
 
 const router = Router();
 
@@ -264,11 +266,15 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
     const includeDrafts = isStaff && req.query.includeDrafts === 'true';
 
     const where: any = {};
-    if (track === 'SKILL' || track === 'SCHOOL_COLLEGE') {
+    if (track === 'SKILL' || track === 'SCHOOL_COLLEGE' || track === 'IIT_JAM') {
       where.track = track;
     }
     if (!includeDrafts) {
       where.isPublished = true;
+    }
+    if (track === 'IIT_JAM' && user && !isStaff && user.role === 'STUDENT' && user.targetExam !== 'IIT_JAM') {
+      res.json({ success: true, courses: [] });
+      return;
     }
     if (track === 'SCHOOL_COLLEGE' && user && !isStaff && user.role === 'STUDENT' && user.academicClass) {
       where.OR = [{ academicClass: user.academicClass }, { academicClass: null }];
@@ -283,7 +289,7 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
           include: {
             lessons: {
               orderBy: { orderIndex: 'asc' },
-              select: { id: true },
+              select: { id: true, linkedTestId: true },
             },
           },
         },
@@ -317,7 +323,9 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
     const completedLessonSet = new Set(progresses.map((p) => p.lessonId));
 
     const formatted = courses.map((c: any) => {
-      const lessonIds = c.modules.flatMap((m: any) => m.lessons.map((l: any) => l.id));
+      const allLessons = c.modules.flatMap((m: any) => m.lessons || []);
+      const lessonIds = allLessons.map((l: any) => l.id);
+      const linkedTestCount = allLessons.filter((l: any) => Boolean(l.linkedTestId)).length;
       const completedCount = lessonIds.filter((id: string) => completedLessonSet.has(id)).length;
       return {
         id: c.id,
@@ -333,6 +341,7 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
         isFree: c.isFree,
         moduleCount: c.modules.length,
         lessonCount: lessonIds.length,
+        linkedTestCount,
         enrolled: Boolean(c.enrollments && c.enrollments.length > 0),
         lastLessonId: c.enrollments?.[0]?.lastLessonId || null,
         completedLessons: completedCount,
@@ -351,21 +360,64 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
 });
 
 async function hasPaidCourseAccess(
-  userId: string,
-  course: { id: string; slug: string; isFree: boolean }
+  user: AuthUser | null,
+  course: { id: string; slug: string; isFree: boolean; track?: string }
 ): Promise<boolean> {
   if (course.isFree) return true;
-  if (!prisma) return false;
+  if (!user || !prisma) return false;
+  if (course.track === 'IIT_JAM' && hasExamPassAccess(user, 'IIT_JAM')) {
+    return true;
+  }
+  const tierFilters = [`skill-${course.slug}`, `course-${course.id}`];
+  if (course.slug === 'python-basic') tierFilters.push('skill-python-basic');
   const paid = await prisma.paymentRecord.findFirst({
     where: {
-      userId,
+      userId: user.id,
       status: 'VERIFIED',
-      planId: { in: [`skill-${course.slug}`, `course-${course.id}`, 'skill-python-basic'] },
+      planId: { in: tierFilters },
     },
     select: { id: true },
   });
   return Boolean(paid);
 }
+
+// ─── GET /api/courses/jam-linkable-tests (Teacher/Admin) ─────────────────
+router.get(
+  '/jam-linkable-tests',
+  requireTeacherOrAdmin,
+  async (_req: AuthenticatedRequest, res: Response): Promise<void> => {
+    try {
+      if (!isDbConfigured || !prisma) {
+        res.json({ success: true, tests: [] });
+        return;
+      }
+      const tests = await prisma.publishedTest.findMany({
+        where: { isOfficial: true, examCategory: 'IIT_JAM' },
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          title: true,
+          subject: true,
+          category: true,
+          totalQuestions: true,
+          totalMarks: true,
+          durationMinutes: true,
+          isFree: true,
+          opensAt: true,
+        },
+      });
+      res.json({
+        success: true,
+        tests: tests.map((t) => ({
+          ...t,
+          opensAt: t.opensAt ? t.opensAt.toISOString() : null,
+        })),
+      });
+    } catch (err: any) {
+      res.status(500).json({ error: err?.message || 'Failed to load IIT JAM linkable tests.' });
+    }
+  }
+);
 
 // ─── GET /api/courses/:slug ──────────────────────────────────────────────
 router.get('/:slug', async (req: Request, res: Response): Promise<void> => {
@@ -426,6 +478,22 @@ router.get('/:slug', async (req: Request, res: Response): Promise<void> => {
             include: {
               lessons: {
                 orderBy: { orderIndex: 'asc' },
+                include: {
+                  linkedTest: {
+                    select: {
+                      id: true,
+                      title: true,
+                      subject: true,
+                      category: true,
+                      examCategory: true,
+                      totalQuestions: true,
+                      totalMarks: true,
+                      durationMinutes: true,
+                      isFree: true,
+                      opensAt: true,
+                    },
+                  },
+                },
               },
             },
           },
@@ -439,12 +507,26 @@ router.get('/:slug', async (req: Request, res: Response): Promise<void> => {
       return;
     }
 
+    if (course.track === 'IIT_JAM' && user && !isStaff && user.role === 'STUDENT' && user.targetExam !== 'IIT_JAM') {
+      res.status(403).json({ error: 'This video lecture series is exclusively for IIT JAM students.' });
+      return;
+    }
+
     let enrollment: any = null;
     const progressByLesson: Record<string, any> = {};
+    const reportByTestId: Record<string, { score: number; maxMarks: number; submittedAt: string }> = {};
+
+    const linkedTestIds = Array.from(
+      new Set(
+        course.modules
+          .flatMap((m) => m.lessons.map((l) => l.linkedTestId))
+          .filter((id): id is string => Boolean(id))
+      )
+    );
 
     if (user) {
       const lessonIds = course.modules.flatMap((m) => m.lessons.map((l) => l.id));
-      const [foundEnrollment, progresses] = await Promise.all([
+      const [foundEnrollment, progresses, linkedReports] = await Promise.all([
         prisma.courseEnrollment.findUnique({
           where: { userId_courseId: { userId: user.id, courseId: course.id } },
         }),
@@ -453,9 +535,25 @@ router.get('/:slug', async (req: Request, res: Response): Promise<void> => {
               where: { userId: user.id, lessonId: { in: lessonIds } },
             })
           : Promise.resolve([]),
+        linkedTestIds.length > 0
+          ? prisma.reportCard.findMany({
+              where: { userId: user.id, publishedTestId: { in: linkedTestIds } },
+              orderBy: { submittedAt: 'desc' },
+              select: { publishedTestId: true, score: true, maxMarks: true, submittedAt: true },
+            })
+          : Promise.resolve([]),
       ]);
       enrollment = foundEnrollment;
-      if (enrollment || isStaff) {
+      for (const rep of linkedReports) {
+        if (rep.publishedTestId && !reportByTestId[rep.publishedTestId]) {
+          reportByTestId[rep.publishedTestId] = {
+            score: rep.score,
+            maxMarks: rep.maxMarks,
+            submittedAt: rep.submittedAt.toISOString(),
+          };
+        }
+      }
+      if (enrollment || isStaff || course.track === 'IIT_JAM') {
         for (const p of progresses) {
           progressByLesson[p.lessonId] = {
             completed: p.completed,
@@ -467,15 +565,36 @@ router.get('/:slug', async (req: Request, res: Response): Promise<void> => {
       }
     }
 
-    // Strict Course Enrollment Isolation: Student MUST be explicitly enrolled AND have paid access if paid course
+    // Strict Course Enrollment Isolation: Student MUST be enrolled (auto-unlocked for accessible IIT_JAM courses)
     const paidAccess =
       isStaff || !user
         ? isStaff
-        : await hasPaidCourseAccess(user.id, { id: course.id, slug: course.slug, isFree: course.isFree });
+        : await hasPaidCourseAccess(user, {
+            id: course.id,
+            slug: course.slug,
+            isFree: course.isFree,
+            track: course.track,
+          });
 
-    const canAccessPaidContent = Boolean(
-      isStaff || (user && enrollment && paidAccess)
-    );
+    const effectiveEnrolled = Boolean(enrollment || (course.track === 'IIT_JAM' && user && paidAccess));
+    const canAccessPaidContent = Boolean(isStaff || (user && effectiveEnrolled && paidAccess));
+
+    const formatLinkedTest = (lt: any) =>
+      lt
+        ? {
+            id: lt.id,
+            title: lt.title,
+            subject: lt.subject,
+            category: lt.category,
+            examCategory: lt.examCategory,
+            totalQuestions: lt.totalQuestions,
+            totalMarks: lt.totalMarks,
+            durationMinutes: lt.durationMinutes,
+            isFree: lt.isFree,
+            opensAt: lt.opensAt ? lt.opensAt.toISOString() : null,
+            userAttempt: reportByTestId[lt.id] || null,
+          }
+        : null;
 
     const safeCourse = !canAccessPaidContent
       ? {
@@ -490,6 +609,7 @@ router.get('/:slug', async (req: Request, res: Response): Promise<void> => {
               starterCodeJson: null,
               quizJson: null,
               colabUrl: null,
+              linkedTest: formatLinkedTest(l.linkedTest),
             })),
           })),
         }
@@ -505,6 +625,7 @@ router.get('/:slug', async (req: Request, res: Response): Promise<void> => {
                 streamKey: encodeStreamKey(videoId),
                 // Hide raw YouTube watch/share URLs from non-staff JSON responses
                 youtubeUrl: isStaff ? l.youtubeUrl : null,
+                linkedTest: formatLinkedTest(l.linkedTest),
               };
             }),
           })),
@@ -513,7 +634,7 @@ router.get('/:slug', async (req: Request, res: Response): Promise<void> => {
     res.json({
       success: true,
       requiresAuth: !user,
-      requiresEnrollment: Boolean(!enrollment && !isStaff),
+      requiresEnrollment: Boolean(!effectiveEnrolled && !isStaff),
       requiresSubscription: Boolean(user && !paidAccess && !isStaff),
       course: safeCourse,
       enrollment,
@@ -536,15 +657,20 @@ router.post('/:courseId/enroll', requireAuth, async (req: AuthenticatedRequest, 
     const isStaff = isTeacherOrAdminUser(req.user);
     const course = await prisma.course.findUnique({
       where: { id: courseId },
-      select: { id: true, slug: true, isPublished: true, isFree: true },
+      select: { id: true, slug: true, isPublished: true, isFree: true, track: true },
     });
     if (!course || (!course.isPublished && !isStaff)) {
       res.status(404).json({ error: 'Course not found.' });
       return;
     }
-    const paidAccess = isStaff || (await hasPaidCourseAccess(req.user.id, course));
+    const paidAccess = isStaff || (await hasPaidCourseAccess(req.user, course));
     if (!paidAccess) {
-      res.status(403).json({ error: 'Please unlock this ₹299 Skill Course to enroll.' });
+      res.status(403).json({
+        error:
+          course.track === 'IIT_JAM'
+            ? 'Please unlock the ₹99 IIT JAM Pro Pass to access this lecture course.'
+            : 'Please unlock this ₹299 Skill Course to enroll.',
+      });
       return;
     }
 
@@ -588,19 +714,31 @@ router.put('/lessons/:lessonId/progress', requireAuth, async (req: Authenticated
     const isStaff = isTeacherOrAdminUser(req.user);
     const lesson = await prisma.courseLesson.findUnique({
       where: { id: lessonId },
-      include: { module: { select: { courseId: true, course: { select: { id: true, slug: true, isPublished: true, isFree: true } } } } },
+      include: {
+        module: {
+          select: {
+            courseId: true,
+            course: { select: { id: true, slug: true, isPublished: true, isFree: true, track: true } },
+          },
+        },
+      },
     });
     if (!lesson || (!lesson.module.course.isPublished && !isStaff)) {
       res.status(404).json({ error: 'Lesson not found.' });
       return;
     }
-    const paidAccess = isStaff || (await hasPaidCourseAccess(req.user.id, lesson.module.course));
+    const paidAccess = isStaff || (await hasPaidCourseAccess(req.user, lesson.module.course));
     if (!paidAccess) {
-      res.status(403).json({ error: 'Course purchase (₹299) required to access this lesson.' });
+      res.status(403).json({
+        error:
+          lesson.module.course.track === 'IIT_JAM'
+            ? 'IIT JAM Pro Pass (₹99) required to access this lecture.'
+            : 'Course purchase (₹299) required to access this lesson.',
+      });
       return;
     }
 
-    if (!isStaff) {
+    if (!isStaff && lesson.module.course.track !== 'IIT_JAM') {
       const enrollment = await prisma.courseEnrollment.findUnique({
         where: { userId_courseId: { userId: req.user.id, courseId: lesson.module.courseId } },
       });
@@ -631,7 +769,7 @@ router.put('/lessons/:lessonId/progress', requireAuth, async (req: Authenticated
       },
     });
 
-    if (isStaff) {
+    if (isStaff || lesson.module.course.track === 'IIT_JAM') {
       await prisma.courseEnrollment.upsert({
         where: { userId_courseId: { userId: req.user.id, courseId: lesson.module.courseId } },
         update: { lastLessonId: lessonId },
@@ -658,7 +796,7 @@ router.post('/', requireTeacherOrAdmin, async (req: AuthenticatedRequest, res: R
       res.status(503).json({ error: 'Database unavailable.' });
       return;
     }
-    const { title, subtitle, description, track, category, level, isPublished } = req.body || {};
+    const { title, subtitle, description, track, category, level, isPublished, isFree } = req.body || {};
     if (!title || typeof title !== 'string' || !title.trim()) {
       res.status(400).json({ error: 'Course title is required.' });
       return;
@@ -667,6 +805,8 @@ router.post('/', requireTeacherOrAdmin, async (req: AuthenticatedRequest, res: R
     const baseSlug = slugifyCourse(title);
     const existingSlug = await prisma.course.findUnique({ where: { slug: baseSlug }, select: { id: true } });
     const finalSlug = existingSlug ? `${baseSlug}-${Date.now().toString(36).slice(-4)}` : baseSlug;
+    const normalizedTrack =
+      track === 'SCHOOL_COLLEGE' ? 'SCHOOL_COLLEGE' : track === 'IIT_JAM' ? 'IIT_JAM' : 'SKILL';
 
     const course = await prisma.course.create({
       data: {
@@ -674,12 +814,17 @@ router.post('/', requireTeacherOrAdmin, async (req: AuthenticatedRequest, res: R
         title: title.trim(),
         subtitle: typeof subtitle === 'string' ? subtitle.trim() : null,
         description: typeof description === 'string' ? description.trim() : null,
-        track: track === 'SCHOOL_COLLEGE' ? 'SCHOOL_COLLEGE' : 'SKILL',
-        category: typeof category === 'string' && category.trim() ? category.trim() : 'Python & Programming',
+        track: normalizedTrack,
+        category:
+          typeof category === 'string' && category.trim()
+            ? category.trim()
+            : normalizedTrack === 'IIT_JAM'
+            ? 'IIT JAM Video Lectures'
+            : 'Python & Programming',
         level: typeof level === 'string' && level.trim() ? level.trim() : 'Beginner',
-        language: 'python',
+        language: normalizedTrack === 'IIT_JAM' ? 'none' : 'python',
         isPublished: typeof isPublished === 'boolean' ? isPublished : true,
-        isFree: true,
+        isFree: typeof isFree === 'boolean' ? isFree : true,
         createdById: req.user?.id || null,
       },
     });
@@ -702,15 +847,16 @@ router.put('/:id', requireTeacherOrAdmin, async (req: AuthenticatedRequest, res:
       res.status(404).json({ error: 'Course not found.' });
       return;
     }
-    const { title, subtitle, description, track, category, level, isPublished } = req.body || {};
+    const { title, subtitle, description, track, category, level, isPublished, isFree } = req.body || {};
     const updateData: any = {};
     if (typeof title === 'string' && title.trim()) updateData.title = title.trim();
     if (typeof subtitle === 'string') updateData.subtitle = subtitle.trim();
     if (typeof description === 'string') updateData.description = description.trim();
-    if (track === 'SKILL' || track === 'SCHOOL_COLLEGE') updateData.track = track;
+    if (track === 'SKILL' || track === 'SCHOOL_COLLEGE' || track === 'IIT_JAM') updateData.track = track;
     if (typeof category === 'string' && category.trim()) updateData.category = category.trim();
     if (typeof level === 'string' && level.trim()) updateData.level = level.trim();
     if (typeof isPublished === 'boolean') updateData.isPublished = isPublished;
+    if (typeof isFree === 'boolean') updateData.isFree = isFree;
 
     const course = await prisma.course.update({ where: { id }, data: updateData });
     res.json({ success: true, course });
@@ -831,18 +977,40 @@ router.post('/modules/:moduleId/lessons', requireTeacherOrAdmin, async (req: Aut
     const moduleId = String(req.params.moduleId || '');
     const existingMod = await prisma.courseModule.findUnique({
       where: { id: moduleId },
-      select: { id: true },
+      select: { id: true, course: { select: { track: true } } },
     });
     if (!existingMod) {
       res.status(404).json({ error: 'Module not found.' });
       return;
     }
-    const { title, description, youtubeUrl, durationLabel, hasCompiler, starterCodeJson, colabUrl, orderIndex } =
-      req.body || {};
+    const {
+      title,
+      description,
+      youtubeUrl,
+      durationLabel,
+      hasCompiler,
+      starterCodeJson,
+      colabUrl,
+      orderIndex,
+      linkedTestId,
+    } = req.body || {};
     if (!title || typeof title !== 'string' || !title.trim()) {
       res.status(400).json({ error: 'Lesson title is required.' });
       return;
     }
+    let resolvedLinkedTestId: string | null = null;
+    if (typeof linkedTestId === 'string' && linkedTestId.trim()) {
+      const targetTest = await prisma.publishedTest.findUnique({
+        where: { id: linkedTestId.trim() },
+        select: { id: true },
+      });
+      if (!targetTest) {
+        res.status(400).json({ error: 'Selected linked test was not found in Test Series.' });
+        return;
+      }
+      resolvedLinkedTestId = targetTest.id;
+    }
+    const isJamCourse = existingMod.course?.track === 'IIT_JAM';
     const lessonCount = await prisma.courseLesson.count({ where: { moduleId } });
     const starterFiles = sanitizeStarterFiles(starterCodeJson);
     const parsedLessonOrder = Number(orderIndex);
@@ -853,13 +1021,32 @@ router.post('/modules/:moduleId/lessons', requireTeacherOrAdmin, async (req: Aut
         description: typeof description === 'string' ? description.trim() : null,
         youtubeUrl: sanitizeSafeHttpUrl(youtubeUrl),
         durationLabel: typeof durationLabel === 'string' && durationLabel.trim() ? durationLabel.trim() : null,
-        hasCompiler: typeof hasCompiler === 'boolean' ? hasCompiler : true,
+        hasCompiler: typeof hasCompiler === 'boolean' ? hasCompiler : !isJamCourse,
         starterCodeJson:
-          starterFiles.length > 0
+          isJamCourse
+            ? undefined
+            : starterFiles.length > 0
             ? (starterFiles as any)
             : ([{ path: 'main.py', content: '# Write your Python code here\nprint("Hello Abhiyantra!")\n' }] as any),
         colabUrl: sanitizeSafeHttpUrl(colabUrl),
+        linkedTestId: resolvedLinkedTestId,
         orderIndex: Number.isFinite(parsedLessonOrder) ? Math.max(0, Math.round(parsedLessonOrder)) : lessonCount,
+      },
+      include: {
+        linkedTest: {
+          select: {
+            id: true,
+            title: true,
+            subject: true,
+            category: true,
+            examCategory: true,
+            totalQuestions: true,
+            totalMarks: true,
+            durationMinutes: true,
+            isFree: true,
+            opensAt: true,
+          },
+        },
       },
     });
     res.status(201).json({ success: true, lesson });
@@ -875,7 +1062,16 @@ router.put('/lessons/:lessonId', requireTeacherOrAdmin, async (req: Authenticate
       return;
     }
     const lessonId = String(req.params.lessonId || '');
-    const { title, description, youtubeUrl, durationLabel, hasCompiler, starterCodeJson, colabUrl } = req.body || {};
+    const {
+      title,
+      description,
+      youtubeUrl,
+      durationLabel,
+      hasCompiler,
+      starterCodeJson,
+      colabUrl,
+      linkedTestId,
+    } = req.body || {};
     const updateData: any = {};
     if (typeof title === 'string' && title.trim()) updateData.title = title.trim();
     if (typeof description === 'string') updateData.description = description.trim();
@@ -891,8 +1087,42 @@ router.put('/lessons/:lessonId', requireTeacherOrAdmin, async (req: Authenticate
     if (colabUrl !== undefined) {
       updateData.colabUrl = sanitizeSafeHttpUrl(colabUrl);
     }
+    if (linkedTestId !== undefined) {
+      if (typeof linkedTestId === 'string' && linkedTestId.trim()) {
+        const targetTest = await prisma.publishedTest.findUnique({
+          where: { id: linkedTestId.trim() },
+          select: { id: true },
+        });
+        if (!targetTest) {
+          res.status(400).json({ error: 'Selected linked test was not found in Test Series.' });
+          return;
+        }
+        updateData.linkedTestId = targetTest.id;
+      } else {
+        updateData.linkedTestId = null;
+      }
+    }
 
-    const lesson = await prisma.courseLesson.update({ where: { id: lessonId }, data: updateData });
+    const lesson = await prisma.courseLesson.update({
+      where: { id: lessonId },
+      data: updateData,
+      include: {
+        linkedTest: {
+          select: {
+            id: true,
+            title: true,
+            subject: true,
+            category: true,
+            examCategory: true,
+            totalQuestions: true,
+            totalMarks: true,
+            durationMinutes: true,
+            isFree: true,
+            opensAt: true,
+          },
+        },
+      },
+    });
     res.json({ success: true, lesson });
   } catch (err: any) {
     if (err?.code === 'P2025') {

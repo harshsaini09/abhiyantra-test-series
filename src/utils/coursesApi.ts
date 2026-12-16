@@ -9,8 +9,28 @@ import {
 
 const COURSES_CACHE_PREFIX = 'abhiyantra_courses_v1_';
 
-export function getCachedCourses(track?: 'SKILL' | 'SCHOOL_COLLEGE'): CourseSummary[] | null {
+export type CourseTrack = 'SKILL' | 'SCHOOL_COLLEGE' | 'IIT_JAM';
+
+export function getCachedCourses(track?: CourseTrack): CourseSummary[] | null {
   return readLocalSwrCache<CourseSummary[]>(`${COURSES_CACHE_PREFIX}${track || 'ALL'}`);
+}
+
+export interface LinkedTestSummary {
+  id: string;
+  title: string;
+  subject?: string | null;
+  category?: string | null;
+  examCategory?: string | null;
+  totalQuestions: number;
+  totalMarks: number;
+  durationMinutes: number;
+  isFree: boolean;
+  opensAt?: string | null;
+  userAttempt?: {
+    score: number;
+    maxMarks: number;
+    submittedAt: string;
+  } | null;
 }
 
 export interface StarterCodeFile {
@@ -38,6 +58,7 @@ export interface CourseSummary {
   isFree: boolean;
   moduleCount: number;
   lessonCount: number;
+  linkedTestCount?: number;
   enrolled: boolean;
   lastLessonId?: string | null;
   completedLessons: number;
@@ -57,6 +78,8 @@ export interface CourseLessonItem {
   starterCodeJson?: StarterCodeFile[] | null;
   quizJson?: LessonQuizQuestion[] | null;
   colabUrl?: string | null;
+  linkedTestId?: string | null;
+  linkedTest?: LinkedTestSummary | null;
 }
 
 export interface CourseModuleItem {
@@ -142,7 +165,7 @@ async function handleApiResponse<T>(res: Response): Promise<T> {
 }
 
 export async function fetchCoursesApi(
-  track?: 'SKILL' | 'SCHOOL_COLLEGE',
+  track?: CourseTrack,
   includeDrafts = false
 ): Promise<CourseSummary[]> {
   const params = new URLSearchParams();
@@ -213,14 +236,24 @@ export async function saveLessonProgressApi(
   return handleApiResponse(res);
 }
 
+export async function fetchJamLinkableTestsApi(): Promise<LinkedTestSummary[]> {
+  const res = await fetch('/api/courses/jam-linkable-tests', {
+    headers: getAuthHeaders(),
+    credentials: 'include',
+  });
+  const data = await handleApiResponse<{ tests: LinkedTestSummary[] }>(res);
+  return data.tests || [];
+}
+
 // ─── Admin / Teacher Course Builder APIs ───
 export async function createCourseApi(payload: {
   title: string;
   subtitle?: string;
   description?: string;
-  track: 'SKILL' | 'SCHOOL_COLLEGE';
+  track: CourseTrack;
   category: string;
   level: string;
+  isFree?: boolean;
 }): Promise<{ course: FullCourseDetail }> {
   const res = await fetch('/api/courses', {
     method: 'POST',
@@ -257,6 +290,7 @@ export async function updateCourseApi(
     category?: string;
     level?: string;
     isPublished?: boolean;
+    isFree?: boolean;
   }
 ): Promise<{ course: FullCourseDetail }> {
   const res = await fetch(`/api/courses/${encodeURIComponent(courseId)}`, {
@@ -323,6 +357,7 @@ export async function createLessonApi(
     hasCompiler?: boolean;
     starterCodeJson?: StarterCodeFile[];
     colabUrl?: string;
+    linkedTestId?: string | null;
   }
 ): Promise<{ lesson: CourseLessonItem }> {
   const res = await fetch(`/api/courses/modules/${encodeURIComponent(moduleId)}/lessons`, {
@@ -347,6 +382,7 @@ export async function updateLessonApi(
     hasCompiler?: boolean;
     starterCodeJson?: StarterCodeFile[];
     colabUrl?: string | null;
+    linkedTestId?: string | null;
   }
 ): Promise<{ lesson: CourseLessonItem }> {
   const res = await fetch(`/api/courses/lessons/${encodeURIComponent(lessonId)}`, {

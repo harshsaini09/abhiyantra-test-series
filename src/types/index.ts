@@ -611,6 +611,17 @@ export interface DashboardHomePayload {
         isAttempted?: boolean;
       } | null;
     }>;
+    jamLectures?: {
+      coursesCount: number;
+      lessonsCount: number;
+      linkedTestsCount: number;
+      featuredCourse: {
+        slug: string;
+        title: string;
+        category: string;
+        firstLessonTitle: string | null;
+      } | null;
+    };
     recentReports: Array<{
       id: string;
       testTitle: string;

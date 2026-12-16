@@ -214,6 +214,7 @@ model PublishedTest {
   reportCards         ReportCard[]
   answerSheetSubmissions AnswerSheetSubmission[]
   academicAnnouncements AcademicAnnouncement[]
+  linkedLessons         CourseLesson[]
 
   @@index([creatorId])
   @@index([isOfficial])
@@ -284,7 +285,7 @@ model Course {
   title         String
   subtitle      String?
   description   String?
-  track         String             @default("SKILL") // "SKILL" | "SCHOOL_COLLEGE"
+  track         String             @default("SKILL") // "SKILL" | "SCHOOL_COLLEGE" | "IIT_JAM"
   academicClass String?            // Optional grade segregation for SCHOOL_COLLEGE ("CLASS_8".."BTECH")
   category      String             @default("Python & AI")
   level         String             @default("Beginner")
@@ -328,10 +329,13 @@ model CourseLesson {
   starterCodeJson Json?            // [{ path: "main.py", content: "..." }]
   quizJson        Json?            // [{ question: string, options: string[], answerIndex: number }]
   colabUrl        String?
+  linkedTestId    String?
+  linkedTest      PublishedTest?   @relation(fields: [linkedTestId], references: [id], onDelete: SetNull)
   createdAt       DateTime         @default(now())
   progresses      LessonProgress[]
 
   @@index([moduleId, orderIndex])
+  @@index([linkedTestId])
 }
 
 model CourseEnrollment {

@@ -3,13 +3,17 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { GoogleLogin } from '@react-oauth/google';
 import {
   ArrowLeft,
+  ArrowRight,
   BookOpen,
   CheckCircle2,
+  Clock,
   FolderPlus,
+  Layers,
   Loader2,
   Lock,
   PlayCircle,
   StickyNote,
+  Zap,
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import { VideoLessonPlayer } from '../components/VideoLessonPlayer';
@@ -46,6 +50,7 @@ export default function CourseWorkspacePage() {
   const location = useLocation();
   const { user, login } = useAuth();
   const isAcademicsCourse = location.pathname.startsWith('/academics');
+  const isJamRoute = location.pathname.startsWith('/jam/lectures');
 
   const isCourseMode = Boolean(slug);
   const isProjectMode = Boolean(projectId);
@@ -108,7 +113,11 @@ export default function CourseWorkspacePage() {
             navigate(`/academics/course/${slug}`, { replace: true });
             return;
           }
-          if (data.course.track === 'SKILL' && isAcademicsCourse) {
+          if (data.course.track === 'IIT_JAM' && !isJamRoute) {
+            navigate(`/jam/lectures/${slug}`, { replace: true });
+            return;
+          }
+          if (data.course.track === 'SKILL' && (isAcademicsCourse || isJamRoute)) {
             navigate(`/skills/course/${slug}`, { replace: true });
             return;
           }
@@ -168,12 +177,16 @@ export default function CourseWorkspacePage() {
     user?.role === 'TEACHER' ||
     ['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(user?.email?.toLowerCase() || '');
 
+  const isJamCourse = Boolean(isJamRoute || course?.track === 'IIT_JAM');
+
   const isCourseLockedForStudent = Boolean(
     isCourseMode &&
       course &&
       user &&
       !isStaff &&
-      (requiresEnrollment || !enrollment || requiresSubscription)
+      (isJamCourse
+        ? requiresEnrollment || requiresSubscription
+        : requiresEnrollment || !enrollment || requiresSubscription)
   );
 
   const handleExplicitEnroll = async () => {
@@ -341,18 +354,34 @@ export default function CourseWorkspacePage() {
 
   return (
     <div className="min-h-screen bg-slate-100 flex flex-col">
-      <Navbar portalOverride={isAcademicsCourse ? 'ACADEMICS' : 'SKILLS'} />
+      <Navbar portalOverride={isJamCourse ? 'COMPETITIVE' : isAcademicsCourse ? 'ACADEMICS' : 'SKILLS'} />
 
       <main className="flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-4">
         {/* Top Breadcrumb Bar */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <Link
-              to={isAcademicsCourse ? '/academics' : isProjectMode ? '/skills/dashboard' : '/skills'}
+              to={
+                isJamCourse
+                  ? '/jam/lectures'
+                  : isAcademicsCourse
+                  ? '/academics'
+                  : isProjectMode
+                  ? '/skills/dashboard'
+                  : '/skills'
+              }
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 shrink-0"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              <span>{isAcademicsCourse ? 'Academics Hub' : isProjectMode ? 'Dashboard' : 'All Courses'}</span>
+              <span>
+                {isJamCourse
+                  ? 'All JAM Lectures'
+                  : isAcademicsCourse
+                  ? 'Academics Hub'
+                  : isProjectMode
+                  ? 'Dashboard'
+                  : 'All Courses'}
+              </span>
             </Link>
             <h1 className="text-sm sm:text-lg font-black text-slate-900 truncate">
               {isCourseMode && course
@@ -363,13 +392,22 @@ export default function CourseWorkspacePage() {
             </h1>
           </div>
 
-          {!isAcademicsCourse && (
+          {isJamCourse ? (
             <Link
-              to="/skills/dashboard"
-              className="text-xs font-bold text-emerald-700 hover:text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl shrink-0"
+              to="/test-series?exam=IIT_JAM"
+              className="text-xs font-bold text-violet-700 hover:text-violet-800 bg-violet-50 border border-violet-200 px-3 py-1.5 rounded-xl shrink-0"
             >
-              My Coding Dashboard
+              IIT JAM Test Series
             </Link>
+          ) : (
+            !isAcademicsCourse && (
+              <Link
+                to="/skills/dashboard"
+                className="text-xs font-bold text-emerald-700 hover:text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl shrink-0"
+              >
+                My Coding Dashboard
+              </Link>
+            )
           )}
         </div>
 
@@ -391,8 +429,8 @@ export default function CourseWorkspacePage() {
           </div>
         ) : isCourseMode && course && activeLesson ? (
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-            {/* Left/Top: Course Syllabus + Video Wrapper + Notes */}
-            <div className="xl:col-span-6 space-y-4">
+            {/* Left/Top: Video Player + Linked Test Shortcut + Notes (+ Syllabus when IDE present) */}
+            <div className={isJamCourse ? 'xl:col-span-8 space-y-4' : 'xl:col-span-6 space-y-4'}>
               {!user ? (
                 <div className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 text-center space-y-4 shadow-xs">
                   <div className="w-12 h-12 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center mx-auto">
@@ -400,13 +438,17 @@ export default function CourseWorkspacePage() {
                   </div>
                   <div className="space-y-1.5">
                     <span className="inline-block px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-extrabold uppercase tracking-wider">
-                      Free Course &bull; Login Required
+                      {isJamCourse ? 'IIT JAM Lectures • Login Required' : 'Free Course • Login Required'}
                     </span>
                     <h2 className="text-lg font-black text-slate-900">
-                      Sign in with Google to Watch &amp; Practice
+                      {isJamCourse
+                        ? 'Sign in with Google to Watch IIT JAM Lectures'
+                        : 'Sign in with Google to Watch & Practice'}
                     </h2>
                     <p className="text-xs sm:text-sm text-slate-600 max-w-md mx-auto">
-                      You can browse the full syllabus below, and signing in with your email ID (free) unlocks all video lectures, lesson quizzes, and the Python IDE.
+                      {isJamCourse
+                        ? 'Sign in with your email ID to stream watermarked lectures, save formula notes, and launch linked Test Series practice papers.'
+                        : 'You can browse the full syllabus below, and signing in with your email ID (free) unlocks all video lectures, lesson quizzes, and the Python IDE.'}
                     </p>
                   </div>
                   <div className="flex justify-center pt-1">
@@ -432,16 +474,26 @@ export default function CourseWorkspacePage() {
                   </div>
                   <div className="space-y-1.5">
                     <span className="inline-block px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-extrabold uppercase tracking-wider">
-                      {requiresSubscription ? '₹299 Skill Course • Paywall' : course.isFree ? 'Free Course • Enrollment Required' : 'Enrollment Required'}
+                      {requiresSubscription
+                        ? isJamCourse
+                          ? '₹99 IIT JAM Pro Pass Required'
+                          : '₹299 Skill Course • Paywall'
+                        : course.isFree
+                        ? 'Free Course • Enrollment Required'
+                        : 'Enrollment Required'}
                     </span>
                     <h2 className="text-lg font-black text-slate-900">
                       {requiresSubscription
-                        ? 'Unlock Python Course & Coding Lab (₹299)'
+                        ? isJamCourse
+                          ? 'Unlock IIT JAM Pro Pass (₹99)'
+                          : 'Unlock Python Course & Coding Lab (₹299)'
                         : 'Enroll to Unlock Video Lectures & Coding Lab'}
                     </h2>
                     <p className="text-xs sm:text-sm text-slate-600 max-w-md mx-auto">
                       {requiresSubscription
-                        ? 'You can preview the full syllabus below. Purchase the ₹299 Python Skill Course pass to unlock all video lectures, quizzes, and cloud workspaces.'
+                        ? isJamCourse
+                          ? 'Unlock all IIT JAM video lectures plus every official IIT JAM mock test series for 1 full year with the ₹99 JAM Pass.'
+                          : 'You can preview the full syllabus below. Purchase the ₹299 Python Skill Course pass to unlock all video lectures, quizzes, and cloud workspaces.'
                         : 'Enroll in this course to unlock video streams, lesson quizzes, starter code, and cloud progress tracking.'}
                     </p>
                   </div>
@@ -457,7 +509,9 @@ export default function CourseWorkspacePage() {
                         {enrolling
                           ? 'Enrolling...'
                           : requiresSubscription
-                          ? 'Unlock Course for ₹299'
+                          ? isJamCourse
+                            ? 'Unlock IIT JAM Pass (₹99)'
+                            : 'Unlock Course for ₹299'
                           : 'Enroll Now to Unlock'}
                       </span>
                     </button>
@@ -494,6 +548,65 @@ export default function CourseWorkspacePage() {
                 </>
               )}
 
+              {/* Linked Test Series Practice Shortcut (Shown Right Under Lecture Video) */}
+              {activeLesson.linkedTest && (
+                <div className="rounded-2xl bg-gradient-to-r from-violet-50 via-white to-indigo-50 border-2 border-violet-300 p-4 shadow-xs space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-violet-600 text-white text-[10px] font-black uppercase tracking-wider">
+                      <Zap className="w-3 h-3" />
+                      <span>Linked Practice Test</span>
+                    </span>
+                    <span className="text-[11px] font-bold text-slate-500 inline-flex items-center gap-1">
+                      <Layers className="w-3.5 h-3.5 text-violet-600" />
+                      <span>From Official Test Series</span>
+                    </span>
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="min-w-0 space-y-1">
+                      <h3 className="text-sm sm:text-base font-black text-slate-900">
+                        {activeLesson.linkedTest.title}
+                      </h3>
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-600 font-semibold">
+                        <span>{activeLesson.linkedTest.totalQuestions} Qs</span>
+                        <span>•</span>
+                        <span>{activeLesson.linkedTest.totalMarks} Marks</span>
+                        <span>•</span>
+                        <span className="inline-flex items-center gap-1">
+                          <Clock className="w-3 h-3 text-slate-400" />
+                          {activeLesson.linkedTest.durationMinutes} mins
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                            activeLesson.linkedTest.isFree
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : 'bg-amber-100 text-amber-800'
+                          }`}
+                        >
+                          {activeLesson.linkedTest.isFree ? 'Free' : 'JAM Pass'}
+                        </span>
+                        {activeLesson.linkedTest.userAttempt && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-extrabold">
+                            <CheckCircle2 className="w-3 h-3" />
+                            Scored {activeLesson.linkedTest.userAttempt.score}/{activeLesson.linkedTest.userAttempt.maxMarks}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <Link
+                      to={`/test-series?exam=IIT_JAM&testId=${encodeURIComponent(activeLesson.linkedTest.id)}`}
+                      className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-black shadow-sm transition shrink-0"
+                    >
+                      <span>
+                        {activeLesson.linkedTest.userAttempt ? 'Open / Retest in Test Series' : 'Attempt Linked Test'}
+                      </span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
+                  </div>
+                </div>
+              )}
+
               {/* Personal Lecture Notes */}
               <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-2 shadow-xs">
                 <div className="flex items-center justify-between gap-2">
@@ -508,7 +621,7 @@ export default function CourseWorkspacePage() {
                       disabled={savingCloud}
                       className="text-xs font-bold text-indigo-600 hover:text-indigo-800 cursor-pointer"
                     >
-                      Save Notes &amp; Code
+                      {isJamCourse ? 'Save Notes' : 'Save Notes & Code'}
                     </button>
                   )}
                 </div>
@@ -521,64 +634,129 @@ export default function CourseWorkspacePage() {
                   rows={3}
                   placeholder={
                     user
-                      ? 'Jot down key formulas, syntax reminders, or questions from this lecture...'
+                      ? 'Jot down key formulas, theorems, or questions from this lecture...'
                       : 'Sign in with Google to save lesson notes to your account.'
                   }
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
               </div>
 
-              {/* Course Modules & Lessons List */}
-              <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3 shadow-xs">
-                <h2 className="text-xs font-black uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-                  <BookOpen className="w-4 h-4 text-indigo-600" />
-                  <span>Course Syllabus</span>
-                </h2>
-                <div className="space-y-3 max-h-80 overflow-y-auto pr-1">
-                  {course.modules.map((mod) => (
-                    <div key={mod.id} className="space-y-1.5">
-                      <p className="text-xs font-extrabold text-slate-800 px-1">{mod.title}</p>
-                      <div className="space-y-1">
-                        {mod.lessons.map((lesson) => {
-                          const isCurrent = lesson.id === activeLesson.id;
-                          const done = Boolean(progressByLesson[lesson.id]?.completed);
-                          return (
-                            <button
-                              key={lesson.id}
-                              type="button"
-                              onClick={() => selectLesson(lesson)}
-                              className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-left text-xs transition cursor-pointer ${
-                                isCurrent
-                                  ? 'bg-indigo-50 border border-indigo-200 text-indigo-900 font-bold'
-                                  : 'bg-slate-50 hover:bg-slate-100 text-slate-700 font-medium'
-                              }`}
-                            >
-                              <div className="flex items-center gap-2 min-w-0">
-                                {done ? (
-                                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                                ) : (
-                                  <PlayCircle className="w-4 h-4 text-slate-400 shrink-0" />
+              {/* Course Modules & Lessons List (Left column when Python IDE is on right) */}
+              {!isJamCourse && (
+                <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3 shadow-xs">
+                  <h2 className="text-xs font-black uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                    <BookOpen className="w-4 h-4 text-indigo-600" />
+                    <span>Course Syllabus</span>
+                  </h2>
+                  <div className="space-y-3 max-h-80 overflow-y-auto pr-1">
+                    {course.modules.map((mod) => (
+                      <div key={mod.id} className="space-y-1.5">
+                        <p className="text-xs font-extrabold text-slate-800 px-1">{mod.title}</p>
+                        <div className="space-y-1">
+                          {mod.lessons.map((lesson) => {
+                            const isCurrent = lesson.id === activeLesson.id;
+                            const done = Boolean(progressByLesson[lesson.id]?.completed);
+                            return (
+                              <button
+                                key={lesson.id}
+                                type="button"
+                                onClick={() => selectLesson(lesson)}
+                                className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-left text-xs transition cursor-pointer ${
+                                  isCurrent
+                                    ? 'bg-indigo-50 border border-indigo-200 text-indigo-900 font-bold'
+                                    : 'bg-slate-50 hover:bg-slate-100 text-slate-700 font-medium'
+                                }`}
+                              >
+                                <div className="flex items-center gap-2 min-w-0">
+                                  {done ? (
+                                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                                  ) : (
+                                    <PlayCircle className="w-4 h-4 text-slate-400 shrink-0" />
+                                  )}
+                                  <span className="truncate">{lesson.title}</span>
+                                </div>
+                                {lesson.durationLabel && (
+                                  <span className="text-[10px] text-slate-400 shrink-0">
+                                    {lesson.durationLabel}
+                                  </span>
                                 )}
-                                <span className="truncate">{lesson.title}</span>
-                              </div>
-                              {lesson.durationLabel && (
-                                <span className="text-[10px] text-slate-400 shrink-0">
-                                  {lesson.durationLabel}
-                                </span>
-                              )}
-                            </button>
-                          );
-                        })}
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
 
-            {/* Right: In-Browser Python Compiler IDE */}
-            <div className="xl:col-span-6">
-              {!user ? (
+            {/* Right Column: Lecture Playlist (IIT JAM) OR In-Browser Python Compiler IDE */}
+            <div className={isJamCourse ? 'xl:col-span-4 space-y-4' : 'xl:col-span-6'}>
+              {isJamCourse ? (
+                <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3 shadow-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-xs font-black uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                      <BookOpen className="w-4 h-4 text-violet-600" />
+                      <span>Lecture Playlist</span>
+                    </h2>
+                    <span className="text-[11px] font-bold text-slate-400">
+                      {flatLessons.length} {flatLessons.length === 1 ? 'Lecture' : 'Lectures'}
+                    </span>
+                  </div>
+                  <div className="space-y-3 max-h-[560px] overflow-y-auto pr-1">
+                    {course.modules.map((mod) => (
+                      <div key={mod.id} className="space-y-1.5">
+                        <p className="text-xs font-extrabold text-slate-800 px-1">{mod.title}</p>
+                        <div className="space-y-1.5">
+                          {mod.lessons.map((lesson) => {
+                            const isCurrent = lesson.id === activeLesson.id;
+                            const done = Boolean(progressByLesson[lesson.id]?.completed);
+                            return (
+                              <button
+                                key={lesson.id}
+                                type="button"
+                                onClick={() => selectLesson(lesson)}
+                                className={`w-full flex items-start justify-between gap-2 px-3 py-2.5 rounded-xl text-left text-xs transition cursor-pointer ${
+                                  isCurrent
+                                    ? 'bg-violet-50 border border-violet-300 text-violet-950 font-bold'
+                                    : 'bg-slate-50 hover:bg-slate-100 text-slate-700 font-medium'
+                                }`}
+                              >
+                                <div className="flex items-start gap-2 min-w-0">
+                                  {done ? (
+                                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                                  ) : (
+                                    <PlayCircle
+                                      className={`w-4 h-4 shrink-0 mt-0.5 ${
+                                        isCurrent ? 'text-violet-600' : 'text-slate-400'
+                                      }`}
+                                    />
+                                  )}
+                                  <div className="min-w-0 space-y-0.5">
+                                    <p className="truncate">{lesson.title}</p>
+                                    {lesson.linkedTest && (
+                                      <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-violet-700">
+                                        <Zap className="w-3 h-3" />
+                                        <span className="truncate">Test: {lesson.linkedTest.title}</span>
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                                {lesson.durationLabel && (
+                                  <span className="text-[10px] text-slate-400 shrink-0 mt-0.5">
+                                    {lesson.durationLabel}
+                                  </span>
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : !user ? (
                 <div className="bg-slate-900 rounded-2xl border border-slate-800 p-8 text-center space-y-4 text-white">
                   <div className="w-12 h-12 rounded-2xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 flex items-center justify-center mx-auto">
                     <Lock className="w-6 h-6" />
@@ -657,21 +835,39 @@ export default function CourseWorkspacePage() {
       <PaymentModal
         isOpen={showCoursePaymentModal}
         onClose={() => setShowCoursePaymentModal(false)}
-        selectedPlan={{
-          id: 'skill-python-basic',
-          name: `${course?.title || 'Python Basic'} — Skill Course & Coding Lab`,
-          price: 299,
-          originalPrice: 999,
-          discountBadge: '70% OFF - Skill Special',
-          durationDays: 365,
-          popular: true,
-          features: [
-            'Full Python Basic Video Lectures & Guided Modules',
-            'In-Browser Python IDE & Cloud Project Sync',
-            'Interactive Lesson Quizzes & Starter Notebooks',
-            '1 Full Year Unlimited Access',
-          ],
-        }}
+        selectedPlan={
+          isJamCourse
+            ? {
+                id: 'jam-complete-pass',
+                name: 'IIT JAM Complete Mock Test Series (2026/2027)',
+                price: 99,
+                originalPrice: 999,
+                discountBadge: '90% OFF - JAM Special',
+                durationDays: 365,
+                popular: true,
+                features: [
+                  'All IIT JAM Video Lectures & Concept Modules',
+                  'All Authentic IIT JAM CBT Mock Tests (MCQ + MSQ + NAT)',
+                  'Linked Topic Practice Tests & Mistake Notebook',
+                  '1 Full Year Unlimited Access',
+                ],
+              }
+            : {
+                id: 'skill-python-basic',
+                name: `${course?.title || 'Python Basic'} — Skill Course & Coding Lab`,
+                price: 299,
+                originalPrice: 999,
+                discountBadge: '70% OFF - Skill Special',
+                durationDays: 365,
+                popular: true,
+                features: [
+                  'Full Python Basic Video Lectures & Guided Modules',
+                  'In-Browser Python IDE & Cloud Project Sync',
+                  'Interactive Lesson Quizzes & Starter Notebooks',
+                  '1 Full Year Unlimited Access',
+                ],
+              }
+        }
         onSuccess={() => {
           setShowCoursePaymentModal(false);
           if (slug) {

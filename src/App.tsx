@@ -102,6 +102,7 @@ const HomeHubPage = lazy(() => import('./pages/HomeHubPage'));
 const AcademicsHubPage = lazy(() => import('./pages/AcademicsHubPage'));
 const AcademicAnnouncementsPage = lazy(() => import('./pages/AcademicAnnouncementsPage'));
 const SkillCoursesPage = lazy(() => import('./pages/SkillCoursesPage'));
+const JamLecturesPage = lazy(() => import('./pages/JamLecturesPage'));
 const SkillDashboardPage = lazy(() => import('./pages/SkillDashboardPage'));
 const CourseWorkspacePage = lazy(() => import('./pages/CourseWorkspacePage'));
 const TestSeriesPage = lazy(() => import('./pages/TestSeriesPage'));
@@ -129,6 +130,8 @@ export function prefetchRouteChunk(path: string) {
   else if (path.startsWith('/academics/my-tests')) void import('./pages/MyPersonalTestsPage');
   else if (path.startsWith('/academics/course/')) void import('./pages/CourseWorkspacePage');
   else if (path === '/skills') void import('./pages/SkillCoursesPage');
+  else if (path === '/jam/lectures') void import('./pages/JamLecturesPage');
+  else if (path.startsWith('/jam/lectures/')) void import('./pages/CourseWorkspacePage');
   else if (path.startsWith('/skills/dashboard')) void import('./pages/SkillDashboardPage');
   else if (path.startsWith('/skills/')) void import('./pages/CourseWorkspacePage');
   else if (path.startsWith('/bloomscroll')) void import('./pages/BloomscrollPage');
@@ -223,6 +226,8 @@ export default function App() {
           />
           <Route path="/academics/course/:slug" element={<CourseWorkspacePage />} />
           <Route path="/school-college" element={<AcademicsHubPage />} />
+          <Route path="/jam/lectures" element={<JamLecturesPage />} />
+          <Route path="/jam/lectures/:slug" element={<CourseWorkspacePage />} />
           <Route path="/skills" element={<SkillCoursesPage />} />
           <Route
             path="/skills/dashboard"

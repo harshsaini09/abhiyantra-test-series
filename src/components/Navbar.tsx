@@ -22,6 +22,7 @@ import {
   Search,
   Calendar,
   Settings,
+  Video,
 } from 'lucide-react';
 import { GoogleLogin } from '@react-oauth/google';
 import { useAuth } from '../context/AuthContext';
@@ -91,6 +92,9 @@ export default function Navbar({ portalOverride }: NavbarProps) {
   // Build strictly segregated portal links
   const competitiveBaseLinks = [
     { to: '/', label: 'Home', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
+    ...(competitiveExam === 'IIT_JAM'
+      ? [{ to: '/jam/lectures', label: 'Lectures', shortLabel: 'Lectures', icon: <Video className="w-4 h-4 text-violet-600" /> }]
+      : []),
     { to: '/test-series', label: 'Test Series', shortLabel: 'Series', icon: <Layers className="w-4 h-4" /> },
     { to: '/announcements', label: 'Schedule', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
     { to: '/my-personal-tests', label: 'My Tests', shortLabel: 'My Tests', icon: <BookOpen className="w-4 h-4" /> },
@@ -136,19 +140,18 @@ export default function Navbar({ portalOverride }: NavbarProps) {
     { to: '/academics/report-cards', label: 'Report Cards', shortLabel: 'Reports', icon: <Award className="w-4 h-4" /> },
   ];
 
+  const jamOffset = competitiveExam === 'IIT_JAM' ? 1 : 0;
   const competitiveNavLinks = isTeacherOrAdmin
     ? [
-        competitiveBaseLinks[0],
-        competitiveBaseLinks[1],
+        ...competitiveBaseLinks.slice(0, 2 + jamOffset),
         ...facultyCompetitiveLinks,
-        ...competitiveBaseLinks.slice(2),
+        ...competitiveBaseLinks.slice(2 + jamOffset),
       ]
     : isProPassHolder
     ? [
-        competitiveBaseLinks[0],
-        competitiveBaseLinks[1],
+        ...competitiveBaseLinks.slice(0, 2 + jamOffset),
         customBuilderLink,
-        ...competitiveBaseLinks.slice(2),
+        ...competitiveBaseLinks.slice(2 + jamOffset),
       ]
     : competitiveBaseLinks;
 
@@ -185,6 +188,7 @@ export default function Navbar({ portalOverride }: NavbarProps) {
       : competitiveNavLinks;
 
   const isLinkActive = (to: string) => {
+    if (to === '/jam/lectures' && location.pathname.startsWith('/jam/lectures')) return true;
     if (to === '/skills' && location.pathname === '/skills') return true;
     if (to === '/skills/dashboard' && location.pathname.startsWith('/skills/dashboard')) return true;
     if (to === '/skills/playground' && location.pathname.startsWith('/skills/playground')) return true;
@@ -237,13 +241,21 @@ export default function Navbar({ portalOverride }: NavbarProps) {
             { to: '/skills/playground', shortLabel: 'IDE', icon: <Terminal className="w-4 h-4" /> },
           ]
         : studentHasComp
-        ? [
-            { to: '/', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
-            { to: '/test-series', shortLabel: 'Series', icon: <Layers className="w-4 h-4" /> },
-            { to: '/announcements', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
-            { to: '/my-personal-tests', shortLabel: 'My Tests', icon: <BookOpen className="w-4 h-4" /> },
-            { to: '/report-cards', shortLabel: 'Reports', icon: <Award className="w-4 h-4" /> },
-          ]
+        ? competitiveExam === 'IIT_JAM'
+          ? [
+              { to: '/', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
+              { to: '/jam/lectures', shortLabel: 'Lectures', icon: <Video className="w-4 h-4" /> },
+              { to: '/test-series', shortLabel: 'Series', icon: <Layers className="w-4 h-4" /> },
+              { to: '/announcements', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
+              { to: '/report-cards', shortLabel: 'Reports', icon: <Award className="w-4 h-4" /> },
+            ]
+          : [
+              { to: '/', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
+              { to: '/test-series', shortLabel: 'Series', icon: <Layers className="w-4 h-4" /> },
+              { to: '/announcements', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
+              { to: '/my-personal-tests', shortLabel: 'My Tests', icon: <BookOpen className="w-4 h-4" /> },
+              { to: '/report-cards', shortLabel: 'Reports', icon: <Award className="w-4 h-4" /> },
+            ]
         : [
             { to: '/', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
             { to: '/academics/test-series', shortLabel: 'Boards', icon: <Layers className="w-4 h-4" /> },
@@ -266,6 +278,14 @@ export default function Navbar({ portalOverride }: NavbarProps) {
           { to: '/announcements', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
           { to: '/skills/dashboard', shortLabel: 'Coding', icon: <FolderGit2 className="w-4 h-4" /> },
           { to: '/skills/playground', shortLabel: 'IDE', icon: <Terminal className="w-4 h-4" /> },
+        ]
+      : competitiveExam === 'IIT_JAM'
+      ? [
+          { to: '/', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
+          { to: '/jam/lectures', shortLabel: 'Lectures', icon: <Video className="w-4 h-4" /> },
+          { to: '/test-series', shortLabel: 'Series', icon: <Layers className="w-4 h-4" /> },
+          { to: '/announcements', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
+          { to: '/report-cards', shortLabel: 'Reports', icon: <Award className="w-4 h-4" /> },
         ]
       : [
           { to: '/', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },

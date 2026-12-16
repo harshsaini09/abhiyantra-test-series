@@ -429,7 +429,7 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
               ];
             }
 
-            const [rawCompReports, recommendedTests, scheduledCompRaw, compAnnouncementsRaw, mistakesCount, bookmarksCount] = await Promise.all([
+            const [rawCompReports, recommendedTests, scheduledCompRaw, compAnnouncementsRaw, mistakesCount, bookmarksCount, jamCoursesRaw] = await Promise.all([
               prisma.reportCard.findMany({
                 where: reportWhere,
                 orderBy: { submittedAt: 'desc' },
@@ -533,6 +533,32 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
                   examCategory: isStaff ? { in: ['GATE', 'JEE_MAINS', 'IIT_JAM'] } : scopedExam,
                 },
               }),
+              scopedExam === 'IIT_JAM'
+                ? prisma.course.findMany({
+                    where: { track: 'IIT_JAM', isPublished: true },
+                    orderBy: { createdAt: 'desc' },
+                    select: {
+                      id: true,
+                      slug: true,
+                      title: true,
+                      category: true,
+                      isFree: true,
+                      modules: {
+                        orderBy: { orderIndex: 'asc' },
+                        select: {
+                          lessons: {
+                            orderBy: { orderIndex: 'asc' },
+                            select: {
+                              id: true,
+                              title: true,
+                              linkedTestId: true,
+                            },
+                          },
+                        },
+                      },
+                    },
+                  })
+                : Promise.resolve([]),
             ]);
 
             const attemptedCompTestIds = new Set(
@@ -599,6 +625,36 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
             const avgAccuracy = compMetrics.avgAccuracy;
             const avgScorePercent = compMetrics.avgScorePercent;
 
+            const jamLectures =
+              scopedExam === 'IIT_JAM'
+                ? {
+                    coursesCount: jamCoursesRaw.length,
+                    lessonsCount: jamCoursesRaw.reduce(
+                      (acc: number, c: any) =>
+                        acc + c.modules.reduce((ma: number, m: any) => ma + m.lessons.length, 0),
+                      0
+                    ),
+                    linkedTestsCount: jamCoursesRaw.reduce(
+                      (acc: number, c: any) =>
+                        acc +
+                        c.modules.reduce(
+                          (ma: number, m: any) =>
+                            ma + m.lessons.filter((l: any) => Boolean(l.linkedTestId)).length,
+                          0
+                        ),
+                      0
+                    ),
+                    featuredCourse: jamCoursesRaw[0]
+                      ? {
+                          slug: jamCoursesRaw[0].slug,
+                          title: jamCoursesRaw[0].title,
+                          category: jamCoursesRaw[0].category,
+                          firstLessonTitle: jamCoursesRaw[0].modules?.[0]?.lessons?.[0]?.title || null,
+                        }
+                      : null,
+                  }
+                : undefined;
+
             return {
               examCategory: scopedExam,
               gatePaper: gateSubject,
@@ -612,6 +668,7 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
               recommendedTests,
               scheduledTests,
               announcements,
+              jamLectures,
               recentReports: allReports.slice(0, 2).map((r) => ({
                 id: r.id,
                 testTitle: r.testTitle,

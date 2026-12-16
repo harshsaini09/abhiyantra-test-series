@@ -22,6 +22,7 @@ import {
   ShieldCheck,
   Sparkles,
   Terminal,
+  Video,
   Wrench,
 } from 'lucide-react';
 import Navbar from './Navbar';
@@ -291,7 +292,7 @@ function AnnouncementScheduleGrid({
 
 export const PersonalizedDashboard: React.FC = () => {
   const navigate = useNavigate();
-  const { user, saveOnboarding } = useAuth();
+  const { user, targetExam, saveOnboarding } = useAuth();
   const cacheKeySuffix = user
     ? `${user.id || user.email}_${user.hasCompletedTrackOnboarding ? 'on' : 'off'}_${user.targetExam || 'NONE'}_${user.gateSubject || 'NONE'}_${user.academicClass || 'NONE'}`
     : 'me';
@@ -900,6 +901,13 @@ export const PersonalizedDashboard: React.FC = () => {
                 AI Prompt &amp; My Tests
               </Link>
               <Link
+                to="/jam/lectures"
+                onMouseEnter={() => prefetchRouteChunk('/jam/lectures')}
+                className="px-3 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-black transition whitespace-nowrap"
+              >
+                JAM Lectures
+              </Link>
+              <Link
                 to="/announcements"
                 onMouseEnter={() => prefetchRouteChunk('/announcements')}
                 className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-xs font-bold transition whitespace-nowrap"
@@ -1337,6 +1345,46 @@ export const PersonalizedDashboard: React.FC = () => {
                 </div>
               );
             })()}
+
+            {/* IIT JAM Exclusive: Video Lectures & Linked Practice Card */}
+            {(data.competitive.examCategory === 'IIT_JAM' || (data.isStaff && targetExam === 'IIT_JAM')) && (
+              <div className="p-4 sm:p-5 rounded-2xl bg-white border border-violet-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-start gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-xl bg-violet-100 text-violet-700 flex items-center justify-center shrink-0">
+                    <Video className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-xs sm:text-sm font-black text-slate-900">
+                        IIT JAM Video Lectures &amp; Linked Tests
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full bg-violet-50 border border-violet-200 text-violet-700 text-[10px] font-extrabold">
+                        {(data.competitive.jamLectures?.lessonsCount || 0) > 0
+                          ? `${data.competitive.jamLectures?.lessonsCount} Lectures • ${data.competitive.jamLectures?.linkedTestsCount || 0} Linked Tests`
+                          : 'IIT JAM Only'}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-600 mt-0.5 line-clamp-1">
+                      {data.competitive.jamLectures?.featuredCourse
+                        ? `${data.competitive.jamLectures.featuredCourse.title}${data.competitive.jamLectures.featuredCourse.firstLessonTitle ? ` — ${data.competitive.jamLectures.featuredCourse.firstLessonTitle}` : ''}`
+                        : 'Watch recorded concept lectures and jump directly to each topic’s linked Test Series paper.'}
+                    </p>
+                  </div>
+                </div>
+                <Link
+                  to={
+                    data.competitive.jamLectures?.featuredCourse
+                      ? `/jam/lectures/${data.competitive.jamLectures.featuredCourse.slug}`
+                      : '/jam/lectures'
+                  }
+                  onTouchStart={() => prefetchRouteChunk('/jam/lectures')}
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-black transition shrink-0"
+                >
+                  <Play className="w-3.5 h-3.5 fill-current" />
+                  <span>{data.isStaff ? 'Manage / Watch Lectures' : 'Watch Lectures'}</span>
+                </Link>
+              </div>
+            )}
 
             {/* Featured Competitive Scheduled Test + Upcoming Plan */}
             {(() => {

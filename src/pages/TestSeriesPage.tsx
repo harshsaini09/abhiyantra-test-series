@@ -161,9 +161,20 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
     }
     setSearchParams(next, { replace: true });
   };
-  // Strict portal isolation: Academics only ever uses 'OTHER'; Competitive only uses 'GATE' | 'JEE_MAINS' | 'ALL'
+  const examQueryParam = searchParams.get('exam');
+  // Strict portal isolation: Academics only ever uses 'OTHER'; Competitive only uses 'GATE' | 'JEE_MAINS' | 'IIT_JAM' | 'ALL'
   const [examFilter, setExamFilter] = useState<'GATE' | 'JEE_MAINS' | 'IIT_JAM' | 'OTHER' | 'ALL'>(
-    isAcademics ? 'OTHER' : targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : targetExam === 'IIT_JAM' ? 'IIT_JAM' : 'GATE'
+    isAcademics
+      ? 'OTHER'
+      : examQueryParam === 'IIT_JAM'
+      ? 'IIT_JAM'
+      : examQueryParam === 'JEE_MAINS'
+      ? 'JEE_MAINS'
+      : targetExam === 'JEE_MAINS'
+      ? 'JEE_MAINS'
+      : targetExam === 'IIT_JAM'
+      ? 'IIT_JAM'
+      : 'GATE'
   );
   const hasAccess =
     isTeacherOrAdmin ||
@@ -172,10 +183,12 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
   useEffect(() => {
     if (isAcademics) {
       setExamFilter('OTHER');
+    } else if (examQueryParam === 'IIT_JAM' || examQueryParam === 'JEE_MAINS' || examQueryParam === 'GATE') {
+      setExamFilter(examQueryParam);
     } else {
       setExamFilter(targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : targetExam === 'IIT_JAM' ? 'IIT_JAM' : 'GATE');
     }
-  }, [targetExam, isAcademics]);
+  }, [targetExam, isAcademics, examQueryParam]);
 
   // Guard: If logged-in student is in Competitive portal, lock strictly to their competitive track
   useEffect(() => {
