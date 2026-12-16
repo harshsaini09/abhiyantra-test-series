@@ -248,6 +248,30 @@ export async function deleteCourseApi(courseId: string): Promise<{ success: bool
   return data;
 }
 
+export async function updateCourseApi(
+  courseId: string,
+  payload: {
+    title?: string;
+    subtitle?: string;
+    description?: string;
+    category?: string;
+    level?: string;
+    isPublished?: boolean;
+  }
+): Promise<{ course: FullCourseDetail }> {
+  const res = await fetch(`/api/courses/${encodeURIComponent(courseId)}`, {
+    method: 'PUT',
+    headers: getAuthHeaders(),
+    credentials: 'include',
+    body: JSON.stringify(payload),
+  });
+  const data = await handleApiResponse<{ course: FullCourseDetail }>(res);
+  invalidateMemoryCachePrefix('courses_');
+  removeLocalSwrPrefix(COURSES_CACHE_PREFIX);
+  clearDashboardHomeCache();
+  return data;
+}
+
 export async function createModuleApi(
   courseId: string,
   payload: { title: string; description?: string }
@@ -258,7 +282,35 @@ export async function createModuleApi(
     credentials: 'include',
     body: JSON.stringify(payload),
   });
+  const data = await handleApiResponse<{ module: CourseModuleItem }>(res);
+  invalidateMemoryCachePrefix('courses_');
+  removeLocalSwrPrefix(COURSES_CACHE_PREFIX);
+  return data;
+}
+
+export async function updateModuleApi(
+  moduleId: string,
+  payload: { title?: string; description?: string; orderIndex?: number }
+): Promise<{ module: CourseModuleItem }> {
+  const res = await fetch(`/api/courses/modules/${encodeURIComponent(moduleId)}`, {
+    method: 'PUT',
+    headers: getAuthHeaders(),
+    credentials: 'include',
+    body: JSON.stringify(payload),
+  });
   return handleApiResponse(res);
+}
+
+export async function deleteModuleApi(moduleId: string): Promise<{ success: boolean }> {
+  const res = await fetch(`/api/courses/modules/${encodeURIComponent(moduleId)}`, {
+    method: 'DELETE',
+    headers: getAuthHeaders(),
+    credentials: 'include',
+  });
+  const data = await handleApiResponse<{ success: boolean }>(res);
+  invalidateMemoryCachePrefix('courses_');
+  removeLocalSwrPrefix(COURSES_CACHE_PREFIX);
+  return data;
 }
 
 export async function createLessonApi(
@@ -279,7 +331,10 @@ export async function createLessonApi(
     credentials: 'include',
     body: JSON.stringify(payload),
   });
-  return handleApiResponse(res);
+  const data = await handleApiResponse<{ lesson: CourseLessonItem }>(res);
+  invalidateMemoryCachePrefix('courses_');
+  removeLocalSwrPrefix(COURSES_CACHE_PREFIX);
+  return data;
 }
 
 export async function updateLessonApi(
@@ -300,7 +355,22 @@ export async function updateLessonApi(
     credentials: 'include',
     body: JSON.stringify(payload),
   });
-  return handleApiResponse(res);
+  const data = await handleApiResponse<{ lesson: CourseLessonItem }>(res);
+  invalidateMemoryCachePrefix('courses_');
+  removeLocalSwrPrefix(COURSES_CACHE_PREFIX);
+  return data;
+}
+
+export async function deleteLessonApi(lessonId: string): Promise<{ success: boolean }> {
+  const res = await fetch(`/api/courses/lessons/${encodeURIComponent(lessonId)}`, {
+    method: 'DELETE',
+    headers: getAuthHeaders(),
+    credentials: 'include',
+  });
+  const data = await handleApiResponse<{ success: boolean }>(res);
+  invalidateMemoryCachePrefix('courses_');
+  removeLocalSwrPrefix(COURSES_CACHE_PREFIX);
+  return data;
 }
 
 // ─── Student Workspace & GitHub Sync APIs ───

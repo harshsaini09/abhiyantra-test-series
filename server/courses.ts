@@ -697,13 +697,9 @@ router.put('/:id', requireTeacherOrAdmin, async (req: AuthenticatedRequest, res:
       return;
     }
     const id = String(req.params.id || '');
-    const existingCourse = await prisma.course.findUnique({ where: { id }, select: { id: true, createdById: true } });
+    const existingCourse = await prisma.course.findUnique({ where: { id }, select: { id: true } });
     if (!existingCourse) {
       res.status(404).json({ error: 'Course not found.' });
-      return;
-    }
-    if (req.user?.role !== 'ADMIN' && existingCourse.createdById && existingCourse.createdById !== req.user?.id) {
-      res.status(403).json({ error: 'You can only modify courses you created.' });
       return;
     }
     const { title, subtitle, description, track, category, level, isPublished } = req.body || {};
@@ -757,13 +753,9 @@ router.post('/:courseId/modules', requireTeacherOrAdmin, async (req: Authenticat
       return;
     }
     const courseId = String(req.params.courseId || '');
-    const parentCourse = await prisma.course.findUnique({ where: { id: courseId }, select: { id: true, createdById: true } });
+    const parentCourse = await prisma.course.findUnique({ where: { id: courseId }, select: { id: true } });
     if (!parentCourse) {
       res.status(404).json({ error: 'Course not found.' });
-      return;
-    }
-    if (req.user?.role !== 'ADMIN' && parentCourse.createdById && parentCourse.createdById !== req.user?.id) {
-      res.status(403).json({ error: 'You can only modify courses you created.' });
       return;
     }
     const { title, description, orderIndex } = req.body || {};
@@ -787,6 +779,31 @@ router.post('/:courseId/modules', requireTeacherOrAdmin, async (req: Authenticat
   }
 });
 
+router.put('/modules/:moduleId', requireTeacherOrAdmin, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    if (!isDbConfigured || !prisma) {
+      res.status(503).json({ error: 'Database unavailable.' });
+      return;
+    }
+    const moduleId = String(req.params.moduleId || '');
+    const { title, description, orderIndex } = req.body || {};
+    const updateData: any = {};
+    if (typeof title === 'string' && title.trim()) updateData.title = title.trim();
+    if (typeof description === 'string') updateData.description = description.trim();
+    if (orderIndex !== undefined && Number.isFinite(Number(orderIndex))) {
+      updateData.orderIndex = Math.max(0, Math.round(Number(orderIndex)));
+    }
+    const mod = await prisma.courseModule.update({ where: { id: moduleId }, data: updateData });
+    res.json({ success: true, module: mod });
+  } catch (err: any) {
+    if (err?.code === 'P2025') {
+      res.status(404).json({ error: 'Module not found.' });
+      return;
+    }
+    res.status(500).json({ error: err?.message || 'Failed to update module.' });
+  }
+});
+
 router.delete('/modules/:moduleId', requireTeacherOrAdmin, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     if (!isDbConfigured || !prisma) {
@@ -794,18 +811,6 @@ router.delete('/modules/:moduleId', requireTeacherOrAdmin, async (req: Authentic
       return;
     }
     const moduleId = String(req.params.moduleId || '');
-    const existingMod = await prisma.courseModule.findUnique({
-      where: { id: moduleId },
-      include: { course: { select: { createdById: true } } },
-    });
-    if (!existingMod) {
-      res.status(404).json({ error: 'Module not found.' });
-      return;
-    }
-    if (req.user?.role !== 'ADMIN' && existingMod.course.createdById && existingMod.course.createdById !== req.user?.id) {
-      res.status(403).json({ error: 'You can only delete modules in courses you created.' });
-      return;
-    }
     await prisma.courseModule.delete({ where: { id: moduleId } });
     res.json({ success: true });
   } catch (err: any) {
@@ -826,14 +831,10 @@ router.post('/modules/:moduleId/lessons', requireTeacherOrAdmin, async (req: Aut
     const moduleId = String(req.params.moduleId || '');
     const existingMod = await prisma.courseModule.findUnique({
       where: { id: moduleId },
-      include: { course: { select: { createdById: true } } },
+      select: { id: true },
     });
     if (!existingMod) {
       res.status(404).json({ error: 'Module not found.' });
-      return;
-    }
-    if (req.user?.role !== 'ADMIN' && existingMod.course.createdById && existingMod.course.createdById !== req.user?.id) {
-      res.status(403).json({ error: 'You can only add lessons to courses you created.' });
       return;
     }
     const { title, description, youtubeUrl, durationLabel, hasCompiler, starterCodeJson, colabUrl, orderIndex } =
@@ -874,18 +875,6 @@ router.put('/lessons/:lessonId', requireTeacherOrAdmin, async (req: Authenticate
       return;
     }
     const lessonId = String(req.params.lessonId || '');
-    const existingLesson = await prisma.courseLesson.findUnique({
-      where: { id: lessonId },
-      include: { module: { include: { course: { select: { createdById: true } } } } },
-    });
-    if (!existingLesson) {
-      res.status(404).json({ error: 'Lesson not found.' });
-      return;
-    }
-    if (req.user?.role !== 'ADMIN' && existingLesson.module.course.createdById && existingLesson.module.course.createdById !== req.user?.id) {
-      res.status(403).json({ error: 'You can only update lessons in courses you created.' });
-      return;
-    }
     const { title, description, youtubeUrl, durationLabel, hasCompiler, starterCodeJson, colabUrl } = req.body || {};
     const updateData: any = {};
     if (typeof title === 'string' && title.trim()) updateData.title = title.trim();
@@ -921,18 +910,6 @@ router.delete('/lessons/:lessonId', requireTeacherOrAdmin, async (req: Authentic
       return;
     }
     const lessonId = String(req.params.lessonId || '');
-    const existingLesson = await prisma.courseLesson.findUnique({
-      where: { id: lessonId },
-      include: { module: { include: { course: { select: { createdById: true } } } } },
-    });
-    if (!existingLesson) {
-      res.status(404).json({ error: 'Lesson not found.' });
-      return;
-    }
-    if (req.user?.role !== 'ADMIN' && existingLesson.module.course.createdById && existingLesson.module.course.createdById !== req.user?.id) {
-      res.status(403).json({ error: 'You can only delete lessons in courses you created.' });
-      return;
-    }
     await prisma.courseLesson.delete({ where: { id: lessonId } });
     res.json({ success: true });
   } catch (err: any) {
