@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 300" width="680" height="300" font-family="Inter, Arial, sans-serif">
+  <rect width="680" height="300" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="340" y="26" text-anchor="middle" font-size="15" font-weight="700" fill="#0f172a">Recursion Tree for T(n) = T(n/3) + T(2n/3) + cn</text>
+
+  <!-- Edges -->
+  <g stroke="#64748b" stroke-width="1.8">
+    <line x1="250" y1="68" x2="145" y2="132"/>
+    <line x1="250" y1="68" x2="355" y2="132"/>
+    <line x1="145" y1="132" x2="85" y2="205"/>
+    <line x1="145" y1="132" x2="205" y2="205"/>
+    <line x1="355" y1="132" x2="295" y2="205"/>
+    <line x1="355" y1="132" x2="415" y2="205"/>
+  </g>
+
+  <!-- Nodes -->
+  <g font-size="13" font-weight="600" text-anchor="middle">
+    <rect x="220" y="48" width="60" height="30" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.8"/>
+    <text x="250" y="68" fill="#1e3a8a">cn</text>
+
+    <rect x="110" y="118" width="70" height="30" rx="6" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+    <text x="145" y="138" fill="#0f172a">c(n/3)</text>
+
+    <rect x="315" y="118" width="80" height="30" rx="6" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+    <text x="355" y="138" fill="#0f172a">c(2n/3)</text>
+
+    <rect x="52" y="192" width="66" height="30" rx="6" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+    <text x="85" y="212" fill="#0f172a">c(n/9)</text>
+
+    <rect x="168" y="192" width="74" height="30" rx="6" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+    <text x="205" y="212" fill="#0f172a">c(2n/9)</text>
+
+    <rect x="258" y="192" width="74" height="30" rx="6" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+    <text x="295" y="212" fill="#0f172a">c(2n/9)</text>
+
+    <rect x="378" y="192" width="74" height="30" rx="6" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+    <text x="415" y="212" fill="#0f172a">c(4n/9)</text>
+  </g>
+
+  <!-- Depth hints -->
+  <text x="85" y="246" text-anchor="middle" font-size="11" fill="#dc2626" font-weight="600">shortest branch</text>
+  <text x="85" y="261" text-anchor="middle" font-size="11" fill="#dc2626">ends first (~log_3 n)</text>
+  <text x="415" y="246" text-anchor="middle" font-size="11" fill="#047857" font-weight="600">longest branch</text>
+  <text x="415" y="261" text-anchor="middle" font-size="11" fill="#047857">ends last (~log_{3/2} n)</text>
+
+  <!-- Row Sums Column -->
+  <line x1="485" y1="45" x2="485" y2="265" stroke="#cbd5e1" stroke-dasharray="4 4" stroke-width="1.5"/>
+  <text x="580" y="68" text-anchor="middle" font-size="13" font-weight="700" fill="#1e293b">Level 0 sum = cn</text>
+  <text x="580" y="138" text-anchor="middle" font-size="13" font-weight="700" fill="#1e293b">Level 1 sum = cn</text>
+  <text x="580" y="212" text-anchor="middle" font-size="13" font-weight="700" fill="#1e293b">Level 2 sum = cn</text>
+</svg>
