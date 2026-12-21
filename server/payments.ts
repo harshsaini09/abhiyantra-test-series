@@ -1,7 +1,7 @@
 import { Router, Response } from 'express';
 import { prisma, isDbConfigured } from './db.js';
 import { requireAuth, AuthenticatedRequest, invalidateLiveAuthUserCache } from './auth.js';
-import { getPassExamScope } from './lib/passAccess.js';
+import { getPassExamScope, getPassTierRank } from './lib/passAccess.js';
 
 const router = Router();
 
@@ -71,20 +71,36 @@ export const JEE_PLANS: PlanDefinition[] = [
 export const JAM_PLANS: PlanDefinition[] = [
   {
     id: 'jam-complete-pass',
-    name: 'IIT JAM Complete Mock Test Series (2026/2027)',
+    name: 'IIT JAM Test Series Pass (Tests Only)',
     price: 99,
     originalPrice: 499,
-    discountBadge: '80% OFF - Limited Special',
+    discountBadge: '80% OFF - Tests Only',
     durationDays: 365,
-    popular: true,
+    popular: false,
     features: [
       'Full 60-Question Authentic IIT JAM CBT Mock Tests (MCQ + MSQ + NAT)',
       'All IIT JAM Subject-Wise & Chapter-Wise Practice Papers',
       'Custom Test Builder with Unlimited Question Pool',
       'IIT JAM Official Marking Scheme (+1, -1/3 & +2, -2/3)',
-      'Step-by-Step Solutions with Mathematical Formulations',
-      'Mistake Notebook & 1-Click Retest on Missed Questions',
-      'AI-Powered Weak Topic Diagnosis & Ranking Insights',
+      'Mistake Notebook, Step-by-Step Solutions & Weak Topic Insights',
+      'Test Series Only · Video Lectures NOT included',
+      'Valid for 1 Full Year (Through IIT JAM 2027)',
+    ],
+  },
+  {
+    id: 'jam-lectures-combo-pass',
+    name: 'IIT JAM Complete Combo — Video Lectures + Test Series',
+    price: 299,
+    originalPrice: 1499,
+    discountBadge: '80% OFF - Lectures + Tests',
+    durationDays: 365,
+    popular: true,
+    features: [
+      'Full Access to All IIT JAM Video Lectures (Live & Upcoming Modules)',
+      'All Authentic IIT JAM CBT Mock Tests & Linked Topic Tests (₹99 Pass Included)',
+      'Custom Test Builder, Mistake Notebook & AI Weak Topic Insights',
+      'Direct Topic Practice Links Right Below Every Video Lecture',
+      'Official IIT JAM Marking Scheme (+1, -1/3 & +2, -2/3)',
       'Valid for 1 Full Year (Through IIT JAM 2027)',
     ],
   },
@@ -492,21 +508,18 @@ router.post('/admin/verify', requireAuth, async (req: AuthenticatedRequest, res:
         targetUser?.isSubscribed && targetUser.subscriptionUntil && new Date(targetUser.subscriptionUntil) > new Date()
           ? new Date(targetUser.subscriptionUntil)
           : null;
-      const PRO_TIER_IDS = new Set(['complete-pro-pass', 'gate-complete-pass', 'jee-complete-pass']);
       const existingScope = getPassExamScope({ subscriptionTier: targetUser?.subscriptionTier });
       const newScope = getPassExamScope({ subscriptionTier: plan.id });
-      const keepPro =
+      const keepHigherTier =
         existingUntil &&
         existingScope === newScope &&
-        targetUser?.subscriptionTier &&
-        PRO_TIER_IDS.has(targetUser.subscriptionTier) &&
-        !PRO_TIER_IDS.has(plan.id);
+        getPassTierRank(targetUser?.subscriptionTier) > getPassTierRank(plan.id);
 
       await prisma.user.update({
         where: { id: payment.userId },
         data: {
           isSubscribed: true,
-          subscriptionTier: keepPro ? targetUser!.subscriptionTier : plan.id,
+          subscriptionTier: keepHigherTier ? targetUser!.subscriptionTier : plan.id,
           subscriptionUntil: existingUntil && existingUntil > newExpiry ? existingUntil : newExpiry,
         },
       });

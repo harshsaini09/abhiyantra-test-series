@@ -476,7 +476,7 @@ export default function CourseWorkspacePage() {
                     <span className="inline-block px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-extrabold uppercase tracking-wider">
                       {requiresSubscription
                         ? isJamCourse
-                          ? '₹99 IIT JAM Pro Pass Required'
+                          ? '₹299 IIT JAM Lectures + Tests Combo Required'
                           : '₹299 Skill Course • Paywall'
                         : course.isFree
                         ? 'Free Course • Enrollment Required'
@@ -485,14 +485,14 @@ export default function CourseWorkspacePage() {
                     <h2 className="text-lg font-black text-slate-900">
                       {requiresSubscription
                         ? isJamCourse
-                          ? 'Unlock IIT JAM Pro Pass (₹99)'
+                          ? 'Unlock IIT JAM Lectures + Tests Combo (₹299)'
                           : 'Unlock Python Course & Coding Lab (₹299)'
                         : 'Enroll to Unlock Video Lectures & Coding Lab'}
                     </h2>
                     <p className="text-xs sm:text-sm text-slate-600 max-w-md mx-auto">
                       {requiresSubscription
                         ? isJamCourse
-                          ? 'Unlock all IIT JAM video lectures plus every official IIT JAM mock test series for 1 full year with the ₹99 JAM Pass.'
+                          ? 'Get all IIT JAM Video Lectures (live & upcoming) plus every official IIT JAM mock test series for 1 full year with the ₹299 Combo Pass. (Note: ₹99 pass covers Test Series only.)'
                           : 'You can preview the full syllabus below. Purchase the ₹299 Python Skill Course pass to unlock all video lectures, quizzes, and cloud workspaces.'
                         : 'Enroll in this course to unlock video streams, lesson quizzes, starter code, and cloud progress tracking.'}
                     </p>
@@ -510,7 +510,7 @@ export default function CourseWorkspacePage() {
                           ? 'Enrolling...'
                           : requiresSubscription
                           ? isJamCourse
-                            ? 'Unlock IIT JAM Pass (₹99)'
+                            ? 'Unlock Combo (₹299)'
                             : 'Unlock Course for ₹299'
                           : 'Enroll Now to Unlock'}
                       </span>
@@ -838,15 +838,15 @@ export default function CourseWorkspacePage() {
         selectedPlan={
           isJamCourse
             ? {
-                id: 'jam-complete-pass',
-                name: 'IIT JAM Complete Mock Test Series (2026/2027)',
-                price: 99,
-                originalPrice: 999,
-                discountBadge: '90% OFF - JAM Special',
+                id: 'jam-lectures-combo-pass',
+                name: 'IIT JAM Complete Combo — Video Lectures + Test Series',
+                price: 299,
+                originalPrice: 1499,
+                discountBadge: '80% OFF - Lectures + Tests',
                 durationDays: 365,
                 popular: true,
                 features: [
-                  'All IIT JAM Video Lectures & Concept Modules',
+                  'All IIT JAM Video Lectures (Live & Upcoming Modules)',
                   'All Authentic IIT JAM CBT Mock Tests (MCQ + MSQ + NAT)',
                   'Linked Topic Practice Tests & Mistake Notebook',
                   '1 Full Year Unlimited Access',

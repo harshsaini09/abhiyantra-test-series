@@ -1,6 +1,7 @@
 export const GATE_PASS_TIERS = new Set(['gate-complete-pass', 'gate-booster-pass']);
 export const JEE_PASS_TIERS = new Set(['jee-complete-pass', 'jee-booster-pass']);
-export const JAM_PASS_TIERS = new Set(['jam-complete-pass', 'jam-booster-pass']);
+export const JAM_COMBO_TIERS = new Set(['jam-lectures-combo-pass']);
+export const JAM_PASS_TIERS = new Set(['jam-complete-pass', 'jam-lectures-combo-pass', 'jam-booster-pass']);
 export const BOOSTER_TIERS = new Set(['gate-booster-pass', 'jee-booster-pass', 'jam-booster-pass', 'subject-booster-pass']);
 
 export interface PassCheckUser {
@@ -50,13 +51,34 @@ export function hasExamPassAccess(
   return true;
 }
 
+export function hasJamLecturesAccess(user?: PassCheckUser | null): boolean {
+  if (!user) return false;
+  const roleUpper = String(user.role || '').toUpperCase();
+  const cleanEmail = String(user.email || '').toLowerCase().trim();
+  if (roleUpper === 'ADMIN' || roleUpper === 'TEACHER' || cleanEmail === 'harshsaini0912@gmail.com') {
+    return true;
+  }
+  if (!user.isSubscribed) return false;
+  if (user.subscriptionUntil) {
+    const exp = new Date(user.subscriptionUntil).getTime();
+    if (Number.isFinite(exp) && exp <= Date.now()) return false;
+  }
+  const tier = String(user.subscriptionTier || '').toLowerCase().trim();
+  return JAM_COMBO_TIERS.has(tier);
+}
+
 export function formatPassScopeLabel(user?: PassCheckUser | null): string {
   if (!user?.isSubscribed) return 'Free Tier';
   const scope = getPassExamScope(user);
-  const isBooster = user.subscriptionTier ? BOOSTER_TIERS.has(user.subscriptionTier.toLowerCase()) : false;
+  const tierLower = (user.subscriptionTier || '').toLowerCase().trim();
+  if (scope === 'IIT_JAM') {
+    if (JAM_COMBO_TIERS.has(tierLower)) return 'IIT JAM Lectures + Tests';
+    if (BOOSTER_TIERS.has(tierLower)) return 'IIT JAM Booster Pass';
+    return 'IIT JAM Test Series';
+  }
+  const isBooster = BOOSTER_TIERS.has(tierLower);
   const tierLabel = isBooster ? 'Booster Pass' : 'Pro Pass';
   if (scope === 'JEE_MAINS') return `JEE Mains ${tierLabel}`;
-  if (scope === 'IIT_JAM') return `IIT JAM ${tierLabel}`;
   if (scope === 'GATE') return `GATE ${tierLabel}`;
   return tierLabel;
 }

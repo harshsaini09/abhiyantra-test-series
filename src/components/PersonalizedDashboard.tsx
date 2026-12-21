@@ -32,7 +32,7 @@ import { prefetchRouteChunk } from '../App';
 import { hasInProgressTest } from '../utils/storage';
 import { ACTIVE_GATE_PAPERS, formatGatePaperLabel } from '../utils/gatePapers';
 import { ACADEMIC_CLASS_OPTIONS, formatAcademicClassLabel } from '../utils/academicClasses';
-import { formatPassScopeLabel, hasExamPassAccess } from '../utils/passAccess';
+import { formatPassScopeLabel, hasExamPassAccess, hasJamLecturesAccess } from '../utils/passAccess';
 import {
   classifyAnnouncementDay,
   filterTodayAndUpcomingAnnouncements,
@@ -1354,6 +1354,16 @@ export const PersonalizedDashboard: React.FC = () => {
                         <Play className="w-4 h-4 fill-current" />
                         <span>Open Mock Series</span>
                       </Link>
+                      {data.competitive!.examCategory === 'IIT_JAM' && (
+                        <Link
+                          to="/jam/lectures"
+                          onTouchStart={() => prefetchRouteChunk('/jam/lectures')}
+                          className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-violet-500 hover:bg-violet-400 text-white text-xs font-black transition"
+                        >
+                          <Video className="w-3.5 h-3.5" />
+                          <span>Video Lectures</span>
+                        </Link>
+                      )}
                       <Link
                         to="/bloomscroll"
                         onTouchStart={() => prefetchRouteChunk('/bloomscroll')}
@@ -1369,10 +1379,11 @@ export const PersonalizedDashboard: React.FC = () => {
             </div>
 
             {/* Exam-Specific Pro Pass Unlock Prompt */}
-            {!data.isStaff && !hasExamPassAccess(user, data.competitive!.examCategory) && (() => {
+            {!data.isStaff && (!hasExamPassAccess(user, data.competitive!.examCategory) || (data.competitive!.examCategory === 'IIT_JAM' && !hasJamLecturesAccess(user))) && (() => {
               const compExam = data.competitive!.examCategory;
               const examName = compExam === 'JEE_MAINS' ? 'JEE Mains' : compExam === 'IIT_JAM' ? 'IIT JAM' : 'GATE';
-              const passPrice = compExam === 'IIT_JAM' ? '₹99' : '₹59';
+              const isJamTestsOnly = compExam === 'IIT_JAM' && hasExamPassAccess(user, 'IIT_JAM') && !hasJamLecturesAccess(user);
+              const passPrice = isJamTestsOnly ? '₹299' : compExam === 'IIT_JAM' ? '₹99 / ₹299' : '₹59';
               return (
                 <div className="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-r from-amber-50 via-white to-indigo-50 border border-amber-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="flex items-start gap-3 min-w-0">
@@ -1381,22 +1392,30 @@ export const PersonalizedDashboard: React.FC = () => {
                     </div>
                     <div className="min-w-0">
                       <p className="text-xs sm:text-sm font-black text-slate-900">
-                        Unlock {examName} Pro Pass ({passPrice})
+                        {isJamTestsOnly
+                          ? 'Upgrade to IIT JAM Video Lectures + Tests Combo (₹299)'
+                          : compExam === 'IIT_JAM'
+                          ? 'Unlock IIT JAM Test Series (₹99) or Complete Combo (₹299)'
+                          : `Unlock ${examName} Pro Pass (${passPrice})`}
                       </p>
                       <p className="text-[11px] text-slate-600 mt-0.5">
-                        {user?.isSubscribed
-                          ? `Your ${formatPassScopeLabel(user)} remains preserved. Unlocking ${examName} paid mocks requires the ${examName} Pass.`
+                        {isJamTestsOnly
+                          ? 'Your ₹99 IIT JAM Test Series Pass is active. Upgrade to the ₹299 Combo Pass for all upcoming & live video lectures.'
+                          : user?.isSubscribed
+                          ? `Your ${formatPassScopeLabel(user)} remains preserved. Unlocking ${examName} paid access requires its separate pass.`
+                          : compExam === 'IIT_JAM'
+                          ? 'Choose ₹99 for Test Series only, or ₹299 for Video Lectures + Test Series Combo.'
                           : `Get full access to all ${examName} mock tests, AI weak-topic diagnosis, and custom builder.`}
                       </p>
                     </div>
                   </div>
                   <Link
-                    to="/pricing"
+                    to={compExam === 'IIT_JAM' ? '/pricing?exam=IIT_JAM' : '/pricing'}
                     onTouchStart={() => prefetchRouteChunk('/pricing')}
                     className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black transition shrink-0"
                   >
                     <Sparkles className="w-3.5 h-3.5" />
-                    <span>Upgrade for {passPrice}</span>
+                    <span>{isJamTestsOnly ? 'Upgrade Combo (₹299)' : compExam === 'IIT_JAM' ? 'View ₹99 / ₹299 Plans' : `Upgrade for ${passPrice}`}</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </Link>
                 </div>

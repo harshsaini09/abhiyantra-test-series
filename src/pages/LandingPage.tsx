@@ -156,7 +156,7 @@ export default function LandingPage() {
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:from-amber-500 hover:to-amber-700 text-slate-950 text-sm font-black rounded-xl shadow-lg hover:shadow-amber-500/25 transition-all cursor-pointer"
               >
                 <Sparkles className="w-4 h-4 text-slate-950 fill-current" />
-                {activeLandingExam === 'IIT_JAM' ? 'Get IIT JAM Pass (₹99)' : 'Get Full Pass (₹59)'}
+                {activeLandingExam === 'IIT_JAM' ? 'Get IIT JAM Pass (From ₹99)' : 'Get Full Pass (₹59)'}
               </button>
             )}
             <button
@@ -294,7 +294,7 @@ export default function LandingPage() {
             <img src="/logo.avif" alt="Abhiyantra Logo" className="w-8 h-8 object-contain rounded-lg" />
             <span className="font-bold text-slate-800 text-sm">abhiyantra</span>
             <span className="text-slate-400">|</span>
-            <span className="text-slate-500">Competitive Examination Portal (GATE &amp; JEE Mains)</span>
+            <span className="text-slate-500">Competitive Examination Portal (GATE, IIT JAM &amp; JEE Mains)</span>
           </div>
           <p className="text-slate-400">
             &copy; {new Date().getFullYear()} abhiyantra. All rights reserved.

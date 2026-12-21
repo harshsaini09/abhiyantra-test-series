@@ -9,7 +9,7 @@ import {
   resolveLiveAuthUser,
   verifyUserToken,
 } from './auth.js';
-import { hasExamPassAccess } from './lib/passAccess.js';
+import { hasJamLecturesAccess } from './lib/passAccess.js';
 
 const router = Router();
 
@@ -365,8 +365,8 @@ async function hasPaidCourseAccess(
 ): Promise<boolean> {
   if (course.isFree) return true;
   if (!user || !prisma) return false;
-  if (course.track === 'IIT_JAM' && hasExamPassAccess(user, 'IIT_JAM')) {
-    return true;
+  if (course.track === 'IIT_JAM') {
+    return hasJamLecturesAccess(user);
   }
   const tierFilters = [`skill-${course.slug}`, `course-${course.id}`];
   if (course.slug === 'python-basic') tierFilters.push('skill-python-basic');

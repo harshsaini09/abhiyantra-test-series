@@ -1,6 +1,7 @@
 export const GATE_PASS_TIERS = new Set(['gate-complete-pass', 'gate-booster-pass']);
 export const JEE_PASS_TIERS = new Set(['jee-complete-pass', 'jee-booster-pass']);
-export const JAM_PASS_TIERS = new Set(['jam-complete-pass', 'jam-booster-pass']);
+export const JAM_COMBO_TIERS = new Set(['jam-lectures-combo-pass']);
+export const JAM_PASS_TIERS = new Set(['jam-complete-pass', 'jam-lectures-combo-pass', 'jam-booster-pass']);
 export const BOOSTER_TIERS = new Set(['gate-booster-pass', 'jee-booster-pass', 'jam-booster-pass', 'subject-booster-pass']);
 
 export interface PassCheckUser {
@@ -10,6 +11,17 @@ export interface PassCheckUser {
   subscriptionTier?: string | null;
   subscriptionUntil?: string | null;
   targetExam?: string | null;
+}
+
+export function getPassTierRank(tier?: string | null): number {
+  if (!tier) return 0;
+  const normalized = tier.toLowerCase().trim();
+  if (JAM_COMBO_TIERS.has(normalized)) return 3;
+  if (['complete-pro-pass', 'gate-complete-pass', 'jee-complete-pass', 'jam-complete-pass'].includes(normalized)) {
+    return 2;
+  }
+  if (BOOSTER_TIERS.has(normalized)) return 1;
+  return 1;
 }
 
 export function getPassExamScope(user?: PassCheckUser | null): 'GATE' | 'JEE_MAINS' | 'IIT_JAM' | null {
@@ -44,6 +56,22 @@ export function hasExamPassAccess(
     return passScope === cat;
   }
   return true;
+}
+
+export function hasJamLecturesAccess(user?: PassCheckUser | null): boolean {
+  if (!user) return false;
+  const roleUpper = String(user.role || '').toUpperCase();
+  const cleanEmail = String(user.email || '').toLowerCase().trim();
+  if (roleUpper === 'ADMIN' || roleUpper === 'TEACHER' || cleanEmail === 'harshsaini0912@gmail.com') {
+    return true;
+  }
+  if (!user.isSubscribed) return false;
+  if (user.subscriptionUntil) {
+    const exp = new Date(user.subscriptionUntil).getTime();
+    if (Number.isFinite(exp) && exp <= Date.now()) return false;
+  }
+  const tier = String(user.subscriptionTier || '').toLowerCase().trim();
+  return JAM_COMBO_TIERS.has(tier);
 }
 
 export function isBoosterOnlyTier(tier?: string | null): boolean {

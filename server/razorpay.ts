@@ -4,7 +4,7 @@ import crypto from 'crypto';
 import { prisma, isDbConfigured } from './db.js';
 import { AuthenticatedRequest, invalidateLiveAuthUserCache, requireAdmin, requireAuth, verifyUserToken } from './auth.js';
 import { ALL_KNOWN_PLANS } from './payments.js';
-import { getPassExamScope } from './lib/passAccess.js';
+import { getPassExamScope, getPassTierRank } from './lib/passAccess.js';
 
 const router = Router();
 
@@ -36,7 +36,6 @@ async function ensureUserAndActivateSub(
   const userName = name || normalizedEmail.split('@')[0];
   const resolvedPlan = resolveKnownPlan(planId) || ALL_KNOWN_PLANS[0];
   const newExpiry = new Date(Date.now() + resolvedPlan.durationDays * 24 * 60 * 60 * 1000);
-  const PRO_TIER_IDS = new Set(['complete-pro-pass', 'gate-complete-pass', 'jee-complete-pass', 'jam-complete-pass']);
 
   let user = await prisma.user.findUnique({ where: { email: normalizedEmail } });
   if (!user) {
@@ -62,9 +61,7 @@ async function ensureUserAndActivateSub(
     const isDowngradeTier =
       existingActiveUntil &&
       existingScope === newScope &&
-      user.subscriptionTier &&
-      PRO_TIER_IDS.has(user.subscriptionTier) &&
-      !PRO_TIER_IDS.has(resolvedPlan.id);
+      getPassTierRank(user.subscriptionTier) > getPassTierRank(resolvedPlan.id);
     const nextExpiry =
       existingActiveUntil && existingActiveUntil > newExpiry ? existingActiveUntil : newExpiry;
     const nextTier = isDowngradeTier ? user.subscriptionTier : resolvedPlan.id;

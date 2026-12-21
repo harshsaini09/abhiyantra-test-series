@@ -17,7 +17,7 @@ import {
   createRazorpayOrderApi,
   verifyRazorpayPaymentApi,
 } from '../utils/api';
-import { getTierExamScope, hasExamPassAccess } from '../utils/passAccess';
+import { getTierExamScope, hasExamPassAccess, hasJamLecturesAccess } from '../utils/passAccess';
 import type { PricingPlan } from '../types';
 
 function loadRazorpayCheckoutScript(): Promise<void> {
@@ -82,17 +82,17 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
     : isEnrolledJam
     ? {
         id: 'jam-complete-pass',
-        name: 'IIT JAM Complete Mock Test Series (2026/2027)',
+        name: 'IIT JAM Test Series Pass (Tests Only)',
         price: 99,
         originalPrice: 499,
-        discountBadge: '88% OFF - Limited Special',
+        discountBadge: '80% OFF - Tests Only',
         durationDays: 365,
-        popular: true,
+        popular: false,
         features: [
           'Full 60-Question Authentic IIT JAM CBT Mock Tests (MCQ + MSQ + NAT)',
           'IIT JAM Official Marking Scheme (+1, -1/3 & +2, -2/3)',
           'Mistake Revision Notebook & 1-Click Retest',
-          'AI Weak Topic Diagnosis & Ranking Insights',
+          'Test Series Only · Video Lectures not included',
         ],
       }
     : {
@@ -111,10 +111,48 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
         ],
       };
 
-  const plan: PricingPlan = selectedPlan || defaultPlan;
+  const jamComboPlan: PricingPlan = {
+    id: 'jam-lectures-combo-pass',
+    name: 'IIT JAM Complete Combo — Video Lectures + Test Series',
+    price: 299,
+    originalPrice: 1499,
+    discountBadge: '80% OFF - Lectures + Tests',
+    durationDays: 365,
+    popular: true,
+    features: [
+      'All IIT JAM Video Lectures (Live & Upcoming Modules)',
+      'All 60-Question Authentic IIT JAM CBT Mock Tests',
+      'Official IIT JAM Marking Scheme (+1, -1/3 & +2, -2/3)',
+      'Mistake Revision Notebook & Weak Topic Analytics',
+    ],
+  };
+
+  const [jamChoice, setJamChoice] = useState<'jam-complete-pass' | 'jam-lectures-combo-pass'>('jam-complete-pass');
+  useEffect(() => {
+    if (!isOpen) return;
+    if (selectedPlan?.id === 'jam-lectures-combo-pass' || selectedPlan?.id === 'jam-complete-pass') {
+      setJamChoice(selectedPlan.id);
+    } else if (isEnrolledJam && hasExamPassAccess(user, 'IIT_JAM') && !hasJamLecturesAccess(user)) {
+      setJamChoice('jam-lectures-combo-pass');
+    } else {
+      setJamChoice('jam-complete-pass');
+    }
+  }, [isOpen, selectedPlan?.id, isEnrolledJam, user]);
+
+  const showJamSwitch = Boolean(
+    !selectedPlan && isEnrolledJam && !hasJamLecturesAccess(user)
+  );
+  const plan: PricingPlan = showJamSwitch
+    ? (jamChoice === 'jam-lectures-combo-pass' ? jamComboPlan : defaultPlan)
+    : (selectedPlan || defaultPlan);
   const isSkillPlan = plan.id.startsWith('skill-');
+  const isJamComboPlan = plan.id === 'jam-lectures-combo-pass';
   const planScope = getTierExamScope(plan.id) || (isEnrolledJee ? 'JEE_MAINS' : isEnrolledJam ? 'IIT_JAM' : 'GATE');
-  const hasActivePassForPlan = isSkillPlan ? false : hasExamPassAccess(user, planScope);
+  const hasActivePassForPlan = isSkillPlan
+    ? false
+    : isJamComboPlan
+    ? hasJamLecturesAccess(user)
+    : hasExamPassAccess(user, planScope);
 
   const [loadingRazorpay, setLoadingRazorpay] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
@@ -262,10 +300,19 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
           </div>
 
           <h2 className="text-xl sm:text-2xl font-black tracking-tight flex items-center gap-2">
-            Unlock Abhiyantra {planScope === 'JEE_MAINS' ? 'JEE Mains Pass' : planScope === 'IIT_JAM' ? 'IIT JAM Pass' : 'GATE Pass'}
+            Unlock Abhiyantra{' '}
+            {planScope === 'JEE_MAINS'
+              ? 'JEE Mains Pass'
+              : isJamComboPlan
+              ? 'IIT JAM Lectures + Tests'
+              : planScope === 'IIT_JAM'
+              ? 'IIT JAM Test Series Pass'
+              : 'GATE Pass'}
           </h2>
           <p className="text-xs sm:text-sm text-indigo-100 mt-1">
-            Instant, automated access to all authentic {planScope === 'JEE_MAINS' ? 'JEE Mains' : planScope === 'IIT_JAM' ? 'IIT JAM' : 'GATE'} CBT mock tests and mistake revision.
+            {isJamComboPlan
+              ? 'Instant access to all IIT JAM Video Lectures (live & upcoming) plus every IIT JAM mock test series.'
+              : `Instant, automated access to all authentic ${planScope === 'JEE_MAINS' ? 'JEE Mains' : planScope === 'IIT_JAM' ? 'IIT JAM' : 'GATE'} CBT mock tests and mistake revision.`}
           </p>
         </div>
 
@@ -330,6 +377,37 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
             </div>
           ) : (
             <>
+              {/* Optional IIT JAM Pass Switcher: ₹99 Tests Only vs ₹299 Video Lectures + Tests Combo */}
+              {showJamSwitch && (
+                <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-100 border border-slate-200">
+                  <button
+                    type="button"
+                    disabled={hasExamPassAccess(user, 'IIT_JAM')}
+                    onClick={() => setJamChoice('jam-complete-pass')}
+                    className={`px-3 py-2 rounded-lg text-left transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
+                      jamChoice === 'jam-complete-pass'
+                        ? 'bg-white shadow-xs border border-indigo-200 text-slate-900'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <p className="text-[11px] font-black">Test Series Only · ₹99</p>
+                    <p className="text-[10px] text-slate-500">All IIT JAM Mock Tests</p>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setJamChoice('jam-lectures-combo-pass')}
+                    className={`px-3 py-2 rounded-lg text-left transition cursor-pointer ${
+                      jamChoice === 'jam-lectures-combo-pass'
+                        ? 'bg-white shadow-xs border border-violet-300 text-violet-950'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <p className="text-[11px] font-black">Lectures + Tests · ₹299</p>
+                    <p className="text-[10px] text-violet-700 font-semibold">Complete Video Combo</p>
+                  </button>
+                </div>
+              )}
+
               {/* Selected Plan Summary Card */}
               <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 flex items-center justify-between gap-3">
                 <div className="min-w-0">
@@ -360,10 +438,18 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
                       {planScope === 'JEE_MAINS'
                         ? '75-Question Authentic JEE Mains NTA CBT Mock Tests'
                         : planScope === 'IIT_JAM'
-                        ? '60-Question Authentic IIT JAM CBT Mock Tests'
+                        ? isJamComboPlan
+                          ? 'All IIT JAM Video Lectures (Live & Upcoming Modules)'
+                          : '60-Question Authentic IIT JAM CBT Mock Tests (Tests Only)'
                         : '65-Question Authentic GATE CBT Mock Tests'}
                     </span>
                   </div>
+                  {isJamComboPlan && (
+                    <div className="flex items-center gap-2">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                      <span>All 60-Question Authentic IIT JAM CBT Mock Tests Included</span>
+                    </div>
+                  )}
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                     <span>

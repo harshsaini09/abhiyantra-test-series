@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Check,
   Zap,
@@ -15,15 +15,21 @@ import { useAuth } from '../context/AuthContext';
 import { fetchPricingPlansApi } from '../utils/api';
 import { PaymentModal } from '../components/PaymentModal';
 import Navbar from '../components/Navbar';
-import { formatPassScopeLabel, getPassExamScope, hasExamPassAccess } from '../utils/passAccess';
+import { formatPassScopeLabel, getPassExamScope, hasExamPassAccess, hasJamLecturesAccess } from '../utils/passAccess';
 import type { PricingPlan } from '../types';
 
 export const PricingPage: React.FC = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const examParam = searchParams.get('exam');
   const { user, targetExam } = useAuth();
   const hasSpecificLockedTrack = user?.targetExam === 'GATE' || user?.targetExam === 'JEE_MAINS' || user?.targetExam === 'IIT_JAM';
   const [guestExamTab, setGuestExamTab] = useState<'GATE' | 'JEE_MAINS' | 'IIT_JAM'>(() =>
-    targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : targetExam === 'IIT_JAM' ? 'IIT_JAM' : 'GATE'
+    examParam === 'JEE_MAINS' || targetExam === 'JEE_MAINS'
+      ? 'JEE_MAINS'
+      : examParam === 'IIT_JAM' || targetExam === 'IIT_JAM'
+      ? 'IIT_JAM'
+      : 'GATE'
   );
   const activePricingExam: 'GATE' | 'JEE_MAINS' | 'IIT_JAM' =
     user?.targetExam === 'JEE_MAINS'
@@ -37,7 +43,14 @@ export const PricingPage: React.FC = () => {
   const isEnrolledJam = activePricingExam === 'IIT_JAM';
   const isEnrolledGate = activePricingExam === 'GATE';
   const hasActivePassForView = hasExamPassAccess(user, activePricingExam);
+  const hasJamCombo = Boolean(user && hasJamLecturesAccess(user));
   const existingPassScope = user?.isSubscribed ? getPassExamScope(user) : null;
+
+  const isPlanAlreadyOwned = (plan: PricingPlan): boolean => {
+    if (plan.id === 'jam-lectures-combo-pass') return hasJamCombo;
+    if (plan.id === 'jam-complete-pass') return hasExamPassAccess(user, 'IIT_JAM');
+    return hasActivePassForView;
+  };
 
   const [plans, setPlans] = useState<PricingPlan[]>([]);
   const [loading, setLoading] = useState(true);
@@ -82,7 +95,7 @@ export const PricingPage: React.FC = () => {
   }, [activePricingExam, isEnrolledJee, isEnrolledJam]);
 
   const handleSelectPlan = (plan: PricingPlan) => {
-    if (hasActivePassForView) return;
+    if (isPlanAlreadyOwned(plan)) return;
     setSelectedPlan(plan);
     setIsModalOpen(true);
   };
@@ -110,7 +123,7 @@ export const PricingPage: React.FC = () => {
           {isEnrolledJee
             ? 'Practice authentic 75-question JEE Mains NTA CBT mock papers (+4 / -1 marking), master weak concepts with the Mistake Notebook, and track your all-India percentile.'
             : isEnrolledJam
-            ? 'Practice authentic 60-question IIT JAM CBT mock papers (MCQ, MSQ & NAT), master weak concepts with the Mistake Notebook, and track your all-India rank.'
+            ? 'Choose the ₹99 Test Series Only pass or upgrade to the ₹299 Complete Combo (Video Lectures + Test Series) — valid for 1 full year.'
             : 'Practice authentic 65-question GATE CBT mock papers, master weak concepts with the Mistake Notebook, and track your all-India percentile.'}
         </p>
 
@@ -171,7 +184,11 @@ export const PricingPage: React.FC = () => {
               </div>
               <div>
                 <p className="text-sm font-bold text-emerald-950">
-                  Your {isEnrolledJee ? 'JEE Mains' : isEnrolledJam ? 'IIT JAM' : 'GATE'} Pass is Currently Active!
+                  {isEnrolledJam
+                    ? hasJamCombo
+                      ? 'Your IIT JAM Complete Combo (Video Lectures + Test Series) is Active!'
+                      : 'Your IIT JAM Test Series Pass (₹99) is Active! Upgrade below for Video Lectures (₹299).'
+                    : `Your ${isEnrolledJee ? 'JEE Mains' : 'GATE'} Pass is Currently Active!`}
                 </p>
                 <p className="text-xs text-emerald-800">
                   {user?.subscriptionUntil ? (
@@ -199,6 +216,8 @@ export const PricingPage: React.FC = () => {
         ) : (
           plans.map((p) => {
             const isPopular = p.popular;
+            const planOwned = isPlanAlreadyOwned(p);
+            const isJamUpgrade = isEnrolledJam && p.id === 'jam-lectures-combo-pass' && hasActivePassForView && !hasJamCombo;
             return (
               <div
                 key={p.id}
@@ -210,7 +229,7 @@ export const PricingPage: React.FC = () => {
               >
                 {isPopular && (
                   <div className="absolute -top-4 left-1/2 -translate-x-1/2 px-4 py-1 bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-xs font-black uppercase tracking-wider rounded-full shadow-md whitespace-nowrap">
-                    Most Popular Choice
+                    {isEnrolledJam ? 'Best Value · Lectures + Tests' : 'Most Popular Choice'}
                   </div>
                 )}
 
@@ -250,25 +269,33 @@ export const PricingPage: React.FC = () => {
 
                 <button
                   type="button"
-                  disabled={hasActivePassForView}
+                  disabled={planOwned}
                   onClick={() => handleSelectPlan(p)}
                   className={`w-full py-4 px-6 rounded-2xl font-black text-sm flex items-center justify-center gap-2 shadow-lg transition-all ${
-                    hasActivePassForView
+                    planOwned
                       ? 'bg-emerald-50 border-2 border-emerald-300 text-emerald-800 shadow-none cursor-not-allowed opacity-90'
                       : isPopular
                       ? 'bg-gradient-to-r from-blue-600 via-indigo-600 to-indigo-700 hover:from-blue-700 hover:to-indigo-800 text-white shadow-indigo-500/25 cursor-pointer active:scale-98'
                       : 'bg-slate-900 hover:bg-slate-800 text-white shadow-slate-900/10 cursor-pointer active:scale-98'
                   }`}
                 >
-                  {hasActivePassForView ? (
+                  {planOwned ? (
                     <>
                       <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-                      <span>{isEnrolledJee ? 'JEE Mains' : isEnrolledJam ? 'IIT JAM' : 'GATE'} Pro Pass Already Active</span>
+                      <span>
+                        {p.id === 'jam-complete-pass' && hasJamCombo
+                          ? 'Included in Your ₹299 Combo'
+                          : isEnrolledJee
+                          ? 'JEE Mains Pro Pass Active'
+                          : isEnrolledJam
+                          ? 'Pass Already Active'
+                          : 'GATE Pro Pass Already Active'}
+                      </span>
                     </>
                   ) : (
                     <>
                       <Sparkles className="w-4 h-4 text-yellow-300" />
-                      <span>Get Pass Now (₹{p.price})</span>
+                      <span>{isJamUpgrade ? `Upgrade to Lectures + Tests (₹${p.price})` : `Get Pass Now (₹${p.price})`}</span>
                       <ArrowRight className="w-4 h-4" />
                     </>
                   )}

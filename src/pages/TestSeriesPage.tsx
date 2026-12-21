@@ -1257,7 +1257,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                 className="px-6 py-3.5 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-bold rounded-2xl text-xs sm:text-sm shadow-lg shadow-amber-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-95"
               >
                 <Sparkles className="w-4 h-4" />
-                <span>{examFilter === 'IIT_JAM' ? 'Unlock IIT JAM Papers (₹99)' : 'Unlock All Papers (₹59)'}</span>
+                <span>{examFilter === 'IIT_JAM' ? 'Unlock IIT JAM (₹99 / ₹299)' : 'Unlock All Papers (₹59)'}</span>
               </button>
             ) : (
               <div className="px-4 py-3 bg-emerald-950/60 border border-emerald-500/30 rounded-2xl text-emerald-300 text-xs font-semibold flex items-center gap-2">
@@ -1285,7 +1285,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                 <p className="text-xs text-slate-600">
                   {examFilter === 'IIT_JAM' ? (
                     <>
-                      Get instant unlimited access to all locked IIT JAM papers for <strong className="text-violet-700">₹99</strong> (IIT JAM Complete Pro Pass). Free sample mocks can be taken anytime without a pass.
+                      Unlock all IIT JAM Test Series for <strong className="text-violet-700">₹99</strong>, or get the <strong className="text-indigo-700">₹299 Complete Combo</strong> (Video Lectures + Test Series).
                     </>
                   ) : (
                     <>

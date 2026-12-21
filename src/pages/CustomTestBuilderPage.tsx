@@ -564,12 +564,12 @@ export default function CustomTestBuilderPage() {
               <Sparkles className="w-8 h-8" />
             </div>
             <h2 className="text-2xl font-black text-slate-900 tracking-tight">
-              {effectiveExam === 'IIT_JAM' ? '₹99 IIT JAM' : effectiveExam === 'JEE_MAINS' ? '₹59 JEE Mains' : '₹59 GATE'} Pro Pass Feature
+              {effectiveExam === 'IIT_JAM' ? '₹99 / ₹299 IIT JAM' : effectiveExam === 'JEE_MAINS' ? '₹59 JEE Mains' : '₹59 GATE'} Pro Pass Feature
             </h2>
             <p className="text-xs text-slate-500 leading-relaxed">
               Custom Test Builder is unlocked exclusively for{' '}
               <strong>
-                {effectiveExam === 'IIT_JAM' ? '₹99 IIT JAM' : effectiveExam === 'JEE_MAINS' ? '₹59 JEE Mains' : '₹59 GATE'} Complete Pro Pass
+                {effectiveExam === 'IIT_JAM' ? '₹99 IIT JAM Test Series (or ₹299 Combo)' : effectiveExam === 'JEE_MAINS' ? '₹59 JEE Mains Complete' : '₹59 GATE Complete'} Pro Pass
               </strong>{' '}
               students and Faculty. Build your own tests, select questions by subject, and store unlimited practice papers in your Personal Test Series!
             </p>
@@ -579,7 +579,7 @@ export default function CustomTestBuilderPage() {
                 className="w-full py-3.5 bg-gradient-to-r from-blue-600 via-indigo-600 to-indigo-700 hover:from-blue-700 hover:to-indigo-800 text-white font-bold rounded-xl text-xs sm:text-sm transition-all shadow-md cursor-pointer flex items-center justify-center gap-2"
               >
                 <Sparkles className="w-4 h-4 text-amber-300" />
-                <span>Unlock {effectiveExam === 'IIT_JAM' ? '₹99 IIT JAM' : '₹59 Complete'} Pro Pass</span>
+                <span>Unlock {effectiveExam === 'IIT_JAM' ? '₹99 / ₹299 IIT JAM' : '₹59 Complete'} Pro Pass</span>
               </button>
               <button
                 onClick={() => navigate('/')}

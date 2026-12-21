@@ -14,6 +14,7 @@ import {
   ChevronRight,
   Sparkles,
   Terminal,
+  Video,
   Wrench,
   School,
   FileCheck2,
@@ -61,9 +62,16 @@ export default function HomeHubPage() {
   const competitiveSubsections = [
     {
       title: 'Official Mock Test Series',
-      subtitle: 'Full-length & subject tests with real CBT UI',
+      subtitle: 'GATE, IIT JAM (₹99) & JEE Mains CBT mock papers',
       to: '/test-series',
       icon: <Layers className="w-4 h-4 text-indigo-600" />,
+    },
+    {
+      title: 'IIT JAM Video Lectures & Combo',
+      subtitle: 'Topic video lectures + linked mock tests (Combo ₹299)',
+      to: '/jam/lectures',
+      icon: <Video className="w-4 h-4 text-violet-600" />,
+      badge: 'JAM',
     },
     {
       title: 'Bloomscroll Quick Practice',
@@ -199,8 +207,8 @@ export default function HomeHubPage() {
               <GraduationCap className="w-4 h-4 text-indigo-700" />
               <ArrowRight className="w-3.5 h-3.5 text-indigo-600" />
             </div>
-            <p className="text-xs font-extrabold text-slate-900">GATE / JEE</p>
-            <p className="text-[11px] text-slate-600 truncate">Competitive Mocks</p>
+            <p className="text-xs font-extrabold text-slate-900">GATE / JEE / JAM</p>
+            <p className="text-[11px] text-slate-600 truncate">Mocks &amp; JAM Lectures</p>
           </Link>
 
           <Link
@@ -285,8 +293,31 @@ export default function HomeHubPage() {
               </div>
               <h2 className="text-xl sm:text-2xl font-black tracking-tight">Competitive Exams</h2>
               <p className="mt-1.5 text-xs sm:text-sm text-indigo-100/90 leading-relaxed">
-                GATE (DA, AE, CE) &amp; JEE Mains real CBT mock tests, scientific calculator, Bloomscroll &amp; analytics.
+                GATE (DA, AE, CE), IIT JAM &amp; JEE Mains real CBT mock tests, IIT JAM video lectures, scientific calculator &amp; analytics.
               </p>
+              <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                <Link
+                  to="/test-series?exam=GATE"
+                  onMouseEnter={() => prefetchRouteChunk('/test-series')}
+                  className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-[11px] font-bold text-indigo-100 transition"
+                >
+                  GATE
+                </Link>
+                <Link
+                  to="/test-series?exam=IIT_JAM"
+                  onMouseEnter={() => prefetchRouteChunk('/test-series')}
+                  className="px-2.5 py-1 rounded-lg bg-violet-500/30 hover:bg-violet-500/45 border border-violet-300/30 text-[11px] font-extrabold text-violet-100 transition"
+                >
+                  IIT JAM (₹99 / ₹299)
+                </Link>
+                <Link
+                  to="/test-series?exam=JEE_MAINS"
+                  onMouseEnter={() => prefetchRouteChunk('/test-series')}
+                  className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-[11px] font-bold text-cyan-100 transition"
+                >
+                  JEE Mains
+                </Link>
+              </div>
               <Link
                 to="/test-series"
                 onMouseEnter={() => prefetchRouteChunk('/test-series')}
@@ -312,9 +343,16 @@ export default function HomeHubPage() {
                     <div className="flex items-start gap-2.5 min-w-0">
                       <div className="p-1.5 rounded-lg bg-indigo-50 shrink-0 mt-0.5">{item.icon}</div>
                       <div className="min-w-0">
-                        <p className="text-xs sm:text-sm font-bold text-slate-900 group-hover:text-indigo-700 truncate">
-                          {item.title}
-                        </p>
+                        <div className="flex items-center gap-2">
+                          <p className="text-xs sm:text-sm font-bold text-slate-900 group-hover:text-indigo-700 truncate">
+                            {item.title}
+                          </p>
+                          {'badge' in item && item.badge && (
+                            <span className="px-1.5 py-0.5 rounded-full bg-violet-600 text-white text-[9px] font-extrabold shrink-0">
+                              {item.badge}
+                            </span>
+                          )}
+                        </div>
                         <p className="text-[11px] text-slate-500 line-clamp-1">{item.subtitle}</p>
                       </div>
                     </div>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   ArrowRight,
@@ -12,6 +12,7 @@ import {
   Plus,
   Save,
   Settings2,
+  Sparkles,
   Trash2,
   Video,
   Wrench,
@@ -22,6 +23,11 @@ import Navbar from '../components/Navbar';
 import { CourseCardsSkeleton } from '../components/MobileSkeletons';
 import { DirectYoutubeUploadButton, YoutubeChannelBanner } from '../components/DirectYoutubeUploader';
 import { useAuth } from '../context/AuthContext';
+import { hasExamPassAccess, hasJamLecturesAccess } from '../utils/passAccess';
+
+const PaymentModal = lazy(() =>
+  import('../components/PaymentModal').then((m) => ({ default: m.PaymentModal }))
+);
 import {
   createCourseApi,
   createLessonApi,
@@ -75,7 +81,10 @@ export default function JamLecturesPage() {
   const isJamEligible =
     isTeacherOrAdmin ||
     user?.targetExam === 'IIT_JAM' ||
-    (!user && targetExam === 'IIT_JAM');
+    !user;
+  const hasJamCombo = isTeacherOrAdmin || hasJamLecturesAccess(user);
+  const hasJamTestsOnly = Boolean(user && !hasJamCombo && hasExamPassAccess(user, 'IIT_JAM'));
+  const [showComboModal, setShowComboModal] = useState(false);
 
   const managerRef = useRef<HTMLElement | null>(null);
   const location = useLocation();
@@ -518,6 +527,54 @@ export default function JamLecturesPage() {
       </section>
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-7 space-y-7">
+        {/* IIT JAM Subscription Plans Banner (₹299 Lectures + Tests Combo vs ₹99 Tests Only) */}
+        {!hasJamCombo && (
+          <section className="bg-gradient-to-r from-violet-50 via-white to-indigo-50 border border-violet-200 rounded-3xl p-4 sm:p-5 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-violet-100 text-violet-800 text-[10px] font-extrabold uppercase tracking-wider">
+                <Sparkles className="w-3 h-3" />
+                {hasJamTestsOnly ? '₹99 Test Series Active • Upgrade Option' : 'IIT JAM Dual Pass Options'}
+              </span>
+              <h2 className="text-sm sm:text-base font-black text-slate-900">
+                IIT JAM Video Lectures + Test Series Combo (<span className="text-violet-700">₹299</span>) · or Test Series Only (<span className="text-indigo-700">₹99</span>)
+              </h2>
+              <p className="text-xs text-slate-600 max-w-2xl">
+                {hasJamTestsOnly
+                  ? 'Aapke paas abhi ₹99 Test Series Pass hai. Live aur upcoming IIT JAM video lectures unlock karne ke liye ₹299 Complete Combo par upgrade karein.'
+                  : 'Sirf mock tests ke liye ₹99 Test Series Pass lein, ya Video Lectures (live + upcoming) + saare mock tests ek saath lene ke liye ₹299 Combo Pass choose karein.'}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {user ? (
+                <button
+                  type="button"
+                  onClick={() => setShowComboModal(true)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-black shadow-md shadow-violet-600/20 cursor-pointer transition"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>{hasJamTestsOnly ? 'Upgrade to Combo (₹299)' : 'Unlock Lectures + Tests (₹299)'}</span>
+                </button>
+              ) : (
+                <Link
+                  to="/pricing?exam=IIT_JAM"
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-black shadow-md shadow-violet-600/20 transition"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>View ₹99 / ₹299 Plans</span>
+                </Link>
+              )}
+              {!hasJamTestsOnly && (
+                <Link
+                  to="/test-series?exam=IIT_JAM"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 text-xs font-bold transition"
+                >
+                  <span>Tests Only (₹99)</span>
+                </Link>
+              )}
+            </div>
+          </section>
+        )}
+
         {/* Teacher / Admin Organizer Panel */}
         {isTeacherOrAdmin && showBuilder && (
           <section
@@ -625,7 +682,7 @@ export default function JamLecturesPage() {
                       onChange={(e) => setNewIsFree(!e.target.checked)}
                       className="rounded border-slate-300 text-violet-600 focus:ring-violet-500"
                     />
-                    <span>Requires ₹99 IIT JAM Pro Pass (Uncheck = Free for all IIT JAM students)</span>
+                    <span>Requires ₹299 IIT JAM Lectures + Tests Combo (Uncheck = Free for all IIT JAM students)</span>
                   </label>
                 </div>
                 <div className="md:col-span-2">
@@ -675,7 +732,7 @@ export default function JamLecturesPage() {
                           onChange={(e) => setEditIsFree(!e.target.checked)}
                           className="rounded border-slate-300 text-violet-600 focus:ring-violet-500"
                         />
-                        <span>Lock behind ₹99 JAM Pass</span>
+                        <span>Lock behind ₹299 Combo Pass</span>
                       </label>
                       <label className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 cursor-pointer">
                         <input
@@ -1227,7 +1284,7 @@ export default function JamLecturesPage() {
                             <span className="text-[11px] font-black text-emerald-700">Free</span>
                           ) : (
                             <span className="px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-black">
-                              ₹99 JAM Pass
+                              ₹299 Combo Pass
                             </span>
                           )}
                         </div>
@@ -1341,6 +1398,33 @@ export default function JamLecturesPage() {
           )}
         </section>
       </main>
+
+      {showComboModal && (
+        <Suspense fallback={null}>
+          <PaymentModal
+            isOpen={showComboModal}
+            onClose={() => setShowComboModal(false)}
+            selectedPlan={{
+              id: 'jam-lectures-combo-pass',
+              name: 'IIT JAM Complete Combo — Video Lectures + Test Series',
+              price: 299,
+              originalPrice: 1499,
+              discountBadge: '80% OFF - Lectures + Tests',
+              durationDays: 365,
+              popular: true,
+              features: [
+                'All IIT JAM Video Lectures (Live & Upcoming Modules)',
+                'All Authentic IIT JAM CBT Mock Tests (MCQ + MSQ + NAT)',
+                'Custom Test Builder & Mistake Notebook Included',
+                '1 Full Year Unlimited Access',
+              ],
+            }}
+            onSuccess={() => {
+              void loadCourses();
+            }}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

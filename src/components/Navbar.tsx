@@ -27,7 +27,7 @@ import {
 import { GoogleLogin } from '@react-oauth/google';
 import { useAuth } from '../context/AuthContext';
 import { formatGatePaperLabel } from '../utils/gatePapers';
-import { formatPassScopeLabel, hasExamPassAccess } from '../utils/passAccess';
+import { formatPassScopeLabel, hasExamPassAccess, hasJamLecturesAccess } from '../utils/passAccess';
 import { prefetchRouteChunk } from '../App';
 import { resolvePortalFromRoute, type PortalMode } from '../utils/portalContext';
 import MobileQuickFinder from './MobileQuickFinder';
@@ -68,6 +68,7 @@ export default function Navbar({ portalOverride }: NavbarProps) {
     ? Boolean(user && hasExamPassAccess(user, competitiveExam))
     : Boolean(user?.isSubscribed);
   const isPassUnlocked = isTeacherOrAdmin || isProPassHolder;
+  const hasJamCombo = Boolean(user && hasJamLecturesAccess(user));
 
   useEffect(() => {
     document.body.classList.add('has-mobile-bottom-nav');
@@ -259,7 +260,7 @@ export default function Navbar({ portalOverride }: NavbarProps) {
         : [
             { to: '/', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
             { to: '/academics/test-series', shortLabel: 'Boards', icon: <Layers className="w-4 h-4" /> },
-            { to: '/test-series', shortLabel: 'GATE/JEE', icon: <GraduationCap className="w-4 h-4" /> },
+            { to: '/test-series', shortLabel: 'Exams', icon: <GraduationCap className="w-4 h-4" /> },
             { to: '/announcements', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
             { to: '/skills', shortLabel: 'Skills', icon: <Code2 className="w-4 h-4" /> },
           ]
@@ -614,14 +615,20 @@ export default function Navbar({ portalOverride }: NavbarProps) {
                               ? 'IIT JAM Test Series'
                               : 'GATE Test Series'}
                           </Link>
-                          {!isPassUnlocked && (
+                          {(!isPassUnlocked || (competitiveExam === 'IIT_JAM' && !hasJamCombo && !isTeacherOrAdmin)) && (
                             <Link
                               to="/pricing"
                               onClick={() => setDropdownOpen(false)}
                               className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition-colors"
                             >
                               <Sparkles className="w-4 h-4 text-amber-500" />
-                              {competitiveExam === 'JEE_MAINS' ? 'JEE Mains Passes' : competitiveExam === 'IIT_JAM' ? 'IIT JAM Passes' : 'GATE Test Series Passes'}
+                              {competitiveExam === 'JEE_MAINS'
+                                ? 'JEE Mains Passes'
+                                : competitiveExam === 'IIT_JAM'
+                                ? isPassUnlocked
+                                  ? 'Upgrade JAM Lectures (₹299)'
+                                  : 'IIT JAM Passes (₹99 / ₹299)'
+                                : 'GATE Test Series Passes'}
                             </Link>
                           )}
                           <Link
