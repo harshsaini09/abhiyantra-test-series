@@ -323,8 +323,9 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
   const [gateSectionTab, setGateSectionTab] = useState<'ALL' | 'CORE' | 'MATH'>('ALL');
   const [mathSubjectTab, setMathSubjectTab] = useState<string>('ALL');
   const [coreSubjectTab, setCoreSubjectTab] = useState<string>('ALL');
+  const [streamSubjectTab, setStreamSubjectTab] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [gateReportMap, setGateReportMap] = useState<Record<string, SavedReportCard>>({});
+  const [studentReportMap, setStudentReportMap] = useState<Record<string, SavedReportCard>>({});
 
   // Payment modal state
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
@@ -674,12 +675,18 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
   }, [gateBranchFilter]);
 
   useEffect(() => {
-    if (!user || isTeacherOrAdmin || isAcademics || examFilter !== 'GATE') {
-      setGateReportMap({});
+    setStreamSubjectTab('ALL');
+  }, [examFilter]);
+
+  useEffect(() => {
+    if (!user || isTeacherOrAdmin) {
+      setStudentReportMap({});
       return;
     }
     let active = true;
-    fetchReportCardsApi(undefined, 'GATE')
+    const reportCategory = isAcademics ? 'OTHER' : examFilter === 'ALL' ? user.targetExam || 'GATE' : examFilter;
+    const reportScope = isAcademics ? 'ACADEMICS' : 'COMPETITIVE';
+    fetchReportCardsApi(undefined, reportCategory, reportScope)
       .then((cards) => {
         if (!active || !Array.isArray(cards)) return;
         const map: Record<string, SavedReportCard> = {};
@@ -692,7 +699,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
             map[`title:${titleKey}`] = card;
           }
         }
-        setGateReportMap(map);
+        setStudentReportMap(map);
       })
       .catch(() => {
         // non-blocking progress lookup
@@ -1669,8 +1676,8 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
           const isEngMathItem = isGateMathOrAptitudeTest;
 
           const getMatchedReport = (test: OfficialTestItem): SavedReportCard | undefined => {
-            if (isTeacherOrAdmin || examFilter !== 'GATE') return undefined;
-            return gateReportMap[test.id] || gateReportMap[`title:${test.title.trim().toLowerCase()}`];
+            if (isTeacherOrAdmin || !user) return undefined;
+            return studentReportMap[test.id] || studentReportMap[`title:${test.title.trim().toLowerCase()}`];
           };
 
           const renderTestCard = (test: OfficialTestItem) => {
@@ -1934,7 +1941,11 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                         {matchedReport && (
                           <button
                             type="button"
-                            onClick={() => navigate(`/report-cards?reportId=${encodeURIComponent(matchedReport.id)}`)}
+                            onClick={() =>
+                              navigate(
+                                `${test.examCategory === 'OTHER' ? '/academics/report-cards' : '/report-cards'}?reportId=${encodeURIComponent(matchedReport.id)}`
+                              )
+                            }
                             className="py-2.5 sm:py-3 px-3.5 rounded-2xl font-bold text-xs flex items-center justify-center gap-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 transition cursor-pointer whitespace-nowrap"
                           >
                             <Eye className="w-3.5 h-3.5 shrink-0" />
@@ -2189,9 +2200,105 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
             );
           }
 
+          const streamSubjectCounts = new Map<string, number>();
+          for (const item of filteredTests) {
+            const subLabel = (item.subject || inferSubjectFromTitle(item.title, item.examCategory) || 'General').trim();
+            streamSubjectCounts.set(subLabel, (streamSubjectCounts.get(subLabel) || 0) + 1);
+          }
+          const streamSubjects = Array.from(streamSubjectCounts.entries()).map(([label, count]) => ({ label, count }));
+          const activeStreamSubject = streamSubjects.some((s) => s.label === streamSubjectTab) ? streamSubjectTab : 'ALL';
+          const visibleStreamTests =
+            activeStreamSubject === 'ALL'
+              ? filteredTests
+              : filteredTests.filter(
+                  (t) => (t.subject || inferSubjectFromTitle(t.title, t.examCategory) || 'General').trim() === activeStreamSubject
+                );
+          const streamDoneCount = visibleStreamTests.filter((t) => Boolean(getMatchedReport(t))).length;
+          const streamHeader = isAcademics
+            ? {
+                emoji: '📚',
+                title: user?.academicClass ? `${formatAcademicClassLabel(user.academicClass)} Test Series` : 'School & College Test Series',
+                subtitle: 'Mock tests and subject papers for your class.',
+              }
+            : examFilter === 'IIT_JAM'
+            ? {
+                emoji: '🔬',
+                title: 'IIT JAM Test Series',
+                subtitle: 'Mock tests and subject tests for IIT JAM.',
+              }
+            : examFilter === 'JEE_MAINS'
+            ? {
+                emoji: '⚛️',
+                title: 'JEE Mains Test Series',
+                subtitle: 'Mock tests and chapter tests for JEE Mains.',
+              }
+            : {
+                emoji: '🎯',
+                title: 'Competitive Test Series',
+                subtitle: 'Official mock tests across all exam tracks.',
+              };
+
           return (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {filteredTests.map(renderTestCard)}
+            <div className="space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-slate-200">
+                <div>
+                  <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 flex items-center gap-2">
+                    <span>{streamHeader.emoji}</span>
+                    <span>{streamHeader.title}</span>
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">{streamHeader.subtitle}</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                  {!isTeacherOrAdmin && user && visibleStreamTests.length > 0 && (
+                    <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-slate-200 text-[11px] font-bold text-slate-700">
+                      <span>{streamDoneCount} / {visibleStreamTests.length} Done</span>
+                      <div className="w-16 h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                        <div
+                          className="h-full bg-emerald-500 rounded-full transition-all"
+                          style={{ width: `${Math.round((streamDoneCount / visibleStreamTests.length) * 100)}%` }}
+                        />
+                      </div>
+                    </div>
+                  )}
+                  <span className="px-3 py-1 rounded-full text-xs font-bold border bg-indigo-50 text-indigo-700 border-indigo-200">
+                    {visibleStreamTests.length} {visibleStreamTests.length === 1 ? 'Test' : 'Tests'}
+                  </span>
+                </div>
+              </div>
+
+              {streamSubjects.length > 1 && (
+                <div className="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap pb-1">
+                  <button
+                    type="button"
+                    onClick={() => setStreamSubjectTab('ALL')}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                      activeStreamSubject === 'ALL'
+                        ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                        : 'bg-white text-slate-600 border-slate-200 hover:border-indigo-300 hover:text-indigo-700'
+                    }`}
+                  >
+                    All ({filteredTests.length})
+                  </button>
+                  {streamSubjects.map((sub) => (
+                    <button
+                      key={sub.label}
+                      type="button"
+                      onClick={() => setStreamSubjectTab(sub.label)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                        activeStreamSubject === sub.label
+                          ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                          : 'bg-white text-slate-600 border-slate-200 hover:border-indigo-300 hover:text-indigo-700'
+                      }`}
+                    >
+                      {sub.label} ({sub.count})
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {visibleStreamTests.map(renderTestCard)}
+              </div>
             </div>
           );
         })()}
