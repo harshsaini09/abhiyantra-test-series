@@ -203,12 +203,22 @@ router.get('/official', async (req: Request, res: Response): Promise<void> => {
         if (user.academicClass) {
           whereClause.academicClass = user.academicClass;
         }
+      } else if (user.targetExam === 'SKILLS') {
+        if (reqCategory === 'OTHER') {
+          whereClause.examCategory = 'OTHER';
+          whereClause.academicClass = user.academicClass || '__NONE__';
+        } else {
+          res.json({ tests: [], serverNow: new Date().toISOString() });
+          return;
+        }
       } else {
-        // Un-onboarded student: show full exam catalog metadata so they can browse & preview free/locked tests
+        // Un-onboarded student: show full exam catalog metadata for allowed competitive/academic previews
         if (reqCategory === 'GATE' || reqCategory === 'JEE_MAINS' || reqCategory === 'IIT_JAM') {
           whereClause.examCategory = reqCategory;
         } else if (reqCategory === 'COMPETITIVE') {
           whereClause.examCategory = { in: ['GATE', 'JEE_MAINS', 'IIT_JAM'] };
+        } else {
+          whereClause.OR = [{ examCategory: 'OTHER' }, { isFree: true }];
         }
       }
     } else if (!user) {
@@ -796,10 +806,9 @@ router.post('/save-personal', requireAuth, async (req: AuthenticatedRequest, res
       return;
     }
 
-    // Must have ₹59 Pro Pass or be Teacher/Admin
+    // Must have Complete Pro Pass or be Teacher/Admin
     const isTeacherOrAdmin = isStaffUser(user);
-    const BOOSTER_TIERS = new Set(['gate-booster-pass', 'jee-booster-pass', 'subject-booster-pass']);
-    const isProPassHolder = Boolean(user.isSubscribed) && !BOOSTER_TIERS.has(user.subscriptionTier || '');
+    const isProPassHolder = hasExamPassAccess(user, examCategory) && !isBoosterOnlyTier(user.subscriptionTier);
 
     if (!isTeacherOrAdmin && !isProPassHolder) {
       res.status(403).json({

@@ -152,7 +152,8 @@ export const TestInstructionsPage: React.FC = () => {
 
   const isOther = testData?.examCategory === 'OTHER';
   const isJEE = !isOther && (testData?.examCategory === 'JEE_MAINS' || (!testData?.examCategory && targetExam === 'JEE_MAINS'));
-  const examName = isOther ? 'Custom / Board Practice Pattern' : isJEE ? 'JEE Mains (NTA Pattern)' : 'GATE (IIT Pattern)';
+  const isJAM = !isOther && (testData?.examCategory === 'IIT_JAM' || (!testData?.examCategory && targetExam === 'IIT_JAM'));
+  const examName = isOther ? 'Custom / Board Practice Pattern' : isJEE ? 'JEE Mains (NTA Pattern)' : isJAM ? 'IIT JAM (Official Pattern)' : 'GATE (IIT Pattern)';
   const rawDur = Number(testData?.duration || (testData as any)?.durationMinutes);
   const qLen = testData?.questions?.length ?? 0;
   const examDuration = rawDur > 0 ? rawDur : (qLen >= 50 ? 180 : Math.ceil(Math.max(1, qLen) * 2.5));
@@ -299,7 +300,7 @@ export const TestInstructionsPage: React.FC = () => {
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="text-[10px] font-extrabold uppercase tracking-widest px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">
-                  {isJEE ? 'NTA CBT Interface' : 'TCS-iON CBT Interface'}
+                  {isJEE ? 'NTA CBT Interface' : isJAM ? 'IIT JAM CBT Interface' : isOther ? 'Online Exam Interface' : 'TCS-iON CBT Interface'}
                 </span>
                 <span className="text-xs text-slate-400">· Computer Based Test</span>
               </div>

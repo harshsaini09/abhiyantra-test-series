@@ -703,6 +703,11 @@ router.post('/:id/upload-part', requireStudentOrHandoff, async (req: HandoffRequ
       res.status(400).json({ error: 'fileKey, mimeType, and chunkBase64 are required.' });
       return;
     }
+    const cleanFileKey = String(fileKey).trim();
+    if (cleanFileKey === CHECKED_FILE_KEY || !/^[a-zA-Z0-9_-]{1,64}$/.test(cleanFileKey)) {
+      res.status(400).json({ error: 'Invalid fileKey.' });
+      return;
+    }
     if (!ALLOWED_MIME_TYPES.has(mimeType)) {
       res.status(400).json({ error: 'Only JPEG/PNG/WebP photos or PDF files are allowed.' });
       return;
@@ -749,13 +754,13 @@ router.post('/:id/upload-part', requireStudentOrHandoff, async (req: HandoffRequ
       return;
     }
 
-    const safeName = sanitizeFileName(String(fileName || 'sheet'), mimeType, String(fileKey));
+    const safeName = sanitizeFileName(String(fileName || 'sheet'), mimeType, cleanFileKey);
 
     await prisma.answerSheetChunk.upsert({
       where: {
         submissionId_fileKey_chunkIndex: {
           submissionId: submission.id,
-          fileKey: String(fileKey),
+          fileKey: cleanFileKey,
           chunkIndex: parsedChunkIndex,
         },
       },
@@ -768,7 +773,7 @@ router.post('/:id/upload-part', requireStudentOrHandoff, async (req: HandoffRequ
       },
       create: {
         submissionId: submission.id,
-        fileKey: String(fileKey),
+        fileKey: cleanFileKey,
         fileName: safeName,
         mimeType,
         pageOrder: parsedPageOrder,
@@ -1400,6 +1405,14 @@ router.post('/:id/checked-part', requireTeacherOrAdmin, async (req: Authenticate
 
     if (receivedChunks.length < parsedTotal) {
       res.json({ success: true, completed: false, received: receivedChunks.length, totalChunks: parsedTotal });
+      return;
+    }
+
+    const contiguous =
+      receivedChunks.length === parsedTotal &&
+      receivedChunks.every((c, idx) => c.chunkIndex === idx && c.totalChunks === parsedTotal);
+    if (!contiguous) {
+      res.status(400).json({ error: 'Incomplete or mismatched checked-sheet chunks. Please re-upload.' });
       return;
     }
 

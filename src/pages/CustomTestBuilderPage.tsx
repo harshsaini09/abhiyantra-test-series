@@ -227,8 +227,41 @@ export default function CustomTestBuilderPage() {
     jeeChemistryQuestions.length >= 25 &&
     jeeMathQuestions.length >= 25;
 
-  const totalMockAvailable = effectiveExam === 'JEE_MAINS' ? totalJeeAvailable : totalGateAvailable;
-  const isFullAvailable = effectiveExam === 'JEE_MAINS' ? isFull75Available : isFull65Available;
+  // ─── IIT JAM Full Mock Bucket Calculations (60 Qs / 100 Marks: 30 MCQ + 10 MSQ + 20 NAT) ───
+  const jamEligibleQuestions = useMemo(() => {
+    return allQuestions.filter((q) => {
+      if ((q.subject as any)?.examCategory !== 'IIT_JAM') return false;
+      if (mockSubjectId) return q.subjectId === mockSubjectId;
+      return true;
+    });
+  }, [allQuestions, mockSubjectId]);
+
+  const jamMcq1m = useMemo(() => jamEligibleQuestions.filter((q) => q.type === 'MCQ' && q.marks === 1), [jamEligibleQuestions]);
+  const jamMcq2m = useMemo(() => jamEligibleQuestions.filter((q) => q.type === 'MCQ' && q.marks === 2), [jamEligibleQuestions]);
+  const jamMsq2m = useMemo(() => jamEligibleQuestions.filter((q) => q.type === 'MSQ'), [jamEligibleQuestions]);
+  const jamNat1m = useMemo(() => jamEligibleQuestions.filter((q) => q.type === 'NAT' && q.marks === 1), [jamEligibleQuestions]);
+  const jamNat2m = useMemo(() => jamEligibleQuestions.filter((q) => q.type === 'NAT' && q.marks === 2), [jamEligibleQuestions]);
+
+  const totalJamAvailable = jamEligibleQuestions.length;
+  const isFull60JamAvailable =
+    jamMcq1m.length >= 10 &&
+    jamMcq2m.length >= 20 &&
+    jamMsq2m.length >= 10 &&
+    jamNat1m.length >= 10 &&
+    jamNat2m.length >= 10;
+
+  const totalMockAvailable =
+    effectiveExam === 'JEE_MAINS'
+      ? totalJeeAvailable
+      : effectiveExam === 'IIT_JAM'
+      ? totalJamAvailable
+      : totalGateAvailable;
+  const isFullAvailable =
+    effectiveExam === 'JEE_MAINS'
+      ? isFull75Available
+      : effectiveExam === 'IIT_JAM'
+      ? isFull60JamAvailable
+      : isFull65Available;
 
   // Rules Mode State
   const [rules, setRules] = useState<MixRule[]>([
@@ -363,6 +396,70 @@ export default function CustomTestBuilderPage() {
             topic: q.topic.name,
             type: q.type,
             marks: 4,
+            question: q.questionText,
+            options: q.options,
+            answer: q.answer,
+            solution: q.solution || (q as any).explanation || '',
+            explanation: q.solution || (q as any).explanation || '',
+            imageUrl: q.imageUrl,
+            solutionImageUrl: q.solutionImageUrl,
+          })),
+        };
+      }
+
+      if (effectiveExam === 'IIT_JAM') {
+        const pickedMcq1 = shuffle(jamMcq1m).slice(0, 10);
+        const pickedMcq2 = shuffle(jamMcq2m).slice(0, 20);
+        const pickedMsq = shuffle(jamMsq2m).slice(0, 10).map((q) => ({ ...q, marks: 2 as const }));
+        const pickedNat1 = shuffle(jamNat1m).slice(0, 10);
+        const pickedNat2 = shuffle(jamNat2m).slice(0, 10);
+
+        let combined = [
+          ...pickedMcq1.map((q) => ({ ...q, section: 'SECTION_A' })),
+          ...pickedMcq2.map((q) => ({ ...q, section: 'SECTION_A' })),
+          ...pickedMsq.map((q) => ({ ...q, section: 'SECTION_B' })),
+          ...pickedNat1.map((q) => ({ ...q, section: 'SECTION_C' })),
+          ...pickedNat2.map((q) => ({ ...q, section: 'SECTION_C' })),
+        ];
+
+        if (combined.length < 60 && jamEligibleQuestions.length > combined.length) {
+          const used = new Set(combined.map((q) => q.id));
+          const extra = shuffle(jamEligibleQuestions.filter((q) => !used.has(q.id))).slice(0, 60 - combined.length);
+          combined = [
+            ...combined,
+            ...extra.map((q) => ({
+              ...q,
+              section: q.type === 'MSQ' ? 'SECTION_B' : q.type === 'NAT' ? 'SECTION_C' : 'SECTION_A',
+            })),
+          ];
+        }
+
+        if (combined.length === 0) {
+          throw new Error('No matching IIT JAM questions available in the Question Bank to generate a mock test.');
+        }
+
+        const totalMarks = combined.reduce((acc, q) => acc + (q.marks || 1), 0);
+        const secA = combined.filter((q) => q.section === 'SECTION_A');
+        const secB = combined.filter((q) => q.section === 'SECTION_B');
+        const secC = combined.filter((q) => q.section === 'SECTION_C');
+
+        return {
+          title: testTitle.trim() || `Official IIT JAM Full Mock Test (${combined.length} Qs / ${totalMarks} Marks)`,
+          examCategory: 'IIT_JAM',
+          subject: mockSubjectId ? hierarchy.find((s) => s.id === mockSubjectId)?.name : 'Official IIT JAM Pattern',
+          description: testDesc.trim() || 'Official 60-question IIT JAM CBT pattern: Section A (MCQ), Section B (MSQ), Section C (NAT).',
+          sections: [
+            ...(secA.length ? [{ id: 'SECTION_A', name: 'Section A: MCQ', questionCount: secA.length, marks: secA.reduce((a, q) => a + q.marks, 0) }] : []),
+            ...(secB.length ? [{ id: 'SECTION_B', name: 'Section B: MSQ', questionCount: secB.length, marks: secB.reduce((a, q) => a + q.marks, 0) }] : []),
+            ...(secC.length ? [{ id: 'SECTION_C', name: 'Section C: NAT', questionCount: secC.length, marks: secC.reduce((a, q) => a + q.marks, 0) }] : []),
+          ],
+          questions: combined.map((q, idx) => ({
+            id: idx + 1,
+            section: q.section,
+            subject: q.subject.name,
+            topic: q.topic.name,
+            type: q.type,
+            marks: q.marks,
             question: q.questionText,
             options: q.options,
             answer: q.answer,
@@ -889,21 +986,29 @@ export default function CustomTestBuilderPage() {
                   <div className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border mb-2 ${
                     selectedExam === 'JEE_MAINS'
                       ? 'bg-amber-100 text-amber-900 border-amber-300'
+                      : selectedExam === 'IIT_JAM'
+                      ? 'bg-violet-100 text-violet-900 border-violet-300'
                       : 'bg-indigo-100 text-indigo-900 border-indigo-200'
                   }`}>
                     <Sparkles className="w-3.5 h-3.5 text-amber-600" />
                     {selectedExam === 'JEE_MAINS'
                       ? 'Official JEE Mains Specification (300 Marks • 180 Minutes)'
+                      : selectedExam === 'IIT_JAM'
+                      ? 'Official IIT JAM Specification (100 Marks • 180 Minutes)'
                       : 'Official GATE Specification (100 Marks • 180 Minutes)'}
                   </div>
                   <h3 className="text-lg font-bold text-slate-900">
                     {selectedExam === 'JEE_MAINS'
                       ? 'Official JEE Mains 75-Question Full Mock Paper'
+                      : selectedExam === 'IIT_JAM'
+                      ? 'Official IIT JAM 60-Question Full Mock Paper'
                       : 'Official GATE 65-Question Full Mock Paper'}
                   </h3>
                   <p className="text-xs text-slate-500 mt-1 max-w-xl">
                     {selectedExam === 'JEE_MAINS'
                       ? 'Follows the official NTA JEE Mains CBT pattern: Physics (25 Qs / 100 Marks), Chemistry (25 Qs / 100 Marks), and Mathematics (25 Qs / 100 Marks) with +4 / -1 marking.'
+                      : selectedExam === 'IIT_JAM'
+                      ? 'Follows the official IIT JAM CBT pattern: Section A (30 MCQ), Section B (10 MSQ), and Section C (20 NAT) for 100 Marks.'
                       : 'Follows the official GATE CBT blueprint with Section 1: General Aptitude (10 Qs / 15 Marks) and Section 2: Core Subject (55 Qs / 85 Marks).'}
                   </p>
                 </div>
@@ -1087,23 +1192,23 @@ export default function CustomTestBuilderPage() {
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">Target Examination</label>
                 {isTeacherOrAdmin ? (
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-3 gap-2">
                     <button
                       type="button"
                       onClick={() => handleExamChange('GATE')}
-                      className={`py-2 px-3 rounded-xl text-xs font-bold border transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                      className={`py-2 px-2 rounded-xl text-xs font-bold border transition-all flex items-center justify-center gap-1 cursor-pointer ${
                         selectedExam === 'GATE'
                           ? 'border-indigo-600 bg-indigo-50 text-indigo-700 shadow-xs ring-1 ring-indigo-200'
                           : 'border-slate-200 text-slate-600 hover:bg-slate-50'
                       }`}
                     >
                       <span>🎓</span>
-                      <span>GATE Exam</span>
+                      <span>GATE</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => handleExamChange('JEE_MAINS')}
-                      className={`py-2 px-3 rounded-xl text-xs font-bold border transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                      className={`py-2 px-2 rounded-xl text-xs font-bold border transition-all flex items-center justify-center gap-1 cursor-pointer ${
                         selectedExam === 'JEE_MAINS'
                           ? 'border-amber-500 bg-amber-50 text-amber-800 shadow-xs ring-1 ring-amber-200'
                           : 'border-slate-200 text-slate-600 hover:bg-slate-50'
@@ -1112,18 +1217,35 @@ export default function CustomTestBuilderPage() {
                       <span>⚛️</span>
                       <span>JEE Mains</span>
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => handleExamChange('IIT_JAM')}
+                      className={`py-2 px-2 rounded-xl text-xs font-bold border transition-all flex items-center justify-center gap-1 cursor-pointer ${
+                        selectedExam === 'IIT_JAM'
+                          ? 'border-violet-600 bg-violet-50 text-violet-800 shadow-xs ring-1 ring-violet-200'
+                          : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                      }`}
+                    >
+                      <span>🔬</span>
+                      <span>IIT JAM</span>
+                    </button>
                   </div>
                 ) : (
                   <div className="p-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 flex items-center gap-2">
                     {effectiveExam === 'JEE_MAINS' ? (
                       <>
                         <span className="text-sm">⚛️</span>
-                        <span>JEE Mains Track (Enrolled · Locked)</span>
+                        <span>JEE Mains Track (Enrolled)</span>
+                      </>
+                    ) : effectiveExam === 'IIT_JAM' ? (
+                      <>
+                        <span className="text-sm">🔬</span>
+                        <span>IIT JAM Track (Enrolled)</span>
                       </>
                     ) : (
                       <>
                         <span className="text-sm">🎓</span>
-                        <span>GATE Track (Enrolled · Locked)</span>
+                        <span>GATE Track (Enrolled)</span>
                       </>
                     )}
                   </div>
@@ -1187,9 +1309,11 @@ export default function CustomTestBuilderPage() {
                 <span className={`px-2 py-0.5 rounded-md font-bold text-[10px] border ${
                   effectiveExam === 'JEE_MAINS'
                     ? 'bg-amber-50 text-amber-800 border-amber-200'
+                    : effectiveExam === 'IIT_JAM'
+                    ? 'bg-violet-50 text-violet-800 border-violet-200'
                     : 'bg-indigo-50 text-indigo-700 border-indigo-200'
                 }`}>
-                  {effectiveExam === 'JEE_MAINS' ? '⚛️ JEE Mains Exam' : '🎓 GATE Exam'}
+                  {effectiveExam === 'JEE_MAINS' ? '⚛️ JEE Mains Exam' : effectiveExam === 'IIT_JAM' ? '🔬 IIT JAM Exam' : '🎓 GATE Exam'}
                 </span>
               </div>
 
@@ -1202,6 +1326,10 @@ export default function CustomTestBuilderPage() {
                         ? isFull75Available
                           ? 75
                           : Math.min(75, totalJeeAvailable)
+                        : effectiveExam === 'IIT_JAM'
+                        ? isFull60JamAvailable
+                          ? 60
+                          : Math.min(60, totalJamAvailable)
                         : isFull65Available
                         ? 65
                         : Math.min(65, totalGateAvailable)
@@ -1214,6 +1342,14 @@ export default function CustomTestBuilderPage() {
                     {builderMode === 'full-mock'
                       ? effectiveExam === 'JEE_MAINS'
                         ? `${Math.min(75, totalJeeAvailable) * 4} M`
+                        : effectiveExam === 'IIT_JAM'
+                        ? `${
+                            Math.min(10, jamMcq1m.length) * 1 +
+                            Math.min(20, jamMcq2m.length) * 2 +
+                            Math.min(10, jamMsq2m.length) * 2 +
+                            Math.min(10, jamNat1m.length) * 1 +
+                            Math.min(10, jamNat2m.length) * 2
+                          } M`
                         : `${
                             Math.min(5, ga1m.length) * 1 +
                             Math.min(5, ga2m.length) * 2 +

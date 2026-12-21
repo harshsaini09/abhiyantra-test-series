@@ -487,7 +487,7 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
 
     const testData: TestData = {
       title: `Mistake Retest (${questions.length} Questions)`,
-      examCategory: isAcademics ? 'OTHER' : targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : 'GATE',
+      examCategory: isAcademics ? 'OTHER' : targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : targetExam === 'IIT_JAM' ? 'IIT_JAM' : 'GATE',
       subject: mistakesToTest[0]?.subject || 'Mistake Retest',
       topic: 'Adaptive Revision',
       duration: Math.max(10, Math.round((questions.length * 162) / 60)), // ~2.7 min per question in minutes
@@ -554,7 +554,7 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
       const testData: TestData = {
         title: rc.testTitle,
         examCategory: (rc.examCategory || (isAcademics ? 'OTHER' : targetExam)) as any,
-        subject: questions[0]?.subject || (targetExam === 'JEE_MAINS' ? 'JEE Mains Test' : 'GATE Test'),
+        subject: questions[0]?.subject || (targetExam === 'JEE_MAINS' ? 'JEE Mains Test' : targetExam === 'IIT_JAM' ? 'IIT JAM Test' : 'GATE Test'),
         topic: questions[0]?.topic || 'Retest',
         duration: rc.allocatedSeconds ? Math.max(1, Math.round(rc.allocatedSeconds / 60)) : Math.max(10, Math.round((questions.length * 162) / 60)),
         questions,
@@ -584,7 +584,7 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
 
     const testData: TestData = {
       title: `Bookmarked Questions Practice (${questions.length} Qs)`,
-      examCategory: isAcademics ? 'OTHER' : targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : 'GATE',
+      examCategory: isAcademics ? 'OTHER' : targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : targetExam === 'IIT_JAM' ? 'IIT_JAM' : 'GATE',
       subject: bookmarksToTest[0]?.subject || 'Bookmarks',
       topic: 'Saved Review',
       duration: Math.max(10, Math.round((questions.length * 162) / 60)),
@@ -620,7 +620,7 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
 
     const testData: TestData = {
       title: `Targeted Practice: ${topicName}`,
-      examCategory: isAcademics ? 'OTHER' : targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : 'GATE',
+      examCategory: isAcademics ? 'OTHER' : targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : targetExam === 'IIT_JAM' ? 'IIT_JAM' : 'GATE',
       subject: subjectName,
       topic: topicName,
       duration: Math.max(10, Math.round((matchingQuestions.length * 162) / 60)),
@@ -1503,12 +1503,14 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
                                 className={`px-2 py-0.5 rounded text-[10px] font-extrabold tracking-wide border ${
                                   rc.examCategory === 'JEE_MAINS'
                                     ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                    : rc.examCategory === 'IIT_JAM'
+                                    ? 'bg-violet-50 text-violet-800 border-violet-200'
                                     : rc.examCategory === 'OTHER'
                                     ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
                                     : 'bg-indigo-50 text-indigo-700 border-indigo-200'
                                 }`}
                               >
-                                {rc.examCategory === 'JEE_MAINS' ? '⚛️ JEE Mains' : rc.examCategory === 'OTHER' ? '📚 Other' : '🎓 GATE'}
+                                {rc.examCategory === 'JEE_MAINS' ? '⚛️ JEE Mains' : rc.examCategory === 'IIT_JAM' ? '🔬 IIT JAM' : rc.examCategory === 'OTHER' ? '📚 Other' : '🎓 GATE'}
                               </span>
                               <span
                                 className={`px-2 py-0.5 rounded text-[10px] font-extrabold uppercase tracking-wide ${
@@ -2173,7 +2175,7 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
                     Click the bookmark icon on any question during or after completing a test to save it here for fast revision.
                   </p>
                   <Link
-                    to="/"
+                    to={isAcademics ? '/academics/test-series' : '/test-series'}
                     className="inline-flex items-center gap-2 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition"
                   >
                     Start a Practice Test
@@ -2365,11 +2367,13 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
                             <span className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border ${
                               t.examCategory === 'JEE_MAINS'
                                 ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                : t.examCategory === 'IIT_JAM'
+                                ? 'bg-violet-50 text-violet-800 border-violet-200'
                                 : t.examCategory === 'OTHER'
                                 ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
                                 : 'bg-indigo-50 text-indigo-700 border-indigo-200'
                             }`}>
-                              {t.examCategory === 'JEE_MAINS' ? '⚛️ JEE Mains' : t.examCategory === 'OTHER' ? '📚 Other' : '🎓 GATE'}
+                              {t.examCategory === 'JEE_MAINS' ? '⚛️ JEE Mains' : t.examCategory === 'IIT_JAM' ? '🔬 IIT JAM' : t.examCategory === 'OTHER' ? '📚 Other' : '🎓 GATE'}
                             </span>
                             <span className="px-2 py-0.5 rounded-lg text-[10px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">
                               {t.category || 'CUSTOM'}

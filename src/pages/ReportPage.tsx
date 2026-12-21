@@ -295,6 +295,8 @@ export default function ReportPage() {
               <h1 className="text-base sm:text-2xl md:text-3xl font-bold tracking-tight text-white print:text-slate-900 break-words line-clamp-2 sm:line-clamp-none">
                 {results.examCategory === 'JEE_MAINS'
                   ? 'JEE Mains Examination Report Card'
+                  : results.examCategory === 'IIT_JAM'
+                  ? 'IIT JAM Examination Report Card'
                   : results.examCategory === 'OTHER'
                   ? 'Examination Report Card'
                   : 'GATE Examination Report Card'}

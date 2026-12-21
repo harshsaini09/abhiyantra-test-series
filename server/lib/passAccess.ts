@@ -27,9 +27,11 @@ export function getPassTierRank(tier?: string | null): number {
 export function getPassExamScope(user?: PassCheckUser | null): 'GATE' | 'JEE_MAINS' | 'IIT_JAM' | null {
   if (!user?.subscriptionTier) return null;
   const tier = user.subscriptionTier.toLowerCase().trim();
+  if (tier.startsWith('skill-')) return null;
   if (GATE_PASS_TIERS.has(tier) || tier.startsWith('gate-')) return 'GATE';
   if (JEE_PASS_TIERS.has(tier) || tier.startsWith('jee-')) return 'JEE_MAINS';
   if (JAM_PASS_TIERS.has(tier) || tier.startsWith('jam-')) return 'IIT_JAM';
+  if (tier === 'complete-pro-pass') return null;
   return 'GATE';
 }
 
@@ -50,6 +52,8 @@ export function hasExamPassAccess(
     const exp = new Date(user.subscriptionUntil).getTime();
     if (Number.isFinite(exp) && exp <= Date.now()) return false;
   }
+  const tier = String(user.subscriptionTier || '').toLowerCase().trim();
+  if (tier.startsWith('skill-')) return false;
   const passScope = getPassExamScope(user);
   if (!passScope) return true;
   if (cat === 'GATE' || cat === 'JEE_MAINS' || cat === 'IIT_JAM') {

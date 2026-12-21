@@ -934,6 +934,14 @@ export default function QuestionBankPage() {
                               </span>
                             );
                           }
+                          if (q.subject?.examCategory === 'IIT_JAM') {
+                            return (
+                              <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-violet-50 text-violet-800 border border-violet-200 flex items-center gap-1 shadow-2xs">
+                                <span>🔬</span>
+                                IIT JAM
+                              </span>
+                            );
+                          }
                           const isJee =
                             q.subject?.examCategory === 'JEE_MAINS' ||
                             q.section === 'PHYSICS' ||

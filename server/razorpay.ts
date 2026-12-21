@@ -3,7 +3,7 @@ import Razorpay from 'razorpay';
 import crypto from 'crypto';
 import { prisma, isDbConfigured } from './db.js';
 import { AuthenticatedRequest, invalidateLiveAuthUserCache, requireAdmin, requireAuth, verifyUserToken } from './auth.js';
-import { ALL_KNOWN_PLANS } from './payments.js';
+import { activateSkillCoursePurchase, ALL_KNOWN_PLANS } from './payments.js';
 import { getPassExamScope, getPassTierRank } from './lib/passAccess.js';
 
 const router = Router();
@@ -38,6 +38,8 @@ async function ensureUserAndActivateSub(
   const newExpiry = new Date(Date.now() + resolvedPlan.durationDays * 24 * 60 * 60 * 1000);
 
   let user = await prisma.user.findUnique({ where: { email: normalizedEmail } });
+  const isSkillPlan = resolvedPlan.id.startsWith('skill-');
+
   if (!user) {
     const emailHash = crypto.createHash('sha256').update(normalizedEmail).digest('hex').slice(0, 24);
     user = await prisma.user.create({
@@ -46,12 +48,12 @@ async function ensureUserAndActivateSub(
         email: normalizedEmail,
         name: userName,
         role: 'STUDENT',
-        isSubscribed: true,
-        subscriptionTier: resolvedPlan.id,
-        subscriptionUntil: newExpiry,
+        isSubscribed: !isSkillPlan,
+        subscriptionTier: isSkillPlan ? null : resolvedPlan.id,
+        subscriptionUntil: isSkillPlan ? null : newExpiry,
       },
     });
-  } else {
+  } else if (!isSkillPlan) {
     const existingActiveUntil =
       user.isSubscribed && user.subscriptionUntil && new Date(user.subscriptionUntil) > new Date()
         ? new Date(user.subscriptionUntil)
@@ -75,6 +77,10 @@ async function ensureUserAndActivateSub(
       },
     });
     invalidateLiveAuthUserCache(user.email);
+  }
+
+  if (isSkillPlan) {
+    await activateSkillCoursePurchase(user.id, resolvedPlan.id);
   }
 
   return user.id;
@@ -299,19 +305,7 @@ export async function handleVerifyPayment(req: AuthenticatedRequest, res: Respon
 
       if (resolvedPlan.id.startsWith('skill-')) {
         // Skill course purchase unlocks the specific course without overwriting competitive exam passes
-        if (resolvedPlan.id === 'skill-python-basic') {
-          const pyCourse = await prisma.course.findFirst({
-            where: { slug: 'python-basic' },
-            select: { id: true },
-          });
-          if (pyCourse) {
-            await prisma.courseEnrollment.upsert({
-              where: { userId_courseId: { userId, courseId: pyCourse.id } },
-              update: {},
-              create: { userId, courseId: pyCourse.id },
-            });
-          }
-        }
+        await activateSkillCoursePurchase(userId, resolvedPlan.id);
         const existingUser = await prisma.user.findUnique({
           where: { id: userId },
           select: { subscriptionUntil: true },
@@ -407,7 +401,13 @@ export async function handleSyncRazorpay(req: AuthenticatedRequest, res: Respons
       const amount = amountPaise / 100;
       const inferredPlan =
         resolveKnownPlan(p.notes?.planId) ||
-        (amountPaise >= 5900 ? resolveKnownPlan('complete-pro-pass') : resolveKnownPlan('gate-booster-pass'));
+        (amountPaise >= 29900
+          ? resolveKnownPlan('jam-lectures-combo-pass')
+          : amountPaise >= 9900
+          ? resolveKnownPlan('jam-complete-pass')
+          : amountPaise >= 5900
+          ? resolveKnownPlan('gate-complete-pass')
+          : undefined);
       if (!inferredPlan || amountPaise < Math.round(inferredPlan.price * 100)) continue;
       const planId = inferredPlan.id;
       const planName = p.notes?.planName || inferredPlan.name;
@@ -456,7 +456,7 @@ export async function handleSyncRazorpay(req: AuthenticatedRequest, res: Respons
     });
   } catch (error: any) {
     console.error('Razorpay sync error:', error);
-    res.status(500).json({ error: error?.message || 'Failed to sync Razorpay payments.' });
+    res.status(500).json({ error: 'Failed to sync Razorpay payments.' });
   }
 }
 
@@ -496,7 +496,13 @@ export async function handleRazorpayWebhook(req: Request, res: Response): Promis
       const amountPaise = typeof payment.amount === 'number' ? payment.amount : 0;
       const inferredPlan =
         resolveKnownPlan(payment.notes?.planId) ||
-        (amountPaise >= 5900 ? resolveKnownPlan('complete-pro-pass') : resolveKnownPlan('gate-booster-pass'));
+        (amountPaise >= 29900
+          ? resolveKnownPlan('jam-lectures-combo-pass')
+          : amountPaise >= 9900
+          ? resolveKnownPlan('jam-complete-pass')
+          : amountPaise >= 5900
+          ? resolveKnownPlan('gate-complete-pass')
+          : undefined);
 
       if (currencyOk && inferredPlan && amountPaise >= Math.round(inferredPlan.price * 100) && email && isDbConfigured && prisma) {
         const existing = await prisma.paymentRecord.findUnique({ where: { utrNumber: paymentId } });

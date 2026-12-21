@@ -139,11 +139,11 @@ export default function SkillDashboardPage() {
                 size="large"
               />
               <Link
-                to="/skills/playground"
+                to="/skills"
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-slate-900 text-white text-xs font-bold hover:bg-slate-800"
               >
-                <Terminal className="w-4 h-4 text-emerald-400" />
-                <span>Try Guest Python Sandbox First</span>
+                <Code2 className="w-4 h-4 text-emerald-400" />
+                <span>Browse Free Skill Courses</span>
               </Link>
             </div>
           </div>

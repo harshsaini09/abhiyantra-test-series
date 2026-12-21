@@ -264,6 +264,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
   // Tests & loading states (instant SWR hydration from localStorage)
   const [tests, setTests] = useState<OfficialTestItem[]>(() => getCachedOfficialTestSeries(examFilter) || []);
   const [loading, setLoading] = useState<boolean>(() => !getCachedOfficialTestSeries(examFilter));
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [launchingId, setLaunchingId] = useState<string | null>(null);
   const [launchingAction, setLaunchingAction] = useState<{ testId: string; mode: 'exam' | 'practice' } | null>(null);
   const [quickStartState, setQuickStartState] = useState<{ testData: any; mode: 'exam' | 'practice' } | null>(null);
@@ -657,10 +658,12 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
       if (onlyPendingGrading || forceRefresh) {
         invalidateOfficialTestSeriesCache();
       }
+      setLoadError(null);
       const res = await fetchOfficialTestSeriesApi(queryFilter, queryGatePaper);
       setTests(res.tests || []);
-    } catch (err) {
+    } catch (err: any) {
       console.warn('Failed to load official test series:', err);
+      setLoadError(err?.message || 'Unable to load test series right now. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -981,13 +984,17 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
           } containing ${count} questions (${computedMarks} Marks). Allocated test duration: ${calculatedDuration} minutes (~${calculatedPerQMin} min/question).`;
         }
 
-        // 9. Normalize questions to ensure solution, explanation, questionText and id are populated
+        // 9. Normalize questions to ensure solution, explanation, questionText and unique numeric ids are populated
+        const usedQIds = new Set<number>();
         const normalizedQuestions = questions.map((q: any, idx: number) => {
           const sol = (q.solution || q.explanation || q.detailedSolution || q.solutionText || q.rationale || '').toString().trim();
           const qText = (q.question || q.questionText || q.text || q.statement || '').toString().trim();
+          let qId = typeof q.id === 'number' && Number.isFinite(q.id) && !usedQIds.has(q.id) ? q.id : idx + 1;
+          while (usedQIds.has(qId)) qId += 1;
+          usedQIds.add(qId);
           return {
             ...q,
-            id: q.id !== undefined ? q.id : idx + 1,
+            id: qId,
             question: qText,
             questionText: qText,
             solution: sol,
@@ -1095,6 +1102,15 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
   }, [hasUpcomingUnlock]);
 
   const [pendingAuthLaunch, setPendingAuthLaunch] = useState<{ testId: string; mode: 'exam' | 'practice' } | null>(null);
+  const [queuedPostAuthLaunch, setQueuedPostAuthLaunch] = useState<{ testId: string; mode: 'exam' | 'practice' } | null>(null);
+
+  useEffect(() => {
+    if (user && queuedPostAuthLaunch) {
+      const target = queuedPostAuthLaunch;
+      setQueuedPostAuthLaunch(null);
+      void handleLaunchOfficialTest(target.testId, target.mode);
+    }
+  }, [user, queuedPostAuthLaunch]);
 
   // Launch official test paper in CBT Exam
   const handleLaunchOfficialTest = async (testId: string, mode: 'exam' | 'practice') => {
@@ -1639,16 +1655,66 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
 
             <div className="space-y-2 max-w-md mx-auto">
               <h2 className="text-2xl font-bold text-slate-900 tracking-tight">
-                {tests.length === 0
+                {loadError && tests.length === 0
+                  ? 'Unable to Load Test Series'
+                  : tests.length === 0
                   ? `${examFilter === 'IIT_JAM' ? 'IIT JAM' : examFilter === 'JEE_MAINS' ? 'JEE Mains' : examFilter === 'OTHER' ? 'School & College' : 'GATE'} Test Series Under Preparation`
                   : 'No Matching Tests Found'}
               </h2>
               <p className="text-xs sm:text-sm text-slate-500 leading-relaxed">
-                {tests.length === 0
+                {loadError && tests.length === 0
+                  ? loadError
+                  : tests.length === 0
                   ? `Faculty mock tests for ${examFilter === 'IIT_JAM' ? 'IIT JAM' : examFilter === 'JEE_MAINS' ? 'JEE Mains' : examFilter === 'OTHER' ? 'School & College' : 'GATE'} are being curated. Check back soon or upload new papers if you are an instructor.`
                   : 'Try adjusting your search query or switching categories.'}
               </p>
             </div>
+
+            {loadError && tests.length === 0 ? (
+              <div className="pt-2">
+                <button
+                  type="button"
+                  onClick={() => void loadOfficialTests(true)}
+                  className="inline-flex items-center gap-2 px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-xs sm:text-sm shadow-md transition-all cursor-pointer"
+                >
+                  <span>Retry Loading</span>
+                </button>
+              </div>
+            ) : !isAcademics && !isTeacherOrAdmin && (user?.targetExam === 'OTHER' || user?.targetExam === 'SKILLS') ? (
+              <div className="pt-2 flex flex-wrap items-center justify-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => navigate(user.targetExam === 'SKILLS' ? '/skills' : '/academics/test-series')}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-xs sm:text-sm transition-all cursor-pointer"
+                >
+                  <span>{user.targetExam === 'SKILLS' ? 'Go to Skill Courses' : 'Go to Board & College Tests'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('/settings')}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-xl text-xs sm:text-sm transition-all cursor-pointer"
+                >
+                  <span>Enroll in Competitive Exam</span>
+                </button>
+              </div>
+            ) : tests.length > 0 ? (
+              <div className="pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery('');
+                    setSelectedCategory('ALL');
+                    setGateSectionTab('ALL');
+                    setMathSubjectTab('ALL');
+                    setCoreSubjectTab('ALL');
+                    setStreamSubjectTab('ALL');
+                  }}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-xl text-xs sm:text-sm transition-all cursor-pointer"
+                >
+                  <span>Clear Filters</span>
+                </button>
+              </div>
+            ) : null}
 
             {isTeacherOrAdmin && (
               <div className="pt-2">
@@ -2574,26 +2640,6 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                   </div>
                 </div>
 
-                {/* Target Class / Level Selector (Only for OTHER / School & College) */}
-                {editExamCategory === 'OTHER' && (
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Target Class / Level (Student Isolation) *
-                    </label>
-                    <select
-                      value={editAcademicClass}
-                      onChange={(e) => setEditAcademicClass(e.target.value as AcademicClassCode)}
-                      className="w-full px-3 py-2 text-xs rounded-xl border border-amber-300 bg-amber-50/40 focus:outline-none focus:ring-2 focus:ring-amber-500 font-semibold text-slate-800"
-                    >
-                      {ACADEMIC_CLASS_OPTIONS.map((cls) => (
-                        <option key={cls.code} value={cls.code}>
-                          {cls.label} — {cls.subtitle}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-
                 {/* GATE Paper Branch Selector (Only for GATE) */}
                 {uploadExamCategory === 'GATE' && (
                   <div>
@@ -3019,26 +3065,6 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                     )}
                   </select>
                 </div>
-
-                {/* Target Class / Level Selector (Only for OTHER / School & College) */}
-                {uploadExamCategory === 'OTHER' && (
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Target Class / Level (Student Isolation) *
-                    </label>
-                    <select
-                      value={uploadAcademicClass}
-                      onChange={(e) => setUploadAcademicClass(e.target.value as AcademicClassCode)}
-                      className="w-full px-3 py-2 text-xs rounded-xl border border-amber-300 bg-amber-50/40 focus:outline-none focus:ring-2 focus:ring-amber-500 font-semibold text-slate-800"
-                    >
-                      {ACADEMIC_CLASS_OPTIONS.map((cls) => (
-                        <option key={cls.code} value={cls.code}>
-                          {cls.label} — {cls.subtitle}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
 
                 {/* Target Class / Level Selector (Only for OTHER / School & College) */}
                 {editExamCategory === 'OTHER' && (
@@ -3542,7 +3568,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
           const target = pendingAuthLaunch;
           setPendingAuthLaunch(null);
           if (target) {
-            void handleLaunchOfficialTest(target.testId, target.mode);
+            setQueuedPostAuthLaunch(target);
           }
         }}
       />

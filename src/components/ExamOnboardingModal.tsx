@@ -40,7 +40,7 @@ export const ExamOnboardingModal: React.FC = () => {
   const { user, setTargetExam } = useAuth();
   const [step, setStep] = useState<'EXAM_SELECT' | 'GATE_BRANCH_SELECT'>('EXAM_SELECT');
   const [selectedGateSubject, setSelectedGateSubject] = useState<string>('DA');
-  const [savingExam, setSavingExam] = useState<'GATE' | 'JEE_MAINS' | null>(null);
+  const [savingExam, setSavingExam] = useState<'GATE' | 'JEE_MAINS' | 'IIT_JAM' | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -63,7 +63,9 @@ export const ExamOnboardingModal: React.FC = () => {
     ['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(user?.email?.toLowerCase() || '');
 
   // Only prompt target exam selection when inside competitive exam routes for student accounts
-  const isExamRoute = !isAcademicsFlow && EXAM_ONBOARDING_PATHS.some((p) => location.pathname.startsWith(p));
+  const isExamRoute =
+    !isAcademicsFlow &&
+    EXAM_ONBOARDING_PATHS.some((p) => location.pathname === p || location.pathname.startsWith(`${p}/`));
   const needsTrackOrBranch =
     user &&
     !isStaff &&
@@ -74,16 +76,16 @@ export const ExamOnboardingModal: React.FC = () => {
 
   if (!shouldShow) return null;
 
-  const handleSelectExam = (exam: 'GATE' | 'JEE_MAINS') => {
+  const handleSelectExam = (exam: 'GATE' | 'JEE_MAINS' | 'IIT_JAM') => {
     setSaveError(null);
     if (exam === 'GATE') {
       setStep('GATE_BRANCH_SELECT');
     } else {
-      handleFinalSubmit('JEE_MAINS');
+      handleFinalSubmit(exam);
     }
   };
 
-  const handleFinalSubmit = async (exam: 'GATE' | 'JEE_MAINS', gateSubject?: string) => {
+  const handleFinalSubmit = async (exam: 'GATE' | 'JEE_MAINS' | 'IIT_JAM', gateSubject?: string) => {
     try {
       setSavingExam(exam);
       setSaveError(null);
@@ -122,12 +124,12 @@ export const ExamOnboardingModal: React.FC = () => {
               </h2>
 
               <p className="text-xs sm:text-sm text-slate-500 max-w-lg mx-auto leading-relaxed">
-                Select your target competitive examination track below <strong className="text-slate-800 font-bold">(one-time selection)</strong>. Your student account will be personalized for this track. All school, board &amp; college papers under the <strong>Other</strong> category remain 100% free for everyone.
+                Select your target competitive examination track below. You can switch your exam track or add School/College anytime in Settings.
               </p>
             </div>
 
             {/* Exam Cards Selection Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 pt-2 text-left relative z-10">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 text-left relative z-10">
               {/* Card 1: GATE Examination */}
               <div
                 onClick={() => !savingExam && handleSelectExam('GATE')}
@@ -231,6 +233,65 @@ export const ExamOnboardingModal: React.FC = () => {
                   ) : (
                     <>
                       <span>Select JEE Mains Exam</span>
+                      <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                    </>
+                  )}
+                </button>
+              </div>
+
+              {/* Card 3: IIT JAM Examination */}
+              <div
+                onClick={() => !savingExam && handleSelectExam('IIT_JAM')}
+                className="group rounded-3xl p-5 sm:p-6 border-2 border-slate-200 hover:border-violet-600 bg-slate-50/50 hover:bg-violet-50/20 shadow-xs hover:shadow-xl transition-all cursor-pointer flex flex-col justify-between space-y-4 relative"
+              >
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="w-12 h-12 rounded-2xl bg-violet-100 text-violet-700 flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform">
+                      <Sparkles className="w-6 h-6" />
+                    </div>
+                    <span className="px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-violet-100 text-violet-800">
+                      M.Sc. Entrance
+                    </span>
+                  </div>
+
+                  <div>
+                    <h3 className="font-black text-lg text-slate-900 group-hover:text-violet-700 transition-colors">
+                      IIT JAM Examination
+                    </h3>
+                    <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                      Joint Admission Test for Masters across IITs &amp; IISc.
+                    </p>
+                  </div>
+
+                  <div className="space-y-2 pt-2 border-t border-slate-200/60 text-[11px] text-slate-600">
+                    <div className="flex items-center gap-2">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-violet-600 shrink-0" />
+                      <span>60 Questions · 100 Marks · 180 Minutes</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-violet-600 shrink-0" />
+                      <span>MCQ, MSQ &amp; NAT Sections</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Calculator className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                      <span>Virtual Scientific Calculator Available</span>
+                    </div>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={savingExam !== null}
+                  className="w-full py-3 rounded-2xl bg-violet-600 hover:bg-violet-700 active:bg-violet-800 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md shadow-violet-600/20 transition-all cursor-pointer disabled:opacity-50"
+                >
+                  {savingExam === 'IIT_JAM' ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Setting Up IIT JAM...</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>Select IIT JAM Exam</span>
                       <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                     </>
                   )}

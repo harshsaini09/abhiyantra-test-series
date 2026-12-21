@@ -62,7 +62,16 @@ export default function MobileQuickFinder({
   const [quickStartData, setQuickStartData] = useState<TestData | null>(null);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [pendingTestLaunch, setPendingTestLaunch] = useState<OfficialTestItem | null>(null);
+  const [queuedPostAuthLaunch, setQueuedPostAuthLaunch] = useState<OfficialTestItem | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (user && queuedPostAuthLaunch) {
+      const item = queuedPostAuthLaunch;
+      setQueuedPostAuthLaunch(null);
+      void launchTestDirectly(item);
+    }
+  }, [user, queuedPostAuthLaunch]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -450,7 +459,7 @@ export default function MobileQuickFinder({
                                     : 'bg-indigo-100 text-indigo-800'
                                 }`}
                               >
-                                {t.examCategory === 'OTHER' ? 'Board / College' : t.examCategory === 'JEE_MAINS' ? 'JEE' : 'GATE'}
+                                {t.examCategory === 'OTHER' ? 'Board / College' : t.examCategory === 'JEE_MAINS' ? 'JEE' : t.examCategory === 'IIT_JAM' ? 'IIT JAM' : 'GATE'}
                               </span>
                               <span className="text-[11px] font-semibold opacity-75">
                                 {t.totalQuestions} Qs &bull; {t.durationMinutes}m
@@ -545,7 +554,7 @@ export default function MobileQuickFinder({
           setShowAuthModal(false);
           setPendingTestLaunch(null);
           if (item) {
-            void launchTestDirectly(item);
+            setQueuedPostAuthLaunch(item);
           }
         }}
       />

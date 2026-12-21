@@ -1257,7 +1257,7 @@ export const PersonalizedDashboard: React.FC = () => {
                     {data.skills.recentProjects.map((proj) => (
                       <Link
                         key={proj.id}
-                        to="/skills/playground"
+                        to={`/skills/playground/${proj.id}`}
                         className="p-2.5 rounded-xl bg-slate-50 hover:bg-emerald-50/60 border border-slate-100 flex items-center justify-between gap-2 transition"
                       >
                         <div className="min-w-0">
@@ -1525,7 +1525,7 @@ export const PersonalizedDashboard: React.FC = () => {
                 </p>
               </div>
               <Link
-                to="/report-cards"
+                to="/report-cards?tab=mistakes"
                 className="p-3.5 rounded-2xl bg-white border border-slate-200 hover:border-rose-300 transition"
               >
                 <p className="text-[10px] font-bold text-slate-500 uppercase">Mistakes</p>
@@ -1535,7 +1535,7 @@ export const PersonalizedDashboard: React.FC = () => {
                 <p className="text-[11px] text-rose-600 font-bold">Review Qs →</p>
               </Link>
               <Link
-                to="/report-cards"
+                to="/report-cards?tab=bookmarks"
                 className="p-3.5 rounded-2xl bg-white border border-slate-200 hover:border-amber-300 transition"
               >
                 <p className="text-[10px] font-bold text-slate-500 uppercase">Bookmarks</p>

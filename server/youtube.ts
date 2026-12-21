@@ -1,20 +1,32 @@
 import { Router, Request, Response } from 'express';
 import { OAuth2Client } from 'google-auth-library';
 import jwt from 'jsonwebtoken';
+import crypto from 'crypto';
 import { prisma, isDbConfigured } from './db.js';
-import { AuthenticatedRequest, requireAdmin, requireTeacherOrAdmin } from './auth.js';
+import { AuthenticatedRequest, JWT_SECRET, requireAdmin, requireTeacherOrAdmin } from './auth.js';
 
 const router = Router();
 
 const GOOGLE_CLIENT_ID =
   process.env.GOOGLE_CLIENT_ID || process.env.VITE_GOOGLE_CLIENT_ID || '';
 const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET || '';
-const STATE_SECRET = process.env.JWT_SECRET || 'abhiyantra_yt_oauth_fallback_secret';
+const YOUTUBE_CSRF_COOKIE = 'yt_oauth_nonce';
 
 const YOUTUBE_SCOPES = [
   'https://www.googleapis.com/auth/youtube.upload',
   'https://www.googleapis.com/auth/youtube.readonly',
 ];
+
+const ALLOWED_OAUTH_ORIGINS = new Set<string>([
+  'https://abhiyantra.in',
+  'https://www.abhiyantra.in',
+  'https://abhiyantra-test-series.vercel.app',
+]);
+for (const envUrl of [process.env.APP_URL, process.env.FRONTEND_URL]) {
+  if (envUrl && envUrl.trim()) {
+    ALLOWED_OAUTH_ORIGINS.add(envUrl.trim().replace(/\/+$/, ''));
+  }
+}
 
 function resolveRequestOrigin(req: Request): string {
   const protoHeader = String(req.headers['x-forwarded-proto'] || req.protocol || 'https')
@@ -23,10 +35,11 @@ function resolveRequestOrigin(req: Request): string {
   const hostHeader = String(req.headers['x-forwarded-host'] || req.headers.host || '')
     .split(',')[0]
     .trim();
-  if (hostHeader) {
-    return `${protoHeader}://${hostHeader}`;
+  const candidate = hostHeader ? `${protoHeader}://${hostHeader}` : '';
+  if (candidate && (ALLOWED_OAUTH_ORIGINS.has(candidate) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(candidate))) {
+    return candidate;
   }
-  return (process.env.APP_URL || process.env.FRONTEND_URL || 'https://abhiyantra-test-series.vercel.app').replace(
+  return (process.env.APP_URL || process.env.FRONTEND_URL || 'https://abhiyantra.in').replace(
     /\/+$/,
     ''
   );
@@ -103,16 +116,25 @@ router.get('/auth-url', requireAdmin, async (req: AuthenticatedRequest, res: Res
     }
     const redirectUri = getYoutubeRedirectUri(req);
     const returnTo = sanitizeReturnPath(req.query.returnTo);
+    const csrfNonce = crypto.randomBytes(24).toString('hex');
     const stateToken = jwt.sign(
       {
         adminId: req.user?.id || 'admin',
         adminEmail: req.user?.email || '',
         returnTo,
         redirectUri,
+        nonce: csrfNonce,
       },
-      STATE_SECRET,
+      JWT_SECRET,
       { expiresIn: '15m' }
     );
+
+    res.cookie(YOUTUBE_CSRF_COOKIE, csrfNonce, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production' || req.secure,
+      sameSite: 'lax',
+      maxAge: 15 * 60 * 1000,
+    });
 
     const oauthClient = new OAuth2Client(GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, redirectUri);
     const url = oauthClient.generateAuthUrl({
@@ -125,7 +147,8 @@ router.get('/auth-url', requireAdmin, async (req: AuthenticatedRequest, res: Res
 
     res.json({ success: true, url, redirectUri });
   } catch (err: any) {
-    res.status(500).json({ error: err?.message || 'Failed to generate YouTube OAuth URL.' });
+    console.error('YouTube auth-url error:', err);
+    res.status(500).json({ error: 'Failed to generate YouTube OAuth URL.' });
   }
 });
 
@@ -138,10 +161,11 @@ router.get('/callback', async (req: Request, res: Response): Promise<void> => {
     const oauthError = req.query.error ? String(req.query.error) : '';
     const code = req.query.code ? String(req.query.code) : '';
     const stateRaw = req.query.state ? String(req.query.state) : '';
+    const cookieNonce = typeof req.cookies?.[YOUTUBE_CSRF_COOKIE] === 'string' ? req.cookies[YOUTUBE_CSRF_COOKIE] : '';
 
     if (stateRaw) {
       try {
-        const parsedState = jwt.verify(stateRaw, STATE_SECRET) as any;
+        const parsedState = jwt.verify(stateRaw, JWT_SECRET) as any;
         returnTo = sanitizeReturnPath(parsedState?.returnTo);
       } catch {
         res.redirect(`${origin}${returnTo}?yt_error=${encodeURIComponent('OAuth session expired. Please try connecting again.')}`);
@@ -166,9 +190,23 @@ router.get('/callback', async (req: Request, res: Response): Promise<void> => {
       return;
     }
 
-    const parsedState = jwt.verify(stateRaw, STATE_SECRET) as any;
+    const parsedState = jwt.verify(stateRaw, JWT_SECRET) as any;
+    if (!parsedState?.nonce || !cookieNonce || parsedState.nonce !== cookieNonce) {
+      res.redirect(`${origin}${returnTo}?yt_error=${encodeURIComponent('Invalid OAuth browser session. Please retry connecting from Admin settings.')}`);
+      return;
+    }
+    res.clearCookie(YOUTUBE_CSRF_COOKIE);
+
+    const parsedRedirectOrigin = (() => {
+      try {
+        return typeof parsedState?.redirectUri === 'string' ? new URL(parsedState.redirectUri).origin : '';
+      } catch {
+        return '';
+      }
+    })();
     const redirectUri =
-      typeof parsedState?.redirectUri === 'string' && parsedState.redirectUri.startsWith('http')
+      typeof parsedState?.redirectUri === 'string' &&
+      (ALLOWED_OAUTH_ORIGINS.has(parsedRedirectOrigin) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(parsedRedirectOrigin))
         ? parsedState.redirectUri
         : getYoutubeRedirectUri(req);
 
@@ -241,8 +279,9 @@ router.get('/callback', async (req: Request, res: Response): Promise<void> => {
 
     res.redirect(`${origin}${returnTo}?yt_connected=1`);
   } catch (err: any) {
+    console.error('YouTube callback error:', err);
     res.redirect(
-      `${origin}${returnTo}?yt_error=${encodeURIComponent(err?.message || 'Failed to connect YouTube channel.')}`
+      `${origin}${returnTo}?yt_error=${encodeURIComponent('Failed to connect YouTube channel.')}`
     );
   }
 });

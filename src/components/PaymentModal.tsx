@@ -13,6 +13,7 @@ import {
   CreditCard,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { GoogleLogin } from '@react-oauth/google';
 import {
   createRazorpayOrderApi,
   verifyRazorpayPaymentApi,
@@ -59,7 +60,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
   onSuccess,
 }) => {
   const navigate = useNavigate();
-  const { user, refreshUser, targetExam } = useAuth();
+  const { user, login, refreshUser, targetExam } = useAuth();
   const isEnrolledJee = user?.targetExam === 'JEE_MAINS' || (!user?.targetExam && targetExam === 'JEE_MAINS');
   const isEnrolledJam = user?.targetExam === 'IIT_JAM' || (!user?.targetExam && targetExam === 'IIT_JAM');
 
@@ -168,7 +169,12 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
       return;
     }
     void loadRazorpayCheckoutScript().catch(() => {});
-  }, [isOpen]);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !loadingRazorpay) onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, loadingRazorpay, onClose]);
 
   if (!isOpen) return null;
 
@@ -496,6 +502,29 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
         {/* Pinned Primary Razorpay Action + Footer */}
         {!isSuccess && (
           <div className="border-t border-slate-200 bg-white px-4 sm:px-6 pt-3 pb-2.5 space-y-2 shrink-0">
+            {!user ? (
+              <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 flex flex-col items-center gap-2 text-center">
+                <p className="text-xs font-bold text-slate-700">
+                  Sign in with Google first to link this pass to your email ID:
+                </p>
+                <GoogleLogin
+                  onSuccess={async (cred) => {
+                    if (cred.credential) {
+                      const ok = await login(cred.credential);
+                      if (!ok) {
+                        setErrorMessage('Google sign-in failed. Please try again.');
+                      } else {
+                        setErrorMessage('');
+                      }
+                    }
+                  }}
+                  onError={() => setErrorMessage('Google Sign-In failed. Please try again.')}
+                  shape="pill"
+                  size="medium"
+                  text="continue_with"
+                />
+              </div>
+            ) : (
             <button
               type="button"
               onClick={handleRazorpayCheckout}
@@ -524,6 +553,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
                 </>
               )}
             </button>
+            )}
 
             <div className="flex flex-col items-center gap-0.5 text-center">
               <p className="text-[11px] text-slate-600 font-medium flex flex-wrap items-center justify-center gap-1">

@@ -146,8 +146,8 @@ router.post('/upload', requireTeacherOrAdmin, async (req: Request, res: Response
       if (isLocalFsWritable) {
         finalUrl = localUrl;
       } else {
-        // Safe serverless fallback: data URL renders instantly everywhere
-        finalUrl = imageBase64.startsWith('data:') ? imageBase64 : `data:${mimeType};base64,${rawBase64}`;
+        // Safe serverless fallback: always construct data URL with verified raster MIME type
+        finalUrl = `data:${mimeType};base64,${rawBase64}`;
         uploadMethod = 'data_url';
       }
     }

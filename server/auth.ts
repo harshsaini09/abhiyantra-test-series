@@ -11,7 +11,7 @@ const GOOGLE_CLIENT_ID =
   process.env.GOOGLE_CLIENT_ID ||
   process.env.VITE_GOOGLE_CLIENT_ID ||
   '465825980892-br7qtrba4jqeun05hkcsc2oq9ku1f3ef.apps.googleusercontent.com';
-const JWT_SECRET =
+export const JWT_SECRET =
   process.env.JWT_SECRET ||
   crypto
     .createHmac('sha256', process.env.DATABASE_URL || crypto.randomBytes(32).toString('hex'))

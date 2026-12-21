@@ -77,14 +77,20 @@ export default function TestPage() {
   const rawTestData = stateData.testData || (savedOnMount && !savedOnMount.isSubmitted ? savedOnMount.testData : undefined);
   const testData = useMemo(() => {
     if (!rawTestData || !Array.isArray(rawTestData.questions)) return undefined;
+    const usedIds = new Set<number>();
     return {
       ...rawTestData,
       questions: rawTestData.questions.map((q, idx) => {
         const sol = (q.solution || (q as any).explanation || (q as any).detailedSolution || (q as any).solutionText || (q as any).rationale || '').toString().trim();
         const qText = (q.question || (q as any).questionText || (q as any).text || (q as any).statement || '').toString().trim();
+        let nextId = typeof q.id === 'number' && Number.isFinite(q.id) && !usedIds.has(q.id) ? q.id : idx + 1;
+        while (usedIds.has(nextId)) {
+          nextId += 1;
+        }
+        usedIds.add(nextId);
         return {
           ...q,
-          id: q.id !== undefined ? q.id : idx + 1,
+          id: nextId,
           question: qText || q.question,
           solution: sol,
           explanation: sol,
@@ -116,7 +122,16 @@ export default function TestPage() {
       )
   );
   const safeTitle = testData?.title || '';
+  const storageIdentity = String(testData?.id || safeTitle);
   const safeQuestions = testData?.questions || [];
+  const matchesSavedAttempt = Boolean(
+    savedOnMount &&
+      !savedOnMount.isSubmitted &&
+      storageIdentity &&
+      (savedOnMount.testData.id && testData?.id
+        ? savedOnMount.testData.id === testData.id
+        : savedOnMount.testData.title === safeTitle)
+  );
 
   // ─── state initialisation ───
   const configuredDurationMinutes = Number(testData?.duration || (testData as any)?.durationMinutes);
@@ -125,48 +140,28 @@ export default function TestPage() {
     : calculateDuration(safeQuestions.length || 1);
 
   const [responses, setResponses] = useState<UserResponse[]>(() => {
-    if (
-      savedOnMount &&
-      !savedOnMount.isSubmitted &&
-      safeTitle &&
-      savedOnMount.testData.title === safeTitle
-    ) {
+    if (matchesSavedAttempt && savedOnMount && savedOnMount.responses.length === safeQuestions.length) {
       return savedOnMount.responses;
     }
     return initResponses(safeQuestions);
   });
 
   const [currentIdx, setCurrentIdx] = useState(() => {
-    if (
-      savedOnMount &&
-      !savedOnMount.isSubmitted &&
-      safeTitle &&
-      savedOnMount.testData.title === safeTitle
-    ) {
-      return savedOnMount.currentQuestionIndex;
+    if (matchesSavedAttempt && savedOnMount && safeQuestions.length > 0) {
+      return Math.min(Math.max(0, savedOnMount.currentQuestionIndex || 0), safeQuestions.length - 1);
     }
     return 0;
   });
 
   const [startTime] = useState(() => {
-    if (
-      savedOnMount &&
-      !savedOnMount.isSubmitted &&
-      safeTitle &&
-      savedOnMount.testData.title === safeTitle
-    ) {
+    if (matchesSavedAttempt && savedOnMount) {
       return savedOnMount.startTime;
     }
     return Date.now();
   });
 
   const [initialRemaining] = useState(() => {
-    if (
-      savedOnMount &&
-      !savedOnMount.isSubmitted &&
-      safeTitle &&
-      savedOnMount.testData.title === safeTitle
-    ) {
+    if (matchesSavedAttempt && savedOnMount) {
       // In Exam mode, deduct real wall-clock elapsed time across reloads so timer cannot be paused by refreshing
       if (mode === 'exam' && savedOnMount.startTime > 0) {
         const elapsedSinceStart = Math.max(0, Math.floor((Date.now() - savedOnMount.startTime) / 1000));
@@ -181,21 +176,22 @@ export default function TestPage() {
   const [showModal, setShowModal] = useState(false);
   const [showPalette, setShowPalette] = useState(false);
   const [showCalculator, setShowCalculator] = useState(false);
+  const [navNotice, setNavNotice] = useState<string | null>(null);
 
   // ─── persistent session & proctoring security state ───
   const [sessionId] = useState<string>(() => {
-    if (savedOnMount && !savedOnMount.isSubmitted && safeTitle && savedOnMount.testData.title === safeTitle && savedOnMount.sessionId) {
+    if (matchesSavedAttempt && savedOnMount?.sessionId) {
       return savedOnMount.sessionId;
     }
-    const sessionKey = `cbt_sess_${encodeURIComponent(safeTitle)}`;
+    const sessionKey = `cbt_sess_${encodeURIComponent(storageIdentity)}`;
     let existingSession = null;
     try {
-      existingSession = safeTitle ? (sessionStorage.getItem(sessionKey) || localStorage.getItem(sessionKey)) : null;
+      existingSession = storageIdentity ? (sessionStorage.getItem(sessionKey) || localStorage.getItem(sessionKey)) : null;
     } catch {}
     if (existingSession) return existingSession;
     const newId = 'cbt_sess_' + Date.now() + '_' + Math.random().toString(36).substring(2, 9);
     try {
-      if (safeTitle) {
+      if (storageIdentity) {
         sessionStorage.setItem(sessionKey, newId);
         localStorage.setItem(sessionKey, newId);
       }
@@ -214,15 +210,15 @@ export default function TestPage() {
   const [showFullscreenModal, setShowFullscreenModal] = useState(mode === 'exam' && canUseFullscreen);
 
   const [strikeCount, setStrikeCount] = useState<number>(() => {
-    if (!safeTitle) return 0;
-    const key = `cbt_strikes_${encodeURIComponent(safeTitle)}`;
+    if (!storageIdentity) return 0;
+    const key = `cbt_strikes_${encodeURIComponent(storageIdentity)}`;
     let fromLocal = 0;
     let fromSession = 0;
     try {
       fromLocal = parseInt(localStorage.getItem(key) || '0', 10) || 0;
       fromSession = parseInt(sessionStorage.getItem(key) || '0', 10) || 0;
     } catch {}
-    const fromSaved = (savedOnMount && !savedOnMount.isSubmitted && savedOnMount.testData.title === safeTitle)
+    const fromSaved = matchesSavedAttempt && savedOnMount
       ? (savedOnMount.strikeCount || 0)
       : 0;
     return Math.max(fromSaved, fromLocal, fromSession, 0);
@@ -328,7 +324,7 @@ export default function TestPage() {
   // Flush active seconds on question change or interval
   const flushCurrentQuestionTime = useCallback(() => {
     const qId = activeQuestionIdRef.current;
-    if (!qId || isSubmittedRef.current) return;
+    if (qId === undefined || qId === null || isSubmittedRef.current) return;
     const now = Date.now();
     const elapsedSec = Math.max(0, Math.round((now - lastActiveTimestampRef.current) / 1000));
     lastActiveTimestampRef.current = now;
@@ -386,14 +382,15 @@ export default function TestPage() {
     setIsSubmitted(true);
     isSubmittedRef.current = true;
     setShowFullscreenModal(false);
-    clearTestState(testData.title);
-    const strikeKey = `cbt_strikes_${encodeURIComponent(testData.title)}`;
-    const sessionKey = `cbt_sess_${encodeURIComponent(testData.title)}`;
+    clearTestState(storageIdentity);
+    const strikeKey = `cbt_strikes_${encodeURIComponent(storageIdentity)}`;
+    const sessionKey = `cbt_sess_${encodeURIComponent(storageIdentity)}`;
     try {
       localStorage.removeItem(strikeKey);
       sessionStorage.removeItem(strikeKey);
       localStorage.removeItem(sessionKey);
       sessionStorage.removeItem(sessionKey);
+      clearTestState(testData.title);
     } catch {}
     const timeTaken = totalDuration - remainingSecondsRef.current;
     const finalMap = { ...timeSpentRef.current };
@@ -418,17 +415,23 @@ export default function TestPage() {
     submitTest('TIME_EXPIRED');
   }, [submitTest]);
 
-  // ─── back button navigation trap (prevent leaving exam) ───
+  // ─── back button navigation trap (prevent leaving exam without blocking alert) ───
   useEffect(() => {
     if (mode !== 'exam' || isSubmitted) return;
     window.history.pushState(null, '', window.location.href);
     const handlePopState = () => {
       window.history.pushState(null, '', window.location.href);
-      alert("Browser navigation is locked during the CBT exam. Please use the 'Submit Test' button when finished.");
+      setNavNotice("Browser Back is locked during the CBT exam. Use 'Submit Test' when finished.");
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
   }, [mode, isSubmitted]);
+
+  useEffect(() => {
+    if (!navNotice) return;
+    const t = window.setTimeout(() => setNavNotice(null), 4500);
+    return () => window.clearTimeout(t);
+  }, [navNotice]);
 
   // ─── accidental tab close / reload protection ───
   useEffect(() => {
@@ -454,7 +457,7 @@ export default function TestPage() {
       lastViolationTime = now;
 
       const currentStrikes = strikeCountRef.current;
-      const strikeKey = `cbt_strikes_${encodeURIComponent(safeTitle)}`;
+      const strikeKey = `cbt_strikes_${encodeURIComponent(storageIdentity)}`;
       if (currentStrikes === 0) {
         strikeCountRef.current = 1;
         setStrikeCount(1);
@@ -613,11 +616,12 @@ export default function TestPage() {
 
   function updateResponse(
     patch: Partial<UserResponse>,
-    idx: number = currentIdx
+    idx: number = safeIdx
   ) {
+    const clampedIdx = Math.min(Math.max(0, idx), testData!.questions.length - 1);
     setResponses((prev) => {
       const copy = [...prev];
-      copy[idx] = { ...copy[idx], ...patch };
+      copy[clampedIdx] = { ...copy[clampedIdx], ...patch };
       return copy;
     });
   }
@@ -740,6 +744,11 @@ export default function TestPage() {
       }}
     >
       {/* ═══ TOP BAR ═══ */}
+      {navNotice && (
+        <div className="bg-amber-500 text-slate-950 text-xs font-extrabold px-4 py-2 text-center shadow-sm">
+          {navNotice}
+        </div>
+      )}
       <header className="w-full max-w-full overflow-hidden border-b border-slate-200 bg-white px-2 sm:px-4 py-2 sm:py-2.5 shadow-sm shrink-0">
         <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-4 w-full max-w-full">
           {/* Left: Brand logo & Title */}

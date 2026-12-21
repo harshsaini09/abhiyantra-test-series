@@ -518,7 +518,7 @@ export default function SettingsPage() {
                   <div>
                     <h2 className="text-base sm:text-lg font-extrabold text-slate-900">Competitive Exam Track</h2>
                     <p className="text-xs text-slate-500">
-                      Switch between GATE and JEE Mains, change your GATE paper branch, or opt out anytime.
+                      Switch between GATE, JEE Mains, and IIT JAM, change your GATE branch, or opt out anytime.
                     </p>
                   </div>
                 </div>

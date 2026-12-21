@@ -1,10 +1,10 @@
-import express, { Request, Response } from 'express';
+import express, { Request, Response, NextFunction } from 'express';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import { prisma, isDbConfigured } from './db.js';
 import { ingestQuestions, IngestTestInput } from './ingest.js';
 import { computeContentHash } from './contentHash.js';
-import authRouter, { verifyUserToken, resolveLiveAuthUser, requireAuth, requireAdmin, requireTeacherOrAdmin, isStaffUser } from './auth.js';
+import authRouter, { AuthenticatedRequest, verifyUserToken, resolveLiveAuthUser, requireAuth, requireAdmin, requireTeacherOrAdmin, isStaffUser } from './auth.js';
 import { hasExamPassAccess } from './lib/passAccess.js';
 import reportCardsRouter from './reportCards.js';
 import mistakesRouter from './mistakes.js';
@@ -23,19 +23,55 @@ import youtubeRouter from './youtube.js';
 import path from 'path';
 
 const app = express();
+app.disable('x-powered-by');
+app.set('trust proxy', 1);
 
 const allowedOriginPatterns = [
-  /^https?:\/\/localhost(:\d+)?$/,
-  /^https?:\/\/127\.0\.0\.1(:\d+)?$/,
-  /^https:\/\/abhiyantra-test-series(-[a-zA-Z0-9-]+)?\.vercel\.app$/,
+  /^https:\/\/abhiyantra-test-series\.vercel\.app$/,
   /^https:\/\/([a-zA-Z0-9-]+\.)?abhiyantra\.in$/,
 ];
+if (process.env.NODE_ENV !== 'production') {
+  allowedOriginPatterns.push(/^https?:\/\/localhost(:\d+)?$/, /^https?:\/\/127\.0\.0\.1(:\d+)?$/);
+}
 for (const envUrl of [process.env.FRONTEND_URL, process.env.APP_URL]) {
   if (envUrl && envUrl.trim()) {
-    const escaped = envUrl.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const escaped = envUrl.trim().replace(/\/+$/, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     allowedOriginPatterns.push(new RegExp(`^${escaped}$`));
   }
 }
+
+app.use((_req: Request, res: Response, next: NextFunction) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(self), microphone=(), geolocation=()');
+  next();
+});
+
+const rateLimitStore = new Map<string, { count: number; resetAt: number }>();
+function createRateLimiter(windowMs: number, maxRequests: number, keyPrefix: string) {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    const now = Date.now();
+    const ip = String(req.ip || req.headers['x-forwarded-for'] || 'unknown').split(',')[0].trim();
+    const key = `${keyPrefix}:${ip}`;
+    const entry = rateLimitStore.get(key);
+    if (!entry || entry.resetAt <= now) {
+      if (rateLimitStore.size > 5000) rateLimitStore.clear();
+      rateLimitStore.set(key, { count: 1, resetAt: now + windowMs });
+      next();
+      return;
+    }
+    entry.count += 1;
+    if (entry.count > maxRequests) {
+      res.status(429).json({ error: 'Too many requests. Please wait a moment and try again.' });
+      return;
+    }
+    next();
+  };
+}
+const authRateLimiter = createRateLimiter(60_000, 30, 'auth');
+const paymentRateLimiter = createRateLimiter(60_000, 20, 'pay');
+const feedRateLimiter = createRateLimiter(60_000, 60, 'feed');
 
 app.use(
   cors({
@@ -61,6 +97,8 @@ app.use(
 );
 
 // ─── Mount Auth, Report Cards, Mistakes, Bookmarks, Analytics, Payments ───
+app.use('/api/auth/google', authRateLimiter);
+app.use('/auth/google', authRateLimiter);
 app.use('/api/auth', authRouter);
 app.use('/auth', authRouter);
 app.use('/api/report-cards', reportCardsRouter);
@@ -71,10 +109,12 @@ app.use('/api/bookmarks', bookmarksRouter);
 app.use('/bookmarks', bookmarksRouter);
 app.use('/api/analytics', analyticsRouter);
 app.use('/analytics', analyticsRouter);
-app.use('/api/payment', paymentsRouter);
-app.use('/payment', paymentsRouter);
+app.use('/api/payment', paymentRateLimiter, paymentsRouter);
+app.use('/payment', paymentRateLimiter, paymentsRouter);
 
 // ─── Razorpay Standard Checkout Routes (POST /api/create-order & /api/verify-payment) ───
+app.use('/api/create-order', paymentRateLimiter);
+app.use('/api/verify-payment', paymentRateLimiter);
 app.use('/api', razorpayRouter);
 app.use('/', razorpayRouter);
 
@@ -174,7 +214,7 @@ const handleIngest = async (req: Request, res: Response) => {
     res.status(500).json({
       success: false,
       stats: { totalProcessed: 0, newInserted: 0, duplicatesSkipped: 0, insertedIds: [] },
-      message: error instanceof Error ? `Ingest failed: ${error.message}` : 'Ingest failed.',
+      message: 'Question ingestion failed.',
     });
   }
 };
@@ -401,7 +441,7 @@ const handleHierarchy = async (req: Request, res: Response) => {
   const effectiveCategory =
     liveUser && liveUser.role === 'STUDENT' && !isStaff && liveUser.targetExam
       ? liveUser.targetExam
-      : examCategory && typeof examCategory === 'string' && ['GATE', 'JEE_MAINS', 'OTHER'].includes(examCategory.toUpperCase())
+      : examCategory && typeof examCategory === 'string' && ['GATE', 'JEE_MAINS', 'IIT_JAM', 'OTHER'].includes(examCategory.toUpperCase())
       ? examCategory.toUpperCase()
       : null;
 
@@ -498,7 +538,7 @@ const handleQuestions = async (req: Request, res: Response) => {
     const enforcedTrack =
       liveUser && liveUser.role === 'STUDENT' && !isStaff && liveUser.targetExam
         ? liveUser.targetExam
-        : examCategory && typeof examCategory === 'string' && ['GATE', 'JEE_MAINS', 'OTHER'].includes(examCategory.toUpperCase())
+        : examCategory && typeof examCategory === 'string' && ['GATE', 'JEE_MAINS', 'IIT_JAM', 'OTHER'].includes(examCategory.toUpperCase())
         ? examCategory.toUpperCase()
         : null;
 
@@ -565,20 +605,21 @@ app.get('/api/questions', requireAuth, handleQuestions);
 app.get('/questions', requireAuth, handleQuestions);
 
 // ─── 5b. Bloomscroll Infinite Question Feed (Strictly Track & Branch Isolated) ───
-const handleQuestionFeed = async (req: Request, res: Response) => {
+const handleQuestionFeed = async (req: AuthenticatedRequest, res: Response) => {
   if (!isDbConfigured || !prisma) {
     res.status(200).json({ questions: [], totalAvailable: 0 });
     return;
   }
   try {
-    const token =
-      req.cookies?.token ||
-      (req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.slice(7) : null);
-    const user = await resolveLiveAuthUser(token ? verifyUserToken(token) : null);
+    const user = req.user;
+    if (!user) {
+      res.status(401).json({ error: 'Authentication required.' });
+      return;
+    }
     const isTeacherOrAdmin = isStaffUser(user);
 
     if (!isTeacherOrAdmin) {
-      if (!user?.targetExam) {
+      if (!user.targetExam) {
         res.status(403).json({ error: 'Please complete your exam track onboarding first.' });
         return;
       }
@@ -590,7 +631,7 @@ const handleQuestionFeed = async (req: Request, res: Response) => {
 
     const { examCategory, gatePaper, subjectId, topicId, sectionMode, excludeIds, limit } = req.query;
     const parsedLimit = Number(limit);
-    const take = limit && Number.isFinite(parsedLimit) ? Math.min(30, Math.max(1, Math.trunc(parsedLimit))) : 15;
+    const take = limit && Number.isFinite(parsedLimit) ? Math.min(15, Math.max(1, Math.trunc(parsedLimit))) : 15;
 
     const where: Record<string, unknown> = { isArchived: false };
 
@@ -712,20 +753,21 @@ const handleQuestionFeed = async (req: Request, res: Response) => {
     res.status(200).json({ questions: [], totalAvailable: 0 });
   }
 };
-app.get('/api/questions/feed', requireAuth, handleQuestionFeed);
-app.get('/questions/feed', requireAuth, handleQuestionFeed);
+app.get('/api/questions/feed', feedRateLimiter, requireAuth, handleQuestionFeed);
+app.get('/questions/feed', feedRateLimiter, requireAuth, handleQuestionFeed);
 
 // ─── 6. Single Question by ID ───
-const handleQuestionById = async (req: Request, res: Response) => {
+const handleQuestionById = async (req: AuthenticatedRequest, res: Response) => {
   if (!isDbConfigured || !prisma) {
     res.status(503).json({ error: 'Database not connected.' });
     return;
   }
   try {
-    const token =
-      req.cookies?.token ||
-      (req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.slice(7) : null);
-    const liveUser = await resolveLiveAuthUser(token ? verifyUserToken(token) : null);
+    const liveUser = req.user;
+    if (!liveUser) {
+      res.status(401).json({ error: 'Authentication required.' });
+      return;
+    }
     const isStaff = isStaffUser(liveUser);
 
     const id = Number(req.params.id);
@@ -746,7 +788,7 @@ const handleQuestionById = async (req: Request, res: Response) => {
       return;
     }
 
-    if (!isStaff && liveUser) {
+    if (!isStaff) {
       if (!liveUser.targetExam) {
         res.status(403).json({ error: 'Please complete your exam track onboarding first.' });
         return;
@@ -808,7 +850,7 @@ const handleCreateQuestion = async (req: Request, res: Response) => {
     const safeUrlOrNull = (val: unknown): string | null => {
       if (typeof val !== 'string' || !val.trim()) return null;
       const trimmed = val.trim();
-      if (trimmed.startsWith('/diagrams/') || trimmed.startsWith('data:image/')) return trimmed;
+      if (trimmed.startsWith('/diagrams/') || /^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(trimmed)) return trimmed;
       try {
         const u = new URL(trimmed);
         return u.protocol === 'https:' || u.protocol === 'http:' ? trimmed : null;
@@ -817,7 +859,13 @@ const handleCreateQuestion = async (req: Request, res: Response) => {
       }
     };
 
-    const cleanExamCat = ['GATE', 'JEE_MAINS', 'OTHER'].includes(String(examCategory || '').toUpperCase())
+    const normalizedType = String(type).trim().toUpperCase();
+    if (!['MCQ', 'MSQ', 'NAT', 'DESCRIPTIVE'].includes(normalizedType)) {
+      res.status(400).json({ error: 'Invalid question type. Allowed: MCQ, MSQ, NAT, DESCRIPTIVE.' });
+      return;
+    }
+
+    const cleanExamCat = ['GATE', 'JEE_MAINS', 'IIT_JAM', 'OTHER'].includes(String(examCategory || '').toUpperCase())
       ? String(examCategory).toUpperCase()
       : 'GATE';
     const cleanGatePaper = cleanExamCat === 'GATE' && gatePaper && gatePaper !== 'ALL' ? String(gatePaper).toUpperCase() : null;
@@ -842,14 +890,14 @@ const handleCreateQuestion = async (req: Request, res: Response) => {
       update: {},
     });
 
-    const contentHash = computeContentHash(question, type, options);
+    const contentHash = computeContentHash(question, normalizedType, options);
 
     const created = await prisma.question.create({
       data: {
         contentHash,
         subjectId: subjectRecord.id,
         topicId: topicRecord.id,
-        type,
+        type: normalizedType,
         marks: parsedMarks,
         questionText: question.trim(),
         optionsJson: options ? JSON.stringify(options) : null,
@@ -1007,7 +1055,7 @@ const handleCustomTest = async (req: Request, res: Response) => {
     const effectiveTrack =
       !isStaff && liveUser?.targetExam
         ? liveUser.targetExam
-        : examCategory && ['GATE', 'JEE_MAINS', 'OTHER'].includes(String(examCategory).toUpperCase())
+        : examCategory && ['GATE', 'JEE_MAINS', 'IIT_JAM', 'OTHER'].includes(String(examCategory).toUpperCase())
         ? String(examCategory).toUpperCase()
         : null;
     const studentGatePaper =

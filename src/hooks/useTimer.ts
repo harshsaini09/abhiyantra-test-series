@@ -31,22 +31,18 @@ export function useTimer(
     if (!isActive) return;
 
     const id = setInterval(() => {
-      setRemainingSeconds((prev) => {
-        if (prev <= 1) {
-          clearInterval(id);
-          if (!hasExpiredRef.current) {
-            hasExpiredRef.current = true;
-            // Fire onExpire asynchronously to avoid state-update-during-render
-            setTimeout(() => onExpireRef.current(), 0);
-          }
-          return 0;
-        }
-        return prev - 1;
-      });
+      setRemainingSeconds((prev) => (prev <= 1 ? 0 : prev - 1));
     }, 1000);
 
     return () => clearInterval(id);
   }, [isActive]);
+
+  useEffect(() => {
+    if (isActive && remainingSeconds === 0 && !hasExpiredRef.current) {
+      hasExpiredRef.current = true;
+      onExpireRef.current();
+    }
+  }, [remainingSeconds, isActive]);
 
   const isWarning = remainingSeconds < 300; // less than 5 minutes
 

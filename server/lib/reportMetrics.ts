@@ -1,7 +1,7 @@
 import type { Response } from 'express';
 
-export type CanonicalExamCategory = 'GATE' | 'JEE_MAINS' | 'OTHER';
-export type ReportScope = 'ALL' | 'COMPETITIVE' | 'ACADEMICS' | 'GATE' | 'JEE_MAINS' | 'OTHER';
+export type CanonicalExamCategory = 'GATE' | 'JEE_MAINS' | 'IIT_JAM' | 'OTHER';
+export type ReportScope = 'ALL' | 'COMPETITIVE' | 'ACADEMICS' | 'GATE' | 'JEE_MAINS' | 'IIT_JAM' | 'OTHER';
 
 export interface DeduplicatableReportCard {
   id?: string;
@@ -31,6 +31,7 @@ export interface CategoryBreakdownCounts {
   academics: number;
   gate: number;
   jeeMains: number;
+  iitJam: number;
   other: number;
 }
 
@@ -38,6 +39,7 @@ export function normalizeExamCategory(raw?: unknown): CanonicalExamCategory {
   const val = String(raw || '').trim().toUpperCase();
   if (val === 'OTHER' || val === 'ACADEMICS' || val === 'BOARD' || val === 'SCHOOL') return 'OTHER';
   if (val === 'JEE_MAINS' || val === 'JEE' || val === 'JEE_MAIN') return 'JEE_MAINS';
+  if (val === 'IIT_JAM' || val === 'JAM') return 'IIT_JAM';
   return 'GATE';
 }
 
@@ -52,11 +54,13 @@ export function parseReportScope(
   if (s === 'ACADEMICS' || s === 'OTHER') return 'ACADEMICS';
   if (s === 'GATE') return 'GATE';
   if (s === 'JEE_MAINS' || s === 'JEE' || s === 'JEE_MAIN') return 'JEE_MAINS';
+  if (s === 'IIT_JAM' || s === 'JAM') return 'IIT_JAM';
 
   const cat = String(rawExamCategory || '').trim().toUpperCase();
   if (cat === 'OTHER' || cat === 'ACADEMICS') return 'ACADEMICS';
   if (cat === 'GATE') return 'GATE';
   if (cat === 'JEE_MAINS' || cat === 'JEE') return 'JEE_MAINS';
+  if (cat === 'IIT_JAM' || cat === 'JAM') return 'IIT_JAM';
 
   return defaultScope;
 }
@@ -64,19 +68,21 @@ export function parseReportScope(
 export function matchesReportScope(examCategory: string | null | undefined, scope: ReportScope): boolean {
   const cat = normalizeExamCategory(examCategory);
   if (scope === 'ALL') return true;
-  if (scope === 'COMPETITIVE') return cat === 'GATE' || cat === 'JEE_MAINS';
+  if (scope === 'COMPETITIVE') return cat === 'GATE' || cat === 'JEE_MAINS' || cat === 'IIT_JAM';
   if (scope === 'ACADEMICS' || scope === 'OTHER') return cat === 'OTHER';
   if (scope === 'GATE') return cat === 'GATE';
   if (scope === 'JEE_MAINS') return cat === 'JEE_MAINS';
+  if (scope === 'IIT_JAM') return cat === 'IIT_JAM';
   return true;
 }
 
 export function buildPrismaExamCategoryWhere(scope: ReportScope): Record<string, unknown> {
   if (scope === 'ALL') return {};
-  if (scope === 'COMPETITIVE') return { examCategory: { in: ['GATE', 'JEE_MAINS'] } };
+  if (scope === 'COMPETITIVE') return { examCategory: { in: ['GATE', 'JEE_MAINS', 'IIT_JAM'] } };
   if (scope === 'ACADEMICS' || scope === 'OTHER') return { examCategory: 'OTHER' };
   if (scope === 'GATE') return { examCategory: 'GATE' };
   if (scope === 'JEE_MAINS') return { examCategory: 'JEE_MAINS' };
+  if (scope === 'IIT_JAM') return { examCategory: 'IIT_JAM' };
   return {};
 }
 
@@ -154,19 +160,22 @@ export function computeReportMetrics(cards: DeduplicatableReportCard[]): Compute
 export function computeCategoryCounts(cards: Array<{ examCategory?: string | null }>): CategoryBreakdownCounts {
   let gate = 0;
   let jeeMains = 0;
+  let iitJam = 0;
   let other = 0;
   for (const c of cards) {
     const cat = normalizeExamCategory(c.examCategory);
     if (cat === 'OTHER') other++;
     else if (cat === 'JEE_MAINS') jeeMains++;
+    else if (cat === 'IIT_JAM') iitJam++;
     else gate++;
   }
   return {
     all: cards.length,
-    competitive: gate + jeeMains,
+    competitive: gate + jeeMains + iitJam,
     academics: other,
     gate,
     jeeMains,
+    iitJam,
     other,
   };
 }

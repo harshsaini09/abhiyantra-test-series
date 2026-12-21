@@ -140,6 +140,9 @@ export default function PageCropFilterModal({
       const rotated = await rotateDataUrl90(workingRaw);
       setWorkingRaw(rotated.dataUrl);
       setCrop(DEFAULT_CROP);
+    } catch (err) {
+      console.error('Image rotation failed:', err);
+      alert('Could not rotate this image on your browser. Please retry or select another photo.');
     } finally {
       setProcessing(false);
     }
@@ -151,6 +154,9 @@ export default function PageCropFilterModal({
       const activeCrop = showCropBox ? crop : { x: 0, y: 0, w: 1, h: 1 };
       const output = await cropAndScanDataUrl(workingRaw, activeCrop, scanMode);
       onConfirm(output, workingRaw);
+    } catch (err) {
+      console.error('Image processing failed:', err);
+      alert('Could not process this page (browser memory limit). Try Original mode or a smaller photo.');
     } finally {
       setProcessing(false);
     }

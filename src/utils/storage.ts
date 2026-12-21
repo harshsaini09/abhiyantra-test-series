@@ -5,12 +5,17 @@ import type { TestState } from '../types';
 
 const STORAGE_KEY = 'gate-mock-test-state';
 
+function resolveTestStorageKey(testData?: { id?: string | null; title?: string } | null): string {
+  const raw = testData?.id || testData?.title || '';
+  return raw ? `cbt_sec_${encodeURIComponent(raw)}` : '';
+}
+
 export function saveTestState(state: TestState): void {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     // Cross-storage tamper-proof security backup
-    if (state.testData?.title) {
-      const securityKey = `cbt_sec_${encodeURIComponent(state.testData.title)}`;
+    const securityKey = resolveTestStorageKey(state.testData);
+    if (securityKey) {
       const payload = {
         strikeCount: state.strikeCount || 0,
         sessionId: state.sessionId,
@@ -33,8 +38,8 @@ export function loadTestState(): TestState | null {
     const parsed = JSON.parse(raw) as TestState;
 
     // Cross-verify strikes with security backup keys
-    if (parsed.testData?.title) {
-      const securityKey = `cbt_sec_${encodeURIComponent(parsed.testData.title)}`;
+    const securityKey = resolveTestStorageKey(parsed.testData);
+    if (securityKey) {
       let localStrikes = 0;
       let sessionStrikes = 0;
       try {
@@ -53,11 +58,11 @@ export function loadTestState(): TestState | null {
   }
 }
 
-export function clearTestState(testTitle?: string): void {
+export function clearTestState(testKeyOrTitle?: string): void {
   try {
     localStorage.removeItem(STORAGE_KEY);
-    if (testTitle) {
-      const securityKey = `cbt_sec_${encodeURIComponent(testTitle)}`;
+    if (testKeyOrTitle) {
+      const securityKey = `cbt_sec_${encodeURIComponent(testKeyOrTitle)}`;
       localStorage.removeItem(securityKey);
       try {
         sessionStorage.removeItem(securityKey);

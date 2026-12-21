@@ -259,7 +259,7 @@ router.post('/', requireTeacherOrAdmin, async (req: AuthenticatedRequest, res: R
 
     if (isPrivileged && linkedTestId && req.body?.opensAt !== undefined) {
       await prisma.publishedTest.updateMany({
-        where: { id: linkedTestId },
+        where: req.user?.role === 'ADMIN' ? { id: linkedTestId } : { id: linkedTestId, creatorId: req.user!.id },
         data: { opensAt: parseScheduledDate(req.body.opensAt) },
       });
       clearOfficialTestsCache();
@@ -339,8 +339,22 @@ router.patch('/:id', requireTeacherOrAdmin, async (req: AuthenticatedRequest, re
     };
 
     const data: Record<string, unknown> = {};
-    if (req.body?.title !== undefined) data.title = String(req.body.title).trim().slice(0, 200);
-    if (req.body?.description !== undefined) data.description = String(req.body.description).trim().slice(0, 3000);
+    if (req.body?.title !== undefined) {
+      const nextTitle = String(req.body.title).trim().slice(0, 200);
+      if (!nextTitle) {
+        res.status(400).json({ error: 'Title cannot be empty.' });
+        return;
+      }
+      data.title = nextTitle;
+    }
+    if (req.body?.description !== undefined) {
+      const nextDesc = String(req.body.description).trim().slice(0, 3000);
+      if (!nextDesc) {
+        res.status(400).json({ error: 'Description cannot be empty.' });
+        return;
+      }
+      data.description = nextDesc;
+    }
     if (req.body?.category !== undefined) data.category = normalizeCategory(req.body.category);
     if (req.body?.targetTrack !== undefined) {
       const nextTrack = normalizeAnnouncementTrack(req.body.targetTrack, 'BOARDS');

@@ -8,6 +8,23 @@ const router = Router();
 // Master Admin Email
 export const ADMIN_EMAIL = 'harshsaini0912@gmail.com';
 
+/** Enroll a user in the skill course matching a `skill-*` planId without touching competitive passes */
+export async function activateSkillCoursePurchase(userId: string, planId: string): Promise<void> {
+  if (!isDbConfigured || !prisma) return;
+  const slug = planId === 'skill-python-basic' ? 'python-basic' : planId.replace(/^skill-/, '');
+  const course = await prisma.course.findFirst({
+    where: { slug },
+    select: { id: true },
+  });
+  if (course) {
+    await prisma.courseEnrollment.upsert({
+      where: { userId_courseId: { userId, courseId: course.id } },
+      update: {},
+      create: { userId, courseId: course.id },
+    });
+  }
+}
+
 // Configurable UPI details (0% fee, direct payment to owner)
 export const UPI_PAYEE_ID = process.env.UPI_PAYEE_ID || 'harshsaini0912@okhdfcbank';
 export const UPI_PAYEE_NAME = process.env.UPI_PAYEE_NAME || 'Abhiyantra Test Series';
@@ -447,10 +464,17 @@ router.post('/admin/verify', requireAuth, async (req: AuthenticatedRequest, res:
 
     const payment = await prisma.paymentRecord.findUnique({
       where: { id: paymentId },
+      include: { user: { select: { email: true } } },
     });
 
     if (!payment) {
       res.status(404).json({ error: 'Payment record not found.' });
+      return;
+    }
+
+    const plan = status === 'VERIFIED' ? ALL_KNOWN_PLANS.find((p) => p.id === payment.planId) : undefined;
+    if (status === 'VERIFIED' && !plan) {
+      res.status(400).json({ error: `Unknown subscription planId "${payment.planId}" on payment record.` });
       return;
     }
 
@@ -464,25 +488,26 @@ router.post('/admin/verify', requireAuth, async (req: AuthenticatedRequest, res:
       },
     });
 
-    // If rejected or reverted to pending, revoke user subscription unless they have another non-expired VERIFIED payment
+    // If rejected or reverted to pending, revoke user subscription unless they have another non-expired VERIFIED competitive payment
     if (status === 'REJECTED' || status === 'PENDING') {
       const otherVerified = await prisma.paymentRecord.findMany({
         where: {
           userId: payment.userId,
           id: { not: paymentId },
           status: 'VERIFIED',
+          NOT: { planId: { startsWith: 'skill-' } },
         },
         orderBy: { verifiedAt: 'desc' },
       });
 
       const now = Date.now();
       const validRemaining = otherVerified.find((p) => {
-        const plan = ALL_KNOWN_PLANS.find((pl) => pl.id === p.planId) || PLANS[0];
+        const remPlan = ALL_KNOWN_PLANS.find((pl) => pl.id === p.planId) || PLANS[0];
         const baseMs = (p.verifiedAt || p.createdAt).getTime();
-        return baseMs + plan.durationDays * 24 * 60 * 60 * 1000 > now;
+        return baseMs + remPlan.durationDays * 24 * 60 * 60 * 1000 > now;
       });
 
-      if (!validRemaining) {
+      if (!validRemaining && !payment.planId.startsWith('skill-')) {
         await prisma.user.update({
           where: { id: payment.userId },
           data: {
@@ -491,39 +516,38 @@ router.post('/admin/verify', requireAuth, async (req: AuthenticatedRequest, res:
             subscriptionUntil: null,
           },
         });
-        invalidateLiveAuthUserCache(payment.userId);
+        if (payment.user?.email) invalidateLiveAuthUserCache(payment.user.email);
       }
-    } else if (status === 'VERIFIED') {
-      const plan = ALL_KNOWN_PLANS.find((p) => p.id === payment.planId);
-      if (!plan) {
-        res.status(400).json({ error: `Unknown subscription planId "${payment.planId}" on payment record.` });
-        return;
-      }
-      const newExpiry = new Date(Date.now() + plan.durationDays * 24 * 60 * 60 * 1000);
-      const targetUser = await prisma.user.findUnique({
-        where: { id: payment.userId },
-        select: { isSubscribed: true, subscriptionTier: true, subscriptionUntil: true },
-      });
-      const existingUntil =
-        targetUser?.isSubscribed && targetUser.subscriptionUntil && new Date(targetUser.subscriptionUntil) > new Date()
-          ? new Date(targetUser.subscriptionUntil)
-          : null;
-      const existingScope = getPassExamScope({ subscriptionTier: targetUser?.subscriptionTier });
-      const newScope = getPassExamScope({ subscriptionTier: plan.id });
-      const keepHigherTier =
-        existingUntil &&
-        existingScope === newScope &&
-        getPassTierRank(targetUser?.subscriptionTier) > getPassTierRank(plan.id);
+    } else if (status === 'VERIFIED' && plan) {
+      if (plan.id.startsWith('skill-')) {
+        await activateSkillCoursePurchase(payment.userId, plan.id);
+      } else {
+        const newExpiry = new Date(Date.now() + plan.durationDays * 24 * 60 * 60 * 1000);
+        const targetUser = await prisma.user.findUnique({
+          where: { id: payment.userId },
+          select: { isSubscribed: true, subscriptionTier: true, subscriptionUntil: true },
+        });
+        const existingUntil =
+          targetUser?.isSubscribed && targetUser.subscriptionUntil && new Date(targetUser.subscriptionUntil) > new Date()
+            ? new Date(targetUser.subscriptionUntil)
+            : null;
+        const existingScope = getPassExamScope({ subscriptionTier: targetUser?.subscriptionTier });
+        const newScope = getPassExamScope({ subscriptionTier: plan.id });
+        const keepHigherTier =
+          existingUntil &&
+          existingScope === newScope &&
+          getPassTierRank(targetUser?.subscriptionTier) > getPassTierRank(plan.id);
 
-      await prisma.user.update({
-        where: { id: payment.userId },
-        data: {
-          isSubscribed: true,
-          subscriptionTier: keepHigherTier ? targetUser!.subscriptionTier : plan.id,
-          subscriptionUntil: existingUntil && existingUntil > newExpiry ? existingUntil : newExpiry,
-        },
-      });
-      invalidateLiveAuthUserCache(payment.userId);
+        await prisma.user.update({
+          where: { id: payment.userId },
+          data: {
+            isSubscribed: true,
+            subscriptionTier: keepHigherTier ? targetUser!.subscriptionTier : plan.id,
+            subscriptionUntil: existingUntil && existingUntil > newExpiry ? existingUntil : newExpiry,
+          },
+        });
+        if (payment.user?.email) invalidateLiveAuthUserCache(payment.user.email);
+      }
     }
 
     res.json({

@@ -38,6 +38,7 @@ function validateLinkedTestForStudent(
   linkedTest: {
     examCategory: string;
     gatePaper?: string | null;
+    academicClass?: string | null;
     category?: string | null;
     isFree: boolean;
     opensAt: Date | null;
@@ -49,6 +50,9 @@ function validateLinkedTestForStudent(
   }
   if (user.targetExam && linkedTest.examCategory !== 'OTHER' && linkedTest.examCategory !== user.targetExam) {
     return 'Access restricted to your enrolled exam track.';
+  }
+  if (linkedTest.examCategory === 'OTHER' && user.academicClass && linkedTest.academicClass && linkedTest.academicClass !== 'ALL' && linkedTest.academicClass !== user.academicClass) {
+    return 'Access restricted to your enrolled class.';
   }
   if (user.targetExam === 'GATE' && linkedTest.examCategory === 'GATE') {
     if (!user.gateSubject) {
@@ -73,7 +77,7 @@ function validateLinkedTestForStudent(
     linkedTest.category === 'FULL_MOCK' &&
     isBoosterOnlyTier(user.subscriptionTier)
   ) {
-    return 'Full-length Mock papers require the ₹59 Complete Pro Pass.';
+    return 'Full-length Mock papers require the Complete Pro Pass.';
   }
   return null;
 }
@@ -192,6 +196,7 @@ router.post('/', async (req: AuthenticatedRequest, res: Response): Promise<void>
             id: true,
             examCategory: true,
             gatePaper: true,
+            academicClass: true,
             category: true,
             isFree: true,
             opensAt: true,
@@ -206,6 +211,7 @@ router.post('/', async (req: AuthenticatedRequest, res: Response): Promise<void>
             id: true,
             examCategory: true,
             gatePaper: true,
+            academicClass: true,
             category: true,
             isFree: true,
             opensAt: true,
@@ -224,13 +230,9 @@ router.post('/', async (req: AuthenticatedRequest, res: Response): Promise<void>
     }
 
     const sanitizedExamCat =
-      user.targetExam && examCategory !== 'OTHER'
-        ? user.targetExam
-        : examCategory === 'JEE_MAINS'
-        ? 'JEE_MAINS'
-        : examCategory === 'OTHER'
-        ? 'OTHER'
-        : 'GATE';
+      user.targetExam && user.targetExam !== 'SKILLS' && examCategory !== 'OTHER'
+        ? normalizeExamCategory(user.targetExam)
+        : normalizeExamCategory(examCategory);
 
     const finalExamCategory = linkedTest
       ? normalizeExamCategory(linkedTest.examCategory)
@@ -419,7 +421,17 @@ router.post('/sync', async (req: AuthenticatedRequest, res: Response): Promise<v
         select: { testTitle: true, mode: true, score: true, submittedAt: true },
       }),
       prisma.publishedTest.findMany({
-        select: { id: true, title: true, examCategory: true, gatePaper: true, isOfficial: true },
+        select: {
+          id: true,
+          title: true,
+          examCategory: true,
+          gatePaper: true,
+          academicClass: true,
+          category: true,
+          isFree: true,
+          opensAt: true,
+          isOfficial: true,
+        },
       }),
     ]);
     const testById = new Map(allTests.map((t) => [t.id, t]));
@@ -456,6 +468,10 @@ router.post('/sync', async (req: AuthenticatedRequest, res: Response): Promise<v
         ? testById.get(String(card.publishedTestId))
         : testByNormTitle.get(cardTitle.toLowerCase());
 
+      if (matchedTest && validateLinkedTestForStudent(user, matchedTest)) {
+        continue;
+      }
+
       const sInt = (v: unknown) => (Number.isFinite(Number(v)) ? Math.max(0, Math.round(Number(v))) : 0);
       const sNum = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
       const cardExamCat = matchedTest
@@ -464,6 +480,8 @@ router.post('/sync', async (req: AuthenticatedRequest, res: Response): Promise<v
         ? 'OTHER'
         : card.examCategory === 'JEE_MAINS'
         ? 'JEE_MAINS'
+        : card.examCategory === 'IIT_JAM'
+        ? 'IIT_JAM'
         : user.targetExam && user.targetExam !== 'SKILLS'
         ? normalizeExamCategory(user.targetExam)
         : 'GATE';

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { GoogleLogin } from '@react-oauth/google';
 import { ArrowLeft, Loader2, Lock, ShieldCheck, X } from 'lucide-react';
@@ -21,11 +21,26 @@ export function AuthGateModal({
   onAuthenticated,
 }: AuthGateModalProps) {
   const { login } = useAuth();
+  const [authError, setAuthError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) {
+      setAuthError(null);
+      return;
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
 
   if (!open) return null;
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto"
       onClick={onClose}
     >
@@ -63,16 +78,24 @@ export function AuthGateModal({
             <ShieldCheck className="w-4 h-4 text-emerald-600" />
             <span>Free &amp; instant sign-in with your Google email ID</span>
           </div>
+          {authError && (
+            <p className="text-xs font-bold text-rose-600 text-center">{authError}</p>
+          )}
           <GoogleLogin
             onSuccess={async (credentialResponse) => {
+              setAuthError(null);
               if (credentialResponse.credential) {
-                await login(credentialResponse.credential);
-                onClose();
-                onAuthenticated?.();
+                const ok = await login(credentialResponse.credential);
+                if (ok) {
+                  onClose();
+                  onAuthenticated?.();
+                } else {
+                  setAuthError('Sign in could not be verified. Please try again.');
+                }
               }
             }}
             onError={() => {
-              console.error('Google Sign In failed');
+              setAuthError('Google Sign-In window closed or failed. Please try again.');
             }}
             shape="pill"
             size="large"

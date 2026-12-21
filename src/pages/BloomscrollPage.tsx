@@ -65,17 +65,25 @@ export default function BloomscrollPage() {
 
   // Strictly lock students to their enrolled track & branch
   const isStudentLocked = Boolean(user && user.role === 'STUDENT' && !isTeacherOrAdmin && user.targetExam);
-  const studentLockedExam: 'GATE' | 'JEE_MAINS' | 'OTHER' =
-    user?.targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : user?.targetExam === 'OTHER' ? 'OTHER' : 'GATE';
+  const studentLockedExam: 'GATE' | 'JEE_MAINS' | 'IIT_JAM' | 'OTHER' =
+    user?.targetExam === 'JEE_MAINS'
+      ? 'JEE_MAINS'
+      : user?.targetExam === 'IIT_JAM'
+      ? 'IIT_JAM'
+      : user?.targetExam === 'OTHER'
+      ? 'OTHER'
+      : 'GATE';
   const studentLockedPaper: string | null =
     studentLockedExam === 'GATE' ? (user?.gateSubject || null) : null;
 
   // Faculty preview controls (students cannot override)
-  const [previewExam, setPreviewExam] = useState<'GATE' | 'JEE_MAINS' | 'OTHER'>(
+  const [previewExam, setPreviewExam] = useState<'GATE' | 'JEE_MAINS' | 'IIT_JAM' | 'OTHER'>(
     isStudentLocked
       ? studentLockedExam
       : targetExam === 'JEE_MAINS'
       ? 'JEE_MAINS'
+      : targetExam === 'IIT_JAM'
+      ? 'IIT_JAM'
       : targetExam === 'OTHER'
       ? 'OTHER'
       : 'GATE'
@@ -86,7 +94,7 @@ export default function BloomscrollPage() {
 
   useEffect(() => {
     if (user) {
-      if (user.targetExam === 'JEE_MAINS' || user.targetExam === 'OTHER' || user.targetExam === 'GATE') {
+      if (user.targetExam === 'JEE_MAINS' || user.targetExam === 'IIT_JAM' || user.targetExam === 'OTHER' || user.targetExam === 'GATE') {
         setPreviewExam(user.targetExam);
       }
       if (user.gateSubject === 'AE' || user.gateSubject === 'CE' || user.gateSubject === 'DA') {
@@ -447,6 +455,8 @@ export default function BloomscrollPage() {
   const trackBadge =
     effectiveExam === 'JEE_MAINS'
       ? { emoji: '⚛️', label: 'JEE Mains', cls: 'bg-cyan-500/20 text-cyan-200 border-cyan-400/30' }
+      : effectiveExam === 'IIT_JAM'
+      ? { emoji: '🔬', label: 'IIT JAM', cls: 'bg-violet-500/20 text-violet-200 border-violet-400/30' }
       : effectiveExam === 'OTHER'
       ? { emoji: '📚', label: 'School & College', cls: 'bg-amber-500/20 text-amber-200 border-amber-400/30' }
       : {
@@ -537,6 +547,20 @@ export default function BloomscrollPage() {
                   }`}
                 >
                   ⚛️ JEE
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPreviewExam('IIT_JAM');
+                    setSelectedSubjectId(undefined);
+                  }}
+                  className={`px-2 py-1 rounded-md transition cursor-pointer ${
+                    previewExam === 'IIT_JAM'
+                      ? 'bg-violet-600 text-white'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  🔬 JAM
                 </button>
               </div>
             ) : (
