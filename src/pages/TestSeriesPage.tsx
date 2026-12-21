@@ -1366,7 +1366,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
       </section>
 
       {/* Main Content Area */}
-      <main className="flex-1 max-w-6xl w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-8">
+      <main className="flex-1 min-w-0 max-w-6xl w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-8 overflow-x-hidden">
         {/* Banner for Free Users (Competitive Exams only) */}
         {!isAcademics && !hasAccess && (
           <div className="bg-gradient-to-r from-indigo-50 via-white to-amber-50 border border-indigo-200/80 rounded-2xl p-4 sm:p-6 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-4">
@@ -1472,7 +1472,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
             {/* GATE Branch Indicator or Teacher Filter */}
             {examFilter === 'GATE' && (
               isTeacherOrAdmin ? (
-                <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200 gap-1">
+                <div className="flex flex-wrap items-center bg-slate-100 p-1 rounded-xl border border-slate-200 gap-1 max-w-full">
                   <button
                     type="button"
                     onClick={() => setGateBranchFilter('ALL')}
@@ -1544,7 +1544,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
 
             {/* Faculty / Admin: Multi-Test Needs Grading Filter Toggle */}
             {isTeacherOrAdmin && (testsWithPendingCount > 0 || onlyPendingGrading) && (
-              <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200 gap-1">
+              <div className="flex flex-wrap items-center bg-slate-100 p-1 rounded-xl border border-slate-200 gap-1 max-w-full">
                 <button
                   type="button"
                   onClick={() => setPendingGradingFilter(true)}
@@ -1889,7 +1889,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                         <button
                           type="button"
                           onClick={() => setSheetQueueTest({ id: test.id, title: test.title })}
-                          className={`w-full py-2 px-4 rounded-xl font-black text-xs flex items-center justify-center gap-2 transition cursor-pointer whitespace-nowrap ${
+                          className={`w-full py-2 px-3 sm:px-4 rounded-xl font-black text-xs flex items-center justify-center gap-2 transition cursor-pointer sm:whitespace-nowrap text-center ${
                             pendingCount > 0
                               ? 'bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-sm'
                               : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold'
@@ -1923,7 +1923,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                         <button
                           disabled={launchingId === test.id}
                           onClick={() => handleLaunchOfficialTest(test.id, 'exam')}
-                          className={`relative overflow-hidden flex-1 py-2.5 sm:py-3 px-4 rounded-2xl text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md shadow-indigo-600/20 transition cursor-pointer disabled:opacity-60 whitespace-nowrap ${
+                          className={`relative overflow-hidden flex-1 min-w-[130px] py-2.5 sm:py-3 px-4 rounded-2xl text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md shadow-indigo-600/20 transition cursor-pointer disabled:opacity-60 whitespace-nowrap ${
                             launchingAction?.testId === test.id && launchingAction.mode === 'exam'
                               ? 'bg-slate-900 cursor-wait scale-[0.98]'
                               : 'bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800'
@@ -2052,39 +2052,42 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
               const progressFillClass = isEmerald ? 'bg-emerald-500' : 'bg-indigo-600';
 
               return (
-                <section className="space-y-4">
+                <section className="space-y-4 min-w-0">
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-slate-200">
-                    <div>
-                      <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 flex items-center gap-2">
+                    <div className="min-w-0">
+                      <h2 className="text-base sm:text-xl font-extrabold text-slate-900 flex items-center gap-2">
                         <span>{opts.emoji}</span>
                         <span>{opts.title}</span>
                       </h2>
                       <p className="text-xs text-slate-500 mt-0.5">{opts.subtitle}</p>
                     </div>
-                    <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto shrink-0">
                       {!isTeacherOrAdmin && user && opts.visibleTests.length > 0 && (
-                        <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-slate-200 text-[11px] font-bold text-slate-700">
-                          <span>{opts.doneCount} / {opts.visibleTests.length} Done</span>
-                          <div className="w-16 h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                        <div className="flex items-center gap-2.5 w-full sm:w-auto px-3 py-1.5 sm:py-1 rounded-xl sm:rounded-full bg-white border border-slate-200 text-[11px] font-bold text-slate-700">
+                          <span className="shrink-0">{opts.doneCount} / {opts.visibleTests.length} Done</span>
+                          <div className="flex-1 sm:w-20 h-2 sm:h-1.5 rounded-full bg-slate-100 overflow-hidden min-w-[60px]">
                             <div
                               className={`h-full ${progressFillClass} rounded-full transition-all`}
                               style={{ width: `${Math.round((opts.doneCount / opts.visibleTests.length) * 100)}%` }}
                             />
                           </div>
+                          <span className="text-[10px] font-extrabold text-slate-500 sm:hidden shrink-0">
+                            {Math.round((opts.doneCount / opts.visibleTests.length) * 100)}%
+                          </span>
                         </div>
                       )}
-                      <span className={`px-3 py-1 rounded-full text-xs font-bold border ${badgeClass}`}>
+                      <span className={`self-start sm:self-auto px-3 py-1 rounded-full text-xs font-bold border ${badgeClass}`}>
                         {opts.visibleTests.length} {opts.visibleTests.length === 1 ? 'Test' : 'Tests'}
                       </span>
                     </div>
                   </div>
 
                   {opts.subjects.length > 1 && (
-                    <div className="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap pb-1">
+                    <div className="flex flex-wrap items-center gap-1.5 pb-1">
                       <button
                         type="button"
                         onClick={() => opts.onSelectSubject('ALL')}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                        className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
                           opts.activeSubject === 'ALL' ? activeChipClass : idleChipClass
                         }`}
                       >
@@ -2095,7 +2098,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                           key={sub.label}
                           type="button"
                           onClick={() => opts.onSelectSubject(sub.label)}
-                          className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                          className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
                             opts.activeSubject === sub.label ? activeChipClass : idleChipClass
                           }`}
                         >
@@ -2239,39 +2242,42 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
               };
 
           return (
-            <div className="space-y-5">
+            <div className="space-y-5 min-w-0">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-slate-200">
-                <div>
-                  <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 flex items-center gap-2">
+                <div className="min-w-0">
+                  <h2 className="text-base sm:text-xl font-extrabold text-slate-900 flex items-center gap-2">
                     <span>{streamHeader.emoji}</span>
                     <span>{streamHeader.title}</span>
                   </h2>
                   <p className="text-xs text-slate-500 mt-0.5">{streamHeader.subtitle}</p>
                 </div>
-                <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto shrink-0">
                   {!isTeacherOrAdmin && user && visibleStreamTests.length > 0 && (
-                    <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-slate-200 text-[11px] font-bold text-slate-700">
-                      <span>{streamDoneCount} / {visibleStreamTests.length} Done</span>
-                      <div className="w-16 h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                    <div className="flex items-center gap-2.5 w-full sm:w-auto px-3 py-1.5 sm:py-1 rounded-xl sm:rounded-full bg-white border border-slate-200 text-[11px] font-bold text-slate-700">
+                      <span className="shrink-0">{streamDoneCount} / {visibleStreamTests.length} Done</span>
+                      <div className="flex-1 sm:w-20 h-2 sm:h-1.5 rounded-full bg-slate-100 overflow-hidden min-w-[60px]">
                         <div
                           className="h-full bg-emerald-500 rounded-full transition-all"
                           style={{ width: `${Math.round((streamDoneCount / visibleStreamTests.length) * 100)}%` }}
                         />
                       </div>
+                      <span className="text-[10px] font-extrabold text-slate-500 sm:hidden shrink-0">
+                        {Math.round((streamDoneCount / visibleStreamTests.length) * 100)}%
+                      </span>
                     </div>
                   )}
-                  <span className="px-3 py-1 rounded-full text-xs font-bold border bg-indigo-50 text-indigo-700 border-indigo-200">
+                  <span className="self-start sm:self-auto px-3 py-1 rounded-full text-xs font-bold border bg-indigo-50 text-indigo-700 border-indigo-200">
                     {visibleStreamTests.length} {visibleStreamTests.length === 1 ? 'Test' : 'Tests'}
                   </span>
                 </div>
               </div>
 
               {streamSubjects.length > 1 && (
-                <div className="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap pb-1">
+                <div className="flex flex-wrap items-center gap-1.5 pb-1">
                   <button
                     type="button"
                     onClick={() => setStreamSubjectTab('ALL')}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                    className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
                       activeStreamSubject === 'ALL'
                         ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
                         : 'bg-white text-slate-600 border-slate-200 hover:border-indigo-300 hover:text-indigo-700'
@@ -2284,7 +2290,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                       key={sub.label}
                       type="button"
                       onClick={() => setStreamSubjectTab(sub.label)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                      className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
                         activeStreamSubject === sub.label
                           ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
                           : 'bg-white text-slate-600 border-slate-200 hover:border-indigo-300 hover:text-indigo-700'

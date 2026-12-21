@@ -823,7 +823,7 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
           ───────────────────────────────────────────────────────────── */}
       {!user && reportCards.length === 0 ? (
         <main className="flex-1 max-w-5xl mx-auto px-4 py-12 w-full flex flex-col items-center justify-center">
-          <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xl p-8 sm:p-12 text-center max-w-2xl w-full">
+          <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xl p-5 sm:p-12 text-center max-w-2xl w-full">
             <div className="w-20 h-20 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center mx-auto mb-6 text-indigo-600 shadow-inner">
               <Trophy className="w-10 h-10" />
             </div>
@@ -1577,7 +1577,7 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
                               <button
                                 disabled={loadingDetailId === rc.id || loadingRetestId === rc.id}
                                 onClick={() => handleOpenDetail(rc)}
-                                className={`relative overflow-hidden w-full sm:w-auto px-3 py-2 rounded-xl text-xs font-bold transition shadow-xs cursor-pointer text-center whitespace-nowrap flex items-center justify-center gap-2 ${
+                                className={`relative overflow-hidden w-full sm:w-auto px-3 py-2 rounded-xl text-xs font-bold transition shadow-xs cursor-pointer text-center sm:whitespace-nowrap flex items-center justify-center gap-2 ${
                                   loadingDetailId === rc.id
                                     ? 'bg-slate-800 text-white cursor-wait scale-[0.98]'
                                     : 'bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700'
@@ -1606,7 +1606,7 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
                                   <button
                                     type="button"
                                     onClick={() => setInspectSheetCard(rc)}
-                                    className={`w-full sm:w-auto px-3 py-2 rounded-xl text-xs font-bold transition shadow-xs flex items-center justify-center gap-1.5 cursor-pointer shrink-0 border whitespace-nowrap ${
+                                    className={`w-full sm:w-auto px-3 py-2 rounded-xl text-xs font-bold transition shadow-xs flex items-center justify-center gap-1.5 cursor-pointer shrink-0 border sm:whitespace-nowrap text-center ${
                                       isGraded
                                         ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
                                         : sub.status === 'FINALIZED'
@@ -1985,7 +1985,7 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
                   <select
                     value={selectedMistakeSubject}
                     onChange={(e) => setSelectedMistakeSubject(e.target.value)}
-                    className="bg-slate-50 border border-slate-200 text-slate-700 text-xs font-medium rounded-xl px-3 py-1.5 focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
+                    className="w-full sm:w-auto max-w-full min-w-0 bg-slate-50 border border-slate-200 text-slate-700 text-xs font-medium rounded-xl px-3 py-1.5 focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
                   >
                     <option value="ALL">All Subjects</option>
                     {mistakeSubjects.map((s) => (
@@ -2150,12 +2150,12 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
               </div>
 
               {bookmarkSubjects.length > 0 && (
-                <div className="flex items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200">
+                <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200">
                   <span className="text-xs font-bold text-slate-700">Filter by Subject:</span>
                   <select
                     value={selectedBookmarkSubject}
                     onChange={(e) => setSelectedBookmarkSubject(e.target.value)}
-                    className="bg-slate-50 border border-slate-200 text-slate-700 text-xs font-medium rounded-xl px-3 py-1.5 focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
+                    className="w-full sm:w-auto max-w-full min-w-0 bg-slate-50 border border-slate-200 text-slate-700 text-xs font-medium rounded-xl px-3 py-1.5 focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
                   >
                     <option value="ALL">All Subjects</option>
                     {bookmarkSubjects.map((s) => (

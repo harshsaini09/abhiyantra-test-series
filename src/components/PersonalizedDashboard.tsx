@@ -1073,7 +1073,7 @@ export const PersonalizedDashboard: React.FC = () => {
             />
 
             {/* Quick 3 Action Tiles */}
-            <div className="grid grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
               <Link
                 to="/academics/test-series"
                 onTouchStart={() => prefetchRouteChunk('/academics/test-series')}
@@ -1547,7 +1547,7 @@ export const PersonalizedDashboard: React.FC = () => {
             </div>
 
             {/* Competitive Quick Launch Row */}
-            <div className="grid grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
               <Link
                 to="/custom-builder"
                 onTouchStart={() => prefetchRouteChunk('/custom-builder')}

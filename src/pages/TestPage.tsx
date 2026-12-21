@@ -1172,7 +1172,7 @@ export default function TestPage() {
 
       {/* ─── Bottom Navigation Bar (Sticky CBT Action Dock) ─── */}
       <footer className="sticky bottom-0 z-20 w-full max-w-full bg-white/95 backdrop-blur-md border-t border-slate-200 px-2 sm:px-6 py-2 sm:py-2.5 shadow-lg shrink-0">
-        <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-1.5 sm:gap-3 max-w-7xl mx-auto w-full">
+        <div className="flex flex-wrap md:flex-nowrap items-center justify-between gap-1.5 sm:gap-3 max-w-7xl mx-auto w-full">
           {/* Left secondary actions */}
           <div className="flex items-center gap-1.5 sm:gap-2">
             <button
@@ -1259,8 +1259,8 @@ export default function TestPage() {
 
       {/* ═══ SUBMIT MODAL ═══ */}
       {showModal && (
-        <div className="fixed inset-0 z-[10010] flex items-center justify-center bg-black/50 backdrop-blur-[2px] p-3">
-          <div className="mx-4 w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl overflow-hidden relative">
+        <div className="fixed inset-0 z-[10010] flex items-center justify-center bg-black/50 backdrop-blur-[2px] p-3 overflow-y-auto">
+          <div className="w-full max-w-md max-h-[92dvh] overflow-y-auto rounded-2xl bg-white p-4 sm:p-6 shadow-2xl relative my-auto">
             {submittingTest && (
               <div className="absolute top-0 left-0 right-0 h-1 bg-slate-100 overflow-hidden">
                 <div className="h-full w-1/2 bg-gradient-to-r from-indigo-500 via-emerald-400 to-indigo-500 rounded-full animate-submit-sweep" />
@@ -1305,7 +1305,7 @@ export default function TestPage() {
               />
             </div>
 
-            <div className="mt-6 flex gap-3">
+            <div className="mt-6 flex flex-wrap gap-3">
               <button
                 disabled={submittingTest}
                 onClick={() => setShowModal(false)}
@@ -1349,8 +1349,8 @@ export default function TestPage() {
 
       {/* ═══ Strike 1 Warning Modal ═══ */}
       {showStrike1Modal && (
-        <div className="fixed inset-0 z-[10010] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border-2 border-red-500 animate-in fade-in zoom-in-95 duration-150">
+        <div className="fixed inset-0 z-[10010] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 overflow-y-auto">
+          <div className="w-full max-w-md max-h-[92dvh] overflow-y-auto rounded-2xl bg-white p-5 sm:p-6 shadow-2xl border-2 border-red-500 animate-in fade-in zoom-in-95 duration-150 my-auto">
             <div className="flex items-center gap-3 text-red-600 mb-4">
               <div className="w-12 h-12 rounded-xl bg-red-100 flex items-center justify-center shrink-0">
                 <ShieldAlert className="w-7 h-7 text-red-600 animate-bounce" />
@@ -1393,8 +1393,8 @@ export default function TestPage() {
 
       {/* ═══ Full Screen Required Modal ═══ */}
       {showFullscreenModal && !showStrike1Modal && mode === 'exam' && !isSubmitted && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/85 backdrop-blur-md p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-indigo-200 text-center space-y-4">
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/85 backdrop-blur-md p-4 overflow-y-auto">
+          <div className="w-full max-w-md max-h-[92dvh] overflow-y-auto rounded-2xl bg-white p-5 sm:p-6 shadow-2xl border border-indigo-200 text-center space-y-4 my-auto">
             <div className="w-14 h-14 rounded-2xl bg-indigo-50 border border-indigo-100 text-indigo-600 mx-auto flex items-center justify-center">
               <Maximize2 className="w-7 h-7" />
             </div>

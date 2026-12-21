@@ -779,7 +779,7 @@ export default function BloomscrollPage() {
                               }
                             }}
                             placeholder="Enter numerical answer..."
-                            className="flex-1 px-4 py-3 rounded-2xl border border-slate-300 text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:bg-slate-100"
+                            className="flex-1 min-w-0 px-4 py-3 rounded-2xl border border-slate-300 text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:bg-slate-100"
                           />
                           {!st.checked && (
                             <button

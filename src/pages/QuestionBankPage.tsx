@@ -830,7 +830,7 @@ export default function QuestionBankPage() {
               <select
                 value={selectedType}
                 onChange={(e) => setSelectedType(e.target.value as QuestionType | '')}
-                className="px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-400"
+                className="w-full sm:w-auto max-w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-400"
               >
                 <option value="">All Types (MCQ, MSQ, NAT, Descriptive)</option>
                 <option value="MCQ">MCQ Only</option>
@@ -843,7 +843,7 @@ export default function QuestionBankPage() {
               <select
                 value={selectedMarks}
                 onChange={(e) => setSelectedMarks(e.target.value ? (Number(e.target.value) as MarkValue) : '')}
-                className="px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-400"
+                className="w-full sm:w-auto max-w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-400"
               >
                 <option value="">All Marks (1–5)</option>
                 <option value="1">1-Mark Questions</option>
@@ -1222,7 +1222,7 @@ export default function QuestionBankPage() {
               </button>
             </div>
 
-            <form onSubmit={handleCreateQuestion} className="p-6 space-y-4 max-h-[75vh] overflow-y-auto">
+            <form onSubmit={handleCreateQuestion} className="p-4 sm:p-6 space-y-4 max-h-[75dvh] overflow-y-auto">
               {modalError && (
                 <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-xl text-xs font-semibold flex items-center gap-2">
                   <AlertCircle className="w-4 h-4 shrink-0" />
@@ -1386,7 +1386,7 @@ export default function QuestionBankPage() {
               {/* NAT Answer */}
               {formType === 'NAT' && (
                 <div className="space-y-2">
-                  <div className="flex items-center gap-4">
+                  <div className="flex flex-wrap items-center gap-3 sm:gap-4">
                     <label className="text-xs font-bold text-slate-700">Answer Format:</label>
                     <label className="flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer">
                       <input
@@ -1486,7 +1486,7 @@ export default function QuestionBankPage() {
               </div>
 
               {/* Modal Buttons */}
-              <div className="pt-3 flex justify-end gap-3 border-t border-slate-100">
+              <div className="pt-3 flex flex-wrap justify-end gap-3 border-t border-slate-100">
                 <button
                   type="button"
                   onClick={() => setShowAddModal(false)}

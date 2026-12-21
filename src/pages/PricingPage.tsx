@@ -128,11 +128,11 @@ export const PricingPage: React.FC = () => {
         </p>
 
         {!hasSpecificLockedTrack && (
-          <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-200/80 border border-slate-300/80">
+          <div className="inline-flex flex-wrap items-center justify-center gap-1 p-1 rounded-xl bg-slate-200/80 border border-slate-300/80 max-w-full">
             <button
               type="button"
               onClick={() => setGuestExamTab('GATE')}
-              className={`px-4 py-1.5 rounded-lg text-xs font-extrabold transition cursor-pointer ${
+              className={`px-3 sm:px-4 py-1.5 rounded-lg text-xs font-extrabold transition cursor-pointer ${
                 isEnrolledGate
                   ? 'bg-white text-indigo-700 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -143,7 +143,7 @@ export const PricingPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setGuestExamTab('JEE_MAINS')}
-              className={`px-4 py-1.5 rounded-lg text-xs font-extrabold transition cursor-pointer ${
+              className={`px-3 sm:px-4 py-1.5 rounded-lg text-xs font-extrabold transition cursor-pointer ${
                 isEnrolledJee
                   ? 'bg-white text-indigo-700 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -154,7 +154,7 @@ export const PricingPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setGuestExamTab('IIT_JAM')}
-              className={`px-4 py-1.5 rounded-lg text-xs font-extrabold transition cursor-pointer ${
+              className={`px-3 sm:px-4 py-1.5 rounded-lg text-xs font-extrabold transition cursor-pointer ${
                 isEnrolledJam
                   ? 'bg-white text-violet-700 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -234,7 +234,7 @@ export const PricingPage: React.FC = () => {
                 )}
 
                 <div>
-                  <div className="flex items-center justify-between mb-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                     <span className="text-xs font-bold uppercase tracking-wider px-2.5 py-1 bg-blue-50 text-blue-700 rounded-lg">
                       {p.discountBadge}
                     </span>
@@ -246,7 +246,7 @@ export const PricingPage: React.FC = () => {
 
                   <h3 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">{p.name}</h3>
 
-                  <div className="mt-5 mb-6 flex items-baseline gap-2">
+                  <div className="mt-5 mb-6 flex flex-wrap items-baseline gap-2">
                     <span className="text-4xl sm:text-5xl font-black text-slate-900">₹{p.price}</span>
                     <span className="text-base text-slate-400 line-through">₹{p.originalPrice}</span>
                     <span className="text-xs font-bold text-emerald-600 ml-1">

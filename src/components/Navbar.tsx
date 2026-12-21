@@ -416,8 +416,8 @@ export default function Navbar({ portalOverride }: NavbarProps) {
                     style={{ zIndex: 60 }}
                   >
                     <div className="px-4 py-2 border-b border-slate-100">
-                      <div className="flex items-center justify-between">
-                        <p className="text-xs font-bold text-slate-900">{user.name}</p>
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-xs font-bold text-slate-900 truncate min-w-0">{user.name}</p>
                         {isMasterAdmin ? (
                           <span className="px-1.5 py-0.5 rounded text-[10px] font-black bg-purple-100 text-purple-800 border border-purple-200">
                             PLATFORM ADMIN
@@ -861,7 +861,7 @@ export default function Navbar({ portalOverride }: NavbarProps) {
                   </div>
                 )}
 
-                <div className="flex items-center scale-90 sm:scale-100 origin-right shrink-0 max-w-[170px] sm:max-w-none overflow-hidden">
+                <div className="flex items-center scale-90 sm:scale-100 origin-right shrink-0 max-w-[205px] sm:max-w-none overflow-hidden">
                   <GoogleLogin
                     onSuccess={(credentialResponse) => {
                       if (credentialResponse.credential) {

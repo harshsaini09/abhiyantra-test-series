@@ -817,19 +817,19 @@ export default function JamLecturesPage() {
                     </button>
                   </div>
 
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap sm:flex-nowrap gap-2">
                     <input
                       type="text"
                       value={moduleTitle}
                       onChange={(e) => setModuleTitle(e.target.value)}
                       placeholder="New Unit Title (e.g., Unit 1: Vector Spaces & Linear Maps)"
-                      className="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold"
+                      className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold"
                     />
                     <button
                       type="button"
                       onClick={() => void handleAddModule()}
                       disabled={addingModule}
-                      className="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                      className="shrink-0 px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold cursor-pointer disabled:opacity-60"
                     >
                       {addingModule ? 'Adding...' : '+ Add Unit'}
                     </button>

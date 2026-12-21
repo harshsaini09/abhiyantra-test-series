@@ -110,7 +110,7 @@ export default function QuickStartSheet({
       />
 
       {/* Slide-Up Mobile Sheet / Centered Desktop Modal */}
-      <div className="relative z-10 w-full sm:max-w-lg bg-white rounded-t-3xl sm:rounded-3xl border-t sm:border border-slate-200 shadow-2xl p-4 sm:p-6 pb-6 sm:pb-6 space-y-4 animate-in slide-in-from-bottom-4 duration-200">
+      <div className="relative z-10 w-full sm:max-w-lg max-h-[92dvh] overflow-y-auto bg-white rounded-t-3xl sm:rounded-3xl border-t sm:border border-slate-200 shadow-2xl p-4 sm:p-6 pb-6 sm:pb-6 space-y-4 animate-in slide-in-from-bottom-4 duration-200">
         <div className="w-10 h-1 bg-slate-300 rounded-full mx-auto sm:hidden" />
 
         {/* Header */}

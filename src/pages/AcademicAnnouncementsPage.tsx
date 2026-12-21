@@ -889,7 +889,7 @@ export default function AcademicAnnouncementsPage() {
                   }`}
                 >
                   {isAttempted && <DoneHangTag />}
-                  <div className={`flex items-start gap-3.5 min-w-0 ${isAttempted ? 'pr-12 sm:pr-0' : ''}`}>
+                  <div className={`flex items-start gap-3.5 min-w-0 ${isAttempted ? 'pr-12 sm:pr-14' : ''}`}>
                     <div
                       className={`w-14 h-14 rounded-2xl flex flex-col items-center justify-center shrink-0 shadow-xs ${meta.dateBgClass}`}
                     >
@@ -986,7 +986,7 @@ export default function AcademicAnnouncementsPage() {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className={`flex flex-wrap items-center gap-2 sm:justify-end w-full sm:w-auto max-w-full shrink-0 ${isAttempted ? 'sm:pr-14' : ''}`}>
                     {item.linkedTest ? (
                       isScheduledFuture ? (
                         <div className="flex flex-wrap items-center gap-2">

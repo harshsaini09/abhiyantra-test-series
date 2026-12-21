@@ -664,13 +664,13 @@ export default function SkillCoursesPage() {
                     <h3 className="text-sm font-black text-slate-900">
                       Modules &amp; YouTube Unlisted Lectures ({managedCourse.modules.length})
                     </h3>
-                    <div className="flex items-center gap-2 w-full sm:w-auto">
+                    <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto">
                       <input
                         type="text"
                         value={moduleTitle}
                         onChange={(e) => setModuleTitle(e.target.value)}
                         placeholder="New Module Title (e.g. Week 1: Basics)"
-                        className="flex-1 sm:w-64 px-3 py-1.5 rounded-xl border border-slate-300 text-xs"
+                        className="flex-1 min-w-0 sm:w-64 px-3 py-1.5 rounded-xl border border-slate-300 text-xs"
                       />
                       <button
                         type="button"
@@ -1093,10 +1093,10 @@ export default function SkillCoursesPage() {
                         )}
                       </div>
 
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <Link
                           to={`/skills/course/${course.slug}`}
-                          className={`flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-white text-xs font-extrabold transition-colors ${
+                          className={`flex-1 min-w-[130px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-white text-xs font-extrabold transition-colors ${
                             !course.isFree && !course.enrolled
                               ? 'bg-indigo-600 hover:bg-indigo-700'
                               : 'bg-emerald-600 hover:bg-emerald-700'
