@@ -207,8 +207,8 @@ export default function HomeHubPage() {
               <GraduationCap className="w-4 h-4 text-indigo-700" />
               <ArrowRight className="w-3.5 h-3.5 text-indigo-600" />
             </div>
-            <p className="text-xs font-extrabold text-slate-900">GATE / JEE / JAM</p>
-            <p className="text-[11px] text-slate-600 truncate">Mocks &amp; JAM Lectures</p>
+            <p className="text-xs font-extrabold text-slate-900">Test Series</p>
+            <p className="text-[11px] text-slate-600 truncate">GATE · JEE · IIT JAM</p>
           </Link>
 
           <Link
@@ -270,6 +270,46 @@ export default function HomeHubPage() {
             in-browser Python labs with personal cloud &amp; GitHub project storage, and board/college exam prep.
           </p>
 
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+            <Link
+              to="/test-series"
+              onMouseEnter={() => prefetchRouteChunk('/test-series')}
+              onTouchStart={() => prefetchRouteChunk('/test-series')}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-extrabold shadow-sm transition-colors"
+            >
+              <span>Browse Test Series</span>
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+            <Link
+              to="/test-series?exam=GATE"
+              onMouseEnter={() => prefetchRouteChunk('/test-series')}
+              className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-indigo-50 border border-slate-200 hover:border-indigo-300 text-xs font-bold text-slate-800 transition-colors"
+            >
+              GATE
+            </Link>
+            <Link
+              to="/test-series?exam=IIT_JAM"
+              onMouseEnter={() => prefetchRouteChunk('/test-series')}
+              className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-violet-50 border border-slate-200 hover:border-violet-300 text-xs font-bold text-slate-800 transition-colors"
+            >
+              IIT JAM
+            </Link>
+            <Link
+              to="/test-series?exam=JEE_MAINS"
+              onMouseEnter={() => prefetchRouteChunk('/test-series')}
+              className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-cyan-50 border border-slate-200 hover:border-cyan-300 text-xs font-bold text-slate-800 transition-colors"
+            >
+              JEE Mains
+            </Link>
+            <Link
+              to="/academics/test-series"
+              onMouseEnter={() => prefetchRouteChunk('/academics/test-series')}
+              className="px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-xs font-bold text-amber-900 transition-colors"
+            >
+              Board Tests
+            </Link>
+          </div>
+
           <div className="w-full max-w-full overflow-hidden mt-5">
             <StudentCarousel />
           </div>
@@ -291,9 +331,9 @@ export default function HomeHubPage() {
                   LIVE NOW
                 </span>
               </div>
-              <h2 className="text-xl sm:text-2xl font-black tracking-tight">Competitive Exams</h2>
+              <h2 className="text-xl sm:text-2xl font-black tracking-tight">Competitive Test Series</h2>
               <p className="mt-1.5 text-xs sm:text-sm text-indigo-100/90 leading-relaxed">
-                GATE (DA, AE, CE), IIT JAM &amp; JEE Mains real CBT mock tests, IIT JAM video lectures, scientific calculator &amp; analytics.
+                GATE (DA, AE, CE), IIT JAM &amp; JEE Mains CBT mock tests, scientific calculator, and detailed analytics.
               </p>
               <div className="mt-3 flex flex-wrap items-center gap-1.5">
                 <Link

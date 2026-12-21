@@ -1217,6 +1217,9 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
       if (onlyPendingGrading) {
         return (b.pendingGradingCount || 0) - (a.pendingGradingCount || 0);
       }
+      if (a.isFree !== b.isFree) {
+        return a.isFree ? -1 : 1;
+      }
       return 0;
     });
 
@@ -1256,11 +1259,11 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
         })()}
 
       {/* Hero Header */}
-      <section className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white py-12 sm:py-16 px-4 sm:px-6 lg:px-8 border-b border-indigo-900/50 relative overflow-hidden">
+      <section className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white py-5 sm:py-10 px-4 sm:px-6 lg:px-8 border-b border-indigo-900/50 relative overflow-hidden">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_30%,rgba(99,102,241,0.2),transparent_60%)] pointer-events-none" />
 
-        <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-8 relative z-10">
-          <div className="space-y-4 text-center md:text-left max-w-2xl">
+        <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4 sm:gap-6 relative z-10">
+          <div className="space-y-2 sm:space-y-3 text-center md:text-left max-w-2xl">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">
               {examFilter === 'JEE_MAINS' ? (
                 <>
@@ -1285,7 +1288,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
               )}
             </div>
 
-            <h1 className="text-3xl sm:text-5xl font-black tracking-tight text-white">
+            <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-white">
               {examFilter === 'JEE_MAINS'
                 ? 'Official JEE Mains Test Series'
                 : examFilter === 'IIT_JAM'
@@ -1295,7 +1298,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                 : 'Official GATE Test Series'}
             </h1>
 
-            <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
+            <p className="hidden sm:block text-sm sm:text-base text-slate-300 leading-relaxed">
               {examFilter === 'JEE_MAINS'
                 ? 'Full 75-question mock simulations and subject packs (Physics, Chemistry, Mathematics). Modeled strictly after the NTA CBT interface with +4 / -1 marking and section-wise analysis.'
                 : examFilter === 'IIT_JAM'
@@ -1305,7 +1308,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                 : 'Full-length 65-question mocks and sectional subject packs crafted strictly by IIT & GATE faculty. Experience the identical TCS-iON CBT screen, official marking scheme, and real-time percentile analysis.'}
             </p>
 
-            <div className="flex flex-wrap items-center justify-center md:justify-start gap-4 pt-2 text-xs text-slate-300 font-medium">
+            <div className="hidden sm:flex flex-wrap items-center justify-center md:justify-start gap-4 pt-1 text-xs text-slate-300 font-medium">
               <span className="flex items-center gap-1.5">
                 <ShieldCheck className="w-4 h-4 text-emerald-400" />
                 {examFilter === 'JEE_MAINS'
@@ -1366,40 +1369,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
       </section>
 
       {/* Main Content Area */}
-      <main className="flex-1 min-w-0 max-w-6xl w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-8 overflow-x-hidden">
-        {/* Banner for Free Users (Competitive Exams only) */}
-        {!isAcademics && !hasAccess && (
-          <div className="bg-gradient-to-r from-indigo-50 via-white to-amber-50 border border-indigo-200/80 rounded-2xl p-4 sm:p-6 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-xl bg-amber-500 text-white flex items-center justify-center shadow-xs shrink-0">
-                <Lock className="w-6 h-6" />
-              </div>
-              <div className="space-y-0.5">
-                <h3 className="font-bold text-sm sm:text-base text-slate-900">
-                  Unlock Full Access to All {examFilter === 'IIT_JAM' ? 'IIT JAM' : examFilter === 'JEE_MAINS' ? 'JEE Mains' : 'GATE'} Test Series
-                </h3>
-                <p className="text-xs text-slate-600">
-                  {examFilter === 'IIT_JAM' ? (
-                    <>
-                      Unlock all IIT JAM Test Series for <strong className="text-violet-700">₹99</strong>, or get the <strong className="text-indigo-700">₹299 Complete Combo</strong> (Video Lectures + Test Series).
-                    </>
-                  ) : (
-                    <>
-                      Get instant unlimited access to all locked {examFilter === 'JEE_MAINS' ? 'JEE Mains' : 'GATE'} papers &amp; Custom Test Builder for <strong className="text-indigo-700">₹59</strong> (Complete Pro Pass). Free sample mocks can be taken anytime without a pass.
-                    </>
-                  )}
-                </p>
-              </div>
-            </div>
-            <button
-              onClick={() => setIsPaymentModalOpen(true)}
-              className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-md transition-all shrink-0 cursor-pointer"
-            >
-              {examFilter === 'IIT_JAM' ? 'Unlock Now for ₹99 →' : 'Unlock Now for ₹59 →'}
-            </button>
-          </div>
-        )}
-
+      <main className="flex-1 min-w-0 max-w-6xl w-full mx-auto p-3.5 sm:p-6 lg:p-8 space-y-5 sm:space-y-8 overflow-x-hidden">
         {/* Filter & Search Bar */}
         <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs flex flex-col md:flex-row items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
@@ -1412,11 +1382,18 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                 </div>
               ) : (
                 <>
-                  {/* GATE Toggle: shown if faculty/admin, OR student enrolled in GATE, OR guest on GATE track */}
-                  {(isTeacherOrAdmin || (!user ? targetExam === 'GATE' : user.targetExam === 'GATE')) && (
+                  {/* GATE Toggle: shown if faculty/admin, signed-out visitor, or student enrolled in GATE */}
+                  {(isTeacherOrAdmin || !user || user.targetExam === 'GATE') && (
                     <button
                       type="button"
-                      onClick={() => setExamFilter('GATE')}
+                      onClick={() => {
+                        setExamFilter('GATE');
+                        if (!user && examQueryParam) {
+                          const next = new URLSearchParams(searchParams);
+                          next.set('exam', 'GATE');
+                          setSearchParams(next, { replace: true });
+                        }
+                      }}
                       className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
                         examFilter === 'GATE' ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
                       }`}
@@ -1427,10 +1404,17 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                   )}
 
                   {/* IIT JAM Toggle */}
-                  {(isTeacherOrAdmin || (!user ? targetExam === 'IIT_JAM' : user.targetExam === 'IIT_JAM')) && (
+                  {(isTeacherOrAdmin || !user || user.targetExam === 'IIT_JAM') && (
                     <button
                       type="button"
-                      onClick={() => setExamFilter('IIT_JAM')}
+                      onClick={() => {
+                        setExamFilter('IIT_JAM');
+                        if (!user && examQueryParam) {
+                          const next = new URLSearchParams(searchParams);
+                          next.set('exam', 'IIT_JAM');
+                          setSearchParams(next, { replace: true });
+                        }
+                      }}
                       className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
                         examFilter === 'IIT_JAM' ? 'bg-violet-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
                       }`}
@@ -1439,11 +1423,18 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                     </button>
                   )}
 
-                  {/* JEE Mains Toggle: shown if faculty/admin, OR student enrolled in JEE Mains, OR guest on JEE track */}
-                  {(isTeacherOrAdmin || (!user ? targetExam === 'JEE_MAINS' : user.targetExam === 'JEE_MAINS')) && (
+                  {/* JEE Mains Toggle: shown if faculty/admin, signed-out visitor, or student enrolled in JEE Mains */}
+                  {(isTeacherOrAdmin || !user || user.targetExam === 'JEE_MAINS') && (
                     <button
                       type="button"
-                      onClick={() => setExamFilter('JEE_MAINS')}
+                      onClick={() => {
+                        setExamFilter('JEE_MAINS');
+                        if (!user && examQueryParam) {
+                          const next = new URLSearchParams(searchParams);
+                          next.set('exam', 'JEE_MAINS');
+                          setSearchParams(next, { replace: true });
+                        }
+                      }}
                       className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
                         examFilter === 'JEE_MAINS' ? 'bg-cyan-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
                       }`}

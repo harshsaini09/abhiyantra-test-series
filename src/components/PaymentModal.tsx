@@ -279,7 +279,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header Bar */}
-        <div className="bg-gradient-to-r from-blue-700 via-indigo-700 to-indigo-800 text-white p-5 sm:p-6 relative">
+        <div className="bg-gradient-to-r from-blue-700 via-indigo-700 to-indigo-800 text-white p-4 sm:p-6 relative shrink-0">
           <button
             onClick={onClose}
             className="absolute top-4 right-4 p-1.5 rounded-full text-white/80 hover:text-white hover:bg-white/10 transition-colors"
@@ -317,7 +317,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
         </div>
 
         {/* Modal Body */}
-        <div className="overflow-y-auto p-5 sm:p-6 space-y-5 flex-1">
+        <div className="overflow-y-auto p-4 sm:p-6 space-y-4 flex-1 min-h-0">
           {isSuccess ? (
             /* Success State */
             <div className="text-center py-6 px-3 space-y-4 animate-in zoom-in-95 duration-300">
@@ -479,48 +479,6 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
                 </div>
               )}
 
-              {/* Primary Razorpay Action Button */}
-              <div className="space-y-2.5 pt-1">
-                <button
-                  type="button"
-                  onClick={handleRazorpayCheckout}
-                  disabled={loadingRazorpay || hasActivePassForPlan}
-                  className={`w-full py-4 px-4 font-extrabold rounded-xl shadow-lg flex items-center justify-center gap-2.5 text-sm transition-all ${
-                    hasActivePassForPlan
-                      ? 'bg-emerald-50 border-2 border-emerald-300 text-emerald-800 shadow-none cursor-not-allowed opacity-90'
-                      : 'bg-gradient-to-r from-blue-600 via-indigo-600 to-indigo-700 hover:from-blue-700 hover:to-indigo-800 text-white shadow-indigo-600/25 cursor-pointer active:scale-[0.99] disabled:opacity-75 disabled:cursor-wait'
-                  }`}
-                >
-                  {hasActivePassForPlan ? (
-                    <>
-                      <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-                      <span>Pro Pass Already Active For Your Account</span>
-                    </>
-                  ) : loadingRazorpay ? (
-                    <>
-                      <Loader2 className="w-5 h-5 animate-spin" />
-                      <span>Opening Secure Checkout...</span>
-                    </>
-                  ) : (
-                    <>
-                      <ShieldCheck className="w-5 h-5 text-emerald-300" />
-                      <span>Pay ₹{plan.price} & Unlock Instant Pro Access</span>
-                      <ArrowRight className="w-4 h-4" />
-                    </>
-                  )}
-                </button>
-
-                <div className="flex flex-col items-center gap-1.5 text-center">
-                  <p className="text-[11px] text-slate-600 font-medium flex items-center justify-center gap-1">
-                    <CreditCard className="w-3.5 h-3.5 text-slate-400" />
-                    <span>Supports <strong>UPI</strong> (GPay, PhonePe, Paytm), <strong>Cards</strong>, <strong>NetBanking</strong> & <strong>Cred</strong></span>
-                  </p>
-                  <p className="text-[10px] text-slate-400">
-                    Your payment is processed through Razorpay's PCI-DSS compliant secure checkout.
-                  </p>
-                </div>
-              </div>
-
               {/* Security & Guarantee Trust Card */}
               <div className="border border-slate-200/80 rounded-xl p-3 bg-slate-50/70 flex items-center gap-3">
                 <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
@@ -535,8 +493,49 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
           )}
         </div>
 
+        {/* Pinned Primary Razorpay Action + Footer */}
+        {!isSuccess && (
+          <div className="border-t border-slate-200 bg-white px-4 sm:px-6 pt-3 pb-2.5 space-y-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleRazorpayCheckout}
+              disabled={loadingRazorpay || hasActivePassForPlan}
+              className={`w-full py-3.5 px-4 font-extrabold rounded-xl shadow-lg flex items-center justify-center gap-2 text-xs sm:text-sm transition-all ${
+                hasActivePassForPlan
+                  ? 'bg-emerald-50 border-2 border-emerald-300 text-emerald-800 shadow-none cursor-not-allowed opacity-90'
+                  : 'bg-gradient-to-r from-blue-600 via-indigo-600 to-indigo-700 hover:from-blue-700 hover:to-indigo-800 text-white shadow-indigo-600/25 cursor-pointer active:scale-[0.99] disabled:opacity-75 disabled:cursor-wait'
+              }`}
+            >
+              {hasActivePassForPlan ? (
+                <>
+                  <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                  <span>Pro Pass Already Active For Your Account</span>
+                </>
+              ) : loadingRazorpay ? (
+                <>
+                  <Loader2 className="w-5 h-5 animate-spin shrink-0" />
+                  <span>Opening Secure Checkout...</span>
+                </>
+              ) : (
+                <>
+                  <ShieldCheck className="w-5 h-5 text-emerald-300 shrink-0" />
+                  <span>Pay ₹{plan.price} &amp; Unlock Instant Pro Access</span>
+                  <ArrowRight className="w-4 h-4 shrink-0" />
+                </>
+              )}
+            </button>
+
+            <div className="flex flex-col items-center gap-0.5 text-center">
+              <p className="text-[11px] text-slate-600 font-medium flex flex-wrap items-center justify-center gap-1">
+                <CreditCard className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                <span>Supports <strong>UPI</strong>, <strong>Cards</strong>, <strong>NetBanking</strong> &amp; <strong>Cred</strong></span>
+              </p>
+            </div>
+          </div>
+        )}
+
         {/* Modal Footer */}
-        <div className="bg-slate-50 border-t border-slate-100 px-6 py-3 text-center text-[11px] text-slate-500 flex items-center justify-center gap-3 sm:gap-4 flex-wrap">
+        <div className="bg-slate-50 border-t border-slate-100 px-4 sm:px-6 py-2.5 text-center text-[11px] text-slate-500 flex items-center justify-center gap-2 sm:gap-4 flex-wrap shrink-0">
           <span className="flex items-center gap-1 font-medium text-slate-700">
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
             256-Bit SSL Encrypted

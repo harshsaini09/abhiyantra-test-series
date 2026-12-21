@@ -204,15 +204,11 @@ router.get('/official', async (req: Request, res: Response): Promise<void> => {
           whereClause.academicClass = user.academicClass;
         }
       } else {
-        // Un-onboarded student: only free previews
+        // Un-onboarded student: show full exam catalog metadata so they can browse & preview free/locked tests
         if (reqCategory === 'GATE' || reqCategory === 'JEE_MAINS' || reqCategory === 'IIT_JAM') {
           whereClause.examCategory = reqCategory;
-          whereClause.isFree = true;
         } else if (reqCategory === 'COMPETITIVE') {
           whereClause.examCategory = { in: ['GATE', 'JEE_MAINS', 'IIT_JAM'] };
-          whereClause.isFree = true;
-        } else {
-          whereClause.isFree = true;
         }
       }
     } else if (!user) {
@@ -223,12 +219,8 @@ router.get('/official', async (req: Request, res: Response): Promise<void> => {
         }
       } else if (reqCategory === 'GATE' || reqCategory === 'JEE_MAINS' || reqCategory === 'IIT_JAM') {
         whereClause.examCategory = reqCategory;
-        whereClause.isFree = true;
       } else if (reqCategory === 'COMPETITIVE') {
         whereClause.examCategory = { in: ['GATE', 'JEE_MAINS', 'IIT_JAM'] };
-        whereClause.isFree = true;
-      } else {
-        whereClause.OR = [{ examCategory: 'OTHER' }, { isFree: true }];
       }
     } else {
       // Faculty or Admin view
