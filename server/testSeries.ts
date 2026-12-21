@@ -40,6 +40,27 @@ function inferSubjectFromTitle(title?: string, examCategory?: string): string {
   return inferSubjectFromContext(title, examCategory);
 }
 
+/**
+ * Builds the Prisma OR filter for a GATE branch so that branch-specific Core tests
+ * always appear alongside Common Engineering Mathematics (ENG_MATH) and shared tests.
+ */
+function buildGatePaperFilterCondition(paper?: string | null) {
+  const normalized = typeof paper === 'string' ? paper.trim().toUpperCase() : '';
+  if (!normalized || normalized === 'ENG_MATH' || normalized === 'ALL') {
+    return [
+      { gatePaper: 'ENG_MATH' },
+      { gatePaper: 'ALL' },
+      { gatePaper: null },
+    ];
+  }
+  return [
+    { gatePaper: normalized },
+    { gatePaper: 'ALL' },
+    { gatePaper: 'ENG_MATH' },
+    { gatePaper: null },
+  ];
+}
+
 // Helper to auto-infer GATE paper from title
 function inferGatePaperFromTitle(title?: string): string | null {
   if (!title) return null;
@@ -174,21 +195,7 @@ router.get('/official', async (req: Request, res: Response): Promise<void> => {
         }
       } else if (user.targetExam === 'GATE') {
         whereClause.examCategory = 'GATE';
-        if (user.gateSubject) {
-          const paper = user.gateSubject.toUpperCase();
-          whereClause.OR = [
-            { gatePaper: paper },
-            { gatePaper: 'ALL' },
-            { gatePaper: 'ENG_MATH' },
-            { gatePaper: null },
-          ];
-        } else {
-          whereClause.OR = [
-            { gatePaper: 'ENG_MATH' },
-            { gatePaper: 'ALL' },
-            { gatePaper: null },
-          ];
-        }
+        whereClause.OR = buildGatePaperFilterCondition(user.gateSubject);
       } else if (user.targetExam === 'JEE_MAINS' || user.targetExam === 'IIT_JAM') {
         whereClause.examCategory = user.targetExam;
       } else if (user.targetExam === 'OTHER') {
@@ -231,7 +238,7 @@ router.get('/official', async (req: Request, res: Response): Promise<void> => {
         whereClause.examCategory = reqCategory;
       }
       if (gatePaper && typeof gatePaper === 'string' && gatePaper !== 'ALL') {
-        whereClause.gatePaper = gatePaper.toUpperCase();
+        whereClause.OR = buildGatePaperFilterCondition(gatePaper);
       }
       if (reqClassFilter && reqClassFilter !== 'ALL') {
         whereClause.academicClass = reqClassFilter;
