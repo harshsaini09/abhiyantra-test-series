@@ -24,7 +24,7 @@ const AttachDiagramsModal = lazy(() => import('../components/AttachDiagramsModal
 const TestPaperPreviewModal = lazy(() => import('../components/TestPaperPreviewModal').then((m) => ({ default: m.TestPaperPreviewModal })));
 const AnswerSheetReviewModal = lazy(() => import('../components/AnswerSheetReviewModal'));
 import type { PreviewTestPayload } from '../components/TestPaperPreviewModal';
-import type { AcademicClassCode, PricingPlan } from '../types';
+import type { AcademicClassCode, PricingPlan, SavedReportCard } from '../types';
 import { ACADEMIC_CLASS_OPTIONS, formatAcademicClassLabel } from '../utils/academicClasses';
 import { hasExamPassAccess } from '../utils/passAccess';
 import {
@@ -136,6 +136,59 @@ function inferSubjectFromTitle(title?: string, examCategory?: string): string {
   if (lower.includes('general aptitude') || lower.includes('aptitude')) return 'General Aptitude';
   if (lower.includes('machine learning') || lower.includes('ml ')) return 'Machine Learning';
   return examCategory === 'JEE_MAINS' ? 'Mathematics' : 'Technical Subject';
+}
+
+function isGateMathOrAptitudeTest(item: {
+  gatePaper?: string | null;
+  subject?: string | null;
+  title?: string;
+}): boolean {
+  const gp = (item.gatePaper || '').toUpperCase();
+  const subj = (item.subject || '').toLowerCase();
+  const title = (item.title || '').toLowerCase();
+  return (
+    !gp ||
+    gp === 'ENG_MATH' ||
+    gp === 'GEN_APT' ||
+    gp === 'APTITUDE' ||
+    gp === 'ALL' ||
+    subj.includes('engineering mathematics') ||
+    subj.includes('general aptitude') ||
+    title.includes('engineering mathematics') ||
+    title.includes('general aptitude')
+  );
+}
+
+function getNormalizedGateSubject(
+  item: {
+    category?: string;
+    examCategory?: string;
+    subject?: string | null;
+    title?: string;
+  },
+  section: 'MATH' | 'CORE'
+): string {
+  const subj = (item.subject || '').trim();
+  const lower = `${subj} ${item.title || ''}`.toLowerCase();
+
+  if (section === 'MATH') {
+    if (lower.includes('aptitude')) return 'General Aptitude';
+    if (lower.includes('probability') || lower.includes('statistics')) return 'Probability & Statistics';
+    if (lower.includes('linear algebra') || lower.includes('vector space')) return 'Linear Algebra';
+    if (lower.includes('calculus')) return 'Calculus';
+    return 'Engineering Mathematics';
+  }
+
+  if (item.category === 'FULL_MOCK') return 'Full Mocks';
+  if (lower.includes('machine learning')) return 'Machine Learning';
+  if (lower.includes('pdsa') || lower.includes('data structures') || lower.includes('algorithms') || lower.includes('programming in python')) {
+    return 'PDSA';
+  }
+  if (lower.includes('artificial intelligence') || subj.toLowerCase() === 'ai') {
+    return 'Artificial Intelligence';
+  }
+  if (lower.includes('database') || lower.includes('dbms')) return 'DBMS';
+  return subj || inferSubjectFromTitle(item.title, item.examCategory);
 }
 
 interface TestSeriesPageProps {
@@ -268,7 +321,10 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
   // Filters & search
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
   const [gateSectionTab, setGateSectionTab] = useState<'ALL' | 'CORE' | 'MATH'>('ALL');
+  const [mathSubjectTab, setMathSubjectTab] = useState<string>('ALL');
+  const [coreSubjectTab, setCoreSubjectTab] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [gateReportMap, setGateReportMap] = useState<Record<string, SavedReportCard>>({});
 
   // Payment modal state
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
@@ -612,6 +668,39 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
   useEffect(() => {
     loadOfficialTests();
   }, [examFilter, gateBranchFilter, user?.id, user?.targetExam, user?.gateSubject, user?.academicClass]);
+
+  useEffect(() => {
+    setCoreSubjectTab('ALL');
+  }, [gateBranchFilter]);
+
+  useEffect(() => {
+    if (!user || isTeacherOrAdmin || isAcademics || examFilter !== 'GATE') {
+      setGateReportMap({});
+      return;
+    }
+    let active = true;
+    fetchReportCardsApi(undefined, 'GATE')
+      .then((cards) => {
+        if (!active || !Array.isArray(cards)) return;
+        const map: Record<string, SavedReportCard> = {};
+        for (const card of cards) {
+          if (card.publishedTestId && !map[card.publishedTestId]) {
+            map[card.publishedTestId] = card;
+          }
+          const titleKey = (card.testTitle || '').trim().toLowerCase();
+          if (titleKey && !map[`title:${titleKey}`]) {
+            map[`title:${titleKey}`] = card;
+          }
+        }
+        setGateReportMap(map);
+      })
+      .catch(() => {
+        // non-blocking progress lookup
+      });
+    return () => {
+      active = false;
+    };
+  }, [user, isTeacherOrAdmin, isAcademics, examFilter]);
 
   useEffect(() => {
     if (!highlightedTestId || loading || tests.length === 0) return;
@@ -1577,14 +1666,15 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
           </div>
           )
         ) : (() => {
-          const isEngMathItem = (item: OfficialTestItem) =>
-            !item.gatePaper ||
-            item.gatePaper === 'ENG_MATH' ||
-            item.gatePaper === 'ALL' ||
-            (item.subject || '').toLowerCase().includes('engineering mathematics') ||
-            (item.title || '').toLowerCase().includes('engineering mathematics');
+          const isEngMathItem = isGateMathOrAptitudeTest;
+
+          const getMatchedReport = (test: OfficialTestItem): SavedReportCard | undefined => {
+            if (isTeacherOrAdmin || examFilter !== 'GATE') return undefined;
+            return gateReportMap[test.id] || gateReportMap[`title:${test.title.trim().toLowerCase()}`];
+          };
 
           const renderTestCard = (test: OfficialTestItem) => {
+            const matchedReport = getMatchedReport(test);
             const isOtherTest = test.examCategory === 'OTHER';
             const isTimeLocked =
               !isTeacherOrAdmin &&
@@ -1702,6 +1792,12 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                         <span>{getGatePaperBadge(test.gatePaper).label}</span>
                       </span>
                     )}
+                    {matchedReport && (
+                      <span className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap inline-flex items-center gap-1">
+                        <CheckCircle className="w-3 h-3 text-emerald-600 shrink-0" />
+                        <span>Done &bull; {matchedReport.score}/{matchedReport.maxMarks}</span>
+                      </span>
+                    )}
                     <span className="px-2.5 py-1 rounded-lg text-[11px] font-bold uppercase tracking-wider bg-slate-100 text-slate-700 border border-slate-200/80 whitespace-nowrap">
                       {test.category === 'FULL_MOCK'
                         ? (test.examCategory === 'JEE_MAINS' ? 'Full 75-Q Mock' : test.examCategory === 'IIT_JAM' ? 'Full 60-Q Mock' : test.examCategory === 'OTHER' ? 'Mock Test' : 'Full 65-Q Mock')
@@ -1816,7 +1912,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                           <span>{isOtherTest ? 'Free Test Paper · No Pass Needed' : 'Free Sample Mock · No Pass Needed'}</span>
                         </div>
                       )}
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <button
                           disabled={launchingId === test.id}
                           onClick={() => handleLaunchOfficialTest(test.id, 'exam')}
@@ -1831,10 +1927,20 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                           ) : (
                             <>
                               <Play className="w-3.5 h-3.5 shrink-0 fill-current" />
-                              <span>Start CBT Exam</span>
+                              <span>{matchedReport ? 'Re-attempt' : 'Start CBT Exam'}</span>
                             </>
                           )}
                         </button>
+                        {matchedReport && (
+                          <button
+                            type="button"
+                            onClick={() => navigate(`/report-cards?reportId=${encodeURIComponent(matchedReport.id)}`)}
+                            className="py-2.5 sm:py-3 px-3.5 rounded-2xl font-bold text-xs flex items-center justify-center gap-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 transition cursor-pointer whitespace-nowrap"
+                          >
+                            <Eye className="w-3.5 h-3.5 shrink-0" />
+                            <span>Inspect</span>
+                          </button>
+                        )}
                         <button
                           disabled={launchingId === test.id}
                           onClick={() => handleLaunchOfficialTest(test.id, 'practice')}
@@ -1883,11 +1989,141 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
               ? `${getGatePaperBadge(user.gateSubject).emoji} ${getGatePaperBadge(user.gateSubject).label}`
               : 'All GATE Branches';
 
+            const buildSubjectGroups = (list: OfficialTestItem[], section: 'MATH' | 'CORE') => {
+              const counts = new Map<string, number>();
+              for (const item of list) {
+                const label = getNormalizedGateSubject(item, section);
+                counts.set(label, (counts.get(label) || 0) + 1);
+              }
+              return Array.from(counts.entries()).map(([label, count]) => ({ label, count }));
+            };
+
+            const mathSubjects = buildSubjectGroups(engMathTests, 'MATH');
+            const coreSubjects = buildSubjectGroups(coreTests, 'CORE');
+            const activeMathSubject = mathSubjects.some((s) => s.label === mathSubjectTab) ? mathSubjectTab : 'ALL';
+            const activeCoreSubject = coreSubjects.some((s) => s.label === coreSubjectTab) ? coreSubjectTab : 'ALL';
+
+            const visibleMathTests =
+              activeMathSubject === 'ALL'
+                ? engMathTests
+                : engMathTests.filter((t) => getNormalizedGateSubject(t, 'MATH') === activeMathSubject);
+            const visibleCoreTests =
+              activeCoreSubject === 'ALL'
+                ? coreTests
+                : coreTests.filter((t) => getNormalizedGateSubject(t, 'CORE') === activeCoreSubject);
+
+            const mathDoneCount = visibleMathTests.filter((t) => Boolean(getMatchedReport(t))).length;
+            const coreDoneCount = visibleCoreTests.filter((t) => Boolean(getMatchedReport(t))).length;
+
+            const renderGateSection = (opts: {
+              emoji: string;
+              title: string;
+              subtitle: string;
+              allCount: number;
+              visibleTests: OfficialTestItem[];
+              subjects: { label: string; count: number }[];
+              activeSubject: string;
+              onSelectSubject: (label: string) => void;
+              doneCount: number;
+              emptyMessage: string;
+              tone: 'emerald' | 'indigo';
+            }) => {
+              const isEmerald = opts.tone === 'emerald';
+              const activeChipClass = isEmerald
+                ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                : 'bg-indigo-600 text-white border-indigo-600 shadow-xs';
+              const idleChipClass = isEmerald
+                ? 'bg-white text-slate-600 border-slate-200 hover:border-emerald-300 hover:text-emerald-700'
+                : 'bg-white text-slate-600 border-slate-200 hover:border-indigo-300 hover:text-indigo-700';
+              const badgeClass = isEmerald
+                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                : 'bg-indigo-50 text-indigo-700 border-indigo-200';
+              const progressFillClass = isEmerald ? 'bg-emerald-500' : 'bg-indigo-600';
+
+              return (
+                <section className="space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-slate-200">
+                    <div>
+                      <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 flex items-center gap-2">
+                        <span>{opts.emoji}</span>
+                        <span>{opts.title}</span>
+                      </h2>
+                      <p className="text-xs text-slate-500 mt-0.5">{opts.subtitle}</p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                      {!isTeacherOrAdmin && user && opts.visibleTests.length > 0 && (
+                        <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-slate-200 text-[11px] font-bold text-slate-700">
+                          <span>{opts.doneCount} / {opts.visibleTests.length} Done</span>
+                          <div className="w-16 h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                            <div
+                              className={`h-full ${progressFillClass} rounded-full transition-all`}
+                              style={{ width: `${Math.round((opts.doneCount / opts.visibleTests.length) * 100)}%` }}
+                            />
+                          </div>
+                        </div>
+                      )}
+                      <span className={`px-3 py-1 rounded-full text-xs font-bold border ${badgeClass}`}>
+                        {opts.visibleTests.length} {opts.visibleTests.length === 1 ? 'Test' : 'Tests'}
+                      </span>
+                    </div>
+                  </div>
+
+                  {opts.subjects.length > 1 && (
+                    <div className="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap pb-1">
+                      <button
+                        type="button"
+                        onClick={() => opts.onSelectSubject('ALL')}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                          opts.activeSubject === 'ALL' ? activeChipClass : idleChipClass
+                        }`}
+                      >
+                        All ({opts.allCount})
+                      </button>
+                      {opts.subjects.map((sub) => (
+                        <button
+                          key={sub.label}
+                          type="button"
+                          onClick={() => opts.onSelectSubject(sub.label)}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                            opts.activeSubject === sub.label ? activeChipClass : idleChipClass
+                          }`}
+                        >
+                          {sub.label} ({sub.count})
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {opts.visibleTests.length === 0 ? (
+                    <div className="bg-white rounded-2xl border border-slate-200 p-6 text-center text-xs sm:text-sm text-slate-500">
+                      {opts.emptyMessage}
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                      {opts.visibleTests.map(renderTestCard)}
+                    </div>
+                  )}
+                </section>
+              );
+            };
+
             return (
               <div className="space-y-8">
                 {/* Above-the-fold 1-Click Section Switcher */}
                 <div className="bg-white rounded-2xl border border-slate-200/90 p-2.5 sm:p-3 shadow-xs flex flex-wrap items-center justify-between gap-2.5">
                   <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setGateSectionTab('MATH')}
+                      className={`px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all flex items-center gap-2 cursor-pointer ${
+                        gateSectionTab === 'MATH'
+                          ? 'bg-emerald-600 text-white shadow-sm'
+                          : 'bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100'
+                      }`}
+                    >
+                      <span>📐</span>
+                      <span>Engineering Maths &amp; Aptitude ({engMathTests.length})</span>
+                    </button>
                     <button
                       type="button"
                       onClick={() => setGateSectionTab('CORE')}
@@ -1899,18 +2135,6 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                     >
                       <span>📘</span>
                       <span>Core Subject ({coreTests.length})</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setGateSectionTab('MATH')}
-                      className={`px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all flex items-center gap-2 cursor-pointer ${
-                        gateSectionTab === 'MATH'
-                          ? 'bg-emerald-600 text-white shadow-sm'
-                          : 'bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100'
-                      }`}
-                    >
-                      <span>📐</span>
-                      <span>Engineering Mathematics ({engMathTests.length})</span>
                     </button>
                     <button
                       type="button"
@@ -1926,67 +2150,41 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                     </button>
                   </div>
                   <span className="text-[11px] font-medium text-slate-500 px-1">
-                    1-click switch — no scrolling needed
+                    Quick section filter
                   </span>
                 </div>
 
-                {/* Section 1: Core Subject Series */}
-                {(gateSectionTab === 'ALL' || gateSectionTab === 'CORE') && (
-                <section className="space-y-4">
-                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-2 border-b border-slate-200">
-                    <div>
-                      <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 flex items-center gap-2">
-                        <span>📘</span>
-                        <span>Core Subject Series — {activeGateLabel}</span>
-                      </h2>
-                      <p className="text-xs text-slate-500 mt-0.5">
-                        Full mocks, subject packs, and chapter tests curated for your core GATE paper.
-                      </p>
-                    </div>
-                    <span className="self-start sm:self-auto px-3 py-1 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
-                      {coreTests.length} {coreTests.length === 1 ? 'Test' : 'Tests'}
-                    </span>
-                  </div>
-                  {coreTests.length === 0 ? (
-                    <div className="bg-white rounded-2xl border border-slate-200 p-6 text-center text-xs sm:text-sm text-slate-500">
-                      No Core Subject tests match the current filter.
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                      {coreTests.map(renderTestCard)}
-                    </div>
-                  )}
-                </section>
-                )}
+                {/* Section 1 (Top): Engineering Mathematics & Aptitude (Common for All GATE Branches) */}
+                {(gateSectionTab === 'ALL' || gateSectionTab === 'MATH') &&
+                  renderGateSection({
+                    emoji: '📐',
+                    title: 'Engineering Mathematics & Aptitude',
+                    subtitle: 'Common for all GATE branches (DA, AE, CE). Included with every GATE Pass.',
+                    allCount: engMathTests.length,
+                    visibleTests: visibleMathTests,
+                    subjects: mathSubjects,
+                    activeSubject: activeMathSubject,
+                    onSelectSubject: setMathSubjectTab,
+                    doneCount: mathDoneCount,
+                    emptyMessage: 'No Engineering Mathematics or Aptitude tests match the current filter.',
+                    tone: 'emerald',
+                  })}
 
-                {/* Section 2: Engineering Mathematics (Common & Unbounded for All GATE Students) */}
-                {(gateSectionTab === 'ALL' || gateSectionTab === 'MATH') && (
-                <section className="space-y-4">
-                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-2 border-b border-slate-200">
-                    <div>
-                      <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 flex items-center gap-2">
-                        <span>📐</span>
-                        <span>Engineering Mathematics — Common for All GATE Branches</span>
-                      </h2>
-                      <p className="text-xs text-slate-500 mt-0.5">
-                        Open to all GATE branches (DA, AE, CE). Select tests according to your branch syllabus — included with every Core GATE Pass.
-                      </p>
-                    </div>
-                    <span className="self-start sm:self-auto px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                      {engMathTests.length} {engMathTests.length === 1 ? 'Test' : 'Tests'}
-                    </span>
-                  </div>
-                  {engMathTests.length === 0 ? (
-                    <div className="bg-white rounded-2xl border border-slate-200 p-6 text-center text-xs sm:text-sm text-slate-500">
-                      No Engineering Mathematics tests match the current filter.
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                      {engMathTests.map(renderTestCard)}
-                    </div>
-                  )}
-                </section>
-                )}
+                {/* Section 2 (Below): Core Subject */}
+                {(gateSectionTab === 'ALL' || gateSectionTab === 'CORE') &&
+                  renderGateSection({
+                    emoji: '📘',
+                    title: `Core Subject — ${activeGateLabel}`,
+                    subtitle: 'Full mocks and subject tests for your core GATE paper.',
+                    allCount: coreTests.length,
+                    visibleTests: visibleCoreTests,
+                    subjects: coreSubjects,
+                    activeSubject: activeCoreSubject,
+                    onSelectSubject: setCoreSubjectTab,
+                    doneCount: coreDoneCount,
+                    emptyMessage: 'No Core Subject tests match the current filter.',
+                    tone: 'indigo',
+                  })}
               </div>
             );
           }

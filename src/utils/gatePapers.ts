@@ -373,6 +373,13 @@ export function getGatePaperBadge(code?: string | null): {
       badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
     };
   }
+  if (code?.toUpperCase() === 'GEN_APT' || code?.toUpperCase() === 'APTITUDE') {
+    return {
+      label: 'General Aptitude',
+      emoji: '🧠',
+      badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    };
+  }
   const paper = getGatePaperByCode(code);
   if (paper?.code === 'DA') {
     return {
