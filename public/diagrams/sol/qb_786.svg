@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 400" width="660" height="400" style="font-family: 'Inter', system-ui, -apple-system, sans-serif; background: #ffffff;">
+  <defs>
+    <marker id="arrow-primary" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#4f46e5" />
+    </marker>
+    <marker id="arrow-sec" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669" />
+    </marker>
+    <marker id="arrow-accent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706" />
+    </marker>
+    <marker id="arrow-danger" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626" />
+    </marker>
+    <marker id="arrow-axis" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155" />
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="660" height="400" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+  <text x="330.0" y="26" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">Collider (V-Structure) with Descendant D</text>
+  <line x1="93.3" y1="82.3" x2="307.3" y2="202.3" stroke="#059669" stroke-width="2.6" marker-end="url(#arrow-sec)"/>
+  <line x1="566.7" y1="82.3" x2="352.7" y2="202.3" stroke="#059669" stroke-width="2.6" marker-end="url(#arrow-sec)"/>
+  <line x1="330.0" y1="236.0" x2="330.0" y2="332.0" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow-axis)"/>
+  <circle cx="75.0" cy="72.0" r="20" fill="#ffffff" stroke="#334155" stroke-width="2"/>
+  <text x="75.0" y="76.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">A</text>
+  <circle cx="585.0" cy="72.0" r="20" fill="#ffffff" stroke="#334155" stroke-width="2"/>
+  <text x="585.0" y="76.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">B</text>
+  <circle cx="330.0" cy="215.0" r="30" fill="#eef2ff" stroke="#4f46e5" stroke-width="2"/>
+  <text x="330.0" y="219.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">C (Collider)</text>
+  <circle cx="330.0" cy="358.0" r="30" fill="#ffffff" stroke="#334155" stroke-width="2"/>
+  <text x="330.0" y="362.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">D (Descendant)</text>
+</svg>

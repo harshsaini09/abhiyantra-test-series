@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 400" width="660" height="400" style="font-family: 'Inter', system-ui, -apple-system, sans-serif; background: #ffffff;">
+  <defs>
+    <marker id="arrow-primary" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#4f46e5" />
+    </marker>
+    <marker id="arrow-sec" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669" />
+    </marker>
+    <marker id="arrow-accent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706" />
+    </marker>
+    <marker id="arrow-danger" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626" />
+    </marker>
+    <marker id="arrow-axis" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155" />
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="660" height="400" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+  <text x="330.0" y="26" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">Bayes Tree: Die Outcome vs. Person's Report</text>
+  <line x1="94.2" y1="206.6" x2="284.9" y2="123.3" stroke="#059669" stroke-width="2.6" marker-end="url(#arrow-sec)"/>
+  <rect x="177.1" y="154.9" width="29.5" height="17" rx="4" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="191.9" y="167.4" text-anchor="middle" font-size="10.5" font-weight="700" fill="#4f46e5">1/6</text>
+  <line x1="94.2" y1="223.4" x2="284.9" y2="306.7" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow-axis)"/>
+  <rect x="177.1" y="257.1" width="29.5" height="17" rx="4" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="191.9" y="269.6" text-anchor="middle" font-size="10.5" font-weight="700" fill="#4f46e5">5/6</text>
+  <line x1="329.5" y1="109.8" x2="559.3" y2="75.8" stroke="#059669" stroke-width="2.6" marker-end="url(#arrow-sec)"/>
+  <rect x="409.4" y="83.4" width="75.0" height="17" rx="4" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="446.9" y="95.9" text-anchor="middle" font-size="10.5" font-weight="700" fill="#4f46e5">Truth: 3/4</text>
+  <line x1="329.5" y1="115.9" x2="559.3" y2="149.9" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow-axis)"/>
+  <rect x="415.9" y="124.3" width="62.0" height="17" rx="4" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="446.9" y="136.8" text-anchor="middle" font-size="10.5" font-weight="700" fill="#4f46e5">Lie: 1/4</text>
+  <line x1="329.5" y1="314.1" x2="559.3" y2="280.1" stroke="#059669" stroke-width="2.6" marker-end="url(#arrow-sec)"/>
+  <rect x="415.9" y="287.7" width="62.0" height="17" rx="4" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="446.9" y="300.2" text-anchor="middle" font-size="10.5" font-weight="700" fill="#4f46e5">Lie: 1/4</text>
+  <line x1="329.5" y1="320.2" x2="559.3" y2="354.2" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow-axis)"/>
+  <rect x="409.4" y="328.6" width="75.0" height="17" rx="4" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="446.9" y="341.1" text-anchor="middle" font-size="10.5" font-weight="700" fill="#4f46e5">Truth: 3/4</text>
+  <rect x="33.6" y="198.0" width="82.8" height="34" rx="8" fill="#ffffff" stroke="#334155" stroke-width="2"/>
+  <text x="75.0" y="219.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">Die Throw</text>
+  <circle cx="308.8" cy="112.9" r="30" fill="#eef2ff" stroke="#4f46e5" stroke-width="2"/>
+  <text x="308.8" y="116.9" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">Actual 6 (1/6)</text>
+  <circle cx="308.8" cy="317.1" r="30" fill="#ffffff" stroke="#334155" stroke-width="2"/>
+  <text x="308.8" y="321.1" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">Not 6 (5/6)</text>
+  <rect x="529.2" y="55.0" width="111.6" height="34" rx="8" fill="#eef2ff" stroke="#4f46e5" stroke-width="2"/>
+  <text x="585.0" y="76.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">Says 6 (3/24)</text>
+  <rect x="514.8" y="136.7" width="140.4" height="34" rx="8" fill="#ffffff" stroke="#334155" stroke-width="2"/>
+  <text x="585.0" y="157.7" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">Says Not 6 (1/24)</text>
+  <rect x="529.2" y="259.3" width="111.6" height="34" rx="8" fill="#eef2ff" stroke="#4f46e5" stroke-width="2"/>
+  <text x="585.0" y="280.3" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">Says 6 (5/24)</text>
+  <rect x="511.2" y="341.0" width="147.6" height="34" rx="8" fill="#ffffff" stroke="#334155" stroke-width="2"/>
+  <text x="585.0" y="362.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">Says Not 6 (15/24)</text>
+</svg>

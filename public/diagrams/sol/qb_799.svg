@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 400" width="660" height="400" style="font-family: 'Inter', system-ui, -apple-system, sans-serif; background: #ffffff;">
+  <defs>
+    <marker id="arrow-primary" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#4f46e5" />
+    </marker>
+    <marker id="arrow-sec" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669" />
+    </marker>
+    <marker id="arrow-accent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706" />
+    </marker>
+    <marker id="arrow-danger" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626" />
+    </marker>
+    <marker id="arrow-axis" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155" />
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="660" height="400" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+  <text x="330.0" y="26" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">Dijkstra Shortest Path Execution from S to T</text>
+  <line x1="89.7" y1="200.0" x2="197.0" y2="90.6" stroke="#059669" stroke-width="2.6" marker-end="url(#arrow-sec)"/>
+  <rect x="133.1" y="134.5" width="24.0" height="17" rx="4" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="145.1" y="147.0" text-anchor="middle" font-size="10.5" font-weight="700" fill="#4f46e5">2</text>
+  <line x1="90.6" y1="229.0" x2="215.0" y2="340.6" stroke="#334155" stroke-width="1.8" stroke-dasharray="5,4" marker-end="url(#arrow-axis)"/>
+  <rect x="142.7" y="277.5" width="24.0" height="17" rx="4" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="154.7" y="290.0" text-anchor="middle" font-size="10.5" font-weight="700" fill="#4f46e5">5</text>
+  <line x1="216.7" y1="93.0" x2="232.6" y2="332.1" stroke="#059669" stroke-width="2.6" marker-end="url(#arrow-sec)"/>
+  <rect x="212.8" y="206.0" width="24.0" height="17" rx="4" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="224.8" y="218.5" text-anchor="middle" font-size="10.5" font-weight="700" fill="#4f46e5">2</text>
+  <line x1="236.1" y1="74.4" x2="399.8" y2="92.9" stroke="#334155" stroke-width="1.8" stroke-dasharray="5,4" marker-end="url(#arrow-axis)"/>
+  <rect x="308.4" y="74.9" width="24.0" height="17" rx="4" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="320.4" y="87.4" text-anchor="middle" font-size="10.5" font-weight="700" fill="#4f46e5">6</text>
+  <line x1="246.8" y1="341.0" x2="410.3" y2="116.8" stroke="#059669" stroke-width="2.6" marker-end="url(#arrow-sec)"/>
+  <rect x="318.0" y="217.9" width="24.0" height="17" rx="4" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="330.0" y="230.4" text-anchor="middle" font-size="10.5" font-weight="700" fill="#4f46e5">1</text>
+  <line x1="253.8" y1="350.1" x2="560.9" y2="224.8" stroke="#334155" stroke-width="1.8" stroke-dasharray="5,4" marker-end="url(#arrow-axis)"/>
+  <rect x="397.7" y="277.5" width="24.0" height="17" rx="4" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="409.7" y="290.0" text-anchor="middle" font-size="10.5" font-weight="700" fill="#4f46e5">7</text>
+  <line x1="442.4" y1="108.4" x2="564.2" y2="199.4" stroke="#059669" stroke-width="2.6" marker-end="url(#arrow-sec)"/>
+  <rect x="493.3" y="146.4" width="24.0" height="17" rx="4" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="505.3" y="158.9" text-anchor="middle" font-size="10.5" font-weight="700" fill="#4f46e5">3</text>
+  <circle cx="75.0" cy="215.0" r="30" fill="#eef2ff" stroke="#4f46e5" stroke-width="2"/>
+  <text x="75.0" y="219.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">S (d=0)</text>
+  <circle cx="215.2" cy="72.0" r="30" fill="#eef2ff" stroke="#4f46e5" stroke-width="2"/>
+  <text x="215.2" y="76.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">A (d=2)</text>
+  <circle cx="234.4" cy="358.0" r="30" fill="#eef2ff" stroke="#4f46e5" stroke-width="2"/>
+  <text x="234.4" y="362.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">B (d=4)</text>
+  <circle cx="425.6" cy="95.8" r="30" fill="#eef2ff" stroke="#4f46e5" stroke-width="2"/>
+  <text x="425.6" y="99.8" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">C (d=5)</text>
+  <circle cx="585.0" cy="215.0" r="30" fill="#eef2ff" stroke="#4f46e5" stroke-width="2"/>
+  <text x="585.0" y="219.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">T (d=8)</text>
+</svg>

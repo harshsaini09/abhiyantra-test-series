@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 400" width="660" height="400" style="font-family: 'Inter', system-ui, -apple-system, sans-serif; background: #ffffff;">
+  <defs>
+    <marker id="arrow-primary" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#4f46e5" />
+    </marker>
+    <marker id="arrow-sec" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669" />
+    </marker>
+    <marker id="arrow-accent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706" />
+    </marker>
+    <marker id="arrow-danger" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626" />
+    </marker>
+    <marker id="arrow-axis" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155" />
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="660" height="400" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+  <text x="330.0" y="26" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">Whittaker's Five-Kingdom Classification</text>
+  <line x1="262.7" y1="80.8" x2="98.6" y2="156.4" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow-axis)"/>
+  <line x1="298.4" y1="84.8" x2="385.2" y2="151.5" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow-axis)"/>
+  <line x1="75.0" y1="188.3" x2="75.0" y2="247.7" stroke="#059669" stroke-width="2.6" marker-end="url(#arrow-sec)"/>
+  <line x1="388.0" y1="178.5" x2="276.2" y2="248.8" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow-axis)"/>
+  <line x1="419.6" y1="183.2" x2="471.5" y2="243.0" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow-axis)"/>
+  <line x1="254.2" y1="283.7" x2="254.2" y2="332.0" stroke="#059669" stroke-width="2.6" marker-end="url(#arrow-sec)"/>
+  <line x1="473.6" y1="277.4" x2="410.5" y2="339.7" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow-axis)"/>
+  <line x1="488.5" y1="283.7" x2="488.5" y2="332.0" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow-axis)"/>
+  <line x1="503.5" y1="277.4" x2="566.5" y2="339.7" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow-axis)"/>
+  <rect x="215.2" y="55.0" width="133.2" height="34" rx="8" fill="#ffffff" stroke="#334155" stroke-width="2"/>
+  <text x="281.8" y="76.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">Living Organisms</text>
+  <rect x="26.4" y="150.3" width="97.2" height="34" rx="8" fill="#ffffff" stroke="#334155" stroke-width="2"/>
+  <text x="75.0" y="171.3" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">Prokaryotes</text>
+  <rect x="360.8" y="150.3" width="90.0" height="34" rx="8" fill="#ffffff" stroke="#334155" stroke-width="2"/>
+  <text x="405.8" y="171.3" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">Eukaryotes</text>
+  <rect x="44.4" y="256.7" width="61.2" height="34" rx="8" fill="#eef2ff" stroke="#4f46e5" stroke-width="2"/>
+  <text x="75.0" y="277.7" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">Monera</text>
+  <rect x="205.6" y="245.7" width="97.2" height="34" rx="8" fill="#ffffff" stroke="#334155" stroke-width="2"/>
+  <text x="254.2" y="266.7" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">Unicellular</text>
+  <rect x="432.7" y="245.7" width="111.6" height="34" rx="8" fill="#ffffff" stroke="#334155" stroke-width="2"/>
+  <text x="488.5" y="266.7" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">Multicellular</text>
+  <rect x="216.4" y="341.0" width="75.6" height="34" rx="8" fill="#eef2ff" stroke="#4f46e5" stroke-width="2"/>
+  <text x="254.2" y="362.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">Protista</text>
+  <rect x="364.0" y="341.0" width="56.0" height="34" rx="8" fill="#ffffff" stroke="#334155" stroke-width="2"/>
+  <text x="392.0" y="362.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">Fungi</text>
+  <rect x="454.3" y="341.0" width="68.4" height="34" rx="8" fill="#ffffff" stroke="#334155" stroke-width="2"/>
+  <text x="488.5" y="362.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">Plantae</text>
+  <rect x="547.2" y="341.0" width="75.6" height="34" rx="8" fill="#ffffff" stroke="#334155" stroke-width="2"/>
+  <text x="585.0" y="362.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">Animalia</text>
+</svg>

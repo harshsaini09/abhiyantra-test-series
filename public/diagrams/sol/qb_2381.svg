@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 400" width="660" height="400" style="font-family: 'Inter', system-ui, -apple-system, sans-serif; background: #ffffff;">
+  <defs>
+    <marker id="arrow-primary" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#4f46e5" />
+    </marker>
+    <marker id="arrow-sec" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669" />
+    </marker>
+    <marker id="arrow-accent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706" />
+    </marker>
+    <marker id="arrow-danger" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626" />
+    </marker>
+    <marker id="arrow-axis" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155" />
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="660" height="400" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+  <text x="330.0" y="26" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">Sample Space for Two Fair Coin Tosses</text>
+  <line x1="314.4" y1="86.1" x2="193.4" y2="195.6" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow-axis)"/>
+  <rect x="237.3" y="133.5" width="29.5" height="17" rx="4" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="252.1" y="146.0" text-anchor="middle" font-size="10.5" font-weight="700" fill="#4f46e5">1/2</text>
+  <line x1="345.6" y1="86.1" x2="466.6" y2="195.6" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow-axis)"/>
+  <rect x="393.2" y="133.5" width="29.5" height="17" rx="4" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="407.9" y="146.0" text-anchor="middle" font-size="10.5" font-weight="700" fill="#4f46e5">1/2</text>
+  <line x1="162.3" y1="230.4" x2="89.7" y2="336.5" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow-axis)"/>
+  <rect x="109.8" y="276.5" width="29.5" height="17" rx="4" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="124.6" y="289.0" text-anchor="middle" font-size="10.5" font-weight="700" fill="#4f46e5">1/2</text>
+  <line x1="183.4" y1="231.9" x2="233.6" y2="334.6" stroke="#059669" stroke-width="2.6" marker-end="url(#arrow-sec)"/>
+  <rect x="194.8" y="276.5" width="29.5" height="17" rx="4" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="209.6" y="289.0" text-anchor="middle" font-size="10.5" font-weight="700" fill="#4f46e5">1/2</text>
+  <line x1="476.6" y1="231.9" x2="426.4" y2="334.6" stroke="#059669" stroke-width="2.6" marker-end="url(#arrow-sec)"/>
+  <rect x="435.7" y="276.5" width="29.5" height="17" rx="4" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="450.4" y="289.0" text-anchor="middle" font-size="10.5" font-weight="700" fill="#4f46e5">1/2</text>
+  <line x1="497.7" y1="230.4" x2="570.3" y2="336.5" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow-axis)"/>
+  <rect x="520.7" y="276.5" width="29.5" height="17" rx="4" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="535.4" y="289.0" text-anchor="middle" font-size="10.5" font-weight="700" fill="#4f46e5">1/2</text>
+  <rect x="302.0" y="55.0" width="56.0" height="34" rx="8" fill="#ffffff" stroke="#334155" stroke-width="2"/>
+  <text x="330.0" y="76.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">Start</text>
+  <circle cx="174.2" cy="213.0" r="30" fill="#ffffff" stroke="#334155" stroke-width="2"/>
+  <text x="174.2" y="217.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">H (1/2)</text>
+  <circle cx="485.8" cy="213.0" r="30" fill="#ffffff" stroke="#334155" stroke-width="2"/>
+  <text x="485.8" y="217.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">T (1/2)</text>
+  <rect x="47.0" y="341.0" width="56.0" height="34" rx="8" fill="#ffffff" stroke="#334155" stroke-width="2"/>
+  <text x="75.0" y="362.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">HH</text>
+  <rect x="210.8" y="341.0" width="68.4" height="34" rx="8" fill="#eef2ff" stroke="#4f46e5" stroke-width="2"/>
+  <text x="245.0" y="362.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">HT (1H)</text>
+  <rect x="380.8" y="341.0" width="68.4" height="34" rx="8" fill="#eef2ff" stroke="#4f46e5" stroke-width="2"/>
+  <text x="415.0" y="362.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">TH (1H)</text>
+  <rect x="557.0" y="341.0" width="56.0" height="34" rx="8" fill="#ffffff" stroke="#334155" stroke-width="2"/>
+  <text x="585.0" y="362.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">TT</text>
+</svg>

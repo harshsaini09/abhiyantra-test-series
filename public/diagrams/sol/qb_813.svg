@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 400" width="660" height="400" style="font-family: 'Inter', system-ui, -apple-system, sans-serif; background: #ffffff;">
+  <defs>
+    <marker id="arrow-primary" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#4f46e5" />
+    </marker>
+    <marker id="arrow-sec" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669" />
+    </marker>
+    <marker id="arrow-accent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706" />
+    </marker>
+    <marker id="arrow-danger" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626" />
+    </marker>
+    <marker id="arrow-axis" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155" />
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="660" height="400" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+  <text x="330.0" y="26" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">Bayes' Theorem Probability Tree for Server Requests</text>
+  <line x1="93.0" y1="204.2" x2="290.7" y2="85.4" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow-axis)"/>
+  <rect x="176.0" y="134.5" width="36.0" height="17" rx="4" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="194.0" y="147.0" text-anchor="middle" font-size="10.5" font-weight="700" fill="#4f46e5">0.50</text>
+  <line x1="96.0" y1="215.0" x2="287.0" y2="215.0" stroke="#059669" stroke-width="2.6" marker-end="url(#arrow-sec)"/>
+  <rect x="176.0" y="206.0" width="36.0" height="17" rx="4" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="194.0" y="218.5" text-anchor="middle" font-size="10.5" font-weight="700" fill="#4f46e5">0.30</text>
+  <line x1="93.0" y1="225.8" x2="290.7" y2="344.6" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow-axis)"/>
+  <rect x="176.0" y="277.5" width="36.0" height="17" rx="4" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="194.0" y="290.0" text-anchor="middle" font-size="10.5" font-weight="700" fill="#4f46e5">0.20</text>
+  <line x1="334.0" y1="72.0" x2="559.0" y2="72.0" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow-axis)"/>
+  <rect x="431.0" y="63.0" width="36.0" height="17" rx="4" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="449.0" y="75.5" text-anchor="middle" font-size="10.5" font-weight="700" fill="#4f46e5">0.02</text>
+  <line x1="334.0" y1="215.0" x2="559.0" y2="215.0" stroke="#059669" stroke-width="2.6" marker-end="url(#arrow-sec)"/>
+  <rect x="431.0" y="206.0" width="36.0" height="17" rx="4" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="449.0" y="218.5" text-anchor="middle" font-size="10.5" font-weight="700" fill="#4f46e5">0.04</text>
+  <line x1="334.0" y1="358.0" x2="559.0" y2="358.0" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow-axis)"/>
+  <rect x="431.0" y="349.0" width="36.0" height="17" rx="4" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="449.0" y="361.5" text-anchor="middle" font-size="10.5" font-weight="700" fill="#4f46e5">0.05</text>
+  <rect x="40.8" y="198.0" width="68.4" height="34" rx="8" fill="#ffffff" stroke="#334155" stroke-width="2"/>
+  <text x="75.0" y="219.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">Request</text>
+  <circle cx="313.0" cy="72.0" r="30" fill="#ffffff" stroke="#334155" stroke-width="2"/>
+  <text x="313.0" y="76.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">S1 (0.50)</text>
+  <circle cx="313.0" cy="215.0" r="30" fill="#eef2ff" stroke="#4f46e5" stroke-width="2"/>
+  <text x="313.0" y="219.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">S2 (0.30)</text>
+  <circle cx="313.0" cy="358.0" r="30" fill="#ffffff" stroke="#334155" stroke-width="2"/>
+  <text x="313.0" y="362.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">S3 (0.20)</text>
+  <rect x="532.8" y="55.0" width="104.4" height="34" rx="8" fill="#ffffff" stroke="#334155" stroke-width="2"/>
+  <text x="585.0" y="76.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">Error: 0.010</text>
+  <rect x="532.8" y="198.0" width="104.4" height="34" rx="8" fill="#eef2ff" stroke="#4f46e5" stroke-width="2"/>
+  <text x="585.0" y="219.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">Error: 0.012</text>
+  <rect x="532.8" y="341.0" width="104.4" height="34" rx="8" fill="#ffffff" stroke="#334155" stroke-width="2"/>
+  <text x="585.0" y="362.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">Error: 0.010</text>
+</svg>

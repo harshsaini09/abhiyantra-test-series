@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 380" width="640" height="380" style="font-family: 'Inter', system-ui, -apple-system, sans-serif; background: #ffffff;">
+  <defs>
+    <marker id="arrow-primary" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#4f46e5" />
+    </marker>
+    <marker id="arrow-sec" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669" />
+    </marker>
+    <marker id="arrow-accent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706" />
+    </marker>
+    <marker id="arrow-danger" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626" />
+    </marker>
+    <marker id="arrow-axis" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155" />
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="640" height="380" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+  <text x="320.0" y="26" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">Three 60-degree Rotations on the Unit Circle</text>
+  <circle cx="320.0" cy="202.0" r="114.0" fill="none" stroke="#4f46e5" stroke-width="2.2"/>
+  <line x1="320.0" y1="202.0" x2="434.0" y2="202.0" stroke="#334155" stroke-width="2" marker-end="url(#arrow-primary)"/>
+  <rect x="355.0" y="192.0" width="44" height="16" rx="4" fill="#ffffff" fill-opacity="0.88"/>
+  <text x="377.0" y="204.0" text-anchor="middle" font-size="11" font-weight="600" fill="#4f46e5">v</text>
+  <line x1="320.0" y1="202.0" x2="377.0" y2="103.3" stroke="#334155" stroke-width="2" marker-end="url(#arrow-primary)"/>
+  <rect x="326.5" y="142.6" width="44" height="16" rx="4" fill="#ffffff" fill-opacity="0.88"/>
+  <text x="348.5" y="154.6" text-anchor="middle" font-size="11" font-weight="600" fill="#4f46e5">Rv</text>
+  <line x1="320.0" y1="202.0" x2="263.0" y2="103.3" stroke="#334155" stroke-width="2" marker-end="url(#arrow-primary)"/>
+  <rect x="269.5" y="142.6" width="44" height="16" rx="4" fill="#ffffff" fill-opacity="0.88"/>
+  <text x="291.5" y="154.6" text-anchor="middle" font-size="11" font-weight="600" fill="#4f46e5">R^2 v</text>
+  <line x1="320.0" y1="202.0" x2="206.0" y2="202.0" stroke="#334155" stroke-width="2" marker-end="url(#arrow-primary)"/>
+  <rect x="241.0" y="192.0" width="44" height="16" rx="4" fill="#ffffff" fill-opacity="0.88"/>
+  <text x="263.0" y="204.0" text-anchor="middle" font-size="11" font-weight="600" fill="#4f46e5">R^3 v = -v</text>
+  <circle cx="320.0" cy="202.0" r="4" fill="#0f172a" stroke="#ffffff" stroke-width="1.2"/>
+  <text x="328.0" y="194.0" font-size="12" font-weight="700" fill="#0f172a">O</text>
+  <circle cx="434.0" cy="202.0" r="4" fill="#0f172a" stroke="#ffffff" stroke-width="1.2"/>
+  <text x="442.0" y="194.0" font-size="12" font-weight="700" fill="#0f172a">0 deg</text>
+  <circle cx="377.0" cy="103.3" r="4" fill="#0f172a" stroke="#ffffff" stroke-width="1.2"/>
+  <text x="385.0" y="95.3" font-size="12" font-weight="700" fill="#0f172a">60 deg</text>
+  <circle cx="263.0" cy="103.3" r="4" fill="#0f172a" stroke="#ffffff" stroke-width="1.2"/>
+  <text x="271.0" y="95.3" font-size="12" font-weight="700" fill="#0f172a">120 deg</text>
+  <circle cx="206.0" cy="202.0" r="4" fill="#0f172a" stroke="#ffffff" stroke-width="1.2"/>
+  <text x="214.0" y="194.0" font-size="12" font-weight="700" fill="#0f172a">180 deg (-1,0)</text>
+</svg>

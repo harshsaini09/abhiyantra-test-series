@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 380" width="640" height="380" style="font-family: 'Inter', system-ui, -apple-system, sans-serif; background: #ffffff;">
+  <defs>
+    <marker id="arrow-primary" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#4f46e5" />
+    </marker>
+    <marker id="arrow-sec" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669" />
+    </marker>
+    <marker id="arrow-accent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706" />
+    </marker>
+    <marker id="arrow-danger" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626" />
+    </marker>
+    <marker id="arrow-axis" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155" />
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="640" height="380" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+  <text x="320.0" y="26" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">Regression Line Passing Through Centroid</text>
+  <clipPath id="plot-clip"><rect x="64" y="60" width="542" height="272"/></clipPath>
+  <line x1="64.0" y1="60" x2="64.0" y2="332" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="64.0" y="348" text-anchor="middle" font-size="10" fill="#475569">0</text>
+  <line x1="64" y1="332.0" x2="606" y2="332.0" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="56" y="335.5" text-anchor="end" font-size="10" fill="#475569">0</text>
+  <line x1="172.4" y1="60" x2="172.4" y2="332" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="172.4" y="348" text-anchor="middle" font-size="10" fill="#475569">0.8</text>
+  <line x1="64" y1="277.6" x2="606" y2="277.6" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="56" y="281.1" text-anchor="end" font-size="10" fill="#475569">1.6</text>
+  <line x1="280.8" y1="60" x2="280.8" y2="332" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="280.8" y="348" text-anchor="middle" font-size="10" fill="#475569">1.6</text>
+  <line x1="64" y1="223.2" x2="606" y2="223.2" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="56" y="226.7" text-anchor="end" font-size="10" fill="#475569">3.2</text>
+  <line x1="389.2" y1="60" x2="389.2" y2="332" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="389.2" y="348" text-anchor="middle" font-size="10" fill="#475569">2.4</text>
+  <line x1="64" y1="168.8" x2="606" y2="168.8" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="56" y="172.3" text-anchor="end" font-size="10" fill="#475569">4.8</text>
+  <line x1="497.6" y1="60" x2="497.6" y2="332" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="497.6" y="348" text-anchor="middle" font-size="10" fill="#475569">3.2</text>
+  <line x1="64" y1="114.4" x2="606" y2="114.4" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="56" y="117.9" text-anchor="end" font-size="10" fill="#475569">6.4</text>
+  <line x1="606.0" y1="60" x2="606.0" y2="332" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="606.0" y="348" text-anchor="middle" font-size="10" fill="#475569">4</text>
+  <line x1="64" y1="60.0" x2="606" y2="60.0" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="56" y="63.5" text-anchor="end" font-size="10" fill="#475569">8</text>
+  <line x1="64.0" y1="332" x2="64.0" y2="60" stroke="#334155" stroke-width="1.5" marker-end="url(#arrow-axis)"/>
+  <line x1="64" y1="332.0" x2="606" y2="332.0" stroke="#334155" stroke-width="1.5" marker-end="url(#arrow-axis)"/>
+  <rect x="64" y="60" width="542" height="272" fill="none" stroke="#cbd5e1" stroke-width="1"/>
+  <polyline points="64.0,281.0 67.4,279.6 70.8,278.3 74.2,276.9 77.5,275.6 80.9,274.2 84.3,272.8 87.7,271.5 91.1,270.1 94.5,268.8 97.9,267.4 101.3,266.0 104.7,264.7 108.0,263.3 111.4,262.0 114.8,260.6 118.2,259.2 121.6,257.9 125.0,256.5 128.4,255.2 131.8,253.8 135.1,252.4 138.5,251.1 141.9,249.7 145.3,248.4 148.7,247.0 152.1,245.6 155.5,244.3 158.8,242.9 162.2,241.6 165.6,240.2 169.0,238.8 172.4,237.5 175.8,236.1 179.2,234.8 182.6,233.4 185.9,232.0 189.3,230.7 192.7,229.3 196.1,228.0 199.5,226.6 202.9,225.2 206.3,223.9 209.7,222.5 213.1,221.2 216.4,219.8 219.8,218.4 223.2,217.1 226.6,215.7 230.0,214.4 233.4,213.0 236.8,211.6 240.2,210.3 243.5,208.9 246.9,207.6 250.3,206.2 253.7,204.8 257.1,203.5 260.5,202.1 263.9,200.8 267.2,199.4 270.6,198.0 274.0,196.7 277.4,195.3 280.8,194.0 284.2,192.6 287.6,191.2 291.0,189.9 294.4,188.5 297.7,187.2 301.1,185.8 304.5,184.4 307.9,183.1 311.3,181.7 314.7,180.4 318.1,179.0 321.4,177.6 324.8,176.3 328.2,174.9 331.6,173.6 335.0,172.2 338.4,170.8 341.8,169.5 345.2,168.1 348.6,166.8 351.9,165.4 355.3,164.0 358.7,162.7 362.1,161.3 365.5,160.0 368.9,158.6 372.3,157.2 375.6,155.9 379.0,154.5 382.4,153.2 385.8,151.8 389.2,150.4 392.6,149.1 396.0,147.7 399.4,146.4 402.8,145.0 406.1,143.6 409.5,142.3 412.9,140.9 416.3,139.6 419.7,138.2 423.1,136.8 426.5,135.5 429.9,134.1 433.2,132.8 436.6,131.4 440.0,130.0 443.4,128.7 446.8,127.3 450.2,126.0 453.6,124.6 456.9,123.2 460.3,121.9 463.7,120.5 467.1,119.2 470.5,117.8 473.9,116.4 477.3,115.1 480.7,113.7 484.1,112.4 487.4,111.0 490.8,109.6 494.2,108.3 497.6,106.9 501.0,105.6 504.4,104.2 507.8,102.8 511.1,101.5 514.5,100.1 517.9,98.8 521.3,97.4 524.7,96.0 528.1,94.7 531.5,93.3 534.9,92.0 538.2,90.6 541.6,89.2 545.0,87.9 548.4,86.5 551.8,85.2 555.2,83.8 558.6,82.4 562.0,81.1 565.4,79.7 568.7,78.4 572.1,77.0 575.5,75.6 578.9,74.3 582.3,72.9 585.7,71.6 589.1,70.2 592.4,68.8 595.8,67.5 599.2,66.1 602.6,64.8 606.0,63.4" fill="none" stroke="#4f46e5" stroke-width="2.4" clip-path="url(#plot-clip)"/>
+  <line x1="76" y1="72" x2="94" y2="72" stroke="#4f46e5" stroke-width="2.4"/>
+  <text x="100" y="76" font-size="11" font-weight="600" fill="#0f172a">y = 1.50 + 1.60x</text>
+  <line x1="402.8" y1="60" x2="402.8" y2="332" stroke="#d97706" stroke-width="1.6" stroke-dasharray="5,4"/>
+  <text x="406.8" y="74" font-size="10.5" font-weight="600" fill="#d97706">x-bar = 2.50</text>
+  <circle cx="64.0" cy="281.0" r="4.5" fill="#dc2626" stroke="#ffffff" stroke-width="1.5"/>
+  <text x="71.0" y="275.0" font-size="11" font-weight="700" fill="#0f172a">(0, 1.50)</text>
+  <circle cx="402.8" cy="145.0" r="4.5" fill="#dc2626" stroke="#ffffff" stroke-width="1.5"/>
+  <text x="409.8" y="139.0" font-size="11" font-weight="700" fill="#0f172a">(2.50, 5.50)</text>
+  <text x="335.0" y="370" text-anchor="middle" font-size="11.5" font-weight="600" fill="#0f172a">x</text>
+  <text x="16" y="196.0" text-anchor="middle" font-size="11.5" font-weight="600" fill="#0f172a" transform="rotate(-90 16 196.0)">y</text>
+</svg>

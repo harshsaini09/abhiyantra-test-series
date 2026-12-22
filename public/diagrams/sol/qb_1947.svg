@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 400" width="660" height="400" style="font-family: 'Inter', system-ui, -apple-system, sans-serif; background: #ffffff;">
+  <defs>
+    <marker id="arrow-primary" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#4f46e5" />
+    </marker>
+    <marker id="arrow-sec" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669" />
+    </marker>
+    <marker id="arrow-accent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706" />
+    </marker>
+    <marker id="arrow-danger" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626" />
+    </marker>
+    <marker id="arrow-axis" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155" />
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="660" height="400" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+  <text x="330.0" y="26" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">Complete-Linkage Dendrogram</text>
+  <line x1="180.9" y1="201.2" x2="310.4" y2="89.0" stroke="#059669" stroke-width="2.6" marker-end="url(#arrow-sec)"/>
+  <rect x="232.8" y="134.5" width="29.5" height="17" rx="4" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="247.5" y="147.0" text-anchor="middle" font-size="10.5" font-weight="700" fill="#4f46e5">h=8</text>
+  <line x1="479.1" y1="201.2" x2="349.6" y2="89.0" stroke="#059669" stroke-width="2.6" marker-end="url(#arrow-sec)"/>
+  <rect x="397.8" y="134.5" width="29.5" height="17" rx="4" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="412.5" y="147.0" text-anchor="middle" font-size="10.5" font-weight="700" fill="#4f46e5">h=8</text>
+  <line x1="86.2" y1="340.2" x2="151.2" y2="237.0" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow-axis)"/>
+  <rect x="105.2" y="277.5" width="29.5" height="17" rx="4" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="120.0" y="290.0" text-anchor="middle" font-size="10.5" font-weight="700" fill="#4f46e5">d=2</text>
+  <line x1="243.8" y1="340.2" x2="178.8" y2="237.0" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow-axis)"/>
+  <rect x="195.2" y="277.5" width="29.5" height="17" rx="4" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="210.0" y="290.0" text-anchor="middle" font-size="10.5" font-weight="700" fill="#4f46e5">d=2</text>
+  <line x1="416.2" y1="340.2" x2="481.2" y2="237.0" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow-axis)"/>
+  <rect x="435.2" y="277.5" width="29.5" height="17" rx="4" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="450.0" y="290.0" text-anchor="middle" font-size="10.5" font-weight="700" fill="#4f46e5">d=3</text>
+  <line x1="573.8" y1="340.2" x2="508.8" y2="237.0" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow-axis)"/>
+  <rect x="525.2" y="277.5" width="29.5" height="17" rx="4" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="540.0" y="290.0" text-anchor="middle" font-size="10.5" font-weight="700" fill="#4f46e5">d=3</text>
+  <rect x="281.4" y="55.0" width="97.2" height="34" rx="8" fill="#eef2ff" stroke="#4f46e5" stroke-width="2"/>
+  <text x="330.0" y="76.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">C1234 (h=8)</text>
+  <rect x="123.6" y="198.0" width="82.8" height="34" rx="8" fill="#ffffff" stroke="#334155" stroke-width="2"/>
+  <text x="165.0" y="219.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">C12 (h=2)</text>
+  <rect x="453.6" y="198.0" width="82.8" height="34" rx="8" fill="#ffffff" stroke="#334155" stroke-width="2"/>
+  <text x="495.0" y="219.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">C34 (h=3)</text>
+  <circle cx="75.0" cy="358.0" r="20" fill="#ffffff" stroke="#334155" stroke-width="2"/>
+  <text x="75.0" y="362.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">P1</text>
+  <circle cx="255.0" cy="358.0" r="20" fill="#ffffff" stroke="#334155" stroke-width="2"/>
+  <text x="255.0" y="362.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">P2</text>
+  <circle cx="405.0" cy="358.0" r="20" fill="#ffffff" stroke="#334155" stroke-width="2"/>
+  <text x="405.0" y="362.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">P3</text>
+  <circle cx="585.0" cy="358.0" r="20" fill="#ffffff" stroke="#334155" stroke-width="2"/>
+  <text x="585.0" y="362.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">P4</text>
+</svg>

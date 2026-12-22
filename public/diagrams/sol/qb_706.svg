@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 380" width="640" height="380" style="font-family: 'Inter', system-ui, -apple-system, sans-serif; background: #ffffff;">
+  <defs>
+    <marker id="arrow-primary" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#4f46e5" />
+    </marker>
+    <marker id="arrow-sec" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669" />
+    </marker>
+    <marker id="arrow-accent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706" />
+    </marker>
+    <marker id="arrow-danger" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626" />
+    </marker>
+    <marker id="arrow-axis" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155" />
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="640" height="380" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+  <text x="320.0" y="26" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">Acetaldehyde to Propan-2-ol</text>
+  <rect x="40.0" y="165" width="145" height="64" rx="10" fill="#f8fafc" stroke="#4f46e5" stroke-width="2"/>
+  <text x="112.5" y="201" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">CH3CHO</text>
+  <line x1="189.0" y1="197" x2="241.5" y2="197" stroke="#dc2626" stroke-width="2.2" marker-end="url(#arrow-danger)"/>
+  <text x="215.2" y="185" text-anchor="middle" font-size="10.5" font-weight="700" fill="#dc2626">CH3MgBr, dry ether</text>
+  <rect x="247.5" y="165" width="145" height="64" rx="10" fill="#f8fafc" stroke="#4f46e5" stroke-width="2"/>
+  <text x="320.0" y="201" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">CH3CH(OMgBr)CH3</text>
+  <line x1="396.5" y1="197" x2="449.0" y2="197" stroke="#dc2626" stroke-width="2.2" marker-end="url(#arrow-danger)"/>
+  <text x="422.8" y="185" text-anchor="middle" font-size="10.5" font-weight="700" fill="#dc2626">H2O / H+</text>
+  <rect x="455.0" y="165" width="145" height="64" rx="10" fill="#f8fafc" stroke="#4f46e5" stroke-width="2"/>
+  <text x="527.5" y="201" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">CH3CH(OH)CH3</text>
+</svg>
