@@ -51,6 +51,8 @@ model User {
   natCorrectCount       Int       @default(0)
   fullMocksCompleted    Int       @default(0)
   badges                UserBadge[]
+
+  @@index([role])
 }
 
 model UserBadge {
@@ -115,6 +117,8 @@ model ReportCard {
   @@index([publishedTestId])
   @@index([userId, submittedAt(sort: Desc)])
   @@index([userId, examCategory, submittedAt(sort: Desc)])
+  @@index([examCategory, submittedAt(sort: Desc)])
+  @@index([publishedTestId, mode, submittedAt(sort: Asc)])
 }
 
 model MistakeEntry {
@@ -209,6 +213,8 @@ model Question {
   @@index([marks])
   @@index([isArchived])
   @@index([gatePaper])
+  @@index([isArchived, subjectId, topicId])
+  @@index([isArchived, gatePaper])
 }
 
 model PublishedTest {
@@ -248,6 +254,7 @@ model PublishedTest {
   @@index([isFree])
   @@index([isOfficial, examCategory, createdAt(sort: Desc)])
   @@index([isOfficial, examCategory, academicClass, createdAt(sort: Desc)])
+  @@index([isOfficial, examCategory, opensAt])
 }
 
 model AnswerSheetSubmission {

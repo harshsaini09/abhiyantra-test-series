@@ -560,6 +560,9 @@ export async function getExamCountdownAndSyllabus(
   };
 }
 
+const leaderboardCache = new Map<string, { ranked: Array<{ uid: string; rank: number; firstName: string; xp: number; testsCount: number; avgAccuracy: number }>; ts: number }>();
+const LEADERBOARD_TTL_MS = 15_000;
+
 export async function getLeaderboardForUser(
   userId: string,
   period: 'daily' | 'weekly',
@@ -580,64 +583,73 @@ export async function getLeaderboardForUser(
     };
   }
 
-  const todayIst = getIstDateKey();
-  // Start of today (or 6 days earlier for 7-day weekly window) in UTC corresponding to IST 00:00
-  const todayUtcMidnight = new Date(`${todayIst}T00:00:00+05:30`);
-  const windowStart =
-    period === 'daily'
-      ? todayUtcMidnight
-      : new Date(todayUtcMidnight.getTime() - 6 * 86_400_000);
+  const cacheKey = `${period}::${safeCat}`;
+  const cached = leaderboardCache.get(cacheKey);
+  let rankedBase = cached && Date.now() - cached.ts < LEADERBOARD_TTL_MS ? cached.ranked : null;
 
-  const cards = await prisma.reportCard.findMany({
-    where: {
-      submittedAt: { gte: windowStart },
-      examCategory: safeCat,
-      user: { role: 'STUDENT' },
-    },
-    select: {
-      userId: true,
-      correctCount: true,
-      accuracy: true,
-      totalQuestions: true,
-      maxMarks: true,
-      user: { select: { name: true } },
-    },
-  });
+  if (!rankedBase) {
+    const todayIst = getIstDateKey();
+    const todayUtcMidnight = new Date(`${todayIst}T00:00:00+05:30`);
+    const windowStart =
+      period === 'daily'
+        ? todayUtcMidnight
+        : new Date(todayUtcMidnight.getTime() - 6 * 86_400_000);
 
-  const byUser = new Map<
-    string,
-    { firstName: string; xp: number; testsCount: number; accSum: number }
-  >();
+    const cards = await prisma.reportCard.findMany({
+      where: {
+        submittedAt: { gte: windowStart },
+        examCategory: safeCat,
+        user: { role: 'STUDENT' },
+      },
+      select: {
+        userId: true,
+        correctCount: true,
+        accuracy: true,
+        totalQuestions: true,
+        maxMarks: true,
+        user: { select: { name: true } },
+      },
+    });
 
-  for (const c of cards) {
-    const firstName = (c.user?.name || 'Student').trim().split(/\s+/)[0] || 'Student';
-    const isFull = c.totalQuestions >= 60 && c.maxMarks >= 100;
-    const earned = Math.max(0, c.correctCount) * 10 + (isFull ? 50 : 25);
-    const prev = byUser.get(c.userId) || { firstName, xp: 0, testsCount: 0, accSum: 0 };
-    prev.xp += earned;
-    prev.testsCount += 1;
-    prev.accSum += Number(c.accuracy) || 0;
-    byUser.set(c.userId, prev);
+    const byUser = new Map<
+      string,
+      { firstName: string; xp: number; testsCount: number; accSum: number }
+    >();
+
+    for (const c of cards) {
+      const firstName = (c.user?.name || 'Student').trim().split(/\s+/)[0] || 'Student';
+      const isFull = c.totalQuestions >= 60 && c.maxMarks >= 100;
+      const earned = Math.max(0, c.correctCount) * 10 + (isFull ? 50 : 25);
+      const prev = byUser.get(c.userId) || { firstName, xp: 0, testsCount: 0, accSum: 0 };
+      prev.xp += earned;
+      prev.testsCount += 1;
+      prev.accSum += Number(c.accuracy) || 0;
+      byUser.set(c.userId, prev);
+    }
+
+    rankedBase = Array.from(byUser.entries())
+      .map(([uid, v]) => ({
+        uid,
+        firstName: v.firstName,
+        xp: v.xp,
+        testsCount: v.testsCount,
+        avgAccuracy: Number((v.accSum / Math.max(1, v.testsCount)).toFixed(1)),
+      }))
+      .sort((a, b) => b.xp - a.xp || b.avgAccuracy - a.avgAccuracy || b.testsCount - a.testsCount)
+      .map((row, idx) => ({ ...row, rank: idx + 1 }));
+
+    if (leaderboardCache.size > 40) leaderboardCache.clear();
+    leaderboardCache.set(cacheKey, { ranked: rankedBase, ts: Date.now() });
   }
 
-  const ranked = Array.from(byUser.entries())
-    .map(([uid, v]) => ({
-      uid,
-      firstName: v.firstName,
-      xp: v.xp,
-      testsCount: v.testsCount,
-      avgAccuracy: Number((v.accSum / Math.max(1, v.testsCount)).toFixed(1)),
-      isMe: uid === userId,
-    }))
-    .sort((a, b) => b.xp - a.xp || b.avgAccuracy - a.avgAccuracy || b.testsCount - a.testsCount)
-    .map((row, idx) => ({
-      rank: idx + 1,
-      firstName: row.firstName,
-      xp: row.xp,
-      testsCount: row.testsCount,
-      avgAccuracy: row.avgAccuracy,
-      isMe: row.isMe,
-    }));
+  const ranked: LeaderboardEntry[] = rankedBase.map((row) => ({
+    rank: row.rank,
+    firstName: row.firstName,
+    xp: row.xp,
+    testsCount: row.testsCount,
+    avgAccuracy: row.avgAccuracy,
+    isMe: row.uid === userId,
+  }));
 
   const myIdx = ranked.findIndex((r) => r.isMe);
   const myEntry = myIdx >= 0 ? ranked[myIdx] : null;

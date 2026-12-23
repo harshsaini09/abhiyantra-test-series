@@ -78,6 +78,19 @@ router.get('/summary', async (req: AuthenticatedRequest, res: Response): Promise
     const rawReportCards = await prisma.reportCard.findMany({
       where: whereClause,
       orderBy: { submittedAt: 'asc' },
+      select: {
+        id: true,
+        publishedTestId: true,
+        testTitle: true,
+        examCategory: true,
+        mode: true,
+        score: true,
+        maxMarks: true,
+        accuracy: true,
+        timeTakenSeconds: true,
+        submittedAt: true,
+        detailedReviewJson: true,
+      },
     });
 
     const reportCards = deduplicateReportCards(rawReportCards);

@@ -120,8 +120,8 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
 
     const activeTracks = Array.from(tracksSet);
 
-    // Fetch track slices strictly for activeTracks only
-    const [boardsSlice, skillsSlice, competitiveSlice, staffSlice] = await Promise.all([
+    // Fetch track slices + gamification + countdown in a single parallel round-trip
+    const [boardsSlice, skillsSlice, competitiveSlice, staffSlice, gamificationSummary, countdownAndSyllabus] = await Promise.all([
       activeTracks.includes('BOARDS')
         ? (async () => {
             const [pendingUpload, announcements, rawBoardReports] = await Promise.all([
@@ -714,14 +714,9 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
             return { pendingEvaluationsCount, pendingGradingPortal, totalPublishedTests };
           })()
         : Promise.resolve(undefined),
+      !isStaff ? getUserGamificationSummary(dbUser.id) : Promise.resolve(null),
+      !isStaff ? getExamCountdownAndSyllabus(dbUser.id, targetExam, gateSubject, academicClass) : Promise.resolve(null),
     ]);
-
-    const [gamificationSummary, countdownAndSyllabus] = !isStaff
-      ? await Promise.all([
-          getUserGamificationSummary(dbUser.id),
-          getExamCountdownAndSyllabus(dbUser.id, targetExam, gateSubject, academicClass),
-        ])
-      : [null, null];
 
     res.json({
       serverNow: now.toISOString(),

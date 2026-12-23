@@ -226,7 +226,7 @@ interface CacheItem<T> {
   data: T;
   timestamp: number;
 }
-let cachedStats: CacheItem<unknown> | null = null;
+const cachedStatsMap = new Map<string, CacheItem<unknown>>();
 let cachedHierarchy: CacheItem<any[]> | null = null;
 const CACHE_TTL_MS = 60 * 1000; // 60 seconds TTL
 
@@ -240,7 +240,7 @@ function safeJsonParse<T>(raw: string | null | undefined, fallback: T): T {
 }
 
 export function invalidateQuestionBankCache() {
-  cachedStats = null;
+  cachedStatsMap.clear();
   cachedHierarchy = null;
 }
 
@@ -298,11 +298,15 @@ const handleStats = async (req: Request, res: Response) => {
   const liveUser = await resolveLiveAuthUser(token ? verifyUserToken(token) : null);
   const isStaff = isStaffUser(liveUser);
   const isUnscopedRequest = !liveUser || isStaff || !liveUser.targetExam;
+  const statsCacheKey = isUnscopedRequest
+    ? (isStaff ? 'STAFF' : 'PUBLIC')
+    : `${liveUser.targetExam}::${liveUser.targetExam === 'GATE' ? (liveUser.gateSubject || 'ALL').toUpperCase() : 'ALL'}`;
 
-  // Instant In-Memory Cache Hit only for unscoped global view
-  if (isUnscopedRequest && cachedStats && Date.now() - cachedStats.timestamp < CACHE_TTL_MS) {
-    res.setHeader('Cache-Control', 'no-cache');
-    res.json(cachedStats.data);
+  // Instant In-Memory Cache Hit for both global & student-scoped views
+  const cachedEntry = cachedStatsMap.get(statsCacheKey);
+  if (cachedEntry && Date.now() - cachedEntry.timestamp < CACHE_TTL_MS) {
+    res.setHeader('Cache-Control', 'private, max-age=15, stale-while-revalidate=30');
+    res.json(cachedEntry.data);
     return;
   }
 
@@ -364,10 +368,9 @@ const handleStats = async (req: Request, res: Response) => {
       archivedCount,
     };
 
-    if (isUnscopedRequest) {
-      cachedStats = { data: result, timestamp: Date.now() };
-    }
-    res.setHeader('Cache-Control', 'no-cache');
+    if (cachedStatsMap.size > 100) cachedStatsMap.clear();
+    cachedStatsMap.set(statsCacheKey, { data: result, timestamp: Date.now() });
+    res.setHeader('Cache-Control', 'private, max-age=15, stale-while-revalidate=30');
     res.json(result);
   } catch (error) {
     console.warn('Stats fallback:', error);
@@ -595,6 +598,7 @@ const handleQuestions = async (req: Request, res: Response) => {
       answer: safeJsonParse<unknown>(q.answerJson, 0),
     }));
 
+    res.setHeader('Cache-Control', 'private, max-age=15, stale-while-revalidate=30');
     res.json(parsed);
   } catch (error) {
     console.warn('Questions fetch fallback:', error);
