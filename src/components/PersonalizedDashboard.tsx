@@ -28,6 +28,8 @@ import {
 import Navbar from './Navbar';
 import { DoneHangTag, DoneMiniTag } from './DoneHangTag';
 import GamificationStrip from './GamificationStrip';
+import CountdownAndLeaderboard from './CountdownAndLeaderboard';
+import NearMissNudges from './NearMissNudges';
 import { useAuth } from '../context/AuthContext';
 import { prefetchRouteChunk } from '../App';
 import { hasInProgressTest } from '../utils/storage';
@@ -44,7 +46,7 @@ import {
   fetchDashboardHomeApi,
   getCachedDashboardHome,
 } from '../utils/api';
-import type { AcademicClassCode, DashboardHomePayload, DashboardTrack, TargetExamTrack } from '../types';
+import type { AcademicClassCode, DashboardHomePayload, DashboardTrack, LeaderboardPayload, TargetExamTrack } from '../types';
 
 function formatCountdown(targetIso: string, nowMs: number): string {
   const diffSec = Math.max(0, Math.floor((new Date(targetIso).getTime() - nowMs) / 1000));
@@ -495,6 +497,7 @@ export const PersonalizedDashboard: React.FC = () => {
     const raw = (user?.name || 'Student').trim();
     return raw.split(/\s+/)[0] || 'Student';
   }, [user?.name]);
+  const [leaderboardState, setLeaderboardState] = useState<LeaderboardPayload | null>(null);
 
   const tracks = data?.activeTracks || [];
   const showTrackPills = tracks.length > 1;
@@ -1032,13 +1035,28 @@ export const PersonalizedDashboard: React.FC = () => {
           </div>
         )}
 
-        {/* ═══════════════ PHASE 1 GAMIFICATION: STREAK, XP, DAILY GOAL ═══════════════ */}
+        {/* ═══════════════ PHASE 1 & 2 GAMIFICATION: STREAK, XP, GOAL, COUNTDOWN, LEADERBOARD ═══════════════ */}
         {!loading && data && !data.isStaff && !data.needsTrackPicker && data.gamification && (
-          <GamificationStrip
-            summary={data.gamification}
-            quickPracticePath={tracks.includes('COMPETITIVE') ? '/test-series' : '/academics/tests'}
-            onUpdated={(next) => setData((prev) => (prev ? { ...prev, gamification: next } : prev))}
-          />
+          <div className="space-y-3.5 sm:space-y-4">
+            <NearMissNudges
+              gamification={data.gamification}
+              leaderboard={leaderboardState}
+              quickPracticePath={tracks.includes('COMPETITIVE') ? '/test-series' : '/academics/tests'}
+            />
+            <GamificationStrip
+              summary={data.gamification}
+              quickPracticePath={tracks.includes('COMPETITIVE') ? '/test-series' : '/academics/tests'}
+              onUpdated={(next) => setData((prev) => (prev ? { ...prev, gamification: next } : prev))}
+            />
+            <CountdownAndLeaderboard
+              countdownSyllabus={data.countdownSyllabus}
+              examCategory={
+                data.competitive?.examCategory ||
+                (data.targetExam && data.targetExam !== 'SKILLS' ? data.targetExam : 'GATE')
+              }
+              onLeaderboardLoaded={setLeaderboardState}
+            />
+          </div>
         )}
 
         {/* ═══════════════ TRACK 1: SCHOOL & COLLEGE BOARDS ═══════════════ */}

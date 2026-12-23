@@ -981,6 +981,26 @@ export interface StudentReportSummary {
   lastAttemptAt?: string | null;
 }
 
+export async function fetchLeaderboardApi(
+  period: 'daily' | 'weekly' = 'weekly',
+  examCategory?: string | null
+): Promise<import('../types').LeaderboardPayload | null> {
+  try {
+    const params = new URLSearchParams({ period });
+    if (examCategory) params.set('examCategory', examCategory);
+    const res = await fetch(`${API_BASE}/dashboard/gamification/leaderboard?${params.toString()}`, {
+      headers: getAuthHeaders(),
+      credentials: 'include',
+      cache: 'no-store',
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data?.leaderboard || null;
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchGamificationSummaryApi(): Promise<import('../types').GamificationSummary | null> {
   try {
     const res = await fetch(`${API_BASE}/dashboard/gamification/summary`, {

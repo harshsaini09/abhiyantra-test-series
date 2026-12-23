@@ -443,3 +443,222 @@ export async function updateDailyGoalForUser(userId: string, target: number): Pr
   });
   return getUserGamificationSummary(userId);
 }
+
+export interface ExamCountdownAndSyllabus {
+  examLabel: string;
+  examDateLabel: string;
+  daysRemaining: number;
+  completedTests: number;
+  totalTests: number;
+  syllabusPercent: number;
+}
+
+export interface LeaderboardEntry {
+  rank: number;
+  firstName: string;
+  xp: number;
+  testsCount: number;
+  avgAccuracy: number;
+  isMe: boolean;
+}
+
+export interface LeaderboardPayload {
+  period: 'daily' | 'weekly';
+  examCategory: string;
+  totalParticipants: number;
+  myRank: number | null;
+  myXp: number;
+  xpToNextRank: number | null;
+  nextRankTargetName: string | null;
+  top3: LeaderboardEntry[];
+  aroundMe: LeaderboardEntry[];
+}
+
+function getNextTargetDate(month: number, day: number): { date: Date; label: string; daysRemaining: number } {
+  const now = new Date();
+  let year = now.getUTCFullYear();
+  let target = new Date(Date.UTC(year, month - 1, day, 3, 30, 0)); // ~9:00 AM IST
+  if (target.getTime() < now.getTime() - 86_400_000) {
+    year += 1;
+    target = new Date(Date.UTC(year, month - 1, day, 3, 30, 0));
+  }
+  const daysRemaining = Math.max(0, Math.ceil((target.getTime() - now.getTime()) / 86_400_000));
+  const label = target.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  return { date: target, label, daysRemaining };
+}
+
+export async function getExamCountdownAndSyllabus(
+  userId: string,
+  targetExam: string | null,
+  gateSubject: string | null,
+  academicClass: string | null
+): Promise<ExamCountdownAndSyllabus | null> {
+  if (!isDbConfigured || !prisma) return null;
+
+  const exam = (targetExam || '').toUpperCase();
+  let examCategory = 'GATE';
+  let examLabel = 'GATE 2027';
+  let targetDateInfo = getNextTargetDate(2, 6);
+
+  if (exam === 'IIT_JAM') {
+    examCategory = 'IIT_JAM';
+    examLabel = 'IIT JAM 2027';
+    targetDateInfo = getNextTargetDate(2, 14);
+  } else if (exam === 'JEE_MAINS') {
+    examCategory = 'JEE_MAINS';
+    examLabel = 'JEE Mains 2027';
+    targetDateInfo = getNextTargetDate(1, 22);
+  } else if (exam === 'GATE') {
+    examCategory = 'GATE';
+    examLabel = gateSubject ? `GATE ${gateSubject.toUpperCase()} 2027` : 'GATE 2027';
+    targetDateInfo = getNextTargetDate(2, 6);
+  } else if (exam === 'OTHER' || academicClass) {
+    examCategory = 'OTHER';
+    examLabel = academicClass ? `${academicClass.replace('_', ' ')} Finals` : 'Board Exams';
+    targetDateInfo = getNextTargetDate(2, 15);
+  } else if (exam === 'SKILLS') {
+    return null;
+  }
+
+  const testWhere: any = { isOfficial: true, examCategory };
+  if (examCategory === 'GATE' && gateSubject) {
+    const paper = gateSubject.toUpperCase();
+    testWhere.OR = [
+      { gatePaper: paper },
+      { gatePaper: 'ENG_MATH' },
+      { gatePaper: 'ALL' },
+      { gatePaper: null },
+    ];
+  } else if (examCategory === 'OTHER' && academicClass) {
+    testWhere.OR = [{ academicClass }, { academicClass: 'ALL' }, { academicClass: null }];
+  }
+
+  const [officialTests, myAttempted] = await Promise.all([
+    prisma.publishedTest.findMany({ where: testWhere, select: { id: true } }),
+    prisma.reportCard.findMany({
+      where: { userId, publishedTestId: { not: null } },
+      select: { publishedTestId: true },
+      distinct: ['publishedTestId'],
+    }),
+  ]);
+
+  const officialIds = new Set(officialTests.map((t) => t.id));
+  const completedTests = myAttempted.filter((r) => r.publishedTestId && officialIds.has(r.publishedTestId)).length;
+  const totalTests = officialTests.length;
+  const syllabusPercent = totalTests > 0 ? Math.min(100, Math.round((completedTests / totalTests) * 100)) : 0;
+
+  return {
+    examLabel,
+    examDateLabel: targetDateInfo.label,
+    daysRemaining: targetDateInfo.daysRemaining,
+    completedTests,
+    totalTests,
+    syllabusPercent,
+  };
+}
+
+export async function getLeaderboardForUser(
+  userId: string,
+  period: 'daily' | 'weekly',
+  examCategory: string
+): Promise<LeaderboardPayload> {
+  const safeCat = (examCategory || 'GATE').toUpperCase();
+  if (!isDbConfigured || !prisma) {
+    return {
+      period,
+      examCategory: safeCat,
+      totalParticipants: 0,
+      myRank: null,
+      myXp: 0,
+      xpToNextRank: null,
+      nextRankTargetName: null,
+      top3: [],
+      aroundMe: [],
+    };
+  }
+
+  const todayIst = getIstDateKey();
+  // Start of today (or 6 days earlier for 7-day weekly window) in UTC corresponding to IST 00:00
+  const todayUtcMidnight = new Date(`${todayIst}T00:00:00+05:30`);
+  const windowStart =
+    period === 'daily'
+      ? todayUtcMidnight
+      : new Date(todayUtcMidnight.getTime() - 6 * 86_400_000);
+
+  const cards = await prisma.reportCard.findMany({
+    where: {
+      submittedAt: { gte: windowStart },
+      examCategory: safeCat,
+      user: { role: 'STUDENT' },
+    },
+    select: {
+      userId: true,
+      correctCount: true,
+      accuracy: true,
+      totalQuestions: true,
+      maxMarks: true,
+      user: { select: { name: true } },
+    },
+  });
+
+  const byUser = new Map<
+    string,
+    { firstName: string; xp: number; testsCount: number; accSum: number }
+  >();
+
+  for (const c of cards) {
+    const firstName = (c.user?.name || 'Student').trim().split(/\s+/)[0] || 'Student';
+    const isFull = c.totalQuestions >= 60 && c.maxMarks >= 100;
+    const earned = Math.max(0, c.correctCount) * 10 + (isFull ? 50 : 25);
+    const prev = byUser.get(c.userId) || { firstName, xp: 0, testsCount: 0, accSum: 0 };
+    prev.xp += earned;
+    prev.testsCount += 1;
+    prev.accSum += Number(c.accuracy) || 0;
+    byUser.set(c.userId, prev);
+  }
+
+  const ranked = Array.from(byUser.entries())
+    .map(([uid, v]) => ({
+      uid,
+      firstName: v.firstName,
+      xp: v.xp,
+      testsCount: v.testsCount,
+      avgAccuracy: Number((v.accSum / Math.max(1, v.testsCount)).toFixed(1)),
+      isMe: uid === userId,
+    }))
+    .sort((a, b) => b.xp - a.xp || b.avgAccuracy - a.avgAccuracy || b.testsCount - a.testsCount)
+    .map((row, idx) => ({
+      rank: idx + 1,
+      firstName: row.firstName,
+      xp: row.xp,
+      testsCount: row.testsCount,
+      avgAccuracy: row.avgAccuracy,
+      isMe: row.isMe,
+    }));
+
+  const myIdx = ranked.findIndex((r) => r.isMe);
+  const myEntry = myIdx >= 0 ? ranked[myIdx] : null;
+  const aboveEntry = myIdx > 0 ? ranked[myIdx - 1] : null;
+
+  const top3 = ranked.slice(0, 3);
+  let aroundMe: LeaderboardEntry[] = [];
+  if (myIdx >= 0) {
+    const start = Math.max(0, myIdx - 2);
+    const end = Math.min(ranked.length, myIdx + 3);
+    aroundMe = ranked.slice(start, end);
+  } else {
+    aroundMe = ranked.slice(0, 5);
+  }
+
+  return {
+    period,
+    examCategory: safeCat,
+    totalParticipants: ranked.length,
+    myRank: myEntry ? myEntry.rank : null,
+    myXp: myEntry ? myEntry.xp : 0,
+    xpToNextRank: myEntry && aboveEntry ? Math.max(1, aboveEntry.xp - myEntry.xp + 1) : null,
+    nextRankTargetName: aboveEntry ? aboveEntry.firstName : null,
+    top3,
+    aroundMe,
+  };
+}

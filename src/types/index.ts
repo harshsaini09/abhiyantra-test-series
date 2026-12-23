@@ -536,6 +536,36 @@ export interface AnalyticsSummary {
 // ─── Personalized Post-Login Dashboard Types ───
 export type DashboardTrack = 'BOARDS' | 'SKILLS' | 'COMPETITIVE';
 
+export interface ExamCountdownAndSyllabus {
+  examLabel: string;
+  examDateLabel: string;
+  daysRemaining: number;
+  completedTests: number;
+  totalTests: number;
+  syllabusPercent: number;
+}
+
+export interface LeaderboardEntry {
+  rank: number;
+  firstName: string;
+  xp: number;
+  testsCount: number;
+  avgAccuracy: number;
+  isMe: boolean;
+}
+
+export interface LeaderboardPayload {
+  period: 'daily' | 'weekly';
+  examCategory: string;
+  totalParticipants: number;
+  myRank: number | null;
+  myXp: number;
+  xpToNextRank: number | null;
+  nextRankTargetName: string | null;
+  top3: LeaderboardEntry[];
+  aroundMe: LeaderboardEntry[];
+}
+
 export interface DashboardHomePayload {
   serverNow: string;
   isStaff: boolean;
@@ -547,6 +577,7 @@ export interface DashboardHomePayload {
   activeTracks: DashboardTrack[];
   needsTrackPicker: boolean;
   gamification?: GamificationSummary | null;
+  countdownSyllabus?: ExamCountdownAndSyllabus | null;
   boards?: {
     academicClass?: AcademicClassCode | null;
     hasPastAnnouncements?: boolean;

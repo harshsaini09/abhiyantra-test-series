@@ -1,8 +1,12 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, Award, Flame, RotateCcw, Sparkles, TrendingUp } from 'lucide-react';
+import { ArrowRight, Award, Check, Flame, RotateCcw, Share2, Sparkles, TrendingUp } from 'lucide-react';
 import type { GamificationDelta, RankPrediction } from '../types';
+import { shareResultCard } from '../utils/shareResultCard';
 
 interface ResultDramaBannerProps {
+  studentName?: string;
+  testTitle?: string;
+  examLabel?: string;
   totalScore: number;
   maxMarks: number;
   accuracy: number;
@@ -23,6 +27,9 @@ const CONFETTI_PIECES = Array.from({ length: 22 }, (_, i) => ({
 }));
 
 export default function ResultDramaBanner({
+  studentName = 'Student',
+  testTitle = 'Mock Test',
+  examLabel = 'Abhiyantra Test',
   totalScore,
   maxMarks,
   accuracy,
@@ -34,6 +41,7 @@ export default function ResultDramaBanner({
   nextTestLabel = 'Next Test',
 }: ResultDramaBannerProps) {
   const [animatedScore, setAnimatedScore] = useState(0);
+  const [shareState, setShareState] = useState<'idle' | 'sharing' | 'done'>('idle');
 
   useEffect(() => {
     const prefersReduced =
@@ -67,6 +75,27 @@ export default function ResultDramaBanner({
   const percentileBeat = rankPrediction
     ? rankPrediction.estimatedPercentile
     : Math.min(99, Math.max(5, Number(((totalScore / Math.max(1, maxMarks)) * 88 + accuracy * 0.1).toFixed(1))));
+
+  const handleShare = async () => {
+    try {
+      setShareState('sharing');
+      await shareResultCard({
+        studentName,
+        testTitle,
+        examLabel: rankPrediction?.examLabel || examLabel,
+        score: totalScore,
+        maxMarks,
+        accuracy,
+        percentileBeat,
+        streakDays: gamificationDelta?.currentStreak,
+        levelTitle: gamificationDelta?.levelInfo?.title,
+      });
+      setShareState('done');
+      setTimeout(() => setShareState('idle'), 2500);
+    } catch {
+      setShareState('idle');
+    }
+  };
 
   return (
     <section
@@ -154,8 +183,17 @@ export default function ResultDramaBanner({
           )}
         </div>
 
-        {/* Right: Clear Next Actions */}
+        {/* Right: Clear Next Actions + Shareable Card */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            disabled={shareState === 'sharing'}
+            onClick={handleShare}
+            className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs sm:text-sm font-bold transition cursor-pointer"
+          >
+            {shareState === 'done' ? <Check className="w-4 h-4 text-emerald-300" /> : <Share2 className="w-4 h-4" />}
+            <span>{shareState === 'done' ? 'Card Saved!' : 'Share Result'}</span>
+          </button>
           {totalIncorrect > 0 && onRetryMistakes && (
             <button
               type="button"

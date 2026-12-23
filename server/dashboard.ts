@@ -14,6 +14,8 @@ import {
   setNoStoreHeaders,
 } from './lib/reportMetrics.js';
 import {
+  getExamCountdownAndSyllabus,
+  getLeaderboardForUser,
   getUserGamificationSummary,
   updateDailyGoalForUser,
   useStreakFreezeForUser,
@@ -714,6 +716,13 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
         : Promise.resolve(undefined),
     ]);
 
+    const [gamificationSummary, countdownAndSyllabus] = !isStaff
+      ? await Promise.all([
+          getUserGamificationSummary(dbUser.id),
+          getExamCountdownAndSyllabus(dbUser.id, targetExam, gateSubject, academicClass),
+        ])
+      : [null, null];
+
     res.json({
       serverNow: now.toISOString(),
       isStaff,
@@ -724,7 +733,8 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
       hasCompletedTrackOnboarding: true,
       activeTracks,
       needsTrackPicker: false,
-      gamification: !isStaff ? await getUserGamificationSummary(dbUser.id) : null,
+      gamification: gamificationSummary,
+      countdownSyllabus: countdownAndSyllabus,
       boards: boardsSlice,
       skills: skillsSlice,
       competitive: competitiveSlice,
@@ -733,6 +743,31 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
   } catch (err: any) {
     console.error('GET /api/dashboard/home error:', err);
     res.status(500).json({ error: err?.message || 'Failed to load personalized dashboard.' });
+  }
+});
+
+router.get('/gamification/leaderboard', async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const authUser = req.user!;
+    const period = req.query.period === 'daily' ? 'daily' : 'weekly';
+    const dbUser = await prisma.user.findUnique({
+      where: { email: authUser.email },
+      select: { id: true, targetExam: true },
+    });
+    if (!dbUser) {
+      res.status(404).json({ error: 'User not found.' });
+      return;
+    }
+    const examCat =
+      typeof req.query.examCategory === 'string' && req.query.examCategory.trim()
+        ? req.query.examCategory.trim()
+        : dbUser.targetExam && dbUser.targetExam !== 'SKILLS'
+        ? dbUser.targetExam
+        : 'GATE';
+    const leaderboard = await getLeaderboardForUser(dbUser.id, period, examCat);
+    res.json({ leaderboard });
+  } catch (err: any) {
+    res.status(500).json({ error: err?.message || 'Failed to load leaderboard.' });
   }
 });
 

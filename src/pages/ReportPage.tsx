@@ -512,6 +512,17 @@ export default function ReportPage() {
             <div className="space-y-4">
               {results && (
                 <ResultDramaBanner
+                  studentName={user?.name || 'Student'}
+                  testTitle={results.testData.title}
+                  examLabel={
+                    results.examCategory === 'JEE_MAINS'
+                      ? 'JEE Mains'
+                      : results.examCategory === 'IIT_JAM'
+                      ? 'IIT JAM'
+                      : results.examCategory === 'OTHER'
+                      ? 'Board Exam'
+                      : 'GATE'
+                  }
                   totalScore={results.totalScore}
                   maxMarks={results.maxMarks}
                   accuracy={results.accuracy}
