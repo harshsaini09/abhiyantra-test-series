@@ -13,6 +13,11 @@ import {
   computeReportMetrics,
   setNoStoreHeaders,
 } from './lib/reportMetrics.js';
+import {
+  getUserGamificationSummary,
+  updateDailyGoalForUser,
+  useStreakFreezeForUser,
+} from './lib/gamification.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -719,6 +724,7 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
       hasCompletedTrackOnboarding: true,
       activeTracks,
       needsTrackPicker: false,
+      gamification: !isStaff ? await getUserGamificationSummary(dbUser.id) : null,
       boards: boardsSlice,
       skills: skillsSlice,
       competitive: competitiveSlice,
@@ -727,6 +733,60 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
   } catch (err: any) {
     console.error('GET /api/dashboard/home error:', err);
     res.status(500).json({ error: err?.message || 'Failed to load personalized dashboard.' });
+  }
+});
+
+router.get('/gamification/summary', async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const authUser = req.user!;
+    const dbUser = await prisma.user.findUnique({ where: { email: authUser.email }, select: { id: true } });
+    if (!dbUser) {
+      res.status(404).json({ error: 'User not found.' });
+      return;
+    }
+    const summary = await getUserGamificationSummary(dbUser.id);
+    res.json({ summary });
+  } catch (err: any) {
+    res.status(500).json({ error: err?.message || 'Failed to load gamification summary.' });
+  }
+});
+
+router.post('/gamification/freeze', async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const authUser = req.user!;
+    const dbUser = await prisma.user.findUnique({ where: { email: authUser.email }, select: { id: true } });
+    if (!dbUser) {
+      res.status(404).json({ error: 'User not found.' });
+      return;
+    }
+    const result = await useStreakFreezeForUser(dbUser.id);
+    if (!result.ok) {
+      res.status(400).json({ error: result.error || 'Could not apply streak freeze.' });
+      return;
+    }
+    res.json({ success: true, summary: result.summary });
+  } catch (err: any) {
+    res.status(500).json({ error: err?.message || 'Failed to apply streak freeze.' });
+  }
+});
+
+router.patch('/gamification/daily-goal', async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const authUser = req.user!;
+    const target = Number(req.body?.target);
+    if (!Number.isFinite(target) || target < 5 || target > 100) {
+      res.status(400).json({ error: 'Daily goal target must be between 5 and 100 questions.' });
+      return;
+    }
+    const dbUser = await prisma.user.findUnique({ where: { email: authUser.email }, select: { id: true } });
+    if (!dbUser) {
+      res.status(404).json({ error: 'User not found.' });
+      return;
+    }
+    const summary = await updateDailyGoalForUser(dbUser.id, target);
+    res.json({ success: true, summary });
+  } catch (err: any) {
+    res.status(500).json({ error: err?.message || 'Failed to update daily goal.' });
   }
 });
 

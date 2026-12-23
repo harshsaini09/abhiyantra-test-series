@@ -47,6 +47,9 @@ import RichContent from '../components/RichContent';
 import { QuestionImage } from '../components/ImageLightbox';
 import Navbar from '../components/Navbar';
 import AnswerSheetUploader from '../components/AnswerSheetUploader';
+import RankPredictorCard from '../components/RankPredictorCard';
+import ResultDramaBanner from '../components/ResultDramaBanner';
+import { computeFallbackRankPrediction } from '../utils/rankPredictor';
 const CheckedSheetViewerModal = lazy(() => import('../components/CheckedSheetViewerModal'));
 import { exitDocumentFullscreen } from '../utils/fullscreen';
 
@@ -455,6 +458,75 @@ export default function ReportPage() {
             </div>
           </div>
         )}
+
+        {/* ================================================================
+            0.5 Instant Result Drama & Exam-Specific Rank Predictor
+            ================================================================ */}
+        {(() => {
+          const pred =
+            savedReportCard?.rankPrediction ||
+            (results
+              ? computeFallbackRankPrediction({
+                  examCategory: results.testData.examCategory || results.examCategory || user?.targetExam,
+                  gatePaper: (results.testData as any).gatePaper || savedReportCard?.gatePaper || user?.gateSubject,
+                  category: (results.testData as any).category,
+                  totalQuestions: results.questionResults.length,
+                  maxMarks: results.maxMarks,
+                  score: results.totalScore,
+                  accuracy: results.accuracy,
+                  correctCount: results.totalCorrect,
+                  incorrectCount: results.totalIncorrect,
+                  unattemptedCount: results.totalUnattempted,
+                  positiveMarks: results.positiveMarks,
+                  negativeMarks: results.negativeMarks,
+                })
+              : null);
+
+          const mistakeQuestions = results
+            ? results.questionResults
+                .filter((qr) => qr.isAttempted && !qr.isCorrect)
+                .map((qr, i) => ({ ...qr.question, id: i + 1 }))
+            : [];
+
+          const handleRetryMistakes = () => {
+            if (!results || mistakeQuestions.length === 0) return;
+            const retryTest = {
+              ...results.testData,
+              id: undefined,
+              title: `Mistakes Retry — ${results.testData.title}`,
+              totalQuestions: mistakeQuestions.length,
+              totalMarks: mistakeQuestions.reduce((acc, q) => acc + (Number(q.marks) || 1), 0),
+              duration: Math.max(10, mistakeQuestions.length * 2),
+              questions: mistakeQuestions,
+            };
+            navigate('/test', {
+              state: {
+                testData: retryTest,
+                mode: 'PRACTICE',
+                examCategory: results.examCategory || results.testData.examCategory,
+              },
+            });
+          };
+
+          return (
+            <div className="space-y-4">
+              {results && (
+                <ResultDramaBanner
+                  totalScore={results.totalScore}
+                  maxMarks={results.maxMarks}
+                  accuracy={results.accuracy}
+                  totalIncorrect={mistakeQuestions.length}
+                  rankPrediction={pred}
+                  gamificationDelta={savedReportCard?.gamificationDelta}
+                  onRetryMistakes={mistakeQuestions.length > 0 ? handleRetryMistakes : undefined}
+                  onNextTest={() => navigate(isAcademics ? '/academics/tests' : '/test-series')}
+                  nextTestLabel={isAcademics ? 'Next Test' : 'Browse Next Test'}
+                />
+              )}
+              {pred && <RankPredictorCard prediction={pred} />}
+            </div>
+          );
+        })()}
 
         {/* ================================================================
             1. Score Summary Cards

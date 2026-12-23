@@ -4,6 +4,8 @@ import { requireAuth, requireTeacherOrAdmin, isTeacherOrAdminUser, Authenticated
 import { computeContentHash } from './contentHash.js';
 import { hasExamPassAccess, isBoosterOnlyTier } from './lib/passAccess.js';
 import { formatCheckedFileSummary } from './answerSheets.js';
+import { computeRankPrediction } from './lib/rankPredictor.js';
+import { recordTestGamification } from './lib/gamification.js';
 import {
   deduplicateReportCards,
   computeReportMetrics,
@@ -178,10 +180,25 @@ router.post('/', async (req: AuthenticatedRequest, res: Response): Promise<void>
           teacherRemarks: true,
         },
       });
+      const rankPrediction = await computeRankPrediction({
+        publishedTestId: existingDuplicate.publishedTestId,
+        examCategory: existingDuplicate.examCategory,
+        gatePaper: existingDuplicate.gatePaper ?? user.gateSubject,
+        totalQuestions: existingDuplicate.totalQuestions,
+        maxMarks: existingDuplicate.maxMarks,
+        score: existingDuplicate.score,
+        accuracy: existingDuplicate.accuracy,
+        correctCount: existingDuplicate.correctCount,
+        incorrectCount: existingDuplicate.incorrectCount,
+        unattemptedCount: existingDuplicate.unattemptedCount,
+        positiveMarks: existingDuplicate.positiveMarks,
+        negativeMarks: existingDuplicate.negativeMarks,
+      });
       res.status(200).json({
         success: true,
         reportCard: existingDuplicate,
         answerSheetSubmission: existingSub,
+        rankPrediction,
         serverNow: new Date().toISOString(),
         message: 'Duplicate submission suppressed; existing report card preserved.',
       });
@@ -362,10 +379,47 @@ router.post('/', async (req: AuthenticatedRequest, res: Response): Promise<void>
       console.warn('Could not auto-process mistakes for report card:', mistakeErr);
     }
 
+    const rankPrediction = await computeRankPrediction({
+      publishedTestId: reportCard.publishedTestId,
+      category: linkedTest?.category,
+      examCategory: reportCard.examCategory,
+      gatePaper: reportCard.gatePaper ?? user.gateSubject,
+      totalQuestions: reportCard.totalQuestions,
+      maxMarks: reportCard.maxMarks,
+      score: reportCard.score,
+      accuracy: reportCard.accuracy,
+      correctCount: reportCard.correctCount,
+      incorrectCount: reportCard.incorrectCount,
+      unattemptedCount: reportCard.unattemptedCount,
+      positiveMarks: reportCard.positiveMarks,
+      negativeMarks: reportCard.negativeMarks,
+    });
+
+    const natCorrectInTest = reviewsArray.filter(
+      (item: any) => item?.isCorrect && String(item?.question?.type || '').toUpperCase() === 'NAT'
+    ).length;
+
+    let gamificationDelta: any = null;
+    try {
+      gamificationDelta = await recordTestGamification(dbUserId, {
+        mode: reportCard.mode,
+        totalQuestions: reportCard.totalQuestions,
+        maxMarks: reportCard.maxMarks,
+        accuracy: reportCard.accuracy,
+        correctCount: reportCard.correctCount,
+        incorrectCount: reportCard.incorrectCount,
+        natCorrectInTest,
+      });
+    } catch (gamErr) {
+      console.warn('Could not update gamification stats:', gamErr);
+    }
+
     res.status(201).json({
       success: true,
       reportCard,
       answerSheetSubmission,
+      rankPrediction,
+      gamificationDelta,
       serverNow: new Date().toISOString(),
       message: 'Report card saved successfully to your account.',
     });
@@ -799,7 +853,35 @@ router.get('/:id', async (req: AuthenticatedRequest, res: Response): Promise<voi
         })()
       : reportCard;
 
-    res.json(formatted);
+    const linkedTestCat = reportCard.publishedTestId
+      ? (
+          await prisma.publishedTest.findUnique({
+            where: { id: reportCard.publishedTestId },
+            select: { category: true, gatePaper: true },
+          })
+        )
+      : null;
+
+    const rankPrediction = await computeRankPrediction({
+      publishedTestId: reportCard.publishedTestId,
+      category: linkedTestCat?.category,
+      examCategory: reportCard.examCategory,
+      gatePaper: reportCard.gatePaper ?? linkedTestCat?.gatePaper ?? user.gateSubject,
+      totalQuestions: reportCard.totalQuestions,
+      maxMarks: reportCard.maxMarks,
+      score: reportCard.score,
+      accuracy: reportCard.accuracy,
+      correctCount: reportCard.correctCount,
+      incorrectCount: reportCard.incorrectCount,
+      unattemptedCount: reportCard.unattemptedCount,
+      positiveMarks: reportCard.positiveMarks,
+      negativeMarks: reportCard.negativeMarks,
+    });
+
+    res.json({
+      ...formatted,
+      rankPrediction,
+    });
   } catch (error) {
     console.error('Error retrieving report card detail:', error);
     res.status(500).json({ error: 'Failed to load report card details.' });

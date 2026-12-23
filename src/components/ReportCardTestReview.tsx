@@ -19,6 +19,8 @@ import {
 } from 'lucide-react';
 import RichContent from './RichContent';
 import { QuestionImage } from './ImageLightbox';
+import RankPredictorCard from './RankPredictorCard';
+import { computeFallbackRankPrediction } from '../utils/rankPredictor';
 const AnswerSheetUploader = lazy(() => import('./AnswerSheetUploader'));
 import { ActionButtonLoadingContent } from './ActionWaveLoader';
 import { doesBookmarkMatchQuestion } from '../utils/api';
@@ -382,7 +384,26 @@ export default function ReportCardTestReview({
       {/* ═══ MAIN SPLIT WORKSPACE: QUESTION VIEW (LEFT) + PALETTE (RIGHT) ═══ */}
       <div className="flex-1 flex max-w-7xl mx-auto w-full relative">
         {/* ─── LEFT: MAIN QUESTION & SOLUTION CONTAINER ─── */}
-        <main className="flex-1 min-w-0 p-4 sm:p-6 md:p-8 pb-32 md:pb-24 overflow-y-auto">
+        <main className="flex-1 min-w-0 p-4 sm:p-6 md:p-8 pb-32 md:pb-24 overflow-y-auto space-y-5">
+          {(() => {
+            const pred =
+              reportCard.rankPrediction ||
+              computeFallbackRankPrediction({
+                examCategory: reportCard.examCategory,
+                gatePaper: reportCard.gatePaper ?? user?.gateSubject,
+                totalQuestions: reportCard.totalQuestions,
+                maxMarks: reportCard.maxMarks,
+                score: reportCard.score,
+                accuracy: reportCard.accuracy,
+                correctCount: reportCard.correctCount,
+                incorrectCount: reportCard.incorrectCount,
+                unattemptedCount: reportCard.unattemptedCount,
+                positiveMarks: reportCard.positiveMarks,
+                negativeMarks: reportCard.negativeMarks,
+              });
+            return pred ? <RankPredictorCard prediction={pred} compact /> : null;
+          })()}
+
           {/* Question Header Card */}
           <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-4 sm:p-5 mb-5 space-y-3">
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">

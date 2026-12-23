@@ -39,6 +39,29 @@ model User {
   lessonProgresses  LessonProgress[]
   skillProjects     SkillProject[]
   academicAnnouncements AcademicAnnouncement[]
+  currentStreak         Int       @default(0)
+  longestStreak         Int       @default(0)
+  lastActiveDate        String?   // IST YYYY-MM-DD
+  streakFreezesLeft     Int       @default(2)
+  lastFreezeUsedDate    String?
+  totalXp               Int       @default(0)
+  dailyQuestionTarget   Int       @default(20)
+  dailyQuestionsDone    Int       @default(0)
+  dailyGoalDate         String?   // IST YYYY-MM-DD
+  natCorrectCount       Int       @default(0)
+  fullMocksCompleted    Int       @default(0)
+  badges                UserBadge[]
+}
+
+model UserBadge {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  badgeKey   String
+  unlockedAt DateTime @default(now())
+
+  @@unique([userId, badgeKey])
+  @@index([userId])
 }
 
 model PaymentRecord {

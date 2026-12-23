@@ -22,7 +22,12 @@ import { useAuth } from '../context/AuthContext';
 import type { AcademicClassCode } from '../types';
 import { ACADEMIC_CLASS_OPTIONS, formatAcademicClassLabel } from '../utils/academicClasses';
 import { ACTIVE_GATE_PAPERS, formatGatePaperLabel } from '../utils/gatePapers';
-import { clearUserScopedCaches } from '../utils/api';
+import {
+  clearUserScopedCaches,
+  fetchGamificationSummaryApi,
+} from '../utils/api';
+import BadgesGrid from '../components/BadgesGrid';
+import type { GamificationSummary } from '../types';
 import {
   fetchCoursesApi,
   unenrollCourseApi,
@@ -111,6 +116,7 @@ export default function SettingsPage() {
 
   // ── Device Cache Notice ──
   const [cacheNotice, setCacheNotice] = useState<string | null>(null);
+  const [gamification, setGamification] = useState<GamificationSummary | null>(null);
 
   useEffect(() => {
     setDisplayName(user?.name || '');
@@ -131,6 +137,9 @@ export default function SettingsPage() {
   useEffect(() => {
     if (!user || isStaff) return;
     let active = true;
+    fetchGamificationSummaryApi().then((g) => {
+      if (active && g) setGamification(g);
+    }).catch(() => {});
     setLoadingCourses(true);
     fetchCoursesApi('SKILL')
       .then((list) => {
@@ -728,6 +737,29 @@ export default function SettingsPage() {
                 </div>
               )}
             </section>
+
+            {/* 4.5 Achievements & Badges Showcase */}
+            {gamification && (
+              <section className="bg-white rounded-3xl border border-slate-200/90 shadow-xs p-5 sm:p-6 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+                      <Award className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h2 className="text-base sm:text-lg font-extrabold text-slate-900">
+                        Achievements &amp; Badges ({gamification.badges.filter((b) => b.earned).length}/{gamification.badges.length})
+                      </h2>
+                      <p className="text-xs text-slate-500">
+                        Level {gamification.levelInfo.level} ({gamification.levelInfo.title}) &bull;{' '}
+                        {gamification.totalXp.toLocaleString('en-IN')} XP &bull; {gamification.currentStreak}-day streak
+                      </p>
+                    </div>
+                  </div>
+                </div>
+                <BadgesGrid badges={gamification.badges} />
+              </section>
+            )}
           </>
         )}
 

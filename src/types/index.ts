@@ -350,14 +350,96 @@ export interface AnswerSheetSubmissionSummary {
   reviewedAt?: string | null;
 }
 
+export interface RankPrediction {
+  examCategory: 'GATE' | 'IIT_JAM' | 'JEE_MAINS';
+  examLabel: string;
+  referencePool: number;
+  cohortSampleSize: number;
+  minCohortForLive: number;
+  isEstimated: boolean;
+  basisMode: 'LIVE_COHORT' | 'BENCHMARK_ESTIMATE';
+  estimatedPercentile: number;
+  rankMin: number;
+  rankMax: number;
+  breakdown: {
+    score: number;
+    maxMarks: number;
+    positiveMarks: number;
+    negativeMarks: number;
+    accuracy: number;
+    attemptedCount: number;
+    totalQuestions: number;
+    correctCount: number;
+    incorrectCount: number;
+    unattemptedCount: number;
+  };
+  disclaimer: string;
+}
+
+export interface LevelInfo {
+  level: number;
+  title: string;
+  minXp: number;
+  nextLevelXp: number | null;
+  nextLevelTitle: string | null;
+  xpIntoLevel: number;
+  xpNeededForNext: number;
+  progressPercent: number;
+}
+
+export interface BadgeStatus {
+  key: string;
+  title: string;
+  description: string;
+  icon: 'trophy' | 'flame' | 'target' | 'award' | 'zap' | 'crown';
+  earned: boolean;
+  unlockedAt: string | null;
+  progressText: string;
+}
+
+export interface GamificationSummary {
+  currentStreak: number;
+  longestStreak: number;
+  lastActiveDate: string | null;
+  streakActiveToday: boolean;
+  canFreezeMissedDay: boolean;
+  streakFreezesLeft: number;
+  isPro: boolean;
+  totalXp: number;
+  levelInfo: LevelInfo;
+  dailyGoal: {
+    target: number;
+    done: number;
+    completed: boolean;
+    progressPercent: number;
+  };
+  badges: BadgeStatus[];
+}
+
+export interface GamificationDelta extends GamificationSummary {
+  xpEarned: number;
+  xpBreakdown: {
+    correctXp: number;
+    completionBonus: number;
+    dailyGoalBonus: number;
+  };
+  leveledUp: boolean;
+  previousLevelTitle: string;
+  justCompletedDailyGoal: boolean;
+  freezeAutoUsed: boolean;
+  newlyUnlockedBadges: BadgeStatus[];
+}
+
 export interface SavedReportCard {
   id: string;
   userId?: string;
   publishedTestId?: string | null;
   testTitle: string;
-  examCategory?: 'GATE' | 'JEE_MAINS' | 'OTHER' | string;
+  examCategory?: 'GATE' | 'JEE_MAINS' | 'IIT_JAM' | 'OTHER' | string;
   gatePaper?: string | null;
   mode: 'EXAM' | 'PRACTICE';
+  rankPrediction?: RankPrediction | null;
+  gamificationDelta?: GamificationDelta | null;
   totalQuestions: number;
   maxMarks: number;
   score: number;
@@ -464,6 +546,7 @@ export interface DashboardHomePayload {
   hasCompletedTrackOnboarding?: boolean;
   activeTracks: DashboardTrack[];
   needsTrackPicker: boolean;
+  gamification?: GamificationSummary | null;
   boards?: {
     academicClass?: AcademicClassCode | null;
     hasPastAnnouncements?: boolean;

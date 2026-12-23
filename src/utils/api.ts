@@ -881,6 +881,8 @@ export async function saveReportCardApi(results: TestResults): Promise<SavedRepo
         const hydrated: SavedReportCard = {
           ...data.reportCard,
           answerSheetSubmission: data.answerSheetSubmission || data.reportCard.answerSheetSubmission || null,
+          rankPrediction: data.rankPrediction ?? null,
+          gamificationDelta: data.gamificationDelta ?? null,
           serverNow: data.serverNow,
         };
         // Replace temporary local ID with remote reportCard ID and clear dashboard summary cache
@@ -977,6 +979,46 @@ export interface StudentReportSummary {
   mistakeCount: number;
   categoryCounts?: StudentCategoryCounts;
   lastAttemptAt?: string | null;
+}
+
+export async function fetchGamificationSummaryApi(): Promise<import('../types').GamificationSummary | null> {
+  try {
+    const res = await fetch(`${API_BASE}/dashboard/gamification/summary`, {
+      headers: getAuthHeaders(),
+      credentials: 'include',
+      cache: 'no-store',
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data?.summary || null;
+  } catch {
+    return null;
+  }
+}
+
+export async function applyStreakFreezeApi(): Promise<{ ok: boolean; error?: string; summary?: import('../types').GamificationSummary | null }> {
+  const res = await fetch(`${API_BASE}/dashboard/gamification/freeze`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    credentials: 'include',
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) return { ok: false, error: data.error || 'Could not use streak freeze.' };
+  clearDashboardHomeCache();
+  return { ok: true, summary: data.summary || null };
+}
+
+export async function updateDailyGoalApi(target: number): Promise<import('../types').GamificationSummary | null> {
+  const res = await fetch(`${API_BASE}/dashboard/gamification/daily-goal`, {
+    method: 'PATCH',
+    headers: getAuthHeaders(),
+    credentials: 'include',
+    body: JSON.stringify({ target }),
+  });
+  if (!res.ok) return null;
+  const data = await res.json().catch(() => ({}));
+  clearDashboardHomeCache();
+  return data.summary || null;
 }
 
 export async function fetchStudentsReportSummaryApi(scope: string = 'ALL'): Promise<StudentReportSummary[]> {

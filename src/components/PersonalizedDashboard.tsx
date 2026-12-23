@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import Navbar from './Navbar';
 import { DoneHangTag, DoneMiniTag } from './DoneHangTag';
+import GamificationStrip from './GamificationStrip';
 import { useAuth } from '../context/AuthContext';
 import { prefetchRouteChunk } from '../App';
 import { hasInProgressTest } from '../utils/storage';
@@ -1029,6 +1030,15 @@ export const PersonalizedDashboard: React.FC = () => {
               </button>
             )}
           </div>
+        )}
+
+        {/* ═══════════════ PHASE 1 GAMIFICATION: STREAK, XP, DAILY GOAL ═══════════════ */}
+        {!loading && data && !data.isStaff && !data.needsTrackPicker && data.gamification && (
+          <GamificationStrip
+            summary={data.gamification}
+            quickPracticePath={tracks.includes('COMPETITIVE') ? '/test-series' : '/academics/tests'}
+            onUpdated={(next) => setData((prev) => (prev ? { ...prev, gamification: next } : prev))}
+          />
         )}
 
         {/* ═══════════════ TRACK 1: SCHOOL & COLLEGE BOARDS ═══════════════ */}
