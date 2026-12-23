@@ -1,5 +1,8 @@
 import { prisma, isDbConfigured } from '../db.js';
-import { isUserPassActive } from './passAccess.js';
+
+function isUserPassActive(user: { isSubscribed?: boolean; subscriptionUntil?: Date | null }): boolean {
+  return Boolean(user.isSubscribed && (!user.subscriptionUntil || new Date(user.subscriptionUntil) > new Date()));
+}
 
 export interface LevelInfo {
   level: number;
