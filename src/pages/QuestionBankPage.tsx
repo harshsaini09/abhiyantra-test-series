@@ -809,7 +809,7 @@ export default function QuestionBankPage() {
               </div>
 
               <div className="text-xs text-slate-500 font-medium">
-                Showing <strong>{questions.length}</strong> {selectedExamTab === 'ALL' ? 'total questions' : `${selectedExamTab === 'JEE_MAINS' ? 'JEE Mains' : selectedExamTab === 'OTHER' ? 'School & College' : 'GATE'} questions`}
+                Showing <strong>{questions.length}</strong> {selectedExamTab === 'ALL' ? 'total questions' : `${selectedExamTab === 'JEE_MAINS' ? 'JEE Mains' : selectedExamTab === 'IIT_JAM' ? 'IIT JAM' : selectedExamTab === 'OTHER' ? 'School & College' : 'GATE'} questions`}
               </div>
             </div>
 
