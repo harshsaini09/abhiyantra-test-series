@@ -257,6 +257,32 @@ export async function requireAuth(req: AuthenticatedRequest, res: Response, next
         if (isMasterAdminEmail(liveUser.email)) {
           liveUser.role = 'ADMIN';
         }
+        // Admin-only Student Preview Mode (never honored for TEACHER or STUDENT, and never on /api/auth/me)
+        const viewAs = String(req.headers['x-admin-view-as'] || '').toUpperCase();
+        const isAuthMe = (req.originalUrl || req.path || '').startsWith('/api/auth/me');
+        if (liveUser.role === 'ADMIN' && viewAs === 'STUDENT' && !isAuthMe) {
+          const previewExamRaw = String(req.headers['x-preview-exam'] || 'GATE').toUpperCase();
+          const previewExam = ['GATE', 'JEE_MAINS', 'IIT_JAM', 'OTHER', 'SKILLS'].includes(previewExamRaw)
+            ? previewExamRaw
+            : 'GATE';
+          const previewGatePaperRaw = String(req.headers['x-preview-gate-paper'] || 'DA').toUpperCase();
+          const previewGatePaper = ['DA', 'AE', 'CE'].includes(previewGatePaperRaw) ? previewGatePaperRaw : 'DA';
+          const previewClassRaw = String(req.headers['x-preview-class'] || 'CLASS_12').toUpperCase();
+          const previewPro = String(req.headers['x-preview-pro'] || 'false').toLowerCase() === 'true';
+
+          liveUser.role = 'STUDENT';
+          liveUser.email = 'student-preview@abhiyantra.in';
+          liveUser.targetExam = previewExam;
+          liveUser.gateSubject = previewExam === 'GATE' ? previewGatePaper : null;
+          liveUser.academicClass = previewExam === 'OTHER' ? previewClassRaw : null;
+          liveUser.isSubscribed = previewPro;
+          liveUser.passTier = previewPro ? 'complete-pro' : null;
+          liveUser.gatePassActive = previewPro && previewExam === 'GATE';
+          liveUser.jamPassActive = previewPro && previewExam === 'IIT_JAM';
+          liveUser.jeePassActive = previewPro && previewExam === 'JEE_MAINS';
+          liveUser.jamLecturesActive = previewPro && previewExam === 'IIT_JAM';
+          liveUser.skillPassActive = previewPro && previewExam === 'SKILLS';
+        }
         req.user = liveUser;
         next();
         return;

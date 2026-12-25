@@ -94,6 +94,55 @@ export function setStoredAuthToken(token: string | null): void {
   }
 }
 
+export const STUDENT_PREVIEW_STORAGE_KEY = 'abhiyantra_admin_student_preview';
+
+export interface StudentPreviewConfig {
+  enabled: boolean;
+  exam: 'GATE' | 'JEE_MAINS' | 'IIT_JAM' | 'OTHER' | 'SKILLS';
+  gatePaper: 'DA' | 'AE' | 'CE';
+  academicClass: 'CLASS_8' | 'CLASS_9' | 'CLASS_10' | 'CLASS_11' | 'CLASS_12' | 'BTECH';
+  simulatePro: boolean;
+}
+
+export const DEFAULT_STUDENT_PREVIEW: StudentPreviewConfig = {
+  enabled: false,
+  exam: 'GATE',
+  gatePaper: 'DA',
+  academicClass: 'CLASS_12',
+  simulatePro: false,
+};
+
+export function getStoredStudentPreview(): StudentPreviewConfig {
+  try {
+    const raw = sessionStorage.getItem(STUDENT_PREVIEW_STORAGE_KEY);
+    if (!raw) return DEFAULT_STUDENT_PREVIEW;
+    const parsed = JSON.parse(raw);
+    return {
+      enabled: Boolean(parsed.enabled),
+      exam: ['GATE', 'JEE_MAINS', 'IIT_JAM', 'OTHER', 'SKILLS'].includes(parsed.exam) ? parsed.exam : 'GATE',
+      gatePaper: ['DA', 'AE', 'CE'].includes(parsed.gatePaper) ? parsed.gatePaper : 'DA',
+      academicClass: ['CLASS_8', 'CLASS_9', 'CLASS_10', 'CLASS_11', 'CLASS_12', 'BTECH'].includes(parsed.academicClass)
+        ? parsed.academicClass
+        : 'CLASS_12',
+      simulatePro: Boolean(parsed.simulatePro),
+    };
+  } catch {
+    return DEFAULT_STUDENT_PREVIEW;
+  }
+}
+
+export function setStoredStudentPreview(config: StudentPreviewConfig | null): void {
+  try {
+    if (!config || !config.enabled) {
+      sessionStorage.removeItem(STUDENT_PREVIEW_STORAGE_KEY);
+    } else {
+      sessionStorage.setItem(STUDENT_PREVIEW_STORAGE_KEY, JSON.stringify(config));
+    }
+  } catch {
+    // ignore
+  }
+}
+
 export function getAuthHeaders(extraHeaders: Record<string, string> = {}): Record<string, string> {
   const token = getStoredAuthToken();
   const headers: Record<string, string> = {
@@ -110,6 +159,21 @@ export function getAuthHeaders(extraHeaders: Record<string, string> = {}): Recor
       if (u && u.email) {
         headers['x-user-email'] = u.email;
         if (u.name) headers['x-user-name'] = u.name;
+        const emailLower = String(u.email).toLowerCase().trim();
+        const isRealAdmin =
+          u.role === 'ADMIN' ||
+          emailLower === 'harshsaini0912@gmail.com' ||
+          emailLower === 'harshsaini0912@gmail';
+        if (isRealAdmin) {
+          const preview = getStoredStudentPreview();
+          if (preview.enabled) {
+            headers['X-Admin-View-As'] = 'STUDENT';
+            headers['X-Preview-Exam'] = preview.exam;
+            headers['X-Preview-Gate-Paper'] = preview.gatePaper;
+            headers['X-Preview-Class'] = preview.academicClass;
+            headers['X-Preview-Pro'] = String(preview.simulatePro);
+          }
+        }
       }
     }
   } catch {

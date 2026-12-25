@@ -5,14 +5,17 @@ import {
   clearDashboardHomeCache,
   clearUserScopedCaches,
   fetchCurrentUser,
+  getStoredStudentPreview,
   invalidateOfficialTestSeriesCache,
   loginWithGoogleApi,
   logoutUserApi,
   saveReportCardApi,
   saveStudentOnboardingApi,
+  setStoredStudentPreview,
   updateStudySettingsApi,
   updateUserProfileApi,
 } from '../utils/api';
+import type { StudentPreviewConfig } from '../utils/api';
 
 interface AuthContextType {
   user: UserProfile | null;
@@ -39,6 +42,11 @@ interface AuthContextType {
   pendingResults: TestResults | null;
   stagePendingResults: (results: TestResults) => void;
   clearPendingResults: () => void;
+  isRealAdmin: boolean;
+  isStudentPreview: boolean;
+  studentPreview: StudentPreviewConfig;
+  toggleStudentPreview: (enabled?: boolean) => void;
+  updateStudentPreview: (patch: Partial<StudentPreviewConfig>) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -86,6 +94,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {}
     return null;
   });
+
+  const [studentPreview, setStudentPreview] = useState<StudentPreviewConfig>(() => getStoredStudentPreview());
 
   // Keep targetExam & gateSubject in sync with user profile
   useEffect(() => {
@@ -273,6 +283,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = async () => {
     await logoutUserApi();
+    setStoredStudentPreview(null);
+    setStudentPreview({ ...getStoredStudentPreview(), enabled: false });
     invalidateOfficialTestSeriesCache();
     clearDashboardHomeCache();
     clearPendingResults();
@@ -280,6 +292,62 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setTargetExamState('GATE');
     setGateSubjectState(null);
   };
+
+  const isRealAdmin = Boolean(
+    user &&
+      (user.role === 'ADMIN' ||
+        ['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes((user.email || '').toLowerCase().trim()))
+  );
+  const isStudentPreview = isRealAdmin && studentPreview.enabled;
+
+  const effectiveUser: UserProfile | null =
+    !user
+      ? null
+      : !isStudentPreview
+      ? user
+      : {
+          ...user,
+          role: 'STUDENT',
+          email: 'student-preview@abhiyantra.in',
+          targetExam: studentPreview.exam,
+          gateSubject: studentPreview.exam === 'GATE' ? studentPreview.gatePaper : null,
+          academicClass: studentPreview.exam === 'OTHER' ? studentPreview.academicClass : null,
+          isSubscribed: studentPreview.simulatePro,
+          subscriptionTier: !studentPreview.simulatePro
+            ? null
+            : studentPreview.exam === 'IIT_JAM'
+            ? 'jam-combo'
+            : studentPreview.exam === 'JEE_MAINS'
+            ? 'jee-pro'
+            : studentPreview.exam === 'SKILLS'
+            ? 'skill-pro'
+            : 'complete-pro',
+        };
+
+  const toggleStudentPreview = useCallback(
+    (enabled?: boolean) => {
+      if (!isRealAdmin) return;
+      const nextEnabled = enabled !== undefined ? enabled : !studentPreview.enabled;
+      const next: StudentPreviewConfig = { ...studentPreview, enabled: nextEnabled };
+      setStoredStudentPreview(nextEnabled ? next : null);
+      setStudentPreview(next);
+      clearUserScopedCaches();
+      window.location.reload();
+    },
+    [isRealAdmin, studentPreview]
+  );
+
+  const updateStudentPreview = useCallback(
+    (patch: Partial<StudentPreviewConfig>) => {
+      if (!isRealAdmin) return;
+      const next: StudentPreviewConfig = { ...studentPreview, ...patch, enabled: true };
+      setStoredStudentPreview(next);
+      setStudentPreview(next);
+      clearUserScopedCaches();
+      window.location.reload();
+    },
+    [isRealAdmin, studentPreview]
+  );
 
   const updateProfile = async (payload: { name?: string; avatarUrl?: string | null }): Promise<UserProfile> => {
     const res = await updateUserProfileApi(payload);
@@ -305,11 +373,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return (
     <AuthContext.Provider
       value={{
-        user,
+        user: effectiveUser,
         loading,
-        targetExam,
-        gateSubject: user?.gateSubject || gateSubjectState,
-        academicClass: user?.academicClass || null,
+        targetExam: isStudentPreview ? studentPreview.exam : targetExam,
+        gateSubject: isStudentPreview
+          ? studentPreview.exam === 'GATE'
+            ? studentPreview.gatePaper
+            : null
+          : user?.gateSubject || gateSubjectState,
+        academicClass: isStudentPreview
+          ? studentPreview.exam === 'OTHER'
+            ? studentPreview.academicClass
+            : null
+          : user?.academicClass || null,
         setTargetExam,
         saveOnboarding,
         updateProfile,
@@ -320,6 +396,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         pendingResults,
         stagePendingResults,
         clearPendingResults,
+        isRealAdmin,
+        isStudentPreview,
+        studentPreview,
+        toggleStudentPreview,
+        updateStudentPreview,
       }}
     >
       {children}
