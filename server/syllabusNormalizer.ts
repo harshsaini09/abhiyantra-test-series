@@ -115,6 +115,15 @@ export function inferSubjectFromContext(
     return 'Mathematics';
   }
 
+  if (examCategory === 'IIT_JAM') {
+    if (combined.includes('biology')) return 'Biology';
+    if (combined.includes('chemistry')) return 'Chemistry';
+    if (combined.includes('physics')) return 'Physics';
+    if (combined.includes('math')) return 'Mathematics';
+    if (combined.includes('biotech')) return 'Biotechnology';
+    return 'Biotechnology';
+  }
+
   // Aerospace Engineering (AE)
   if (combined.includes('flight mechanics') || combined.includes('v-n diagram') || combined.includes('static stability')) {
     return 'Flight Mechanics';
@@ -220,6 +229,14 @@ export function canonicalizeSubject(
     if (lower.includes('physic')) return 'Physics';
     if (lower.includes('chemist')) return 'Chemistry';
     if (lower.includes('math')) return 'Mathematics';
+  }
+
+  if (examCategory === 'IIT_JAM') {
+    if (lower.includes('biolog')) return 'Biology';
+    if (lower.includes('chemist')) return 'Chemistry';
+    if (lower.includes('physic')) return 'Physics';
+    if (lower.includes('math')) return 'Mathematics';
+    if (lower.includes('biotech')) return 'Biotechnology';
   }
 
   // Canonical GATE DA / AE mappings

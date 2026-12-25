@@ -875,7 +875,12 @@ const handleCreateQuestion = async (req: Request, res: Response) => {
     const cleanGatePaper = cleanExamCat === 'GATE' && gatePaper && gatePaper !== 'ALL' ? String(gatePaper).toUpperCase() : null;
 
     const subjectRecord = await prisma.subject.upsert({
-      where: { name: subject.trim() },
+      where: {
+        name_examCategory: {
+          name: subject.trim(),
+          examCategory: cleanExamCat,
+        },
+      },
       create: { name: subject.trim(), examCategory: cleanExamCat, gatePaper: cleanGatePaper },
       update: {},
     });

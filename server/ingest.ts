@@ -204,7 +204,8 @@ export async function ingestQuestions(data: IngestTestInput): Promise<IngestResu
     'Digital Logic',
   ]);
   async function getSubjectId(name: string): Promise<number> {
-    if (subjectCache.has(name)) return subjectCache.get(name)!;
+    const cacheKey = `${examCat}:::${name}`;
+    if (subjectCache.has(cacheKey)) return subjectCache.get(cacheKey)!;
     const isCommon = ['General Aptitude', 'Engineering Mathematics'].some(c => name.toLowerCase().includes(c.toLowerCase()));
     const isCsOnly = CS_ONLY_SUBJECTS.has(name);
     const subGatePaper = isCommon
@@ -213,12 +214,17 @@ export async function ingestQuestions(data: IngestTestInput): Promise<IngestResu
       ? 'CS'
       : paperCode || (examCat === 'GATE' ? inferGatePaperFromSubject(name) : null);
     const subj = await prisma.subject.upsert({
-      where: { name },
+      where: {
+        name_examCategory: {
+          name,
+          examCategory: examCat,
+        },
+      },
       create: { name, examCategory: examCat, gatePaper: subGatePaper },
       update: {},
       select: { id: true },
     });
-    subjectCache.set(name, subj.id);
+    subjectCache.set(cacheKey, subj.id);
     return subj.id;
   }
 

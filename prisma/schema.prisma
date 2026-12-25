@@ -164,13 +164,14 @@ model Bookmark {
 
 model Subject {
   id           Int        @id @default(autoincrement())
-  name         String     @unique
-  examCategory String     @default("GATE") // "GATE" | "JEE_MAINS"
+  name         String
+  examCategory String     @default("GATE") // "GATE" | "JEE_MAINS" | "IIT_JAM" | "OTHER"
   gatePaper    String?    // e.g. "DA", "AE", or null for common/all branches
   createdAt    DateTime   @default(now())
   topics       Topic[]
   questions    Question[]
 
+  @@unique([name, examCategory])
   @@index([examCategory])
   @@index([gatePaper])
 }

@@ -628,28 +628,24 @@ router.post('/upload', requireTeacherOrAdmin, async (req: AuthenticatedRequest, 
       });
     }
 
-    // Synchronize ONLY unlocked free tests into public Question Bank (prevent leaking scheduled/paid test items before release)
+    // Always synchronize Official Test questions into Question Bank so Question Bank stays 100% in sync with all tests
     let qbResult = null;
-    const isScheduledForFuture = Boolean(parsedOpensAt && parsedOpensAt.getTime() > Date.now());
-    const effectiveIsFree = examCategory === 'OTHER' ? true : Boolean(isFree);
-    if (!isScheduledForFuture && effectiveIsFree) {
-      try {
-        qbResult = await ingestQuestions({
-          title: title || sanitized.title,
-          examCategory: effectiveExamCategory,
-          gatePaper: effectiveGatePaper === 'ENG_MATH' ? null : effectiveGatePaper,
-          subject:
-            effectiveGatePaper === 'ENG_MATH'
-              ? 'Engineering Mathematics'
-              : subject || (sanitized.questions[0]?.subject || undefined),
-          defaultSubject: subject || (sanitized.questions[0]?.subject || undefined),
-          questions: sanitized.questions,
-        });
-        const { invalidateQuestionBankCache } = await import('./app.js');
-        invalidateQuestionBankCache();
-      } catch (ingestErr) {
-        console.warn('Non-critical: failed to sync questions to Question Bank during test series upload:', ingestErr);
-      }
+    try {
+      qbResult = await ingestQuestions({
+        title: title || sanitized.title,
+        examCategory: effectiveExamCategory,
+        gatePaper: effectiveGatePaper === 'ENG_MATH' ? null : effectiveGatePaper,
+        subject:
+          effectiveGatePaper === 'ENG_MATH'
+            ? 'Engineering Mathematics'
+            : subject || (sanitized.questions[0]?.subject || undefined),
+        defaultSubject: subject || (sanitized.questions[0]?.subject || undefined),
+        questions: sanitized.questions,
+      });
+      const { invalidateQuestionBankCache } = await import('./app.js');
+      invalidateQuestionBankCache();
+    } catch (ingestErr) {
+      console.warn('Non-critical: failed to sync questions to Question Bank during test series upload:', ingestErr);
     }
 
     const qbSummary = qbResult && qbResult.newInserted > 0
@@ -1048,6 +1044,29 @@ router.put('/:id', requireTeacherOrAdmin, async (req: AuthenticatedRequest, res:
       data: updateData,
     });
     clearOfficialTestsCache();
+
+    if (updated.isOfficial && (Array.isArray(questions) || examCategory !== undefined || subject !== undefined || gatePaper !== undefined)) {
+      try {
+        const parsedQs = JSON.parse(updated.questionsJson || '[]');
+        if (Array.isArray(parsedQs) && parsedQs.length > 0) {
+          await ingestQuestions({
+            title: updated.title,
+            examCategory: updated.examCategory,
+            gatePaper: updated.gatePaper === 'ENG_MATH' ? null : updated.gatePaper,
+            subject:
+              updated.gatePaper === 'ENG_MATH'
+                ? 'Engineering Mathematics'
+                : updated.subject || parsedQs[0]?.subject || undefined,
+            defaultSubject: updated.subject || parsedQs[0]?.subject || undefined,
+            questions: parsedQs,
+          });
+          const { invalidateQuestionBankCache } = await import('./app.js');
+          invalidateQuestionBankCache();
+        }
+      } catch (ingestErr) {
+        console.warn('Non-critical: failed to sync updated test questions to Question Bank:', ingestErr);
+      }
+    }
 
     if (updated.isOfficial && updated.opensAt) {
       const rawCloseInput = req.body?.scheduleClosesAt ?? req.body?.closesAt;
