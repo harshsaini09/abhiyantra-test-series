@@ -13,6 +13,7 @@ export interface IngestQuestionInput {
   id?: number;
   type?: 'MCQ' | 'MSQ' | 'NAT' | string;
   marks?: 1 | 2 | number;
+  difficulty?: 'EASY' | 'MEDIUM' | 'HARD' | string;
   subject?: string;
   topic?: string;
   question?: string;
@@ -257,6 +258,7 @@ export async function ingestQuestions(data: IngestTestInput): Promise<IngestResu
     topicName: string;
     qType: 'MCQ' | 'MSQ' | 'NAT' | 'DESCRIPTIVE';
     qMarks: number;
+    difficulty: 'EASY' | 'MEDIUM' | 'HARD';
     solutionText: string;
     contentHash: string;
     optionsJson: string | null;
@@ -291,6 +293,8 @@ export async function ingestQuestions(data: IngestTestInput): Promise<IngestResu
     const qType = (['MCQ', 'MSQ', 'NAT', 'DESCRIPTIVE'].includes(mappedType) ? mappedType : 'MCQ') as 'MCQ' | 'MSQ' | 'NAT' | 'DESCRIPTIVE';
     const parsedMarks = Number(q.marks);
     const qMarks = Number.isInteger(parsedMarks) && parsedMarks > 0 ? parsedMarks : 1;
+    const rawDiff = String(q.difficulty || 'MEDIUM').trim().toUpperCase();
+    const difficulty = (rawDiff === 'EASY' || rawDiff === 'HARD' ? rawDiff : 'MEDIUM') as 'EASY' | 'MEDIUM' | 'HARD';
     const solutionText = (q.solution || q.explanation || '').trim();
     const contentHash = computeContentHash(rawQuestionText, qType, q.options);
 
@@ -301,6 +305,7 @@ export async function ingestQuestions(data: IngestTestInput): Promise<IngestResu
       topicName,
       qType,
       qMarks,
+      difficulty,
       solutionText,
       contentHash,
       optionsJson: q.options ? JSON.stringify(q.options) : null,
@@ -347,6 +352,7 @@ export async function ingestQuestions(data: IngestTestInput): Promise<IngestResu
           topicId,
           type: p.qType,
           marks: p.qMarks,
+          difficulty: p.difficulty,
           questionText: p.rawQuestionText,
           optionsJson: p.optionsJson,
           answerJson: p.answerJson,

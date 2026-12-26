@@ -772,7 +772,7 @@ const handleQuestions = async (req: Request, res: Response) => {
       }
     }
 
-    const { subjectId, topicId, type, marks, search, includeArchived, examCategory, gatePaper, limit, offset } = req.query;
+    const { subjectId, topicId, type, marks, difficulty, search, includeArchived, examCategory, gatePaper, limit, offset } = req.query;
 
     const where: Record<string, unknown> = {};
 
@@ -797,6 +797,13 @@ const handleQuestions = async (req: Request, res: Response) => {
     const parsedMarks = Number(marks);
     if (marks && Number.isFinite(parsedMarks) && parsedMarks > 0) {
       where.marks = parsedMarks;
+    }
+
+    if (difficulty && typeof difficulty === 'string') {
+      const upperDiff = difficulty.toUpperCase();
+      if (upperDiff === 'EASY' || upperDiff === 'MEDIUM' || upperDiff === 'HARD') {
+        where.difficulty = upperDiff;
+      }
     }
 
     const enforcedTrack =

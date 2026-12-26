@@ -19,6 +19,7 @@ export interface Question {
   id: number;
   type: QuestionType;
   marks: MarkValue;
+  difficulty?: 'EASY' | 'MEDIUM' | 'HARD' | string;
   negativeMarks?: number;
   subject?: string;
   topic?: string;
@@ -104,6 +105,7 @@ export interface QuestionBankItem {
   };
   type: QuestionType;
   marks: MarkValue;
+  difficulty?: 'EASY' | 'MEDIUM' | 'HARD' | string;
   questionText: string;
   question?: string;
   options?: string[];

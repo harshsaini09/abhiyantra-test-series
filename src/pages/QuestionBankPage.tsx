@@ -84,6 +84,7 @@ export default function QuestionBankPage() {
   const [selectedTopicId, setSelectedTopicId] = useState<number | undefined>(undefined);
   const [selectedType, setSelectedType] = useState<QuestionType | ''>('');
   const [selectedMarks, setSelectedMarks] = useState<MarkValue | ''>('');
+  const [selectedDifficulty, setSelectedDifficulty] = useState<'EASY' | 'MEDIUM' | 'HARD' | ''>('');
   const [searchQuery, setSearchQuery] = useState('');
   const [includeArchived, setIncludeArchived] = useState(false);
   const [visibleCount, setVisibleCount] = useState(25);
@@ -240,6 +241,7 @@ export default function QuestionBankPage() {
           topicId: selectedTopicId,
           type: selectedType ? selectedType : undefined,
           marks: selectedMarks ? (Number(selectedMarks) as MarkValue) : undefined,
+          difficulty: selectedDifficulty || undefined,
           search: queryText,
           includeArchived,
           examCategory: selectedExamTab === 'ALL' ? undefined : selectedExamTab,
@@ -257,7 +259,7 @@ export default function QuestionBankPage() {
     } finally {
       if (reqId === loadSeqRef.current) setLoading(false);
     }
-  }, [selectedSubjectId, selectedTopicId, selectedType, selectedMarks, includeArchived, selectedExamTab, selectedGateBranch, isTeacherOrAdmin, user?.gateSubject, authLoading]);
+  }, [selectedSubjectId, selectedTopicId, selectedType, selectedMarks, selectedDifficulty, includeArchived, selectedExamTab, selectedGateBranch, isTeacherOrAdmin, user?.gateSubject, authLoading]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -852,6 +854,18 @@ export default function QuestionBankPage() {
                 <option value="5">5-Mark Questions</option>
               </select>
 
+              {/* Difficulty Filter */}
+              <select
+                value={selectedDifficulty}
+                onChange={(e) => setSelectedDifficulty(e.target.value as 'EASY' | 'MEDIUM' | 'HARD' | '')}
+                className="w-full sm:w-auto max-w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-400"
+              >
+                <option value="">All Levels (Easy / Med / Hard)</option>
+                <option value="EASY">Easy</option>
+                <option value="MEDIUM">Medium</option>
+                <option value="HARD">Hard</option>
+              </select>
+
               {/* Include Archived Checkbox */}
               <label className="flex items-center gap-2 text-xs font-semibold text-slate-600 cursor-pointer ml-auto">
                 <input
@@ -923,6 +937,19 @@ export default function QuestionBankPage() {
                     <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-sm font-bold text-slate-800">Q#{idx + 1}</span>
+                        {q.difficulty && (
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold border uppercase ${
+                              q.difficulty === 'EASY'
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : q.difficulty === 'HARD'
+                                ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                : 'bg-amber-50 text-amber-700 border-amber-200'
+                            }`}
+                          >
+                            {q.difficulty}
+                          </span>
+                        )}
 
                         {/* Exam Track Badge */}
                         {(() => {

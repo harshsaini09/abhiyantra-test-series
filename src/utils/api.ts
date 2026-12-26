@@ -354,6 +354,7 @@ export interface QuestionFilters {
   topicId?: number;
   type?: QuestionType;
   marks?: MarkValue;
+  difficulty?: 'EASY' | 'MEDIUM' | 'HARD' | '';
   search?: string;
   includeArchived?: boolean;
   examCategory?: 'GATE' | 'JEE_MAINS' | string;
@@ -367,6 +368,7 @@ export async function fetchQuestions(filters: QuestionFilters = {}): Promise<Que
     if (filters.topicId) params.append('topicId', String(filters.topicId));
     if (filters.type) params.append('type', filters.type);
     if (filters.marks) params.append('marks', String(filters.marks));
+    if (filters.difficulty) params.append('difficulty', filters.difficulty);
     if (filters.search) params.append('search', filters.search);
     if (filters.includeArchived) params.append('includeArchived', 'true');
     if (filters.examCategory) params.append('examCategory', filters.examCategory);

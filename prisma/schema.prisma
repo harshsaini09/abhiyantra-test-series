@@ -198,6 +198,7 @@ model Question {
   topic           Topic    @relation(fields: [topicId], references: [id], onDelete: Restrict)
   type            String   // "MCQ" | "MSQ" | "NAT"
   marks           Int      // 1 | 2
+  difficulty      String   @default("MEDIUM") // "EASY" | "MEDIUM" | "HARD"
   questionText    String
   optionsJson     String?  // JSON stringified array of string options
   answerJson      String   // JSON stringified answer (number | number[] | {min, max})
@@ -214,6 +215,7 @@ model Question {
   @@index([topicId])
   @@index([type])
   @@index([marks])
+  @@index([difficulty])
   @@index([isArchived])
   @@index([gatePaper])
   @@index([isArchived, subjectId, topicId])
