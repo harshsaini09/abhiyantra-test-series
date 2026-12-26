@@ -151,7 +151,7 @@ export async function resolveLiveAuthUser(
     if (!options?.forceFresh) {
       const cached = liveAuthCache.get(emailKey);
       if (cached && Date.now() - cached.ts < LIVE_AUTH_CACHE_TTL_MS) {
-        return cached.user ? refreshDynamicSubscription(cached.user) : null;
+        return cached.user ? refreshDynamicSubscription({ ...cached.user }) : null;
       }
     }
 
@@ -270,13 +270,14 @@ export async function requireAuth(req: AuthenticatedRequest, res: Response, next
     if (tokenUser) {
       const liveUser = await resolveLiveAuthUser(tokenUser);
       if (liveUser) {
-        if (isMasterAdminEmail(liveUser.email)) {
-          liveUser.role = 'ADMIN';
-        }
+        const baseUser: AuthUser = {
+          ...liveUser,
+          role: isMasterAdminEmail(liveUser.email) ? 'ADMIN' : liveUser.role,
+        };
         // Admin-only Student Preview Mode (never honored for TEACHER or STUDENT, and never on /api/auth/me)
         const viewAs = String(req.headers['x-admin-view-as'] || '').toUpperCase();
         const isAuthMe = (req.originalUrl || req.path || '').startsWith('/api/auth/me');
-        if (liveUser.role === 'ADMIN' && viewAs === 'STUDENT' && !isAuthMe) {
+        if (baseUser.role === 'ADMIN' && viewAs === 'STUDENT' && !isAuthMe) {
           const previewExamRaw = String(req.headers['x-preview-exam'] || 'GATE').toUpperCase();
           const previewExam = ['GATE', 'JEE_MAINS', 'IIT_JAM', 'OTHER', 'SKILLS'].includes(previewExamRaw)
             ? previewExamRaw
@@ -286,22 +287,31 @@ export async function requireAuth(req: AuthenticatedRequest, res: Response, next
           const previewClassRaw = String(req.headers['x-preview-class'] || 'CLASS_12').toUpperCase();
           const previewPro = String(req.headers['x-preview-pro'] || 'false').toLowerCase() === 'true';
 
-          liveUser.role = 'STUDENT';
-          liveUser.email = 'student-preview@abhiyantra.in';
-          liveUser.targetExam = previewExam;
-          liveUser.gateSubject = previewExam === 'GATE' ? previewGatePaper : null;
-          liveUser.academicClass = previewExam === 'OTHER' ? previewClassRaw : null;
-          liveUser.isSubscribed = previewPro;
-          liveUser.passTier = previewPro ? 'complete-pro' : null;
-          liveUser.gatePassActive = previewPro && previewExam === 'GATE';
-          liveUser.jamPassActive = previewPro && previewExam === 'IIT_JAM';
-          liveUser.jeePassActive = previewPro && previewExam === 'JEE_MAINS';
-          liveUser.jamLecturesActive = previewPro && previewExam === 'IIT_JAM';
-          liveUser.skillPassActive = previewPro && previewExam === 'SKILLS';
-          liveUser.rankPushAccess = false;
-          liveUser.rankPushUntil = null;
+          req.user = {
+            ...baseUser,
+            role: 'STUDENT',
+            email: 'student-preview@abhiyantra.in',
+            targetExam: previewExam as AuthUser['targetExam'],
+            gateSubject: previewExam === 'GATE' ? previewGatePaper : null,
+            academicClass: previewExam === 'OTHER' ? previewClassRaw : null,
+            hasCompletedTrackOnboarding: true,
+            isSubscribed: previewPro,
+            subscriptionTier: !previewPro
+              ? null
+              : previewExam === 'IIT_JAM'
+              ? 'jam-lectures-combo-pass'
+              : previewExam === 'JEE_MAINS'
+              ? 'jee-complete-pass'
+              : previewExam === 'SKILLS'
+              ? 'skill-pro'
+              : 'gate-complete-pass',
+            rankPushAccess: false,
+            rankPushUntil: null,
+          };
+          next();
+          return;
         }
-        req.user = liveUser;
+        req.user = baseUser;
         next();
         return;
       }

@@ -683,6 +683,9 @@ export async function fetchCurrentUser(): Promise<UserProfile | null> {
     if (res.ok) {
       const data = await res.json();
       if (data && data.user) {
+        if (data.user.email === 'student-preview@abhiyantra.in') {
+          return localUser || data.user;
+        }
         const trackWasReset =
           Boolean(localUser?.hasCompletedTrackOnboarding && !data.user.hasCompletedTrackOnboarding) ||
           Boolean(localUser?.targetExam && !data.user.targetExam);
