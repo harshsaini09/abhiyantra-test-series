@@ -24,6 +24,7 @@ import {
 import Navbar from '../components/Navbar';
 import PersonalizedDashboard from '../components/PersonalizedDashboard';
 import StudentCarousel from '../components/StudentCarousel';
+import { GamesForExamSection } from '../components/GamesForExamSection';
 import { useAuth } from '../context/AuthContext';
 import { hasInProgressTest } from '../utils/storage';
 import { prefetchRouteChunk } from '../App';
@@ -317,7 +318,8 @@ export default function HomeHubPage() {
       </section>
 
       {/* 3 Core Vertical Sections */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-12">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-10">
+        <GamesForExamSection />
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 sm:gap-7 items-stretch">
           {/* PILLAR 1: Competitive Exams / Test Series */}
           <section className="bg-white rounded-3xl border border-indigo-200/80 shadow-sm hover:shadow-lg transition-all flex flex-col overflow-hidden">

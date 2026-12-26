@@ -30,6 +30,7 @@ import { DoneHangTag, DoneMiniTag } from './DoneHangTag';
 import GamificationStrip from './GamificationStrip';
 import CountdownAndLeaderboard from './CountdownAndLeaderboard';
 import NearMissNudges from './NearMissNudges';
+import { GamesForExamSection } from './GamesForExamSection';
 import { useAuth } from '../context/AuthContext';
 import { prefetchRouteChunk } from '../App';
 import { hasInProgressTest } from '../utils/storage';
@@ -1606,6 +1607,7 @@ export const PersonalizedDashboard: React.FC = () => {
             </div>
           </section>
         )}
+        <GamesForExamSection />
       </main>
     </div>
   );

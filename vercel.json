@@ -56,6 +56,14 @@
       "destination": "/challenge.html"
     },
     {
+      "source": "/games/gate-maths",
+      "destination": "/games/gate-maths/index.html"
+    },
+    {
+      "source": "/games/gate-maths/",
+      "destination": "/games/gate-maths/index.html"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

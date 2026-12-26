@@ -1,0 +1,1428 @@
+<!doctype html>
+<html lang="en">
+<head>
+<base href="/games/gate-maths/" />
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>GATE Maths Revision — Games for Exam | Abhiyantra</title>
+<meta name="description" content="GATE Engineering Mathematics ke 6 missions: concepts, LaTeX formulas, voice notes, flashcards aur year-tagged PYQs. Final Boss aur PYQ Arena ke saath." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<style>
+:root{
+  color-scheme:light dark;
+  --bg:#eef1f6; --surface:#ffffff; --surface2:#e3e9f2; --text:#16202f; --dim:#5a6b82;
+  --border:#d3dce8; --accent:#b97a08; --on-accent:#ffffff; --good:#0c7a4d; --bad:#c22f2f;
+}
+@media (prefers-color-scheme:dark){
+  :root{ --bg:#101826; --surface:#1a2436; --surface2:#232f47; --text:#e8eef7; --dim:#8fa3bf;
+    --border:#2c3a54; --accent:#f5b942; --on-accent:#241a02; --good:#3ddc97; --bad:#ff6b6b; }
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:"IBM Plex Sans",system-ui,sans-serif;background:var(--bg);color:var(--text);
+  background-image:radial-gradient(circle at 15% 0%,color-mix(in srgb,var(--accent) 14%,transparent),transparent 42%),
+  radial-gradient(circle at 90% 12%,color-mix(in srgb,#3ddc97 10%,transparent),transparent 40%);
+  background-attachment:fixed;
+  padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));}
+button{font:inherit;cursor:pointer;color:inherit;background:none;border:none;min-height:2.25rem}
+input{font:inherit}
+a{color:inherit}
+main{max-width:48rem;margin:0 auto;padding:0 1rem 8rem}
+.font-display{font-family:"Bricolage Grotesque",system-ui,sans-serif}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace}
+.katex{font-size:1.04em}
+.katex-display{font-size:.94em;margin:.55em 0;overflow-x:auto;overflow-y:hidden;padding:2px 0}
+@keyframes pop{from{opacity:0;transform:translateY(8px) scale(.99)}to{opacity:1;transform:none}}
+.pop{animation:pop .35s ease both}
+@media (prefers-reduced-motion:reduce){.pop{animation:none}.flip-inner{transition:none!important}}
+.eyebrow{font-family:"IBM Plex Mono",monospace;font-size:.75rem;text-transform:uppercase;letter-spacing:.12em;color:var(--dim)}
+h1.hero{font-family:"Bricolage Grotesque",sans-serif;font-size:2.25rem;line-height:1.15;margin:.5rem 0 0}
+h1.hero .hl{color:var(--accent)}
+.lede{color:var(--dim);line-height:1.55}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:1.5rem;padding:1.25rem}
+.btn{display:inline-flex;align-items:center;gap:.5rem;background:var(--accent);color:var(--on-accent);
+  font-weight:700;border-radius:999px;padding:.65rem 1.25rem}
+.btn-block{display:block;width:100%;text-align:center;background:var(--accent);color:var(--on-accent);
+  font-weight:700;border-radius:999px;padding:.9rem 1rem}
+.btn-block:disabled{opacity:.4;cursor:default}
+.btn-bad{background:var(--bad);color:#fff}
+.progress-flex{display:flex;gap:1rem;align-items:center}
+.ring{position:relative;width:5rem;height:5rem;flex-shrink:0}
+.ring svg{width:5rem;height:5rem;transform:rotate(-90deg)}
+.ring .lvl{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ring .lvl b{font-family:"Bricolage Grotesque",sans-serif;font-size:1.25rem;line-height:1}
+.ring .lvl span{font-size:.625rem;text-transform:uppercase;letter-spacing:.08em;color:var(--dim)}
+.stats{display:flex;flex-wrap:wrap;gap:.25rem 1.25rem;font-size:.875rem}
+h2.sec{font-family:"Bricolage Grotesque",sans-serif;font-size:1.5rem;margin:2rem 0 0}
+ol.missions{list-style:none;margin:1rem 0 0;padding:0;display:grid;gap:.75rem}
+.mission-btn{display:flex;width:100%;align-items:center;gap:1rem;text-align:left;background:var(--surface);
+  border:1px solid var(--border);border-radius:1.5rem;padding:1rem}
+.mission-num{font-family:"Bricolage Grotesque",sans-serif;display:flex;align-items:center;justify-content:center;
+  width:3.5rem;height:3.5rem;flex-shrink:0;border-radius:1rem;font-size:1.5rem;font-weight:700;color:#141a26}
+.mission-num.big{width:4rem;height:4rem;border-radius:1.5rem;font-size:1.875rem}
+.mission-title{font-family:"Bricolage Grotesque",sans-serif;font-size:1.125rem;font-weight:700;display:block}
+.tagline{color:var(--dim);font-size:.875rem;display:block}
+.bar{height:.5rem;border-radius:999px;background:var(--surface2);overflow:hidden;display:block;margin-top:.5rem}
+.bar>i{display:block;height:100%;border-radius:999px;background:var(--accent);transition:width .3s}
+.meta{font-family:"IBM Plex Mono",monospace;font-size:.75rem;color:var(--dim);display:block;margin-top:.25rem}
+.grid2{display:grid;gap:.75rem;margin-top:1.5rem}
+@media(min-width:640px){.grid2{grid-template-columns:1fr 1fr}ol.missions li:nth-child(even){margin-left:2.5rem}ol.missions li:nth-child(odd){margin-right:2.5rem}}
+.mode-card{text-align:left;background:var(--surface);border:1px solid var(--border);border-radius:1.5rem;padding:1.25rem;width:100%}
+.mode-card.boss{border:2px solid var(--accent)}
+.mode-card .t{font-family:"Bricolage Grotesque",sans-serif;font-size:1.125rem;font-weight:700;display:flex;align-items:center;gap:.5rem}
+.mode-card .d{color:var(--dim);font-size:.875rem;display:block;margin-top:.25rem;line-height:1.5}
+.voice-row{background:var(--surface);border:1px solid var(--border);border-radius:1rem;padding:.75rem 1rem;margin-top:.5rem}
+.voice-row p{margin:0;font-size:.875rem;font-weight:600}
+audio{width:100%;margin-top:.5rem}
+footer{margin-top:2.5rem;border-top:1px solid var(--border);padding-top:1rem;font-size:.75rem;color:var(--dim);line-height:1.6}
+.link-btn{text-decoration:underline;color:var(--dim);padding:.25rem 0}
+.back{display:inline-flex;align-items:center;gap:.25rem;font-size:.875rem;color:var(--dim);padding:.5rem 0}
+.tabs{position:sticky;top:0;z-index:10;display:flex;gap:.25rem;background:var(--surface);border:1px solid var(--border);
+  border-radius:1rem;padding:.25rem;margin-top:1.25rem}
+.tabs button{flex:1;min-width:0;border-radius:.75rem;padding:.55rem .25rem;font-size:.85rem;font-weight:600;color:var(--dim)}
+.tabs button[aria-selected="true"]{background:var(--accent);color:var(--on-accent)}
+.concept{background:var(--surface);border:1px solid var(--border);border-radius:1.5rem;padding:1.25rem;margin-top:1rem}
+.concept h3{font-family:"Bricolage Grotesque",sans-serif;margin:0;font-size:1.125rem}
+.concept p{line-height:1.65;color:color-mix(in srgb,var(--text) 90%,transparent)}
+.formula-box{background:var(--surface2);border-radius:1rem;padding:.5rem 1rem;overflow-x:auto}
+.formula-grid{display:grid;gap:.75rem;margin-top:1.25rem}
+@media(min-width:640px){.formula-grid{grid-template-columns:1fr 1fr}}
+.formula-card{background:var(--surface);border:1px solid var(--border);border-radius:1.5rem;padding:1rem}
+.formula-card h3{margin:0;font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--dim)}
+.formula-card p{margin:.25rem 0 0;font-size:.875rem;color:var(--dim)}
+.flip-wrap{perspective:900px;margin-top:.75rem}
+.flip-inner{transition:transform .45s ease;transform-style:preserve-3d;position:relative;min-height:14rem}
+.flip-inner.flipped{transform:rotateY(180deg)}
+.flip-face{backface-visibility:hidden;-webkit-backface-visibility:hidden;min-height:14rem;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;border-radius:1.5rem;padding:1.5rem;text-align:center;background:var(--surface)}
+.flip-back{transform:rotateY(180deg);position:absolute;inset:0;color:#141a26}
+.flip-face .lbl{font-family:"IBM Plex Mono",monospace;font-size:.7rem;text-transform:uppercase;letter-spacing:.12em;color:var(--dim)}
+.flip-back .lbl{color:rgba(20,26,38,.7)}
+.flip-face .big{font-family:"Bricolage Grotesque",sans-serif;font-size:1.25rem;font-weight:700;line-height:1.5;margin-top:.75rem}
+.flip-back .big{font-family:"IBM Plex Sans",sans-serif;font-size:1.125rem;font-weight:600}
+.card-btns{display:grid;grid-template-columns:1fr 1fr;gap:.75rem;margin-top:1rem}
+.card-btns button{border-radius:999px;padding:.8rem;font-weight:700}
+.btn-learning{border:2px solid var(--bad)!important;color:var(--bad)}
+.btn-known{background:var(--good);color:#fff}
+ol.q-list{list-style:none;margin:1rem 0 0;padding:0;display:grid;gap:.5rem}
+.q-row{display:flex;align-items:center;gap:.75rem;background:var(--surface);border:1px solid var(--border);
+  border-radius:1rem;padding:.75rem 1rem}
+.q-state{width:2rem;height:2rem;flex-shrink:0;border-radius:999px;display:flex;align-items:center;justify-content:center;
+  background:var(--surface2);color:var(--dim);font-weight:700}
+.q-state.ok{background:var(--good);color:#fff}.q-state.no{background:var(--bad);color:#fff}
+.q-stem{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.875rem}
+.chips{display:flex;flex-wrap:wrap;gap:.5rem}
+.chip{font-family:"IBM Plex Mono",monospace;font-size:.75rem;border-radius:999px;padding:.3rem .65rem;background:var(--surface2)}
+.chip.year{font-weight:600;color:#141a26}
+.opt{display:flex;width:100%;align-items:center;gap:.75rem;text-align:left;border:2px solid var(--border);
+  border-radius:1rem;padding:.8rem 1rem;margin-top:.65rem;background:transparent}
+.opt .letter{font-family:"IBM Plex Mono",monospace;width:2rem;height:2rem;flex-shrink:0;border-radius:999px;
+  background:var(--surface2);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:.875rem}
+.opt .txt{flex:1;min-width:0;overflow-x:auto}
+.opt.picked{border-color:var(--accent);background:var(--surface2)}
+.opt.answer{border-color:var(--good);background:var(--surface2)}
+.opt.wrong{border-color:var(--bad);background:var(--surface2)}
+.opt.dim{opacity:.7}
+.nat-input{font-family:"IBM Plex Mono",monospace;width:100%;border:2px solid var(--border);background:var(--bg);color:var(--text);
+  border-radius:1rem;padding:.8rem 1rem;font-size:1.125rem;outline:none;margin-top:.5rem}
+.nat-input:focus{border-color:var(--accent)}
+.solution{background:var(--surface2);border-radius:1rem;padding:1rem;line-height:1.65;margin-top:.75rem}
+.solution .trap{border-top:1px solid var(--border);padding-top:.75rem;margin-top:.75rem;font-size:.9rem}
+.verdict{font-family:"Bricolage Grotesque",sans-serif;font-size:1.25rem;font-weight:700;margin:1.25rem 0 0}
+.verdict.ok{color:var(--good)}.verdict.no{color:var(--bad)}
+.search{width:100%;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:999px;
+  padding:.8rem 1.1rem;outline:none;margin-top:1rem}
+.search:focus{border-color:var(--accent)}
+nav.bottom{position:fixed;left:0;right:0;bottom:0;z-index:20;border-top:1px solid var(--border);
+  background:color-mix(in srgb,var(--surface) 95%,transparent);backdrop-filter:blur(8px);
+  padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+nav.bottom .row{max-width:48rem;margin:0 auto;display:flex;padding:0 .5rem}
+nav.bottom button{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;gap:.15rem;
+  border-radius:.75rem;padding:.55rem .25rem;font-size:.7rem;font-weight:500;color:var(--dim)}
+nav.bottom button.active{color:var(--accent)}
+nav.bottom .badge{position:absolute;right:.5rem;top:.25rem;background:var(--bad);color:#fff;border-radius:999px;
+  padding:0 .4rem;font-size:.65rem;font-weight:700}
+.notice{margin-top:.75rem;display:flex;justify-content:space-between;gap:.75rem;align-items:center;
+  background:var(--surface);border:1px solid var(--border);border-radius:.75rem;padding:.5rem 1rem;font-size:.875rem}
+.result-list{list-style:none;margin:1.25rem 0 0;padding:0;display:grid;gap:.5rem;text-align:left}
+.result-list li{display:flex;align-items:center;gap:.75rem;background:var(--surface2);border-radius:1rem;padding:.6rem 1rem;font-size:.875rem}
+.center{text-align:center}
+.dim{color:var(--dim)}
+svg.ic{width:20px;height:20px;flex-shrink:0}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<nav class="bottom" id="bottomnav" aria-label="Main"></nav>
+<script>
+"use strict";
+// GATE ME Engineering Mathematics revision content.
+// PYQ stems/years verified against abhiyantra.in topic pages and search-visible
+// official-paper reproductions (see DATA-PLAN.md). Solutions are written for
+// this app. `adapted` marks where an MCQ was converted to NAT entry (or options
+// simplified) for phone practice; the mathematics is unchanged.
+
+
+
+
+
+
+var MISSIONS = [
+  {
+    id: "linear-algebra",
+    title: "Linear Algebra",
+    tagline: "Matrix = machine. Rank, eigenvalues, systems — teen cheezein, saare marks.",
+    color: "#f5b942",
+    sourceUrl: "https://abhiyantra.in/test-series",
+    transcript:
+      "Mission one, Linear Algebra. Do not fear matrices. A matrix is only a machine that stretches and rotates vectors. Three ideas win most marks. First, rank tells you how many truly independent rows you have, and it decides whether a system has no solution, one solution, or infinite solutions. Second, eigenvalues are the special stretch factors, and their sum is the trace while their product is the determinant. Third, a symmetric matrix always has real eigenvalues, and eigenvectors of different eigenvalues are perpendicular. In the exam, before expanding any big determinant, look for a shortcut: a repeated row, a triangular shape, or a vector that the matrix simply multiplies by a number. That one habit saves minutes.",
+    concepts: [
+      {
+        title: "Matrix kya hai, sach mein?",
+        body: "Matrix ek machine hai: vector andar jaata hai, ghuma-phira kar bahar aata hai. $Ax$ ka matlab hai machine $A$ ne vector $x$ ko transform kiya. Determinant batata hai area/volume kitna guna badla; determinant zero matlab machine ne space ko chapta kar diya — inverse exist nahi karega.",
+        formula: "$$\\det(AB)=\\det A\\cdot\\det B,\\qquad (AB)^T=B^TA^T,\\qquad (AB)^{-1}=B^{-1}A^{-1}$$",
+      },
+      {
+        title: "Rank aur system $Ax=b$",
+        body: "Rank = kitni rows sach mein independent hain. System ke teen hi fate hain: rank$(A)\\ne$ rank$[A|b]$ to no solution; dono barabar aur $=n$ to unique; dono barabar par $<n$ to infinite solutions. GATE ka favourite sawaal yahi hai — pehle rank socho, solve baad mein.",
+        formula: "$$\\rho(A)\\ne\\rho[A|b]\\Rightarrow\\text{no solution};\\quad \\rho(A)=\\rho[A|b]=n\\Rightarrow\\text{unique};\\quad \\rho(A)=\\rho[A|b]<n\\Rightarrow\\text{infinite}$$",
+      },
+      {
+        title: "Eigenvalues: special stretch factors",
+        body: "Kuch khaas vectors machine se guzar kar sirf lambe/chhote hote hain, direction nahi badalti: $Ax=\\lambda x$. $\\lambda$ eigenvalue, $x$ eigenvector. Do golden shortcuts: eigenvalues ka sum = trace (diagonal ka sum), product = determinant. Triangular matrix ke eigenvalues seedha diagonal par baithe hote hain.",
+        formula: "$$|A-\\lambda I|=0,\\qquad \\sum\\lambda_i=\\operatorname{tr}(A),\\qquad \\prod\\lambda_i=\\det A$$",
+      },
+      {
+        title: "Symmetric matrix ki superpowers",
+        body: "Agar $A^T=A$ to eigenvalues hamesha real, aur alag eigenvalues ke eigenvectors hamesha perpendicular ($x_1^Tx_2=0$). Lekin do symmetric matrices ka product symmetric ho, ye zaroori nahi — $AB=BA$ tabhi hota hai jab woh commute karein. Ye trap 2025 mein aaya tha!",
+        formula: "$$A^T=A\\Rightarrow \\lambda_i\\in\\mathbb{R},\\quad x_i\\perp x_j\\ (\\lambda_i\\ne\\lambda_j)$$",
+      },
+      {
+        title: "Eigenvalue ke parivaar wale",
+        body: "$A$ ka eigenvalue $\\lambda$ hai to $A^2$ ka $\\lambda^2$, $A^{-1}$ ka $1/\\lambda$, $A+kI$ ka $\\lambda+k$, aur $\\operatorname{adj}A$ ka $\\det A/\\lambda$ hoga — eigenvector wahi rehta hai. Ye ek line GATE mein baar-baar marks deti hai.",
+        formula: "$$A\\to A^2:\\lambda^2,\\qquad A\\to A^{-1}:\\tfrac1\\lambda,\\qquad A\\to A+kI:\\lambda+k$$",
+      },
+    ],
+    formulas: [
+      { name: "Characteristic equation", tex: "|A-\\lambda I|=0", note: "Eigenvalues yahin se nikalte hain." },
+      { name: "Trace = sum of eigenvalues", tex: "\\sum_i\\lambda_i=\\operatorname{tr}(A)", note: "Bina solve kiye sum mil gaya." },
+      { name: "Determinant = product", tex: "\\prod_i\\lambda_i=\\det A", note: "Ek eigenvalue zero matlab singular." },
+      { name: "2×2 shortcut", tex: "\\lambda^2-(\\operatorname{tr}A)\\lambda+\\det A=0", note: "2×2 ka characteristic seedha likho." },
+      { name: "Inverse", tex: "A^{-1}=\\dfrac{\\operatorname{adj}A}{\\det A}", note: "det zero to inverse nahi." },
+      { name: "Rank of product", tex: "\\rho(AB)\\le\\min(\\rho(A),\\rho(B))", note: "Column × row matrix ka rank 1." },
+      { name: "Cayley–Hamilton", tex: "A\\ \\text{apni characteristic equation satisfy karta hai}", note: "A ki powers ghataane ke liye." },
+      { name: "Transpose reversal", tex: "(AB)^T=B^TA^T", note: "Order ulta, hamesha. 2025 PYQ!" },
+    ],
+    cards: [
+      { id: "la-c1", front: "Eigenvalues ka sum aur product kya hota hai?", back: "Sum $=\\operatorname{tr}(A)$ (diagonal ka sum), product $=\\det A$." },
+      { id: "la-c2", front: "Triangular matrix ke eigenvalues?", back: "Seedha diagonal entries. Kuch solve nahi karna!" },
+      { id: "la-c3", front: "$Ax=b$ ke infinite solutions kab?", back: "Jab $\\rho(A)=\\rho[A|b]<n$ — rank barabar par unknowns se kam." },
+      { id: "la-c4", front: "Symmetric matrix ke eigenvectors ki khaasiyat?", back: "Eigenvalues real; alag $\\lambda$ ke eigenvectors perpendicular: $x_1^Tx_2=0$." },
+      { id: "la-c5", front: "$A$ ka eigenvalue $\\lambda$ ho to $A^{-1}$ aur $A^2$ ke?", back: "$A^{-1}$ ka $1/\\lambda$, $A^2$ ka $\\lambda^2$. Eigenvector wahi." },
+      { id: "la-c6", front: "Ek eigenvalue negative kab pakka hai (2×2)?", back: "Jab product $=\\det A<0$ — ek positive, ek negative." },
+      { id: "la-c7", front: "$(AB)^T$ aur $(AB)^{-1}$ mein order?", back: "Dono mein ulta: $(AB)^T=B^TA^T$, $(AB)^{-1}=B^{-1}A^{-1}$." },
+      { id: "la-c8", front: "Rank 1 wali matrix ki pehchaan?", back: "Saari rows ek hi row ke multiples. Column×row product ka rank hamesha 1." },
+    ],
+    questions: [
+      {
+        id: "la-q1", year: 2025, type: "MCQ", marks: 1,
+        stem: "Let $A$ and $B$ be real symmetric matrices of the same size. Which one of the following options is correct?",
+        options: ["$A^T=A^{-1}$", "$AB=BA$", "$(AB)^T=B^TA^T$", "$A=A^{-1}$"],
+        answer: 2,
+        solution: "Transpose ka reversal rule har matrices ke liye sach hai: $(AB)^T=B^TA^T$. Symmetric hone ka matlab $A^T=A$ hai, $A^{-1}$ nahi (woh orthogonal hota). Aur do symmetric matrices commute karein, ye zaroori nahi — isiliye $AB=BA$ galat hai.",
+        trap: "Bahut log $AB=BA$ tick kar dete hain. Symmetric ≠ commuting!",
+      },
+      {
+        id: "la-q2", year: 2024, type: "MCQ", marks: 2,
+        stem: "The matrix $\\begin{bmatrix}1&a\\\\8&3\\end{bmatrix}$ (where $a>0$) has a negative eigenvalue if $a$ is greater than",
+        options: ["$\\dfrac18$", "$\\dfrac14$", "$\\dfrac38$", "$\\dfrac15$"],
+        answer: 2,
+        solution: "Eigenvalues ka product $=\\det A=3-8a$. Sum $=\\operatorname{tr}A=4>0$ hai, to ek eigenvalue negative tabhi hoga jab product negative ho: $3-8a<0\\Rightarrow a>\\dfrac38$. Characteristic equation kholne ki zaroorat hi nahi padi.",
+        trap: "Poora quadratic solve karna time waste hai — product ka sign hi kaafi hai.",
+      },
+      {
+        id: "la-q3", year: 2024, type: "MCQ", marks: 1,
+        stem: "Consider the system $x+2y+z=5$, $2x+ay+4z=12$, $2x+4y+6z=b$. The values of $a$ and $b$ such that there exists a non-trivial null space and the system admits infinite solutions are",
+        options: ["$a=8,\\ b=14$", "$a=4,\\ b=12$", "$a=8,\\ b=12$", "$a=4,\\ b=14$"],
+        answer: 3,
+        solution: "Doosri equation se pehli ka dugna ghatao: $(a-4)y+2z=2$. Teesri se pehli ka dugna: $4z=b-10$. Infinite solutions ke liye ek equation dependent honi chahiye: $a=4$ rakho to $2z=2$, yani $z=1$, phir $b-10=4\\Rightarrow b=14$. Tab $x+2y=4$ ke infinite solutions milte hain.",
+        trap: "Sirf determinant zero karna kaafi nahi — consistency ($b$) bhi check karo.",
+      },
+      {
+        id: "la-q4", year: 2022, type: "NAT", marks: 2,
+        stem: "If the sum and product of eigenvalues of a $2\\times2$ real matrix $\\begin{bmatrix}3&p\\\\p&q\\end{bmatrix}$ are $4$ and $-1$ respectively, then $|p|$ is ______ (in integer).",
+        answer: 2, tolerance: 0.01,
+        solution: "Sum $=\\operatorname{tr}=3+q=4\\Rightarrow q=1$. Product $=\\det=3q-p^2=-1\\Rightarrow 3-p^2=-1\\Rightarrow p^2=4\\Rightarrow |p|=2$.",
+        trap: "Trace aur determinant — do equation, do unknown. Bas.",
+      },
+      {
+        id: "la-q5", year: 2019, type: "MCQ", marks: 1,
+        stem: "In matrix equation $[A]\\{X\\}=\\{R\\}$, $[A]=\\begin{bmatrix}4&8&4\\\\8&16&-4\\\\4&-4&15\\end{bmatrix}$, $\\{X\\}=\\begin{Bmatrix}2\\\\1\\\\4\\end{Bmatrix}$ and $\\{R\\}=\\begin{Bmatrix}32\\\\16\\\\64\\end{Bmatrix}$. One of the eigenvalues of matrix $[A]$ is",
+        options: ["$4$", "$8$", "$15$", "$16$"],
+        answer: 3,
+        solution: "Dhyaan se dekho: $R=\\{32,16,64\\}=16\\times\\{2,1,4\\}=16X$. Matlab $AX=16X$ — ye toh eigenvalue ki definition hi hai! $\\lambda=16$, eigenvector $X$.",
+        trap: "3×3 ka characteristic kholna bewakoofi hai jab $R$ seedha $X$ ka multiple dikh raha ho.",
+      },
+      {
+        id: "la-q6", year: 2016, type: "NAT", marks: 1, adapted: "MCQ ko NAT format mein badla gaya hai",
+        stem: "The solution of the system $\\begin{bmatrix}2&5\\\\-4&3\\end{bmatrix}\\begin{Bmatrix}x\\\\y\\end{Bmatrix}=\\begin{Bmatrix}2\\\\-30\\end{Bmatrix}$ mein $x$ ki value hai ______.",
+        answer: 6, tolerance: 0.01,
+        solution: "Equations: $2x+5y=2$ aur $-4x+3y=-30$. Pehli ko 2 se guna karke doosri mein jodo: $13y=-26\\Rightarrow y=-2$. Phir $2x-10=2\\Rightarrow x=6$.",
+        trap: "Cramer rule bhi chalega, par elimination zyada tez hai.",
+      },
+      {
+        id: "la-q7", year: 1999, type: "MCQ", marks: 1,
+        stem: "Rank of the matrix $\\begin{bmatrix}3&2&-9\\\\-6&-4&18\\\\12&8&-36\\end{bmatrix}$ is",
+        options: ["$1$", "$2$", "$3$", "$\\sqrt2$"],
+        answer: 0,
+        solution: "Doosri row $=-2\\times$ pehli row, teesri row $=4\\times$ pehli row. Independent row sirf ek hai, isiliye rank $=1$.",
+        trap: "Row operations se pehle rows ke beech ka rishta dekho — GATE yahi test karta hai.",
+      },
+    ],
+  },
+  {
+    id: "calculus",
+    title: "Calculus + Vector Calculus",
+    tagline: "Change aur accumulation — limits, maxima, integrals, aur Gauss–Stokes–Green ki trio.",
+    color: "#3ddc97",
+    sourceUrl: "https://abhiyantra.in/test-series",
+    transcript:
+      "Mission two, Calculus. Everything here is about change and accumulation. Limits ask what value a function approaches, and L'Hospital's rule rescues you when both top and bottom go to zero. For maxima and minima, set the derivative to zero, but never forget to check the endpoints of a closed interval; GATE loves that trap. Double integrals are just volume under a surface, so draw the region first and the limits become obvious. In vector calculus, gradient points uphill, divergence measures outflow, and curl measures rotation. Gauss, Stokes and Green are one idea in three costumes: what happens inside a region equals what crosses its boundary.",
+    concepts: [
+      {
+        title: "Limits aur L'Hôpital",
+        body: "Limit poochta hai function kis value ki taraf badh raha hai. $0/0$ ya $\\infty/\\infty$ form aaye to numerator-denominator ko alag-alag differentiate karo (L'Hôpital). Standard limits ratto: $\\sin x/x\\to1$, $(e^x-1)/x\\to1$, $\\ln(1+x)/x\\to1$ jab $x\\to0$.",
+        formula: "$$\\lim_{x\\to0}\\frac{\\sin x}{x}=1,\\qquad \\lim_{x\\to0}\\frac{1-\\cos x}{x^2}=\\frac12,\\qquad \\lim_{x\\to\\infty}\\left(1+\\frac{a}{x}\\right)^x=e^a$$",
+      },
+      {
+        title: "Maxima–minima: endpoints mat bhoolo",
+        body: "Stationary point par $f'(x)=0$; $f''>0$ to minimum, $f''<0$ to maximum. Lekin closed interval $[a,b]$ par absolute max/min endpoints par bhi ho sakta hai — GATE ka sabse purana trap. Do variables mein $D=f_{xx}f_{yy}-f_{xy}^2$ test lagta hai.",
+        formula: "$$f'(a)=0,\\ f''(a)>0\\Rightarrow\\text{min};\\qquad D=f_{xx}f_{yy}-f_{xy}^2\\begin{cases}>0,f_{xx}>0&\\text{min}\\\\<0&\\text{saddle}\\end{cases}$$",
+      },
+      {
+        title: "Double integral = volume",
+        body: "$\\iint_A f\\,dA$ surface ke neeche ka volume hai. Pehle region ki tasveer banao, phir limits likho — aadhi galtiyaan yahin khatm ho jaati hain. Order badalna ho to region dobara dekho; polar mein $dA=r\\,dr\\,d\\theta$ (woh extra $r$ mat bhoolo!).",
+        formula: "$$\\iint_A f(x,y)\\,dxdy=\\text{volume},\\qquad dA=r\\,dr\\,d\\theta\\ \\text{(polar)}$$",
+      },
+      {
+        title: "Gradient, divergence, curl — teen dost",
+        body: "Gradient $\\nabla\\phi$ sabse tez chadhai ki direction hai (scalar se vector). Divergence $\\nabla\\cdot\\vec F$ batata hai point se kitna bahar beh raha hai (vector se scalar). Curl $\\nabla\\times\\vec F$ rotation naapta hai. Do identities hamesha zero: $\\nabla\\times(\\nabla\\phi)=0$ aur $\\nabla\\cdot(\\nabla\\times\\vec F)=0$.",
+        formula: "$$\\nabla\\cdot(\\nabla\\times\\vec F)=0,\\qquad \\nabla\\times(\\nabla\\phi)=0,\\qquad \\nabla\\cdot\\vec r=3$$",
+      },
+      {
+        title: "Gauss, Stokes, Green — ek idea, teen poshaak",
+        body: "Teeno kehte hain: andar jo hua = boundary se jo guzra. Closed surface ka flux = andar ke divergence ka volume integral (Gauss). Surface par curl ka flux = boundary par line integral (Stokes). Plane mein yahi Green ban jaata hai. Sawaal dekhte hi pehchaano kaunsi poshaak hai.",
+        formula: "$$\\oiint_S\\vec F\\cdot\\hat n\\,dS=\\iiint_V\\nabla\\cdot\\vec F\\,dV,\\qquad \\iint_S(\\nabla\\times\\vec F)\\cdot\\hat n\\,dS=\\oint_C\\vec F\\cdot d\\vec r$$",
+      },
+      {
+        title: "Taylor series aur Fourier series",
+        body: "Taylor: function ko ek point ke aas-paas polynomial se badal do — $f(x+h)\\approx f(x)+hf'(x)+\\frac{h^2}{2}f''(x)$. Strict local minimum par gradient zero aur Hessian positive definite hota hai (2024 PYQ). Fourier series periodic function ko sine-cosine ki seedhi mein todti hai; odd function mein sirf sine terms, even mein sirf cosine.",
+        formula: "$$f(x)=\\frac{a_0}{2}+\\sum_{n=1}^{\\infty}\\left(a_n\\cos\\frac{n\\pi x}{L}+b_n\\sin\\frac{n\\pi x}{L}\\right)$$",
+      },
+    ],
+    formulas: [
+      { name: "L'Hôpital", tex: "\\lim\\frac{f}{g}=\\lim\\frac{f'}{g'}\\quad(0/0\\ \\text{ya}\\ \\infty/\\infty)", note: "Form check karke hi lagao." },
+      { name: "Mean value theorem", tex: "f'(c)=\\dfrac{f(b)-f(a)}{b-a}", note: "Rolle: f(a)=f(b) to f'(c)=0." },
+      { name: "Taylor (2 variable)", tex: "f\\approx f_0+\\nabla f^T p+\\tfrac12 p^T H p", note: "Min par ∇f=0, H positive definite." },
+      { name: "Directional derivative", tex: "D_{\\hat u}f=\\nabla f\\cdot\\hat u", note: "Unit vector lena mat bhoolo." },
+      { name: "Divergence theorem", tex: "\\oiint_S\\vec F\\cdot\\hat n\\,dS=\\iiint_V(\\nabla\\cdot\\vec F)dV", note: "Surface band honi chahiye." },
+      { name: "Stokes theorem", tex: "\\iint_S(\\nabla\\times\\vec F)\\cdot\\hat n\\,dS=\\oint_C\\vec F\\cdot d\\vec r", note: "Boundary ki direction right-hand rule se." },
+      { name: "Green theorem", tex: "\\oint_C(Pdx+Qdy)=\\iint_A\\left(\\frac{\\partial Q}{\\partial x}-\\frac{\\partial P}{\\partial y}\\right)dA", note: "Anticlockwise positive." },
+      { name: "Odd/even integral", tex: "\\int_{-a}^{a}f=0\\ (\\text{odd}),\\quad =2\\int_0^a f\\ (\\text{even})", note: "Symmetry = free marks." },
+    ],
+    cards: [
+      { id: "ca-c1", front: "$\\nabla\\cdot(\\nabla\\times\\vec F)$ aur $\\nabla\\times(\\nabla\\phi)$?", back: "Dono hamesha $0$. (2025 PYQ seedha yahi tha!)" },
+      { id: "ca-c2", front: "Closed interval par absolute minimum dhoondhne ka rule?", back: "Stationary points ($f'=0$) aur dono endpoints — sab par $f$ ki value compare karo." },
+      { id: "ca-c3", front: "$\\nabla\\cdot\\vec r$ jahan $\\vec r=x\\hat i+y\\hat j+z\\hat k$?", back: "$3$. Isiliye $\\oiint\\vec r\\cdot\\hat n\\,dS=3V$." },
+      { id: "ca-c4", front: "Gradient ki direction kya batati hai?", back: "Sabse tez increase ki direction; magnitude woh rate hai. Level curve ke perpendicular." },
+      { id: "ca-c5", front: "Polar coordinates mein $dA$?", back: "$r\\,dr\\,d\\theta$ — extra $r$ bhoolna sabse common galti hai." },
+      { id: "ca-c6", front: "Stokes theorem kab lagta hai?", back: "Surface par curl ka flux dikhe to boundary ke line integral mein badal do (ya ulta)." },
+      { id: "ca-c7", front: "Strict local minimum par gradient aur Hessian?", back: "$\\nabla f=0$ aur Hessian positive definite." },
+      { id: "ca-c8", front: "$\\lim_{x\\to0}\\frac{1-\\cos x}{x^2}$?", back: "$\\dfrac12$." },
+    ],
+    questions: [
+      {
+        id: "ca-q1", year: 2026, type: "NAT", marks: 1, adapted: "MCQ ko NAT format mein badla gaya hai",
+        stem: "If a positive real $x$ satisfies $\\log_2 x+\\log_{\\sqrt2}x=48$, then the value of $\\log_2 x$ is ______.",
+        answer: 16, tolerance: 0.01,
+        solution: "Base badlo: $\\log_{\\sqrt2}x=\\dfrac{\\log_2 x}{\\log_2\\sqrt2}=\\dfrac{\\log_2 x}{1/2}=2\\log_2 x$. To $3\\log_2 x=48\\Rightarrow\\log_2 x=16$ (yani $x=2^{16}=65536$).",
+        trap: "$\\log_{\\sqrt2}$ ko $\\frac12\\log_2$ samajhna ulta hai — base chhota, log bada.",
+      },
+      {
+        id: "ca-q2", year: 2026, type: "NAT", marks: 1, adapted: "MCQ ko NAT format mein badla gaya hai",
+        stem: "Domain $A$ is bounded by curve $x^2=4y$, ordinate $x=2$, and the $x$-axis. The value of $\\iint_A y\\,dxdy$ is ______.",
+        answer: 0.2, tolerance: 0.01,
+        solution: "Region: $x$ $0$ se $2$, aur har $x$ par $y$ $0$ se $x^2/4$. $$\\int_0^2\\int_0^{x^2/4}y\\,dy\\,dx=\\int_0^2\\frac12\\left(\\frac{x^2}{4}\\right)^2dx=\\int_0^2\\frac{x^4}{32}dx=\\frac{32}{32\\times5}=\\frac15=0.2$$",
+        trap: "Region ki tasveer pehle — $y$ ki upar wali limit curve hai, $x=2$ nahi.",
+      },
+      {
+        id: "ca-q3", year: 2025, type: "MCQ", marks: 1,
+        stem: "The divergence of the curl of a vector field is",
+        options: ["the magnitude of this vector field", "the argument of this vector field", "the magnitude of the curl of this vector field", "zero"],
+        answer: 3,
+        solution: "Identity hai: $\\nabla\\cdot(\\nabla\\times\\vec F)=0$ har smooth field ke liye, kyunki mixed partial derivatives jode mein kat jaate hain.",
+        trap: "Ye ratne wala free mark hai — identity card mein daal lo.",
+      },
+      {
+        id: "ca-q4", year: 2025, type: "NAT", marks: 2, adapted: "MCQ ko NAT format mein badla gaya hai",
+        stem: "In the closed interval $[0,3]$, the minimum value of $f(x)=2x^3-9x^2+12x$ is ______.",
+        answer: 0, tolerance: 0.01,
+        solution: "$f'(x)=6x^2-18x+12=6(x-1)(x-2)$, stationary points $x=1,2$. Values: $f(0)=0$, $f(1)=5$, $f(2)=4$, $f(3)=9$. Sabse chhoti value $0$ hai — endpoint $x=0$ par!",
+        trap: "Sirf $f'=0$ wale points dekhte to jawab 4 aata. Endpoints hi asli trap hain.",
+      },
+      {
+        id: "ca-q5", year: 2024, type: "MCQ", marks: 1,
+        stem: "The value of the surface integral $\\oiint_S z\\,dx\\,dy$ where $S$ is the external surface of the sphere $x^2+y^2+z^2=R^2$ is",
+        options: ["$0$", "$4\\pi R^3$", "$\\dfrac{4\\pi}{3}R^3$", "$\\pi R^3$"],
+        answer: 2,
+        solution: "$z\\,dxdy$ ko flux samjho: $\\vec F=z\\hat k$ ka flux, jiska divergence $=1$. Gauss se integral $=\\iiint_V 1\\,dV=$ sphere ka volume $=\\dfrac{4\\pi}{3}R^3$.",
+        trap: "Symmetry dekh kar zero tick karna galat hai — $dxdy$ oriented hai, dono hemispheres positive dete hain.",
+      },
+      {
+        id: "ca-q6", year: 2024, type: "NAT", marks: 2,
+        stem: "If the value of the double integral $\\int_{x=3}^{4}\\int_{y=1}^{2}\\dfrac{dy\\,dx}{(x+y)^2}$ is $\\log_e(a/24)$, then $a$ is ______ (answer in integer).",
+        answer: 25, tolerance: 0.01,
+        solution: "Pehle $y$ par: $\\int_1^2\\frac{dy}{(x+y)^2}=\\frac{1}{x+1}-\\frac{1}{x+2}$. Phir $x$ par: $[\\ln(x+1)-\\ln(x+2)]_3^4=\\ln\\frac54-\\ln\\frac65=\\ln\\frac{25}{24}$. To $a=25$.",
+        trap: "Log ke andar ka fraction ulta karne ki galti aam hai — $\\ln(25/24)>0$ hona chahiye kyunki integrand positive hai.",
+      },
+      {
+        id: "ca-q7", year: 2023, type: "NAT", marks: 2,
+        stem: "The smallest perimeter that a rectangle with area of $4$ square units can have is ______ units (answer in integer).",
+        answer: 8, tolerance: 0.01,
+        solution: "Sides $x$ aur $4/x$; perimeter $P=2(x+4/x)$. $P'=2(1-4/x^2)=0\\Rightarrow x=2$ — square! Perimeter $=2(2+2)=8$. AM–GM se bhi: $x+4/x\\ge2\\sqrt4=4$.",
+        trap: "Fixed area par square hi sabse kam perimeter deta hai — ye pattern yaad rakho.",
+      },
+      {
+        id: "ca-q8", year: 2019, type: "MCQ", marks: 1,
+        stem: "Given $\\vec u=\\frac13(-y^3\\hat i+x^3\\hat j+z^3\\hat k)$ and $\\hat n$ the unit normal to the hemisphere $x^2+y^2+z^2=1,\\ z\\ge0$, the value of $\\int_S(\\nabla\\times\\vec u)\\cdot\\hat n\\,dS$ over the curved surface is",
+        options: ["$-\\dfrac\\pi2$", "$\\dfrac\\pi3$", "$\\dfrac\\pi2$", "$\\pi$"],
+        answer: 2,
+        solution: "Stokes: surface integral $=$ boundary (unit circle, $z=0$) par line integral $=\\frac13\\oint(-y^3dx+x^3dy)$. Green se $=\\frac13\\iint(3x^2+3y^2)dA=\\iint r^2\\cdot r\\,drd\\theta=2\\pi\\cdot\\frac14=\\dfrac\\pi2$.",
+        trap: "Hemisphere par seedha integrate karna pagalpan hai — Stokes boundary par le jaata hai.",
+      },
+    ],
+  },
+  {
+    id: "differential-equations",
+    title: "Differential Equations + Laplace",
+    tagline: "Derivative wali equation = kaunsi function aisa behave karti hai? Integrating factor se Laplace tak.",
+    color: "#7cc7ff",
+    sourceUrl: "https://abhiyantra.in/test-series",
+    transcript:
+      "Mission three, Differential Equations. An equation that contains derivatives is asking: which function behaves like this? For first order linear equations, the integrating factor is your universal key. For higher order equations with constant coefficients, replace each derivative by a power of m and solve the auxiliary equation; repeated roots bring in a factor of x, and complex roots bring sine and cosine. Euler-Cauchy equations look scary, but substituting x equal to e to the power t, or trying y equal to x to the power m, makes them friendly. And Laplace transform turns differentiation into algebra, which is why control systems love it. Always apply the initial conditions at the end, carefully.",
+    concepts: [
+      {
+        title: "Order aur degree pehchaano",
+        body: "Order = sabse bada derivative. Degree = us sabse bade derivative ki power (equation polynomial form mein ho tab). PDE mein partial derivatives hote hain; ODE mein ek hi independent variable. Ye pehchaan hi aadha sawaal hai.",
+        formula: "$$\\text{order}=\\text{highest derivative},\\qquad \\text{degree}=\\text{its power}$$",
+      },
+      {
+        title: "First order linear: integrating factor",
+        body: "$y'+P(x)y=Q(x)$ dikhe to integrating factor $\\mu=e^{\\int P dx}$ se guna karo — left side $(\\mu y)'$ ban jaata hai. Phir integrate, conditions lagao, khatm. Separable equation mein $y$ wale ek taraf, $x$ wale doosri taraf.",
+        formula: "$$y'+Py=Q,\\quad \\mu=e^{\\int P\\,dx},\\quad (\\mu y)'=\\mu Q$$",
+      },
+      {
+        title: "Constant coefficients: auxiliary equation",
+        body: "$y''+ay'+by=0$ mein $y=e^{mx}$ try karo: $m^2+am+b=0$. Alag real roots: $C_1e^{m_1x}+C_2e^{m_2x}$. Repeated root: $(C_1+C_2x)e^{mx}$ — woh extra $x$ mat bhoolo! Complex roots $\\alpha\\pm i\\beta$: $e^{\\alpha x}(C_1\\cos\\beta x+C_2\\sin\\beta x)$.",
+        formula: "$$m^2+am+b=0\\Rightarrow y=C_1e^{m_1x}+C_2e^{m_2x}\\ \\text{ya}\\ (C_1+C_2x)e^{mx}\\ \\text{ya}\\ e^{\\alpha x}(C_1\\cos\\beta x+C_2\\sin\\beta x)$$",
+      },
+      {
+        title: "Euler–Cauchy: $x^2y''$ wala darawna",
+        body: "$x^2y''+axy'+by=0$ mein $y=x^m$ try karo: $m(m-1)+am+b=0$. Repeated root par $\\ln x$ aata hai: $y=(C_1+C_2\\ln x)x^m$. 2023 aur 2025 dono mein ye aaya — pakka practice karo.",
+        formula: "$$x^2y''+axy'+by=0,\\ y=x^m\\Rightarrow m(m-1)+am+b=0$$",
+      },
+      {
+        title: "Laplace transform: derivative → algebra",
+        body: "$\\mathcal L\\{f'\\}=sF(s)-f(0)$ aur $\\mathcal L\\{f''\\}=s^2F(s)-sf(0)-f'(0)$. ODE algebra ban jaati hai, solve karke inverse lo. Table ratto: $1\\to1/s$, $t^n\\to n!/s^{n+1}$, $e^{at}\\to1/(s-a)$, $\\sin at\\to a/(s^2+a^2)$, $\\cos at\\to s/(s^2+a^2)$.",
+        formula: "$$\\mathcal L\\{f''\\}=s^2F(s)-sf(0)-f'(0),\\qquad \\mathcal L\\{\\sin at\\}=\\frac{a}{s^2+a^2},\\quad \\mathcal L\\{\\cos at\\}=\\frac{s}{s^2+a^2}$$",
+      },
+      {
+        title: "Heat, wave, Laplace equations",
+        body: "Teen mashhoor PDE: heat $u_t=c^2u_{xx}$ (diffusion), wave $u_{tt}=c^2u_{xx}$ (vibration), Laplace $u_{xx}+u_{yy}=0$ (steady state, harmonic). Separation of variables se solve hote hain; pehchaan aur boundary conditions ka role hi GATE poochta hai.",
+        formula: "$$u_t=c^2u_{xx}\\ (\\text{heat}),\\qquad u_{tt}=c^2u_{xx}\\ (\\text{wave}),\\qquad \\nabla^2u=0\\ (\\text{Laplace})$$",
+      },
+    ],
+    formulas: [
+      { name: "Integrating factor", tex: "\\mu=e^{\\int P(x)dx}", note: "y′+Py=Q ke liye universal chaabi." },
+      { name: "Auxiliary equation", tex: "am^2+bm+c=0", note: "y=e^{mx} try karne se aata hai." },
+      { name: "Repeated root", tex: "y=(C_1+C_2x)e^{mx}", note: "Extra x bhoolna = marks gaye." },
+      { name: "Euler–Cauchy trial", tex: "y=x^m:\\ m(m-1)+am+b=0", note: "Repeated par ln x aata hai." },
+      { name: "Laplace of derivative", tex: "\\mathcal L\\{f'\\}=sF(s)-f(0)", note: "Initial condition yahin ghusti hai." },
+      { name: "Laplace table", tex: "\\mathcal L\\{t^n\\}=\\frac{n!}{s^{n+1}},\\ \\mathcal L\\{e^{at}\\}=\\frac1{s-a}", note: "Partial fractions ke saath inverse." },
+      { name: "Exact equation", tex: "Mdx+Ndy=0,\\ \\frac{\\partial M}{\\partial y}=\\frac{\\partial N}{\\partial x}", note: "Exact ho to seedha integrate." },
+      { name: "Bernoulli", tex: "y'+Py=Qy^n\\ \\Rightarrow\\ v=y^{1-n}", note: "Substitution se linear banta hai." },
+    ],
+    cards: [
+      { id: "de-c1", front: "$y'+P(x)y=Q(x)$ ka integrating factor?", back: "$\\mu=e^{\\int P\\,dx}$; phir $(\\mu y)'=\\mu Q$." },
+      { id: "de-c2", front: "Auxiliary equation ke repeated root par solution?", back: "$y=(C_1+C_2x)e^{mx}$ — extra $x$ zaroor." },
+      { id: "de-c3", front: "Complex roots $\\alpha\\pm i\\beta$ par solution?", back: "$y=e^{\\alpha x}(C_1\\cos\\beta x+C_2\\sin\\beta x)$." },
+      { id: "de-c4", front: "Euler–Cauchy $x^2y''+axy'+by=0$ mein trial?", back: "$y=x^m$, jisse $m(m-1)+am+b=0$. Repeated root par $\\ln x$." },
+      { id: "de-c5", front: "$\\mathcal L\\{\\sin at\\}$ aur $\\mathcal L\\{\\cos at\\}$?", back: "$\\dfrac{a}{s^2+a^2}$ aur $\\dfrac{s}{s^2+a^2}$ — numerator hi farak hai." },
+      { id: "de-c6", front: "$\\mathcal L\\{f''\\}$?", back: "$s^2F(s)-sf(0)-f'(0)$." },
+      { id: "de-c7", front: "Order aur degree mein farak?", back: "Order = sabse bada derivative; degree = uski power." },
+      { id: "de-c8", front: "Heat, wave, Laplace equation ki pehchaan?", back: "$u_t=c^2u_{xx}$, $u_{tt}=c^2u_{xx}$, $\\nabla^2u=0$." },
+    ],
+    questions: [
+      {
+        id: "de-q1", year: 2026, type: "NAT", marks: 1, adapted: "MCQ ko NAT format mein badla gaya hai",
+        stem: "The order and degree of $\\dfrac{\\partial^3\\phi}{\\partial x^3}+\\dfrac{\\partial^2\\phi}{\\partial y^2}\\dfrac{\\partial\\phi}{\\partial x}+\\left(\\dfrac{\\partial^2\\phi}{\\partial x^2}\\right)^2+\\dfrac{\\partial\\phi}{\\partial y}=0$ are $m$ and $n$ respectively. The value of $(m-n)$ is ______.",
+        answer: 2, tolerance: 0.01,
+        solution: "Sabse bada derivative $\\partial^3\\phi/\\partial x^3$ hai, to order $m=3$. Uski power $1$ hai, to degree $n=1$. $m-n=2$.",
+        trap: "Degree hamesha sabse bade derivative ki power hai — $(\\phi_{xx})^2$ dekh kar 2 mat tick karna.",
+      },
+      {
+        id: "de-q2", year: 2026, type: "MCQ", marks: 2,
+        stem: "Consider $\\dfrac{\\partial y}{\\partial x}=3\\dfrac{\\partial y}{\\partial t}+y$ with $y(x,0)=10e^{-2x}$. The solution is",
+        options: ["$y=10e^{-2x-t}$", "$y=10e^{-2x+t}$", "$y=10e^{-2x-2t}$", "$y=10e^{-2x+2t}$"],
+        answer: 0,
+        solution: "$y=e^{ax+bt}$ try karo: $a=3b+1$. Initial condition se $a=-2$, to $-2=3b+1\\Rightarrow b=-1$. Amplitude $10$: $y=10e^{-2x-t}$.",
+        trap: "Sign check: $b$ negative hai, isiliye time ke saath decay hota hai.",
+      },
+      {
+        id: "de-q3", year: 2026, type: "MCQ", marks: 2,
+        stem: "The Laplace transform of $f(t)=\\sin 2t\\sin 4t$ is",
+        options: ["$\\dfrac{16s}{(s^2+4)(s^2+36)}$", "$\\dfrac{32s}{(s^2+4)(s^2+36)}$", "$\\dfrac{16}{(s^2+4)(s^2+36)}$", "$\\dfrac{32}{(s^2+4)(s^2+36)}$"],
+        answer: 0,
+        solution: "$\\sin2t\\sin4t=\\frac12[\\cos2t-\\cos6t]$. Laplace: $\\frac12\\left[\\frac{s}{s^2+4}-\\frac{s}{s^2+36}\\right]=\\frac12\\cdot\\frac{32s}{(s^2+4)(s^2+36)}=\\dfrac{16s}{(s^2+4)(s^2+36)}$.",
+        trap: "Product ko sum mein badalna (product-to-sum) hi asli trick hai; $\\frac12$ bhoolna aam galti.",
+      },
+      {
+        id: "de-q4", year: 2025, type: "NAT", marks: 2,
+        stem: "$x^2\\dfrac{d^2y}{dx^2}+3x\\dfrac{dy}{dx}+y=0$, $y(1)=0$, $y'(1)=1$. If $y(2)=A\\ln 2$, then $A$ is ______ (rounded off to 2 decimal places).",
+        answer: 0.5, tolerance: 0.02,
+        solution: "Euler–Cauchy: $y=x^m\\Rightarrow m(m-1)+3m+1=(m+1)^2=0$, repeated root $m=-1$. To $y=(C_1+C_2\\ln x)/x$. $y(1)=C_1=0$; $y'=C_2(1-\\ln x)/x^2$, $y'(1)=C_2=1$. $y(2)=\\ln2/2\\Rightarrow A=0.50$.",
+        trap: "Repeated root par $\\ln x$ wala term — yahi is sawaal ka dil hai.",
+      },
+      {
+        id: "de-q5", year: 2024, type: "NAT", marks: 2,
+        stem: "If $x(t)$ satisfies $t\\dfrac{dx}{dt}+(t-x)=0$ with $x(1)=0$, then $x(2)$ is ______ (rounded off to 2 decimal places).",
+        answer: -1.39, tolerance: 0.02,
+        solution: "$x'-x/t=-1$; integrating factor $e^{-\\int dt/t}=1/t$, to $(x/t)'=-1/t$. Integrate: $x/t=-\\ln t+C$; $x(1)=0\\Rightarrow C=0$, $x=-t\\ln t$. $x(2)=-2\\ln2\\approx-1.39$.",
+        trap: "Equation ko standard form $x'+Px=Q$ mein laana pehla step hai.",
+      },
+      {
+        id: "de-q6", year: 2023, type: "NAT", marks: 2,
+        stem: "$x^2\\dfrac{d^2y}{dx^2}+x\\dfrac{dy}{dx}-y=0$ with $y(1)=6$, $y'(1)=2$. The value of $y$ at $x=2$ is ______.",
+        answer: 9, tolerance: 0.01,
+        solution: "$y=x^m\\Rightarrow m(m-1)+m-1=m^2-1=0\\Rightarrow m=\\pm1$. $y=Ax+B/x$; $y(1)=A+B=6$, $y'(1)=A-B=2\\Rightarrow A=4,B=2$. $y(2)=8+1=9$.",
+        trap: "$y'=A-B/x^2$ — derivative mein sign ka dhyaan rakho.",
+      },
+      {
+        id: "de-q7", year: 2015, type: "NAT", marks: 2,
+        stem: "Initial velocity of an object is $40$ m/s and acceleration $a=-0.1v$. The velocity after $3$ seconds will be ______ m/s.",
+        answer: 29.63, tolerance: 0.1,
+        solution: "$dv/dt=-0.1v\\Rightarrow v=40e^{-0.1t}$. $t=3$: $v=40e^{-0.3}\\approx40\\times0.7408=29.63$ m/s.",
+        trap: "Exponential decay — $a\\propto -v$ dikhte hi $e^{-kt}$ likh do.",
+      },
+      {
+        id: "de-q8", year: 2013, type: "MCQ", marks: 1,
+        stem: "$f(t)$ satisfies $\\dfrac{d^2f}{dt^2}+f=0$ with $f(0)=0$, $f'(0)=4$. The Laplace transform of $f(t)$ is",
+        options: ["$\\dfrac{2}{s+1}$", "$\\dfrac{4}{s+1}$", "$\\dfrac{4}{s^2+1}$", "$\\dfrac{2}{s^4+1}$"],
+        answer: 2,
+        solution: "Laplace lo: $s^2F(s)-sf(0)-f'(0)+F(s)=0\\Rightarrow(s^2+1)F(s)=4\\Rightarrow F(s)=\\dfrac{4}{s^2+1}$ (yani $f(t)=4\\sin t$).",
+        trap: "$f'(0)$ ka term ghataana mat bhoolo — wahi numerator banata hai.",
+      },
+    ],
+  },
+  {
+    id: "complex-variables",
+    title: "Complex Variables",
+    tagline: "Analytic matlab Cauchy–Riemann khush. Contour integral matlab poles ginno, residue nikalo.",
+    color: "#ff9ecb",
+    sourceUrl: "https://abhiyantra.in/test-series",
+    transcript:
+      "Mission four, Complex Variables. A complex function is analytic when it is differentiable in the complex sense, and the Cauchy-Riemann equations are the test: u x equals v y, and u y equals minus v x. If you know the real part, you can rebuild the whole function. For contour integrals, do not integrate blindly. Find the poles, check which ones lie inside the contour, compute their residues, and multiply the sum by two pi i. Poles outside the contour contribute nothing, and that single check solves half the GATE questions in this topic. Remember, the residue at a simple pole is found by removing the vanishing factor and substituting the pole value.",
+    concepts: [
+      {
+        title: "$z=x+iy$ aur analytic hona",
+        body: "$f(z)=u(x,y)+iv(x,y)$. Analytic matlab complex sense mein differentiable — ye real differentiability se kahin zyada sakht shart hai. Test hai Cauchy–Riemann: $u_x=v_y$ aur $u_y=-v_x$. Dono jagah partials continuous hon to function analytic.",
+        formula: "$$u_x=v_y,\\qquad u_y=-v_x\\qquad\\text{(Cauchy–Riemann)}$$",
+      },
+      {
+        title: "Real part se poori function",
+        body: "$u$ diya ho to CR se $v$ bana sakte ho (harmonic conjugate). $u$ aur $v$ dono Laplace equation $\\nabla^2u=0$ satisfy karte hain — isiliye inhe harmonic kehte hain. Shortcut: $u=\\cosh x\\cos y$ dikhe to $f(z)=\\cosh z$ socho, kyunki $\\cosh(x+iy)=\\cosh x\\cos y+i\\sinh x\\sin y$.",
+        formula: "$$\\cosh z=\\cosh x\\cos y+i\\sinh x\\sin y,\\qquad e^z=e^x(\\cos y+i\\sin y)$$",
+      },
+      {
+        title: "Cauchy integral theorem",
+        body: "Analytic function ka band contour par integral zero hota hai — basharte andar koi pole na ho. Pole andar ho to Cauchy formula: $\\oint\\frac{f(z)}{z-z_0}dz=2\\pi i\\,f(z_0)$. Pehla kaam hamesha: poles kahan hain, contour ke andar kaun hai?",
+        formula: "$$\\oint_C f(z)\\,dz=0\\ (\\text{analytic inside}),\\qquad \\oint_C\\frac{f(z)}{z-z_0}dz=2\\pi i f(z_0)$$",
+      },
+      {
+        title: "Residue theorem — asli hathiyaar",
+        body: "$\\oint f(z)dz=2\\pi i\\times$(andar wale poles ke residues ka sum). Simple pole $z_0$ par residue: gayab hone wala factor hatao, $z_0$ rakho. Bahar wale poles kuch nahi dete — 2025 ka sawaal sirf yahi tha, jawab zero!",
+        formula: "$$\\oint_C f(z)dz=2\\pi i\\sum\\operatorname{Res},\\qquad \\operatorname{Res}_{z_0}\\frac{g(z)}{z-z_0}=g(z_0)$$",
+      },
+      {
+        title: "Taylor aur Laurent series",
+        body: "Analytic point ke aas-paas Taylor series; pole ke aas-paas Laurent series jisme $1/(z-z_0)$ wale terms bhi aate hain. $1/(z-z_0)$ ka coefficient hi residue hai. $e^z$, $\\sin z$, $\\cos z$ ki series real wali hi hain, bas $z$ complex hai.",
+        formula: "$$e^z=1+z+\\frac{z^2}{2!}+\\cdots,\\qquad \\frac1{1-z}=1+z+z^2+\\cdots\\ (|z|<1)$$",
+      },
+    ],
+    formulas: [
+      { name: "Cauchy–Riemann", tex: "u_x=v_y,\\quad u_y=-v_x", note: "Analytic hone ka test." },
+      { name: "Residue theorem", tex: "\\oint_C f\\,dz=2\\pi i\\sum\\operatorname{Res}_{\\text{inside}}", note: "Bahar wale poles = zero yogdaan." },
+      { name: "Simple pole residue", tex: "\\operatorname{Res}_{z_0}\\frac{p(z)}{q(z)}=\\frac{p(z_0)}{q'(z_0)}", note: "q(z0)=0, q′(z0)≠0 ho tab." },
+      { name: "Cauchy integral formula", tex: "f^{(n)}(z_0)=\\frac{n!}{2\\pi i}\\oint\\frac{f(z)}{(z-z_0)^{n+1}}dz", note: "Derivative bhi integral se!" },
+      { name: "Euler formula", tex: "e^{iy}=\\cos y+i\\sin y", note: "Polar form ki jaan." },
+      { name: "Harmonic", tex: "\\nabla^2u=0,\\quad \\nabla^2v=0", note: "u, v dono Laplace satisfy karte hain." },
+      { name: "Derivative", tex: "f'(z)=u_x+iv_x=v_y-iu_y", note: "CR se dono roop barabar." },
+      { name: "Modulus–argument", tex: "z=re^{i\\theta},\\ |z|^2=z\\bar z", note: "Pole andar hai ya bahar — |z| se check." },
+    ],
+    cards: [
+      { id: "cv-c1", front: "Cauchy–Riemann equations?", back: "$u_x=v_y$ aur $u_y=-v_x$." },
+      { id: "cv-c2", front: "Contour ke andar koi pole na ho to $\\oint f(z)dz$?", back: "$0$ — Cauchy theorem. (2025 PYQ!)" },
+      { id: "cv-c3", front: "Simple pole par residue ka shortcut?", back: "Gayab factor hatao, pole ki value rakho: $\\operatorname{Res}=p(z_0)/q'(z_0)$." },
+      { id: "cv-c4", front: "$u=\\cosh x\\cos y$ ho to $f(z)$?", back: "$\\cosh z$ (imaginary part $\\sinh x\\sin y$)." },
+      { id: "cv-c5", front: "$f(z)=x^2-y^2+i\\psi$ analytic ho to $\\psi$?", back: "$\\psi=2xy$ — kyunki $f(z)=z^2$." },
+      { id: "cv-c6", front: "Laurent series mein residue kahan chhupa hai?", back: "$1/(z-z_0)$ ke coefficient mein." },
+      { id: "cv-c7", front: "$e^{-kx}(\\cos2y-i\\sin2y)$ analytic kab?", back: "$k=2$, kyunki ye $e^{-2z}$ banta hai." },
+      { id: "cv-c8", front: "Pole contour ke andar hai ya bahar — kaise check?", back: "$|z_0|$ ko contour ke radius se compare karo." },
+    ],
+    questions: [
+      {
+        id: "cv-q1", year: 2025, type: "NAT", marks: 2,
+        stem: "If $C$ is the unit circle with centre at the origin, the value of $n$ in $\\oint_C\\dfrac{z^3}{(z^2+4)(z^2-4)}dz=2\\pi i\\,n$ is ______ (rounded off to 1 decimal place).",
+        answer: 0, tolerance: 0.05,
+        solution: "Poles: $z=\\pm2i$ aur $z=\\pm2$ — sabke $|z|=2>1$, yani unit circle ke bahar. Andar function analytic hai, Cauchy theorem se integral $=0$, to $n=0$.",
+        trap: "Residue nikaalne baithna hi galti hai — pehle poles ki location dekho.",
+      },
+      {
+        id: "cv-q2", year: 2024, type: "MCQ", marks: 1, adapted: "Options saral kiye gaye hain",
+        stem: "Let $f(z)$ be analytic, $z=x+iy$. If the real part of $f(z)$ is $\\cosh x\\cos y$ and the imaginary part is zero for $y=0$, then $f(z)$ is",
+        options: ["$\\cos z$", "$\\sinh z$", "$e^z$", "$\\cosh z$"],
+        answer: 3,
+        solution: "$\\cosh(x+iy)=\\cosh x\\cos y+i\\sinh x\\sin y$. Real part bilkul diya hua hai, aur $y=0$ par imaginary part zero hai. To $f(z)=\\cosh z$.",
+        trap: "Standard functions ke real/imaginary parts pehchaanna hi trick hai.",
+      },
+      {
+        id: "cv-q3", year: 2023, type: "NAT", marks: 1,
+        stem: "The value of $k$ that makes $f(z)=e^{-kx}(\\cos2y-i\\sin2y)$ analytic, where $z=x+iy$, is ______ (answer in integer).",
+        answer: 2, tolerance: 0.01,
+        solution: "$\\cos2y-i\\sin2y=e^{-2iy}$, to $f=e^{-kx}e^{-2iy}$. Ye $e^{-kz}=e^{-kx}e^{-iky}$ tabhi banega jab $k=2$. CR se bhi yahi aayega.",
+        trap: "Function ko $e^{\\text{kuch}\\times z}$ ke roop mein pehchaano — analytic apne aap saaf ho jaata hai.",
+      },
+      {
+        id: "cv-q4", year: 2022, type: "NAT", marks: 2,
+        stem: "$C$ is a circle of radius $2$ centred at the origin, traversed anticlockwise. The value of $\\dfrac1{2\\pi}\\int_C\\dfrac{dz}{(z-i)(z+4i)}$ is ______ (round off to one decimal place).",
+        answer: 0.2, tolerance: 0.05,
+        solution: "Poles $z=i$ ($|z|=1$, andar) aur $z=-4i$ ($|z|=4$, bahar). Residue at $i$: $1/(i+4i)=1/(5i)$. Integral $=2\\pi i\\cdot\\frac1{5i}=\\frac{2\\pi}5$; $2\\pi$ se bhaag do: $0.2$.",
+        trap: "Bahar wala pole bhool jao — sirf andar wala ginna hai.",
+      },
+      {
+        id: "cv-q5", year: 2022, type: "MCQ", marks: 2,
+        stem: "The value of $\\oint\\dfrac{6z}{2z^4-3z^3+7z^2-3z+5}dz$ over a counter-clockwise contour enclosing only the pole $z=i$ is",
+        options: ["$(-1+i)\\pi$", "$(1+i)\\pi$", "$2(1-i)\\pi$", "$(2+i)\\pi$"],
+        answer: 0,
+        solution: "Denominator factor hota hai: $(z^2+1)(2z^2-3z+5)$. $z=i$ simple pole hai; residue $=\\dfrac{6i}{(2i)(2i^2-3i+5)}=\\dfrac{3}{3-3i}=\\dfrac{1+i}{2}$. Integral $=2\\pi i\\cdot\\frac{1+i}{2}=\\pi(i-1)=(-1+i)\\pi$.",
+        trap: "$2\\pi i$ se guna karna mat bhoolo — sirf residue jawab nahi hai.",
+      },
+      {
+        id: "cv-q6", year: 2020, type: "NAT", marks: 1,
+        stem: "An analytic function is $f(z)=x^2-y^2+i\\psi(x,y)$. The value of $\\psi$ at $z=1+i$ is ______ (round off to 2 decimal places).",
+        answer: 2, tolerance: 0.02,
+        solution: "CR se $\\psi_y=2x$ aur $\\psi_x=2y$, to $\\psi=2xy$ (constant zero maana). $z=1+i$ par $x=y=1$: $\\psi=2$. Asliyat mein $f(z)=z^2$ hai.",
+        trap: "$z^2=(x+iy)^2=x^2-y^2+2ixy$ pehchaan lo to sawaal ek line ka hai.",
+      },
+      {
+        id: "cv-q7", year: 2018, type: "MCQ", marks: 1,
+        stem: "For counter-clockwise integration around the unit circle $C$ centred at origin, $\\oint_C\\dfrac{dz}{5z-4}=A\\pi i$. The value of $A$ is",
+        options: ["$\\dfrac25$", "$\\dfrac12$", "$2$", "$\\dfrac45$"],
+        answer: 0,
+        solution: "$\\dfrac1{5z-4}=\\dfrac15\\cdot\\dfrac1{z-4/5}$; pole $z=4/5$ unit circle ke andar hai, residue $1/5$. Integral $=2\\pi i\\cdot\\frac15=\\frac25\\pi i$, to $A=\\dfrac25$.",
+        trap: "$5z-4$ ko $5(z-4/5)$ likhna bhoolne se residue 5 guna galat ho jaata hai.",
+      },
+      {
+        id: "cv-q8", year: 2018, type: "MCQ", marks: 1,
+        stem: "$F(z)=iz+k\\,\\operatorname{Re}(z)+i\\,\\operatorname{Im}(z)$, $z=x+iy$. For what value of $k$ will $F(z)$ satisfy the Cauchy–Riemann equations?",
+        options: ["$0$", "$1$", "$-1$", "$y$"],
+        answer: 1,
+        solution: "$F=i(x+iy)+kx+iy=(kx-y)+i(x+y)$, to $u=kx-y$, $v=x+y$. CR: $u_x=v_y\\Rightarrow k=1$; $u_y=-v_x\\Rightarrow-1=-1$ hamesha sach. To $k=1$ (tab $F=(1+i)z$).",
+        trap: "Re(z) aur Im(z) ko $x,y$ mein kholna pehla step hai.",
+      },
+    ],
+  },
+  {
+    id: "probability",
+    title: "Probability + Statistics",
+    tagline: "At least one dikhe to complement. Binomial, Poisson, Normal — teen jode ratto, marks pakke.",
+    color: "#ffb86b",
+    sourceUrl: "https://abhiyantra.in/test-series",
+    transcript:
+      "Mission five, Probability and Statistics. Start every question by asking: what is the sample space, and are the outcomes equally likely? The phrase at least one is a signal to use the complement: one minus the probability of none. Conditional probability means the world has shrunk, so divide by the probability of the given event. For distributions, memorise three pairs. Binomial: mean n p, variance n p q. Poisson: mean and variance are both lambda. Normal: standardise with z equal to x minus mu, divided by sigma, and remember that about ninety nine point seven percent lies within three sigma. Expectation is just a weighted average; GATE often hides a simple integral inside it.",
+    concepts: [
+      {
+        title: "Pehla sawaal: sample space kya hai?",
+        body: "Probability = favourable / total, jab outcomes equally likely hon. 'At least one' dikhte hi complement lo: $P(\\text{at least one})=1-P(\\text{none})$. 'Exactly' dikhe to combination ginno: $\\binom{n}{r}$.",
+        formula: "$$P(A)=\\frac{\\text{favourable}}{\\text{total}},\\qquad P(\\text{at least one})=1-P(\\text{none})$$",
+      },
+      {
+        title: "Conditional probability aur Bayes",
+        body: "'Given that' matlab duniya sikud gayi: $P(A|B)=P(A\\cap B)/P(B)$. Bayes ulta sawaal hai — result dekh kar cause ki probability. Independent events mein $P(A\\cap B)=P(A)P(B)$.",
+        formula: "$$P(A|B)=\\frac{P(A\\cap B)}{P(B)},\\qquad P(B|A)=\\frac{P(A|B)P(B)}{P(A)}$$",
+      },
+      {
+        title: "Random variable, mean, variance",
+        body: "Expectation $E[X]$ weighted average hai: discrete mein $\\sum xP(x)$, continuous mein $\\int xf(x)dx$. Variance $=E[X^2]-(E[X])^2$ — ye shortcut har jagah kaam aata hai. PDF ka total area hamesha $1$.",
+        formula: "$$E[X]=\\int xf(x)dx,\\qquad \\operatorname{Var}(X)=E[X^2]-(E[X])^2$$",
+      },
+      {
+        title: "Teen distributions, teen jode",
+        body: "Binomial ($n$ trials, success $p$): mean $np$, variance $npq$. Poisson (rate $\\lambda$): mean $=$ variance $=\\lambda$ — ye barabari hi pehchaan hai. Normal: $Z=(X-\\mu)/\\sigma$ bana kar standard table; $\\mu\\pm3\\sigma$ mein $99.73\\%$ area.",
+        formula: "$$\\text{Binomial: }np,\\ npq;\\qquad \\text{Poisson: }\\lambda,\\ \\lambda;\\qquad Z=\\frac{X-\\mu}{\\sigma}$$",
+      },
+      {
+        title: "Mean, median, mode, SD",
+        body: "Mean average hai, median beech wali value, mode sabse zyada baar aane wali. Standard deviation variance ka square root — spread naapta hai. Symmetric distribution mein teeno barabar; skewed mein alag. Poisson mein SD $=\\sqrt\\mu$ (2016 PYQ).",
+        formula: "$$\\sigma=\\sqrt{\\operatorname{Var}(X)},\\qquad \\text{Poisson: }\\sigma=\\sqrt{\\lambda}$$",
+      },
+    ],
+    formulas: [
+      { name: "Complement", tex: "P(A^c)=1-P(A)", note: "At least one = 1 − none." },
+      { name: "Conditional", tex: "P(A|B)=\\dfrac{P(A\\cap B)}{P(B)}", note: "Duniya sikud gayi." },
+      { name: "Bayes", tex: "P(B_i|A)=\\dfrac{P(A|B_i)P(B_i)}{\\sum_j P(A|B_j)P(B_j)}", note: "Result se cause ki taraf." },
+      { name: "Binomial PMF", tex: "P(X=r)=\\binom{n}{r}p^rq^{n-r}", note: "Mean np, variance npq." },
+      { name: "Poisson PMF", tex: "P(X=r)=\\dfrac{e^{-\\lambda}\\lambda^r}{r!}", note: "Mean = variance = λ." },
+      { name: "Normal standardise", tex: "Z=\\dfrac{X-\\mu}{\\sigma}", note: "±3σ mein 99.73%." },
+      { name: "Variance shortcut", tex: "\\operatorname{Var}(X)=E[X^2]-(E[X])^2", note: "Har distribution par lagta hai." },
+      { name: "Combination", tex: "\\binom{n}{r}=\\dfrac{n!}{r!(n-r)!}", note: "Order matter na kare tab." },
+    ],
+    cards: [
+      { id: "pr-c1", front: "'At least one head' ka sabse tez tareeka?", back: "$1-P(\\text{no head})=1-(1/2)^n$." },
+      { id: "pr-c2", front: "Binomial ka mean aur variance?", back: "Mean $np$, variance $npq$ jahan $q=1-p$." },
+      { id: "pr-c3", front: "Poisson ki pehchaan wali barabari?", back: "Mean $=$ variance $=\\lambda$; SD $=\\sqrt\\lambda$." },
+      { id: "pr-c4", front: "Normal mein $\\mu\\pm3\\sigma$ ke andar area?", back: "$99.73\\%$ (lagbhag $99.7\\%$)." },
+      { id: "pr-c5", front: "$P(Y|X)$ ka formula?", back: "$P(X\\cap Y)/P(X)$ — given wali cheez denominator mein." },
+      { id: "pr-c6", front: "Dice ke outcome ka mean?", back: "$(1+2+3+4+5+6)/6=3.5$." },
+      { id: "pr-c7", front: "Variance ka shortcut formula?", back: "$E[X^2]-(E[X])^2$." },
+      { id: "pr-c8", front: "PDF ki do shartein?", back: "$f(x)\\ge0$ aur total area $\\int f(x)dx=1$." },
+    ],
+    questions: [
+      {
+        id: "pr-q1", year: 2026, type: "NAT", marks: 2, adapted: "MCQ ko NAT format mein badla gaya hai",
+        stem: "A council of $10$ members has $2$ from engineering, $3$ from science and $5$ from arts. Three students are selected at random. The probability that two belong to the same school and the third to a different school is ______ (round off to 2 decimal places).",
+        answer: 0.66, tolerance: 0.02,
+        solution: "Total $\\binom{10}{3}=120$. Pair engineering se: $\\binom22\\times8=8$; science se: $\\binom32\\times7=21$; arts se: $\\binom52\\times5=50$. Kul $79$; probability $=79/120\\approx0.66$.",
+        trap: "Teesra student pair wale school se nahi hona chahiye — isiliye 8, 7, 5 choices.",
+      },
+      {
+        id: "pr-q2", year: 2025, type: "MCQ", marks: 1,
+        stem: "If two unbiased coins are tossed, then what is the probability of having at least one head?",
+        options: ["$0.25$", "$0.5$", "$0.675$", "$0.75$"],
+        answer: 3,
+        solution: "Outcomes: HH, HT, TH, TT. Teen mein head hai: $3/4=0.75$. Complement se bhi: $1-P(TT)=1-1/4=0.75$.",
+        trap: "Asaan sawaal, par exam ke pressure mein yahi fisalta hai. Complement yaad rakho.",
+      },
+      {
+        id: "pr-q3", year: 2024, type: "NAT", marks: 2,
+        stem: "$X$ is uniform on $[0,1]$ with $f(x)=1$. Let $Y=\\log_e(X+1)$. The expected value of $Y$ is ______ (rounded off to 2 decimal places).",
+        answer: 0.39, tolerance: 0.02,
+        solution: "$E[Y]=\\int_0^1\\ln(x+1)dx$. $t=x+1$ rakho: $\\int_1^2\\ln t\\,dt=[t\\ln t-t]_1^2=(2\\ln2-2)-(-1)=2\\ln2-1\\approx0.39$.",
+        trap: "$E[g(X)]=\\int g(x)f(x)dx$ — $Y$ ki PDF nikaalne ki zaroorat nahi!",
+      },
+      {
+        id: "pr-q4", year: 2023, type: "MCQ", marks: 1, adapted: "Options saral kiye gaye hain",
+        stem: "A machine produces a defective component with probability $0.015$. The number of defectives in a box of $200$ follows a Poisson distribution. The mean and variance are",
+        options: ["$3$ and $3$", "$3$ and $9$", "$5$ and $0.015$", "$0.015$ and $3$"],
+        answer: 0,
+        solution: "$\\lambda=np=200\\times0.015=3$. Poisson mein mean $=$ variance $=\\lambda=3$.",
+        trap: "Variance $\\lambda^2$ nahi hota — Poisson ki yahi pehchaan hai.",
+      },
+      {
+        id: "pr-q5", year: 2022, type: "NAT", marks: 2,
+        stem: "$X$ follows Poisson distribution with $P(X=1)=P(X=2)$. The value of $P(X=3)$ is ______ (round off to 2 decimal places).",
+        answer: 0.18, tolerance: 0.02,
+        solution: "$e^{-\\lambda}\\lambda=e^{-\\lambda}\\lambda^2/2\\Rightarrow\\lambda=2$. Phir $P(X=3)=e^{-2}\\cdot\\frac{2^3}{3!}=\\frac{4}{3e^2}\\approx0.18$.",
+        trap: "$P(X=r)$ ka ratio lene se $e^{-\\lambda}$ kat jaata hai — $\\lambda$ seedha milta hai.",
+      },
+      {
+        id: "pr-q6", year: 2017, type: "NAT", marks: 1,
+        stem: "A six-face fair dice is rolled a large number of times. The mean value of the outcomes is ______.",
+        answer: 3.5, tolerance: 0.01,
+        solution: "Mean $=(1+2+3+4+5+6)/6=21/6=3.5$.",
+        trap: "Free ka mark hai — bas ghabrana mat.",
+      },
+      {
+        id: "pr-q7", year: 2016, type: "MCQ", marks: 1,
+        stem: "Consider a Poisson distribution with mean $\\mu$. The standard deviation is",
+        options: ["$\\sqrt\\mu$", "$\\mu^2$", "$\\mu$", "$1/\\mu$"],
+        answer: 0,
+        solution: "Poisson mein variance $=$ mean $=\\mu$, to SD $=\\sqrt{\\text{variance}}=\\sqrt\\mu$.",
+        trap: "Mean, variance, SD — teeno ka rishta ek line mein yaad rakho.",
+      },
+      {
+        id: "pr-q8", year: 2015, type: "MCQ", marks: 1,
+        stem: "If $P(X)=1/4$, $P(Y)=1/3$ and $P(X\\cap Y)=1/12$, the value of $P(Y|X)$ is",
+        options: ["$\\dfrac14$", "$\\dfrac4{25}$", "$\\dfrac13$", "$\\dfrac{29}{50}$"],
+        answer: 2,
+        solution: "$P(Y|X)=\\dfrac{P(X\\cap Y)}{P(X)}=\\dfrac{1/12}{1/4}=\\dfrac13$.",
+        trap: "Denominator mein 'given' wali event ($X$) aati hai, poochhi gayi ($Y$) nahi.",
+      },
+    ],
+  },
+  {
+    id: "numerical-methods",
+    title: "Numerical Methods",
+    tagline: "Sabse scoring mission — formula yaad, arithmetic saaf, marks pakke. Newton, Simpson, Euler.",
+    color: "#b49aff",
+    sourceUrl: "https://abhiyantra.in/test-series",
+    transcript:
+      "Mission six, Numerical Methods. This is the most scoring mission, because every question is a formula plus careful arithmetic. Newton-Raphson draws a tangent line and jumps to where it crosses zero; it is based on the Taylor series and converges very fast near the root. The trapezoidal rule joins points with straight lines and is exact for linear functions. Simpson's one-third rule fits parabolas, needs an even number of intervals, and is exact up to cubic polynomials, which is why its error is often zero in GATE questions. For differential equations, Euler steps forward with the slope, and stability decides how large your step can be. Write the table of values first, then substitute. Most mistakes here are arithmetic, not concepts.",
+    concepts: [
+      {
+        title: "Newton–Raphson: tangent se root tak",
+        body: "Guess $x_0$ par tangent kheecho, jahan woh $x$-axis ko kaate wahi agla guess. Taylor series par based hai (2026 PYQ!), root ke paas bahut tez converge karta hai. $f'(x_0)=0$ ho to fail ho jaata hai.",
+        formula: "$$x_{n+1}=x_n-\\frac{f(x_n)}{f'(x_n)}$$",
+      },
+      {
+        title: "Trapezoidal rule: seedhi rekhaayein",
+        body: "Har strip mein curve ko seedhi line se badal do. Linear function ke liye exact; curve upar ki taraf jhuki ho (convex) to overestimate karta hai. Formula mein beech wale points dugne (weight 2) hote hain.",
+        formula: "$$\\int_a^b f\\,dx\\approx\\frac{h}{2}\\left[y_0+y_n+2(y_1+\\cdots+y_{n-1})\\right]$$",
+      },
+      {
+        title: "Simpson 1/3: parabola ki taakat",
+        body: "Teen points se parabola fit hoti hai; intervals even hone chahiye. Cubic polynomial tak exact hai — isiliye GATE mein aksar error zero nikalta hai (2022 PYQ). Weights ka pattern: $1,4,2,4,\\ldots,4,1$.",
+        formula: "$$\\int_a^b f\\,dx\\approx\\frac{h}{3}\\left[y_0+y_n+4(y_1+y_3+\\cdots)+2(y_2+y_4+\\cdots)\\right]$$",
+      },
+      {
+        title: "Euler method aur stability",
+        body: "ODE $y'=f(x,y)$ ko step-by-step: $y_{n+1}=y_n+h f(x_n,y_n)$. Step $h$ zyada bada ho to solution phat sakta hai (unstable). $y'=-\\lambda y$ ke liye stability shart $|1-\\lambda h|\\le1$ hai — 2023 mein yahi poochha gaya tha.",
+        formula: "$$y_{n+1}=y_n+h\\,f(x_n,y_n),\\qquad y'=-\\lambda y:\\ h\\le\\frac{2}{\\lambda}$$",
+      },
+      {
+        title: "Gauss–Seidel aur linear systems",
+        body: "Bade system $Ax=b$ ko iteratively solve karna: har equation se ek unknown nikalo, nayi values turant use karo (Gauss–Seidel). Diagonal dominance ho to converge karta hai. Runge–Kutta ODE ke liye Euler ka sudhra hua roop hai.",
+        formula: "$$x_i^{(k+1)}=\\frac{1}{a_{ii}}\\left(b_i-\\sum_{j<i}a_{ij}x_j^{(k+1)}-\\sum_{j>i}a_{ij}x_j^{(k)}\\right)$$",
+      },
+    ],
+    formulas: [
+      { name: "Newton–Raphson", tex: "x_{n+1}=x_n-\\dfrac{f(x_n)}{f'(x_n)}", note: "Taylor series par based." },
+      { name: "Trapezoidal", tex: "\\frac{h}{2}[y_0+y_n+2\\sum y_{\\text{mid}}]", note: "Linear ke liye exact." },
+      { name: "Simpson 1/3", tex: "\\frac{h}{3}[y_0+y_n+4\\sum y_{\\text{odd}}+2\\sum y_{\\text{even}}]", note: "Even intervals; cubic tak exact." },
+      { name: "Simpson 3/8", tex: "\\frac{3h}{8}[y_0+y_n+3(y_1+y_2+y_4+y_5+\\cdots)+2(y_3+y_6+\\cdots)]", note: "Intervals 3 ke multiple." },
+      { name: "Euler", tex: "y_{n+1}=y_n+h f(x_n,y_n)", note: "Stability: h chhota rakho." },
+      { name: "RK4 slope", tex: "y_{n+1}=y_n+\\frac{h}{6}(k_1+2k_2+2k_3+k_4)", note: "Euler se kahin zyada accurate." },
+      { name: "Bisection error", tex: "\\text{error}\\le\\frac{b-a}{2^{n+1}}", note: "Har step mein interval aadha." },
+      { name: "Central difference", tex: "f'(x)\\approx\\frac{f(x+h)-f(x-h)}{2h}", note: "Forward difference se behtar." },
+    ],
+    cards: [
+      { id: "nm-c1", front: "Newton–Raphson kis series par based hai?", back: "Taylor series. (2026 PYQ seedha yahi tha!)" },
+      { id: "nm-c2", front: "Simpson 1/3 ke weights ka pattern?", back: "$1,4,2,4,\\ldots,4,1$ — aur intervals even." },
+      { id: "nm-c3", front: "Simpson rule kab exact hota hai?", back: "Cubic (degree 3) tak ke polynomial ke liye — error zero." },
+      { id: "nm-c4", front: "Trapezoidal rule kab exact?", back: "Linear function ke liye. Convex curve par overestimate." },
+      { id: "nm-c5", front: "$y'=-2y$ par forward Euler ki stability?", back: "$|1-2h|\\le1\\Rightarrow h\\le1$." },
+      { id: "nm-c6", front: "Newton–Raphson kab fail hota hai?", back: "Jab $f'(x_n)=0$ ya guess root se bahut door ho." },
+      { id: "nm-c7", front: "Gauss–Seidel kis kaam aata hai?", back: "Linear system $Ax=b$ ko iteratively solve karne ke liye." },
+      { id: "nm-c8", front: "Table wale sawaal mein pehla step?", back: "$x$ aur $y$ ki saaf table banao, $h$ confirm karo, phir formula." },
+    ],
+    questions: [
+      {
+        id: "nm-q1", year: 2026, type: "MCQ", marks: 1,
+        stem: "Newton–Raphson method for solving algebraic equations is based on",
+        options: ["Taylor series", "Fourier series", "Laurent series", "Power series"],
+        answer: 0,
+        solution: "Newton–Raphson $f(x)$ ko guess ke aas-paas Taylor series se linear bana kar root ka andaza lagata hai. Isiliye jawab Taylor series hai.",
+        trap: "Power series se confuse mat hona — Taylor hi sahi naam hai.",
+      },
+      {
+        id: "nm-q2", year: 2026, type: "NAT", marks: 1, adapted: "MCQ ko NAT format mein badla gaya hai",
+        stem: "The exact value of $\\int_0^4\\dfrac{dx}{1+x}$ is $n$. If $m$ is the trapezoidal-rule value with four equal subintervals, then $(m-n)$ is ______ (round off to 2 decimal places).",
+        answer: 0.07, tolerance: 0.02,
+        solution: "$h=1$; $y$ values $1,\\frac12,\\frac13,\\frac14,\\frac15$. $m=\\frac12[1+\\frac15+2(\\frac12+\\frac13+\\frac14)]\\approx1.683$. $n=\\ln5\\approx1.609$. $m-n\\approx0.07$ (trapezoidal overestimate, kyunki curve convex hai).",
+        trap: "Beech wale points ka weight 2 — yahi sabse zyada bhoolta hai.",
+      },
+      {
+        id: "nm-q3", year: 2025, type: "NAT", marks: 1,
+        stem: "Values: $x=0,0.25,0.5,0.75,1.0$ par $f(x)=0.9,2.0,1.5,1.8,0.4$. Using Simpson's one-third rule, $\\int_0^1 f(x)dx\\approx$ ______ (rounded off to 2 decimal places).",
+        answer: 1.63, tolerance: 0.03,
+        solution: "$h=0.25$: $I=\\frac{0.25}{3}[0.9+0.4+4(2.0+1.8)+2(1.5)]=\\frac{0.25}{3}[1.3+15.2+3]=\\frac{0.25\\times19.5}{3}=1.625\\approx1.63$.",
+        trap: "Weights $1,4,2,4,1$ sahi jagah lagao — odd index par 4.",
+      },
+      {
+        id: "nm-q4", year: 2022, type: "MCQ", marks: 1, adapted: "Options saral kiye gaye hain",
+        stem: "For $\\int_1^2(4x^2+2x+6)dx$, Simpson's rule with $10$ equal subintervals gives $I_s$ and the exact value is $I_e$. The percentage error $e=100(I_e-I_s)/I_e$ is",
+        options: ["$0$", "$0.5$", "$1$", "$2$"],
+        answer: 0,
+        solution: "Integrand quadratic hai aur Simpson cubic tak exact hota hai. To $I_s=I_e$ aur error $e=0$.",
+        trap: "Calculate karne baithna hi trap hai — degree dekho, jawab mil gaya.",
+      },
+      {
+        id: "nm-q5", year: 2021, type: "MCQ", marks: 1,
+        stem: "Value of $\\int_4^{5.2}\\ln x\\,dx$ using Simpson's one-third rule with interval size $0.3$ is",
+        options: ["$1.83$", "$1.60$", "$1.51$", "$1.06$"],
+        answer: 0,
+        solution: "Points $4,4.3,4.6,4.9,5.2$; $\\ln$ values $1.386,1.459,1.526,1.589,1.649$. $I=\\frac{0.3}{3}[1.386+1.649+4(1.459+1.589)+2(1.526)]\\approx0.1\\times18.28=1.83$.",
+        trap: "Interval size $0.3$ hai to $h/3=0.1$ — arithmetic saaf rakho.",
+      },
+      {
+        id: "nm-q6", year: 2021, type: "NAT", marks: 1,
+        stem: "Positive root of $x^3-x-3=0$ by Newton–Raphson from $x_0=2$: after two iterations $x_2$ is ______ (round off to two decimal places).",
+        answer: 1.67, tolerance: 0.02,
+        solution: "$f=x^3-x-3$, $f'=3x^2-1$. $x_1=2-\\frac{3}{11}=1.727$. $x_2=1.727-\\frac{0.426}{7.95}\\approx1.674\\approx1.67$.",
+        trap: "Har iteration mein $f$ aur $f'$ dono naye $x$ par nikalo.",
+      },
+      {
+        id: "nm-q7", year: 2016, type: "NAT", marks: 2,
+        stem: "Solve $x=10\\cos x$ by Newton–Raphson with initial guess $x=\\pi/4$. The root after the first iteration, up to second decimal, is ______.",
+        answer: 1.56, tolerance: 0.03,
+        solution: "$f(x)=x-10\\cos x$, $f'(x)=1+10\\sin x$. $x_0=0.785$: $f=-6.286$, $f'=8.071$. $x_1=0.785-\\frac{-6.286}{8.071}=0.785+0.779=1.564\\approx1.56$.",
+        trap: "Equation ko $f(x)=0$ form mein laana pehla step hai; $\\cos$ radian mein hai!",
+      },
+      {
+        id: "nm-q8", year: 2023, type: "NAT", marks: 2,
+        stem: "Forward Euler is applied to $\\dfrac{dy}{dt}+2y=0$. The largest time step $h$ for which $|y_{n+1}|\\le|y_n|$ always holds is ______.",
+        answer: 1, tolerance: 0.01,
+        solution: "$y_{n+1}=y_n+h(-2y_n)=(1-2h)y_n$. Shart $|1-2h|\\le1\\Rightarrow0\\le h\\le1$. Sabse bada $h=1$.",
+        trap: "Stability ka matlab amplification factor ka modulus $\\le1$ — bas yahi likhna hai.",
+      },
+    ],
+  },
+];
+
+var ALL_QUESTIONS = MISSIONS.flatMap((m) =>
+  m.questions.map((q) => ({ ...q, missionId: m.id })),
+);
+
+
+/* ---------- GATE Maths Revision (static, single-file build) ----------
+   Same content as the Muse app: 6 missions, concepts, LaTeX formulas,
+   voice notes (assets/*.mp3), flashcards and year-tagged GATE PYQs.
+   Progress lives in memory for this session only — no server, no storage.
+   Host anywhere static (e.g. abhiyantra.in/games/gate-maths) keeping the
+   assets/ folder next to this file. */
+var AUDIO = {
+  "linear-algebra": "assets/linear-algebra.mp3",
+  "calculus": "assets/calculus.mp3",
+  "differential-equations": "assets/differential-equations.mp3",
+  "complex-variables": "assets/complex-variables.mp3",
+  "probability": "assets/probability.mp3",
+  "numerical-methods": "assets/numerical-methods.mp3"
+};
+
+var state = {
+  view: { kind: "home" },
+  attempts: [],            // {questionId, correct}
+  cards: {},               // cardId -> "known" | "learning"
+  notice: "",
+  confirmReset: false,
+  missionTab: "seekho",
+  showTranscript: false,
+  flashI: 0, flashFlipped: false,
+  vaultQuery: "",
+  practice: null           // {title, mode, questions, back, i, picked, nat, checked, results, seconds, natError}
+};
+var timerId = null;
+
+function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+
+function texHtml(text){
+  var out = "", last = 0, m;
+  var re = /\$\$([^$]+)\$\$|\$([^$]+)\$/g;
+  while ((m = re.exec(text)) !== null){
+    if (m.index > last) out += esc(text.slice(last, m.index));
+    var display = m[1] !== undefined;
+    var src = display ? m[1] : m[2];
+    if (window.katex){
+      try { out += katex.renderToString(src, { displayMode: display, throwOnError: false, strict: false }); }
+      catch(e){ out += esc(src); }
+    } else { out += esc(src); }
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) out += esc(text.slice(last));
+  return out;
+}
+
+function derived(){
+  var solved = {}, lastByQ = {}, i, a;
+  for (i = 0; i < state.attempts.length; i++){
+    a = state.attempts[i];
+    if (a.correct) solved[a.questionId] = true;
+    lastByQ[a.questionId] = a.correct;
+  }
+  var mistakes = ALL_QUESTIONS.filter(function(q){ return lastByQ[q.id] === false; });
+  var knownCards = Object.keys(state.cards).filter(function(id){ return state.cards[id] === "known"; }).length;
+  var solvedCount = Object.keys(solved).length;
+  var xp = solvedCount * 20 + knownCards * 5;
+  return {
+    solved: solved, solvedCount: solvedCount, lastByQ: lastByQ, mistakes: mistakes,
+    xp: xp, level: Math.floor(xp / 200) + 1, levelPct: ((xp % 200) / 200) * 100,
+    streak: state.attempts.length ? 1 : 0,
+    missionSolved: function(m){ return m.questions.filter(function(q){ return solved[q.id]; }).length; }
+  };
+}
+
+function seededShuffle(arr, seed){
+  var a = arr.slice(), s = seed;
+  function rand(){ s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; }
+  for (var i = a.length - 1; i > 0; i--){
+    var j = Math.floor(rand() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t;
+  }
+  return a;
+}
+function bossQuestions(){
+  var day = Math.floor(Date.now() / 86400000);
+  var one = seededShuffle(ALL_QUESTIONS.filter(function(q){ return q.marks === 1; }), day * 7 + 1).slice(0, 5);
+  var two = seededShuffle(ALL_QUESTIONS.filter(function(q){ return q.marks === 2; }), day * 13 + 3).slice(0, 4);
+  return seededShuffle(one.concat(two), day * 29 + 5);
+}
+function mixedQuestions(){
+  return seededShuffle(ALL_QUESTIONS, Math.floor(Date.now() / 60000)).slice(0, 10);
+}
+function missionById(id){
+  for (var i = 0; i < MISSIONS.length; i++) if (MISSIONS[i].id === id) return MISSIONS[i];
+  return MISSIONS[0];
+}
+
+var ICONS = {
+  layers: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg>',
+  swords: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="M13 19l6-6"/><path d="m16 16 4 4"/><path d="m19 21 2-2"/><path d="M14.5 6.5 18 3h3v3l-3.5 3.5"/><path d="m5 14-1 1"/><path d="m7 17-3 3"/><path d="m3 19 2 2"/></svg>',
+  notebook: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/></svg>',
+  library: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/><path d="M9 7h6M9 11h6"/></svg>',
+  crown: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 8 4.5 4L12 5l5.5 7L22 8l-1.8 10H3.8L2 8Z"/></svg>',
+  play: '<svg class="ic" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5-13-7.5Z"/></svg>',
+  headphones: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14v-2a9 9 0 0 1 18 0v2"/><rect x="2" y="14" width="5" height="7" rx="2"/><rect x="17" y="14" width="5" height="7" rx="2"/></svg>',
+  chevR: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 5 7 7-7 7"/></svg>',
+  chevL: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m15 5-7 7 7 7"/></svg>',
+  check: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
+  x: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>',
+  trophy: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:44px;height:44px"><path d="M8 21h8M12 17v4M7 4h10v6a5 5 0 0 1-10 0V4Z"/><path d="M7 6H4a2 2 0 0 0 2 4h1M17 6h3a2 2 0 0 1-2 4h-1"/></svg>'
+};
+
+/* ---------------- views ---------------- */
+function homeHtml(d){
+  var totalQ = ALL_QUESTIONS.length;
+  var nextMission = MISSIONS[0];
+  for (var i = 0; i < MISSIONS.length; i++){
+    if (d.missionSolved(MISSIONS[i]) < MISSIONS[i].questions.length){ nextMission = MISSIONS[i]; break; }
+  }
+  var h = '<div class="pop"><header style="padding-top:1.5rem">';
+  h += '<p class="eyebrow">GATE Engineering Mathematics · 13 marks</p>';
+  h += '<h1 class="hero">Sab bhool gaye ho?<br><span class="hl">Zero se hero, mission by mission.</span></h1>';
+  h += '<p class="lede">Chhe missions, har ek mein zero-se concept, LaTeX formula vault, voice note, flashcards aur ' + totalQ +
+       ' chune hue real GATE PYQs — saal ke saath, har mission ke sabse zyada dohraaye jaane wale patterns par. Ek mission ek baithak mein khatm hota hai.</p></header>';
+
+  h += '<section class="card" aria-label="Tumhari progress" style="margin-top:1.5rem"><div class="progress-flex">';
+  h += '<div class="ring" role="img" aria-label="Level ' + d.level + ', ' + d.xp + ' XP"><svg viewBox="0 0 80 80">' +
+       '<circle cx="40" cy="40" r="34" fill="none" stroke="var(--surface2)" stroke-width="9"/>' +
+       '<circle cx="40" cy="40" r="34" fill="none" stroke="var(--accent)" stroke-width="9" stroke-linecap="round" stroke-dasharray="' + ((d.levelPct/100)*213.6) + ' 213.6"/></svg>' +
+       '<div class="lvl"><b>' + d.level + '</b><span>level</span></div></div>';
+  h += '<div style="flex:1;min-width:0"><div class="stats">' +
+       '<span><b>' + d.xp + '</b> XP</span>' +
+       '<span><b>' + d.streak + '</b> din streak</span>' +
+       '<span><b>' + d.solvedCount + '/' + totalQ + '</b> PYQ solved</span></div>';
+  h += '<p class="dim" style="font-size:.875rem">' + (d.solvedCount === 0
+        ? 'Pehla kadam: Mission 1 kholo, voice note suno, phir 2 PYQ try karo. Bas itna hi aaj ke liye kaafi hai.'
+        : 'Agla mission: ' + esc(nextMission.title) + '. Galti Notebook mein ' + d.mistakes.length + ' sawaal dobara jeetne ke liye khade hain.') + '</p>';
+  h += '<button type="button" class="btn" data-action="mission" data-id="' + nextMission.id + '">' + ICONS.play +
+       (d.solvedCount === 0 ? 'Mission 1 shuru karo' : 'Wahin se aage badho') + '</button>';
+  h += '</div></div></section>';
+
+  h += '<h2 class="sec">Mission Map</h2><ol class="missions">';
+  MISSIONS.forEach(function(m, i){
+    var sc = d.missionSolved(m), pct = Math.round((sc / m.questions.length) * 100), done = sc === m.questions.length;
+    h += '<li><button type="button" class="mission-btn" data-action="mission" data-id="' + m.id + '" aria-label="Mission ' + (i+1) + ': ' + esc(m.title) + ', ' + sc + ' of ' + m.questions.length + ' PYQ solved">' +
+      '<span class="mission-num" style="background:' + m.color + '">' + (done ? ICONS.crown : (i+1)) + '</span>' +
+      '<span style="flex:1;min-width:0"><span class="mission-title">' + esc(m.title) + '</span>' +
+      '<span class="tagline">' + esc(m.tagline) + '</span>' +
+      '<span class="bar"><i style="width:' + pct + '%;background:' + m.color + '"></i></span>' +
+      '<span class="meta">' + sc + '/' + m.questions.length + ' PYQ · ' + m.cards.length + ' flashcards · voice note</span></span>' +
+      ICONS.chevR + '</button></li>';
+  });
+  h += '</ol>';
+
+  h += '<div class="grid2">' +
+    '<button type="button" class="mode-card boss" data-action="boss"><span class="t">' + ICONS.crown + 'Final Boss</span>' +
+    '<span class="d">Asli paper jaisa set: 5×1-mark + 4×2-mark = <b>13 marks</b>, saare missions se mixed. Roz naya set.</span></button>' +
+    '<button type="button" class="mode-card" data-action="arena"><span class="t">' + ICONS.swords + 'PYQ Arena</span>' +
+    '<span class="d">Mixed 10 PYQs, timer ke saath. Speed aur accuracy dono ki practice.</span></button></div>';
+
+  if (d.mistakes.length > 0){
+    h += '<button type="button" class="mode-card" style="margin-top:.75rem" data-action="mistakes"><span class="t">' + ICONS.notebook +
+      'Galti Notebook · ' + d.mistakes.length + ' sawaal</span>' +
+      '<span class="d">Jo galat hue, wahi sabse zyada sikhaate hain. Dobara jeet kar notebook saaf karo.</span></button>';
+  }
+
+  h += '<h2 class="sec" style="display:flex;align-items:center;gap:.5rem">' + ICONS.headphones + 'Voice Notes Playlist</h2>' +
+       '<p class="dim" style="font-size:.875rem;margin:.25rem 0 0">Chalte-phirte suno — har mission ki kahani, ek minute ke andar.</p>';
+  MISSIONS.forEach(function(m, i){
+    h += '<div class="voice-row"><p><span class="mono dim">' + (i+1) + '.</span> ' + esc(m.title) + '</p>' +
+         '<audio controls preload="metadata" src="' + AUDIO[m.id] + '" aria-label="' + esc(m.title) + ' voice note"></audio></div>';
+  });
+
+  h += '<footer><p>Syllabus: GATE ME Engineering Mathematics (13 marks) ke chhe hisse. Ye ' + totalQ +
+    ' PYQ ek curated set hai — poora archive nahi; har mission mein us topic ke poore PYQ archive ka source link diya hai jahan se aur practice ho sakti hai. ' +
+    'PYQ stems saal ke saath har mission ke source link par verify kiye ja sakte hain; solutions is app ke liye likhe gaye hain. ' +
+    'Jahan MCQ ko phone par NAT format mein badla gaya hai, wahan sawaal par saaf likha hai.</p>' +
+    '<p>Progress abhi is session ke liye hai — page band karne par reset ho jayega.</p>';
+  if (state.confirmReset){
+    h += '<span style="display:flex;align-items:center;gap:.5rem;flex-wrap:wrap">Pakka? Saari progress ud jayegi.' +
+      '<button type="button" class="btn btn-bad" style="padding:.3rem .8rem" data-action="reset-yes">Haan, reset karo</button>' +
+      '<button type="button" class="btn" style="padding:.3rem .8rem;background:var(--surface2);color:var(--text)" data-action="reset-no">Nahi</button></span>';
+  } else {
+    h += '<button type="button" class="link-btn" data-action="reset-ask">Progress reset karo</button>';
+  }
+  h += '</footer></div>';
+  return h;
+}
+
+function missionHtml(d){
+  var m = missionById(state.view.id);
+  var idx = MISSIONS.indexOf(m);
+  var sc = d.missionSolved(m);
+  var h = '<div class="pop" style="padding-top:1rem">';
+  h += '<button type="button" class="back" data-action="home">' + ICONS.chevL + 'Mission Map</button>';
+  h += '<div style="display:flex;gap:1rem;align-items:flex-start;margin-top:.5rem">' +
+    '<span class="mission-num big" style="background:' + m.color + '">' + (idx+1) + '</span><div>' +
+    '<h1 class="font-display" style="margin:0;font-size:1.875rem;line-height:1.2">' + esc(m.title) + '</h1>' +
+    '<p class="dim" style="margin:.25rem 0 0">' + esc(m.tagline) + '</p>' +
+    '<p class="mono dim" style="font-size:.75rem">' + sc + '/' + m.questions.length + ' PYQ solved · ' +
+    '<a href="' + esc(m.sourceUrl) + '" target="_blank" rel="noreferrer"><u>PYQ source (abhiyantra.in)</u></a></p></div></div>';
+
+  h += '<section class="card" aria-label="Voice note" style="margin-top:1.25rem;padding:1rem">' +
+    '<p style="margin:0;font-weight:600;display:flex;align-items:center;gap:.5rem">' + ICONS.headphones + 'Pehle sun lo — mission ki kahani</p>' +
+    '<audio controls preload="metadata" src="' + AUDIO[m.id] + '" aria-label="' + esc(m.title) + ' voice note"></audio>' +
+    '<button type="button" class="link-btn" data-action="transcript" aria-expanded="' + state.showTranscript + '">' +
+    (state.showTranscript ? 'Transcript chhupao' : 'Transcript padho') + '</button>';
+  if (state.showTranscript) h += '<p class="dim" style="font-size:.875rem;line-height:1.65">' + esc(m.transcript) + '</p>';
+  h += '</section>';
+
+  var tabs = [["seekho","Seekho"],["formulas","Formulas"],["cards","Flashcards"],["pyq","PYQ (" + m.questions.length + ")"]];
+  h += '<div class="tabs" role="tablist" aria-label="Mission sections">';
+  tabs.forEach(function(t){
+    h += '<button type="button" role="tab" aria-selected="' + (state.missionTab === t[0]) + '" data-action="tab" data-id="' + t[0] + '">' + t[1] + '</button>';
+  });
+  h += '</div>';
+
+  if (state.missionTab === "seekho"){
+    m.concepts.forEach(function(c, i){
+      h += '<article class="concept"><h3><span class="mono" style="font-size:.875rem;margin-right:.5rem;color:' + m.color + '">' +
+        (i+1 < 10 ? "0" : "") + (i+1) + '</span>' + texHtml(c.title) + '</h3><p>' + texHtml(c.body) + '</p>';
+      if (c.formula) h += '<div class="formula-box">' + texHtml(c.formula) + '</div>';
+      h += '</article>';
+    });
+    h += '<button type="button" class="btn-block" style="margin-top:1rem" data-action="tab" data-id="pyq">Samajh aa gaya — ab PYQ try karo</button>';
+  } else if (state.missionTab === "formulas"){
+    h += '<div class="formula-grid">';
+    m.formulas.forEach(function(f){
+      h += '<article class="formula-card"><h3>' + esc(f.name) + '</h3><div style="overflow-x:auto">' + texHtml("$$" + f.tex + "$$") + '</div><p>' + esc(f.note) + '</p></article>';
+    });
+    h += '</div>';
+  } else if (state.missionTab === "cards"){
+    h += flashcardsHtml(m);
+  } else if (state.missionTab === "pyq"){
+    h += '<div style="margin-top:1.25rem"><button type="button" class="btn-block" data-action="practice-mission" data-id="' + m.id + '">Saare ' + m.questions.length + ' PYQ ek saath practice karo</button>';
+    h += '<ol class="q-list">';
+    m.questions.forEach(function(q){
+      var st = d.lastByQ[q.id];
+      h += '<li class="q-row"><span class="q-state ' + (st === true ? "ok" : st === false ? "no" : "") + '">' +
+        (st === true ? ICONS.check : st === false ? ICONS.x : '<span class="mono" style="font-size:.75rem">?</span>') + '</span>' +
+        '<span class="q-stem">' + texHtml(q.stem) + '</span>' +
+        '<span class="mono dim" style="font-size:.75rem;flex-shrink:0">GATE ' + q.year + ' · ' + q.type + ' · ' + q.marks + 'm</span></li>';
+    });
+    h += '</ol></div>';
+  }
+  h += '</div>';
+  return h;
+}
+
+function flashcardsHtml(m){
+  var cards = m.cards;
+  var card = cards[state.flashI % cards.length];
+  var known = cards.filter(function(c){ return state.cards[c.id] === "known"; }).length;
+  var h = '<div style="margin-top:1.25rem"><p class="mono dim" style="font-size:.875rem">Card ' + ((state.flashI % cards.length) + 1) + '/' + cards.length + ' · ' + known + ' yaad ho gaye</p>';
+  h += '<div class="flip-wrap"><button type="button" data-action="flip" aria-label="' + (state.flashFlipped ? "Card ka sawaal dikhao" : "Card palat kar jawab dekho") + '" style="display:block;width:100%;text-align:left;padding:0">' +
+    '<div class="flip-inner' + (state.flashFlipped ? " flipped" : "") + '">' +
+    '<div class="flip-face" style="border:2px solid ' + m.color + '"><span class="lbl">Sawaal · tap karke palto</span><span class="big">' + texHtml(card.front) + '</span></div>' +
+    '<div class="flip-face flip-back" style="background:' + m.color + '"><span class="lbl">Jawab</span><span class="big">' + texHtml(card.back) + '</span></div>' +
+    '</div></button></div>';
+  h += '<div class="card-btns">' +
+    '<button type="button" class="btn-learning" data-action="card" data-id="learning">Abhi kachcha hai</button>' +
+    '<button type="button" class="btn-known" data-action="card" data-id="known">Yaad ho gaya</button></div>';
+  h += '<p class="dim center" style="font-size:.875rem">Pehle mann mein jawab socho, phir palto. Jo kachcha hai woh baad mein phir milega.</p></div>';
+  return h;
+}
+
+function fmtTime(s){
+  var mm = String(Math.floor(s / 60)); if (mm.length < 2) mm = "0" + mm;
+  var ss = String(s % 60); if (ss.length < 2) ss = "0" + ss;
+  return mm + ":" + ss;
+}
+
+function practiceHtml(){
+  var p = state.practice;
+  if (p.i >= p.questions.length){
+    var marksGot = 0, marksTotal = 0, correctCount = 0;
+    p.results.forEach(function(r){ if (r.correct){ marksGot += r.q.marks; correctCount++; } });
+    p.questions.forEach(function(q){ marksTotal += q.marks; });
+    var h = '<div class="pop" style="padding-top:1.5rem"><div class="card center" style="padding:1.5rem">' + ICONS.trophy +
+      '<h1 class="font-display" style="font-size:1.875rem;margin:.75rem 0 0">' + marksGot + '/' + marksTotal + ' marks</h1>' +
+      '<p class="dim">' + correctCount + '/' + p.questions.length + ' sahi · samay ' + fmtTime(p.seconds);
+    if (p.mode === "boss"){
+      h += marksGot >= 10 ? ' · Boss hara diya! Ye score asli paper mein bhi chamkega.'
+         : marksGot >= 7 ? ' · Boss ko takkar di. Galti Notebook wale sawaal jeet lo, phir rematch.'
+         : ' · Boss abhi bhaari hai — missions revise karke phir aao, haar nahi maanni.';
+    }
+    h += '</p><ul class="result-list">';
+    p.results.forEach(function(r){
+      h += '<li><span style="color:' + (r.correct ? "var(--good)" : "var(--bad)") + '">' + (r.correct ? ICONS.check : ICONS.x) + '</span>' +
+        '<span class="q-stem">' + texHtml(r.q.stem) + '</span>' +
+        '<span class="mono dim" style="font-size:.75rem;flex-shrink:0">GATE ' + r.q.year + ' · ' + r.q.marks + 'm</span></li>';
+    });
+    h += '</ul><button type="button" class="btn" style="margin-top:1.5rem" data-action="practice-back">Wapas jao</button></div></div>';
+    return h;
+  }
+  var q = p.questions[p.i];
+  var mission = missionById(q.missionId);
+  var h = '<div class="pop" style="padding-top:1rem">';
+  h += '<div style="display:flex;justify-content:space-between;align-items:center;gap:.75rem">' +
+    '<button type="button" class="back" data-action="practice-back">' + ICONS.chevL + 'Chhodo</button>' +
+    '<span class="mono dim" style="font-size:.875rem" id="timer">' + fmtTime(p.seconds) + '</span></div>';
+  h += '<h1 class="font-display" style="font-size:1.5rem;margin:.5rem 0 0">' + esc(p.title) + '</h1>';
+  h += '<div class="bar" style="height:.65rem;margin-top:.75rem" role="progressbar" aria-valuenow="' + p.i + '" aria-valuemax="' + p.questions.length + '" aria-label="Practice progress"><i style="width:' + ((p.i / p.questions.length) * 100) + '%"></i></div>';
+  h += '<p class="mono dim" style="font-size:.75rem">Sawaal ' + (p.i + 1) + '/' + p.questions.length + '</p>';
+
+  h += '<article class="card" style="margin-top:1rem"><div class="chips">' +
+    '<span class="chip year" style="background:' + mission.color + '">GATE ME ' + q.year + '</span>' +
+    '<span class="chip">' + q.type + ' · ' + q.marks + ' mark' + (q.marks > 1 ? "s" : "") + '</span>' +
+    '<span class="chip">' + esc(mission.title) + '</span>' +
+    (q.adapted ? '<span class="chip dim">' + esc(q.adapted) + '</span>' : '') + '</div>';
+  h += '<p style="font-size:1.125rem;line-height:1.65">' + texHtml(q.stem) + '</p>';
+
+  if (q.type === "MCQ" && q.options){
+    h += '<div role="radiogroup" aria-label="Options" style="margin-top:1.25rem">';
+    q.options.forEach(function(opt, oi){
+      var cls = "opt";
+      if (p.checked === null){ if (p.picked === oi) cls += " picked"; }
+      else if (oi === q.answer) cls += " answer";
+      else if (p.picked === oi) cls += " wrong";
+      else cls += " dim";
+      h += '<button type="button" role="radio" aria-checked="' + (p.picked === oi) + '" class="' + cls + '"' +
+        (p.checked !== null ? " disabled" : "") + ' data-action="pick" data-id="' + oi + '">' +
+        '<span class="letter">' + "ABCD"[oi] + '</span><span class="txt">' + texHtml(opt) + '</span>' +
+        (p.checked !== null && oi === q.answer ? '<span style="color:var(--good)">' + ICONS.check + '</span>' : '') +
+        (p.checked !== null && p.picked === oi && oi !== q.answer ? '<span style="color:var(--bad)">' + ICONS.x + '</span>' : '') +
+        '</button>';
+    });
+    h += '</div>';
+  } else {
+    h += '<div style="margin-top:1.25rem"><label for="nat-input" style="font-size:.875rem;font-weight:600">Tumhara jawab (number)</label>' +
+      '<input id="nat-input" class="nat-input" inputmode="decimal" placeholder="jaise 0.39 ya -1.39" value="' + esc(p.nat) + '"' +
+      (p.checked !== null ? " disabled" : "") + ' />';
+    if (p.natError) h += '<p role="alert" style="color:var(--bad);font-size:.875rem">' + esc(p.natError) + '</p>';
+    h += '</div>';
+  }
+
+  if (p.checked === null){
+    h += '<button type="button" class="btn-block" style="margin-top:1.25rem" data-action="check"' +
+      (q.type === "MCQ" && p.picked === null ? " disabled" : "") + '>Jawab check karo</button>';
+  } else {
+    h += '<div class="pop"><p class="verdict ' + (p.checked ? "ok" : "no") + '">' +
+      (p.checked ? "Sahi! +20 XP ki taraf ek kadam." : "Galat — koi baat nahi, yahi seekhne ki jagah hai.") + '</p>';
+    if (!p.checked && q.type === "NAT") h += '<p class="dim" style="font-size:.875rem">Sahi jawab: <b class="mono">' + q.answer + '</b></p>';
+    h += '<div class="solution"><span class="eyebrow">Solution</span><p style="margin:.4rem 0 0">' + texHtml(q.solution) + '</p>' +
+      '<p class="trap"><b style="color:var(--accent)">Trap alert:</b> ' + texHtml(q.trap) + '</p></div>';
+    h += '<button type="button" class="btn-block" style="margin-top:1rem" data-action="next">' +
+      (p.i + 1 === p.questions.length ? "Result dekho" : "Agla sawaal") + '</button></div>';
+  }
+  h += '</article></div>';
+  return h;
+}
+
+function vaultResultsHtml(){
+  var query = state.vaultQuery.trim().toLowerCase();
+  var h = "", any = false;
+  MISSIONS.forEach(function(m){
+    var formulas = m.formulas.filter(function(f){
+      return !query || f.name.toLowerCase().indexOf(query) >= 0 || f.note.toLowerCase().indexOf(query) >= 0 || m.title.toLowerCase().indexOf(query) >= 0;
+    });
+    if (!formulas.length) return;
+    any = true;
+    h += '<section style="margin-top:1.75rem"><h2 class="font-display" style="font-size:1.25rem;display:flex;align-items:center;gap:.5rem;margin:0">' +
+      '<span style="width:.9rem;height:.9rem;border-radius:999px;background:' + m.color + ';display:inline-block"></span>' + esc(m.title) + '</h2>' +
+      '<div class="formula-grid" style="margin-top:.75rem">';
+    formulas.forEach(function(f){
+      h += '<article class="formula-card"><h3>' + esc(f.name) + '</h3><div style="overflow-x:auto">' + texHtml("$$" + f.tex + "$$") + '</div><p>' + esc(f.note) + '</p></article>';
+    });
+    h += '</div></section>';
+  });
+  if (query && !any) h += '<p class="dim center" style="margin-top:2rem">“' + esc(state.vaultQuery) + '” se koi formula nahi mila. Doosra shabd try karo.</p>';
+  return h;
+}
+
+function vaultHtml(){
+  return '<div class="pop" style="padding-top:1rem">' +
+    '<button type="button" class="back" data-action="home">' + ICONS.chevL + 'Mission Map</button>' +
+    '<h1 class="font-display" style="font-size:1.875rem;margin:.5rem 0 0">Formula Vault</h1>' +
+    '<p class="dim" style="margin:.25rem 0 0">Saare missions ke formulas, ek jagah, LaTeX mein. Exam se pehle ki raat ke liye.</p>' +
+    '<input class="search" id="vault-search" aria-label="Formula khojo" placeholder="Khojo — jaise residue, Simpson, Poisson…" value="' + esc(state.vaultQuery) + '" />' +
+    '<div id="vault-results">' + vaultResultsHtml() + '</div></div>';
+}
+
+function mistakesHtml(d){
+  var h = '<div class="pop" style="padding-top:1rem">' +
+    '<button type="button" class="back" data-action="home">' + ICONS.chevL + 'Mission Map</button>' +
+    '<h1 class="font-display" style="font-size:1.875rem;margin:.5rem 0 0">Galti Notebook</h1>' +
+    '<p class="dim" style="margin:.25rem 0 0">Jo sawaal aakhri baar galat hue, woh yahan khade hain. Dobara sahi karte hi notebook se hat jayenge.</p>';
+  if (!d.mistakes.length){
+    h += '<div class="card center" style="margin-top:2rem;padding:2rem"><span style="color:var(--good)">' + ICONS.check + '</span>' +
+      '<p class="font-display" style="font-size:1.25rem;font-weight:700">Notebook saaf hai!</p>' +
+      '<p class="dim" style="font-size:.875rem">' + (state.attempts.length === 0
+        ? 'Abhi koi sawaal try hi nahi kiya. Mission 1 se shuru karo — galtiyaan yahan jama hongi, aur yahin se seekhoge.'
+        : 'Ek bhi galti baaki nahi. Final Boss ko hara kar dikhao.') + '</p></div>';
+  } else {
+    h += '<button type="button" class="btn-block btn-bad" style="margin-top:1.25rem" data-action="retry-mistakes">Saare ' + d.mistakes.length + ' sawaal dobara jeeto</button>';
+    h += '<ol class="q-list">';
+    d.mistakes.forEach(function(q){
+      var mission = missionById(q.missionId);
+      h += '<li class="card" style="border-radius:1rem;padding:.75rem 1rem">' +
+        '<p class="mono dim" style="font-size:.75rem;margin:0">GATE ' + q.year + ' · ' + esc(mission.title) + ' · ' + q.marks + ' mark' + (q.marks > 1 ? "s" : "") + '</p>' +
+        '<p style="font-size:.875rem;line-height:1.6;margin:.25rem 0 0">' + texHtml(q.stem) + '</p>' +
+        '<p class="dim" style="font-size:.875rem;margin:.4rem 0 0"><b style="color:var(--accent)">Trap:</b> ' + texHtml(q.trap) + '</p></li>';
+    });
+    h += '</ol>';
+  }
+  return h + '</div>';
+}
+
+function navHtml(d){
+  var kind = state.view.kind;
+  function item(label, icon, active, action, badge){
+    return '<button type="button" data-action="' + action + '" aria-label="' + label + '" class="' + (active ? "active" : "") + '">' +
+      icon + label + (badge > 0 ? '<span class="badge">' + badge + '</span>' : '') + '</button>';
+  }
+  return '<div class="row">' +
+    item("Mission Map", ICONS.layers, kind === "home" || kind === "mission", "home", 0) +
+    item("PYQ Arena", ICONS.swords, kind === "practice", "arena", 0) +
+    item("Galti Notebook", ICONS.notebook, kind === "mistakes", "mistakes", d.mistakes.length) +
+    item("Formula Vault", ICONS.library, kind === "vault", "vault", 0) +
+    '</div>';
+}
+
+function render(){
+  var d = derived();
+  var h = "";
+  if (state.notice){
+    h += '<div class="notice" role="status"><span>' + esc(state.notice) + '</span>' +
+      '<button type="button" aria-label="Notice band karo" data-action="notice-close">' + ICONS.x + '</button></div>';
+  }
+  if (state.view.kind === "home") h += homeHtml(d);
+  else if (state.view.kind === "mission") h += missionHtml(d);
+  else if (state.view.kind === "practice") h += practiceHtml();
+  else if (state.view.kind === "vault") h += vaultHtml();
+  else h += mistakesHtml(d);
+  document.getElementById("app").innerHTML = h;
+  document.getElementById("bottomnav").innerHTML = navHtml(d);
+  var vs = document.getElementById("vault-search");
+  if (vs) vs.addEventListener("input", function(){
+    state.vaultQuery = vs.value;
+    document.getElementById("vault-results").innerHTML = vaultResultsHtml();
+  });
+  var nat = document.getElementById("nat-input");
+  if (nat){
+    nat.addEventListener("input", function(){ state.practice.nat = nat.value; });
+    nat.addEventListener("keydown", function(e){
+      if (e.key === "Enter" && state.practice.checked === null) checkAnswer();
+    });
+  }
+}
+
+function startPractice(title, mode, questions, back){
+  stopTimer();
+  state.practice = { title: title, mode: mode, questions: questions, back: back,
+    i: 0, picked: null, nat: "", checked: null, results: [], seconds: 0, natError: "" };
+  state.view = { kind: "practice" };
+  timerId = setInterval(function(){
+    if (!state.practice || state.practice.i >= state.practice.questions.length){ stopTimer(); return; }
+    state.practice.seconds++;
+    var el = document.getElementById("timer");
+    if (el) el.textContent = fmtTime(state.practice.seconds);
+  }, 1000);
+  window.scrollTo(0, 0);
+  render();
+}
+function stopTimer(){ if (timerId){ clearInterval(timerId); timerId = null; } }
+
+function checkAnswer(){
+  var p = state.practice, q = p.questions[p.i], correct;
+  if (q.type === "MCQ"){
+    if (p.picked === null) return;
+    correct = p.picked === q.answer;
+  } else {
+    var val = Number(String(p.nat).replace(",", "."));
+    if (String(p.nat).trim() === "" || isNaN(val)){
+      p.natError = "Pehle ek number likho — andaza bhi chalega, khaali nahi.";
+      render(); return;
+    }
+    p.natError = "";
+    correct = Math.abs(val - q.answer) <= (q.tolerance != null ? q.tolerance : 0.01);
+  }
+  p.checked = correct;
+  p.results.push({ q: q, correct: correct });
+  state.attempts.push({ questionId: q.id, correct: correct });
+  render();
+}
+
+document.addEventListener("click", function(e){
+  var btn = e.target.closest ? e.target.closest("[data-action]") : null;
+  if (!btn) return;
+  var action = btn.getAttribute("data-action"), id = btn.getAttribute("data-id");
+  if (action === "home"){ stopTimer(); state.view = { kind: "home" }; window.scrollTo(0,0); render(); }
+  else if (action === "mission"){
+    stopTimer(); state.view = { kind: "mission", id: id };
+    state.missionTab = "seekho"; state.showTranscript = false; state.flashI = 0; state.flashFlipped = false;
+    window.scrollTo(0,0); render();
+  }
+  else if (action === "boss") startPractice("Final Boss — 13 Marks", "boss", bossQuestions(), { kind: "home" });
+  else if (action === "arena") startPractice("PYQ Arena — Mixed 10", "mixed", mixedQuestions(), { kind: "home" });
+  else if (action === "mistakes"){ stopTimer(); state.view = { kind: "mistakes" }; window.scrollTo(0,0); render(); }
+  else if (action === "vault"){ stopTimer(); state.view = { kind: "vault" }; window.scrollTo(0,0); render(); }
+  else if (action === "tab"){ state.missionTab = id; render(); }
+  else if (action === "transcript"){ state.showTranscript = !state.showTranscript; render(); }
+  else if (action === "flip"){ state.flashFlipped = !state.flashFlipped; render(); }
+  else if (action === "card"){
+    var m = missionById(state.view.id);
+    var card = m.cards[state.flashI % m.cards.length];
+    state.cards[card.id] = id;
+    state.flashFlipped = false; state.flashI++;
+    render();
+  }
+  else if (action === "practice-mission"){
+    var mm = missionById(id);
+    startPractice(mm.title + " — PYQ Practice", "mission",
+      mm.questions.map(function(q){ var c = {}; for (var k in q) c[k] = q[k]; c.missionId = mm.id; return c; }),
+      { kind: "mission", id: mm.id });
+  }
+  else if (action === "retry-mistakes"){
+    startPractice("Galti Notebook — Retry", "mistakes", derived().mistakes, { kind: "mistakes" });
+  }
+  else if (action === "pick"){ state.practice.picked = Number(id); render(); }
+  else if (action === "check") checkAnswer();
+  else if (action === "next"){
+    var p = state.practice;
+    p.i++; p.picked = null; p.nat = ""; p.checked = null; p.natError = "";
+    window.scrollTo(0,0); render();
+  }
+  else if (action === "practice-back"){
+    stopTimer();
+    state.view = state.practice.back;
+    window.scrollTo(0,0); render();
+  }
+  else if (action === "reset-ask"){ state.confirmReset = true; render(); }
+  else if (action === "reset-no"){ state.confirmReset = false; render(); }
+  else if (action === "reset-yes"){
+    state.attempts = []; state.cards = {}; state.confirmReset = false;
+    state.notice = "Progress reset ho gaya. Nayi shuruaat!";
+    render();
+  }
+  else if (action === "notice-close"){ state.notice = ""; render(); }
+});
+
+render();
+</script>
+</body>
+</html>
