@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="color-scheme" content="light dark" />
-<link rel="icon" href="/favicon.svg" />
+<meta name="color-scheme" content="light" />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<link rel="alternate icon" type="image/avif" href="/logo.avif" />
 <title>Abhiyantra 60 Second Challenge</title>
 <meta name="description" content="60 second mein JEE Main, Class 12 Boards, GATE aur IIT JAM ke rapid-fire sawal solve karo. Koi sign-up nahi, seedha khel!" />
 <link rel="canonical" href="https://abhiyantra.in/challenge" />
@@ -28,22 +29,12 @@
   body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
   * { box-sizing: border-box; }
   :root{
-    --bg:#eef1f8; --bg2:#e2e8f6; --card:#ffffff; --card2:#f6f8fd;
-    --ink:#101736; --muted:#5a6486; --line:#d5dcee;
-    --accent:#ff6a00; --accent-ink:#ffffff; --violet:#5b3df5; --teal:#008f7a;
-    --good:#0a9d58; --good-bg:#e2f6ec; --bad:#e03131; --bad-bg:#fde8e8;
-    --gold:#f5a300; --shadow:0 18px 44px rgba(16,23,54,.14);
-    --grid:rgba(16,23,54,.055);
-  }
-  @media (prefers-color-scheme: dark){
-    :root{
-      --bg:#090e20; --bg2:#0d1430; --card:#141b38; --card2:#10162e;
-      --ink:#f2f4ff; --muted:#a3abd0; --line:#28315c;
-      --accent:#ff7a1a; --violet:#8b74ff; --teal:#2fd4b6;
-      --good:#2fd67f; --good-bg:#0e3524; --bad:#ff6b6b; --bad-bg:#3d1620;
-      --gold:#ffc233; --shadow:0 18px 44px rgba(0,0,0,.45);
-      --grid:rgba(255,255,255,.05);
-    }
+    --bg:#f8fafc; --bg2:#eef2ff; --card:#ffffff; --card2:#f8fafc;
+    --ink:#0f172a; --muted:#475569; --line:#e2e8f0;
+    --accent:#4f46e5; --accent-ink:#ffffff; --violet:#7c3aed; --teal:#059669;
+    --good:#059669; --good-bg:#ecfdf5; --bad:#e11d48; --bad-bg:#fff1f2;
+    --gold:#d97706; --shadow:0 14px 36px rgba(15,23,42,.08);
+    --grid:rgba(79,70,229,.045);
   }
   html{ -webkit-text-size-adjust:100%; }
   body{
@@ -59,22 +50,26 @@
     min-height:100dvh;
   }
   .wrap{ max-width:1060px; margin:0 auto; padding:18px 18px 56px; }
-  /* ---------- top bar ---------- */
-  .topbar{ display:flex; align-items:center; justify-content:space-between; gap:12px; padding:6px 2px 18px; }
-  .brand{ display:flex; align-items:center; gap:10px; font-family:"Bricolage Grotesque",sans-serif; font-weight:800; letter-spacing:.14em; font-size:.95rem; }
-  .brand .mark{
-    width:34px;height:34px;border-radius:10px;display:grid;place-items:center;color:#fff;
-    background:linear-gradient(135deg,var(--accent),var(--violet));
-    font-size:1.05rem; letter-spacing:0; box-shadow:var(--shadow);
+  /* ---------- top bar (matches main website Navbar) ---------- */
+  .site-nav{
+    position:sticky; top:0; z-index:45;
+    background:rgba(255,255,255,.95); backdrop-filter:blur(8px);
+    border-bottom:1px solid var(--line); box-shadow:0 1px 3px rgba(15,23,42,.04);
   }
-  .brand small{ display:block; letter-spacing:.22em; font-size:.58rem; color:var(--muted); font-family:"Manrope",sans-serif; font-weight:800;}
+  .topbar{ max-width:1160px; margin:0 auto; padding:10px 18px; display:flex; align-items:center; justify-content:space-between; gap:12px; }
+  .brand-logo{ display:inline-flex; align-items:center; gap:10px; text-decoration:none; }
+  .brand-logo img{ height:34px; width:auto; object-fit:contain; display:block; }
+  .brand-pill{
+    font-size:.7rem; font-weight:800; letter-spacing:.06em; text-transform:uppercase;
+    padding:3px 9px; border-radius:999px; background:#eef2ff; color:var(--accent); border:1px solid #c7d2fe;
+  }
   .top-actions{ display:flex; gap:8px; align-items:center; }
   .icon-btn{
     border:1px solid var(--line); background:var(--card); color:var(--ink);
-    border-radius:999px; padding:0 14px; font:inherit; font-weight:800; font-size:.85rem; cursor:pointer;
+    border-radius:999px; padding:0 14px; font:inherit; font-weight:800; font-size:.84rem; cursor:pointer;
     display:inline-flex; align-items:center; gap:7px; text-decoration:none;
   }
-  .icon-btn:hover{ border-color:var(--accent); }
+  .icon-btn:hover{ border-color:var(--accent); color:var(--accent); }
   /* ---------- hero / home ---------- */
   .hero{ display:grid; grid-template-columns:1.15fr .85fr; gap:26px; align-items:center; padding:10px 0 26px; }
   .kicker{
@@ -248,13 +243,13 @@
     font:inherit; font-weight:800; cursor:pointer; border-radius:999px; padding:0 24px;
     display:inline-flex; align-items:center; gap:8px; text-decoration:none; font-size:.98rem;
   }
-  .btn.primary{ background:linear-gradient(135deg,var(--accent),#ff8a00); color:#fff; border:0; box-shadow:0 10px 24px color-mix(in srgb,var(--accent) 45%, transparent);}
+  .btn.primary{ background:linear-gradient(135deg,#4f46e5,#7c3aed); color:#fff; border:0; box-shadow:0 10px 24px rgba(79,70,229,.28);}
   .btn.ghost{ background:var(--card2); color:var(--ink); border:1.5px solid var(--line); }
-  .btn.violet{ background:var(--violet); color:#fff; border:0; }
+  .btn.violet{ background:linear-gradient(135deg,#059669,#0d9488); color:#fff; border:0; }
   .btn:hover{ filter:brightness(1.06); }
   .free-strip{
     margin-top:18px; border-radius:20px; padding:18px 20px; position:relative; z-index:1;
-    background:linear-gradient(120deg, color-mix(in srgb,var(--violet) 88%, #000), color-mix(in srgb,var(--accent) 80%, #000));
+    background:linear-gradient(120deg, #1e1b4b, #4f46e5 55%, #059669);
     color:#fff; display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; text-align:left;
   }
   .free-strip b{ font-family:"Bricolage Grotesque",sans-serif; font-size:1.15rem; display:block;}
@@ -292,7 +287,9 @@
   .toast.show{ transform:translate(-50%,0); opacity:1; visibility:visible; }
   @media (max-width:560px){
     .site-link{ display:none; }
-    .brand{ font-size:.82rem; letter-spacing:.1em; }
+    .brand-logo img{ height:28px; }
+    .brand-pill{ display:none; }
+    .topbar{ padding:8px 14px; }
     .icon-btn{ padding:0 12px; white-space:nowrap; }
     .wrap{ padding-left:14px; padding-right:14px; }
   }
@@ -313,15 +310,20 @@
 </style>
 </head>
 <body>
-<div class="wrap">
+<header class="site-nav">
   <div class="topbar">
-    <div class="brand"><span class="mark">अ</span><span>ABHIYANTRA<small>TEST SERIES</small></span></div>
+    <a class="brand-logo" href="https://abhiyantra.in?utm_source=60sec_challenge&utm_medium=game" target="_blank" rel="noopener">
+      <img src="/logo.avif" alt="Abhiyantra Logo" />
+      <span class="brand-pill">60s Challenge</span>
+    </a>
     <div class="top-actions">
       <span class="streak-pill hidden" id="homeStreakPill" title="Daily Challenge Streak">🔥 <span id="homeStreakNum">0</span>d</span>
       <button class="icon-btn" id="soundBtn" aria-pressed="true" title="Sound on/off">🔊 Sound</button>
-      <a class="icon-btn site-link" href="https://abhiyantra.in?utm_source=60sec_challenge&utm_medium=game" target="_blank" rel="noopener">abhiyantra.in ↗</a>
+      <a class="icon-btn site-link" href="https://abhiyantra.in?utm_source=60sec_challenge&utm_medium=game" target="_blank" rel="noopener">Main Site ↗</a>
     </div>
   </div>
+</header>
+<div class="wrap">
 
   <!-- ============ HOME ============ -->
   <section id="home">
@@ -341,7 +343,7 @@
         <div class="ring-box">
           <svg width="190" height="190" viewBox="0 0 190 190">
             <defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stop-color="#5b3df5"/><stop offset="100%" stop-color="#ff6a00"/>
+              <stop offset="0%" stop-color="#4f46e5"/><stop offset="100%" stop-color="#059669"/>
             </linearGradient></defs>
             <circle class="ring-track" cx="95" cy="95" r="82"></circle>
             <circle class="ring-prog" cx="95" cy="95" r="82" stroke-dasharray="515" stroke-dashoffset="64"></circle>
@@ -377,7 +379,7 @@
         <div class="hud-timer" id="hudTimer">
           <svg width="92" height="92" viewBox="0 0 92 92">
             <defs><linearGradient id="ringGrad2" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stop-color="#5b3df5"/><stop offset="100%" stop-color="#ff6a00"/>
+              <stop offset="0%" stop-color="#4f46e5"/><stop offset="100%" stop-color="#059669"/>
             </linearGradient></defs>
             <circle class="ring-track" cx="46" cy="46" r="39"></circle>
             <circle class="ring-prog" id="ringProg" cx="46" cy="46" r="39" stroke="url(#ringGrad2)" stroke-dasharray="245" stroke-dashoffset="0"></circle>
@@ -556,16 +558,16 @@ var JAM = [
 ];
 
 var TRACKS = [
-  { id:"jee",    name:"JEE Main",        badge:"JEE",  color:"linear-gradient(135deg,#ff6a00,#ff2e63)",
+  { id:"jee",    name:"JEE Main",        badge:"JEE",  color:"linear-gradient(135deg,#0891b2,#2563eb)",
     desc:"Class 11–12 Physics, Chemistry, Maths — speed hi rank hai.", bank:PCM,
     chips:["Physics","Chemistry","Maths"] },
-  { id:"boards", name:"Class 12 Boards", badge:"XII",  color:"linear-gradient(135deg,#5b3df5,#00a3ff)",
+  { id:"boards", name:"Class 12 Boards", badge:"XII",  color:"linear-gradient(135deg,#d97706,#ea580c)",
     desc:"Board-pattern PCM rapid revision, Daily Practice Test style.", bank:PCM,
     chips:["Physics","Chemistry","Maths"] },
-  { id:"gate",   name:"GATE",            badge:"GATE", color:"linear-gradient(135deg,#008f7a,#37b24d)",
+  { id:"gate",   name:"GATE",            badge:"GATE", color:"linear-gradient(135deg,#4f46e5,#7c3aed)",
     desc:"General Aptitude + Engineering Maths — har branch ke free marks.", bank:GATE,
     chips:["Aptitude","Eng. Maths"] },
-  { id:"jam",    name:"IIT JAM",         badge:"JAM",  color:"linear-gradient(135deg,#b5179e,#5b3df5)",
+  { id:"jam",    name:"IIT JAM",         badge:"JAM",  color:"linear-gradient(135deg,#7c3aed,#9333ea)",
     desc:"Biotechnology + Mathematics — JAM ke dono rang, ek minute mein.", bank:JAM,
     chips:["Biotech","Maths"] }
 ];
