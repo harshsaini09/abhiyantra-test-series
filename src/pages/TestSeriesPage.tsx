@@ -154,6 +154,11 @@ function isGateMathOrAptitudeTest(item: {
     gp === 'ALL' ||
     subj.includes('engineering mathematics') ||
     subj.includes('general aptitude') ||
+    subj.includes('probability') ||
+    subj.includes('statistics') ||
+    subj.includes('linear algebra') ||
+    subj.includes('vector space') ||
+    subj.includes('calculus') ||
     title.includes('engineering mathematics') ||
     title.includes('general aptitude')
   );
@@ -1172,63 +1177,72 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
     ? portalScopedTests.reduce((sum, t) => sum + (t.pendingGradingCount || 0), 0)
     : 0;
 
-  // Filtered test items — strictly isolated per portal
-  const filteredTests = tests
-    .filter((t) => {
-      if (onlyPendingGrading && (t.pendingGradingCount || 0) <= 0) {
-        return false;
-      }
-      if (isAcademics) {
-        if (t.examCategory !== 'OTHER') return false;
-        if (!isTeacherOrAdmin && user?.role === 'STUDENT' && user.academicClass) {
-          if (t.academicClass && t.academicClass !== 'ALL' && t.academicClass !== user.academicClass) {
-            return false;
-          }
-        }
-      } else {
-        if (t.examCategory === 'OTHER') return false;
-        if (examFilter !== 'ALL' && t.examCategory !== examFilter) {
+  // Base scoped tests (before category tab filter, used for live category counts)
+  const baseScopedTests = tests.filter((t) => {
+    if (onlyPendingGrading && (t.pendingGradingCount || 0) <= 0) {
+      return false;
+    }
+    if (isAcademics) {
+      if (t.examCategory !== 'OTHER') return false;
+      if (!isTeacherOrAdmin && user?.role === 'STUDENT' && user.academicClass) {
+        if (t.academicClass && t.academicClass !== 'ALL' && t.academicClass !== user.academicClass) {
           return false;
         }
-        const isAllowedExam =
-          isTeacherOrAdmin ||
-          !user?.targetExam ||
-          t.examCategory === user.targetExam;
-        if (!isAllowedExam) return false;
       }
+    } else {
+      if (t.examCategory === 'OTHER') return false;
+      if (examFilter !== 'ALL' && t.examCategory !== examFilter) {
+        return false;
+      }
+      const isAllowedExam =
+        isTeacherOrAdmin ||
+        !user?.targetExam ||
+        t.examCategory === user.targetExam;
+      if (!isAllowedExam) return false;
+    }
 
-      // Strict GATE Branch Isolation
-      if (examFilter === 'GATE' || t.examCategory === 'GATE') {
-        if (!isTeacherOrAdmin && user?.targetExam === 'GATE') {
-          if (!user.gateSubject) {
-            return !t.gatePaper || t.gatePaper === 'ENG_MATH' || t.gatePaper === 'ALL';
-          }
-          const studentPaper = user.gateSubject.toUpperCase();
-          const isBranchMatch =
-            !t.gatePaper ||
-            t.gatePaper === studentPaper ||
-            t.gatePaper === 'ALL' ||
-            t.gatePaper === 'ENG_MATH';
-          if (!isBranchMatch) return false;
-        } else if (isTeacherOrAdmin && examFilter === 'GATE' && gateBranchFilter !== 'ALL') {
-          const branchPaper = gateBranchFilter.toUpperCase();
-          const isBranchMatch =
-            !t.gatePaper ||
-            t.gatePaper === 'ALL' ||
-            t.gatePaper === 'ENG_MATH' ||
-            t.gatePaper === branchPaper;
-          if (!isBranchMatch) return false;
+    if (examFilter === 'GATE' || t.examCategory === 'GATE') {
+      if (!isTeacherOrAdmin && user?.targetExam === 'GATE') {
+        if (!user.gateSubject) {
+          return !t.gatePaper || t.gatePaper === 'ENG_MATH' || t.gatePaper === 'ALL';
         }
+        const studentPaper = user.gateSubject.toUpperCase();
+        const isBranchMatch =
+          !t.gatePaper ||
+          t.gatePaper === studentPaper ||
+          t.gatePaper === 'ALL' ||
+          t.gatePaper === 'ENG_MATH';
+        if (!isBranchMatch) return false;
+      } else if (isTeacherOrAdmin && examFilter === 'GATE' && gateBranchFilter !== 'ALL') {
+        const branchPaper = gateBranchFilter.toUpperCase();
+        const isBranchMatch =
+          !t.gatePaper ||
+          t.gatePaper === 'ALL' ||
+          t.gatePaper === 'ENG_MATH' ||
+          t.gatePaper === branchPaper;
+        if (!isBranchMatch) return false;
       }
+    }
 
-      const matchesCat = isAcademics || selectedCategory === 'ALL' || t.category === selectedCategory;
-      const matchesQuery =
-        searchQuery.trim() === '' ||
-        t.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (t.subject && t.subject.toLowerCase().includes(searchQuery.toLowerCase())) ||
-        (t.description && t.description.toLowerCase().includes(searchQuery.toLowerCase()));
-      return matchesCat && matchesQuery;
-    })
+    const matchesQuery =
+      searchQuery.trim() === '' ||
+      t.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (t.subject && t.subject.toLowerCase().includes(searchQuery.toLowerCase())) ||
+      (t.description && t.description.toLowerCase().includes(searchQuery.toLowerCase()));
+    return matchesQuery;
+  });
+
+  const categoryCounts = {
+    ALL: baseScopedTests.length,
+    FULL_MOCK: baseScopedTests.filter((t) => t.category === 'FULL_MOCK').length,
+    SUBJECT_PACK: baseScopedTests.filter((t) => t.category === 'SUBJECT_PACK').length,
+    TOPIC_TEST: baseScopedTests.filter((t) => t.category === 'TOPIC_TEST').length,
+    RANK_PUSH: baseScopedTests.filter((t) => t.category === 'RANK_PUSH').length,
+  };
+
+  // Filtered test items — strictly isolated per portal
+  const filteredTests = baseScopedTests
+    .filter((t) => isAcademics || selectedCategory === 'ALL' || t.category === selectedCategory)
     .sort((a, b) => {
       if (onlyPendingGrading) {
         return (b.pendingGradingCount || 0) - (a.pendingGradingCount || 0);
@@ -1529,17 +1543,32 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
             {!isAcademics && (
               <div className="flex flex-wrap items-center gap-1.5">
                 {[
-                  { id: 'ALL', label: 'All Series' },
-                  { id: 'FULL_MOCK', label: examFilter === 'JEE_MAINS' ? 'Full Mocks (75 Qs)' : examFilter === 'IIT_JAM' ? 'Full Mocks (60 Qs)' : 'Full Mocks (65 Qs)' },
-                  { id: 'SUBJECT_PACK', label: 'Subject Packs' },
-                  { id: 'TOPIC_TEST', label: 'Chapter Tests' },
+                  { id: 'ALL', label: `All Series (${categoryCounts.ALL})` },
+                  {
+                    id: 'FULL_MOCK',
+                    label: `${
+                      examFilter === 'JEE_MAINS'
+                        ? 'Full Mocks (75 Qs)'
+                        : examFilter === 'IIT_JAM'
+                        ? 'Full Mocks (60 Qs)'
+                        : 'Full Mocks (65 Qs)'
+                    } (${categoryCounts.FULL_MOCK})`,
+                  },
+                  { id: 'SUBJECT_PACK', label: `Subject Packs (${categoryCounts.SUBJECT_PACK})` },
+                  { id: 'TOPIC_TEST', label: `Topic Tests (${categoryCounts.TOPIC_TEST})` },
                   ...(isTeacherOrAdmin || hasRankPushAccess(user)
-                    ? [{ id: 'RANK_PUSH', label: '🔥 Rank Push' }]
+                    ? [{ id: 'RANK_PUSH', label: `🔥 Rank Push (${categoryCounts.RANK_PUSH})` }]
                     : []),
                 ].map((cat) => (
                   <button
                     key={cat.id}
-                    onClick={() => setSelectedCategory(cat.id)}
+                    onClick={() => {
+                      setSelectedCategory(cat.id);
+                      setGateSectionTab('ALL');
+                      setMathSubjectTab('ALL');
+                      setCoreSubjectTab('ALL');
+                      setStreamSubjectTab('ALL');
+                    }}
                     className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                       selectedCategory === cat.id
                         ? 'bg-indigo-600 text-white shadow-xs'
