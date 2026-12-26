@@ -1,7 +1,7 @@
-const SHELL_CACHE = 'abhiyantra-shell-v2';
-const CATALOG_CACHE = 'abhiyantra-catalog-v2';
+const SHELL_CACHE = 'abhiyantra-shell-v3';
+const CATALOG_CACHE = 'abhiyantra-catalog-v3';
 
-const CORE_PRECACHE = ['/', '/logo.avif', '/favicon.svg', '/manifest.webmanifest'];
+const CORE_PRECACHE = ['/logo.avif', '/favicon.svg', '/manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -65,10 +65,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 1. Page navigations: Network-first with offline app-shell fallback
+  // 1. Page navigations: Network-first (no-store) with offline fallback so stale HTML never points to deleted chunks
   if (req.mode === 'navigate') {
     event.respondWith(
-      fetch(req)
+      fetch(req, { cache: 'no-store' })
         .then((res) => {
           if (res && res.status === 200) {
             const copy = res.clone();

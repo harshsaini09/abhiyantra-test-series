@@ -198,8 +198,8 @@ export default function App() {
     <div className="min-h-screen bg-slate-50 w-full max-w-full overflow-x-clip">
       <ScrollToTop />
       <NetworkResilienceBar />
-      <ExamOnboardingModal />
       <AppErrorBoundary>
+        <ExamOnboardingModal />
         <Suspense fallback={<PageLoaderFallback />}>
           <Routes>
           <Route path="/" element={<HomeHubPage />} />
