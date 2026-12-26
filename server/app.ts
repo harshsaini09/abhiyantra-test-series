@@ -163,6 +163,159 @@ const handleHealth = (_req: Request, res: Response) => {
 app.get('/api/health', handleHealth);
 app.get('/health', handleHealth);
 
+// ─── 1b. Public 60-Second Challenge Question Feed (Strictly Exam-Tag Isolated & Cached) ───
+type ChallengeTuple = [string, string, string[], number, string];
+const challengeCache = new Map<string, { data: ChallengeTuple[]; ts: number }>();
+const CHALLENGE_CACHE_TTL_MS = 10 * 60 * 1000;
+
+function formatShortChallengeExplanation(sol?: string | null): string {
+  const cleaned = String(sol || '')
+    .replace(/\*\*(?:Concept\s*&\s*Formula|Step-by-Step Solution|Step\s*\d+[^:]*):\*\*/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!cleaned) return 'Review the concept in Abhiyantra Question Bank.';
+  return cleaned.length > 220 ? `${cleaned.slice(0, 217).trim()}...` : cleaned;
+}
+
+function toChallengeTuples(
+  rows: Array<{
+    questionText: string;
+    optionsJson: string | null;
+    answerJson: string;
+    solution: string | null;
+    subject: { name: string };
+  }>,
+  limit: number = 80
+): ChallengeTuple[] {
+  const result: ChallengeTuple[] = [];
+  for (const row of rows) {
+    const qText = (row.questionText || '').trim();
+    if (!qText || qText.length > 260 || qText.includes('$$') || qText.includes('\\begin{')) continue;
+    let opts: unknown = [];
+    try {
+      opts = JSON.parse(row.optionsJson || '[]');
+    } catch {
+      continue;
+    }
+    if (!Array.isArray(opts) || opts.length !== 4) continue;
+    const cleanOpts = opts.map((o) => String(o ?? '').trim());
+    if (cleanOpts.some((o) => !o || o.length > 110)) continue;
+
+    let ans: unknown = null;
+    try {
+      ans = JSON.parse(row.answerJson || 'null');
+    } catch {
+      continue;
+    }
+    if (typeof ans !== 'number' || !Number.isInteger(ans) || ans < 0 || ans > 3) continue;
+
+    result.push([
+      row.subject.name,
+      qText,
+      cleanOpts,
+      ans,
+      formatShortChallengeExplanation(row.solution),
+    ]);
+    if (result.length >= limit) break;
+  }
+  return result;
+}
+
+app.get('/api/challenge/questions', async (req: Request, res: Response) => {
+  const track = String(req.query.track || 'jee').toLowerCase().trim();
+  if (!['jee', 'boards', 'gate', 'jam'].includes(track)) {
+    res.status(400).json({ error: 'Invalid track. Must be jee, boards, gate, or jam.' });
+    return;
+  }
+
+  res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=600, stale-while-revalidate=600');
+
+  const cached = challengeCache.get(track);
+  if (cached && Date.now() - cached.ts < CHALLENGE_CACHE_TTL_MS) {
+    res.json({ track, source: 'question-bank', questions: cached.data });
+    return;
+  }
+
+  if (!isDbConfigured || !prisma) {
+    res.json({ track, source: 'fallback', questions: [] });
+    return;
+  }
+
+  try {
+    const selectFields = {
+      questionText: true,
+      optionsJson: true,
+      answerJson: true,
+      solution: true,
+      subject: { select: { name: true } },
+    } as const;
+
+    let tuples: ChallengeTuple[] = [];
+
+    if (track === 'gate') {
+      const rows = await prisma.question.findMany({
+        where: { isArchived: false, type: 'MCQ', imageUrl: null, subject: { examCategory: 'GATE' } },
+        select: selectFields,
+        orderBy: { id: 'asc' },
+        take: 400,
+      });
+      tuples = toChallengeTuples(rows, 80);
+    } else if (track === 'jam') {
+      const rows = await prisma.question.findMany({
+        where: { isArchived: false, type: 'MCQ', imageUrl: null, subject: { examCategory: 'IIT_JAM' } },
+        select: selectFields,
+        orderBy: { id: 'asc' },
+        take: 350,
+      });
+      tuples = toChallengeTuples(rows, 80);
+    } else if (track === 'boards') {
+      const rows = await prisma.question.findMany({
+        where: {
+          isArchived: false,
+          type: 'MCQ',
+          imageUrl: null,
+          subject: { examCategory: 'OTHER', name: { in: ['Physics', 'Chemistry', 'Mathematics', 'Biology'] } },
+        },
+        select: selectFields,
+        orderBy: { id: 'asc' },
+        take: 350,
+      });
+      tuples = toChallengeTuples(rows, 80);
+    } else {
+      // JEE Main: strictly JEE_MAINS tagged questions first, supplemented by Class 12 PCM (Physics/Chemistry/Mathematics) if < 30
+      const jeeRows = await prisma.question.findMany({
+        where: { isArchived: false, type: 'MCQ', imageUrl: null, subject: { examCategory: 'JEE_MAINS' } },
+        select: selectFields,
+        orderBy: { id: 'asc' },
+        take: 200,
+      });
+      tuples = toChallengeTuples(jeeRows, 80);
+      if (tuples.length < 30) {
+        const pcmRows = await prisma.question.findMany({
+          where: {
+            isArchived: false,
+            type: 'MCQ',
+            imageUrl: null,
+            subject: { examCategory: 'OTHER', name: { in: ['Physics', 'Chemistry', 'Mathematics'] } },
+          },
+          select: selectFields,
+          orderBy: { id: 'asc' },
+          take: 350,
+        });
+        const existingSet = new Set(tuples.map((t) => t[1]));
+        const extra = toChallengeTuples(pcmRows, 80 - tuples.length).filter((t) => !existingSet.has(t[1]));
+        tuples = [...tuples, ...extra];
+      }
+    }
+
+    challengeCache.set(track, { data: tuples, ts: Date.now() });
+    res.json({ track, source: 'question-bank', questions: tuples });
+  } catch (err) {
+    console.error('Error fetching challenge questions:', err);
+    res.json({ track, source: 'fallback', questions: [] });
+  }
+});
+
 // ─── 2. Ingest Questions ───
 const handleIngest = async (req: Request, res: Response) => {
   try {

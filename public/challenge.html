@@ -20,6 +20,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Manrope:wght@500;600;700;800&family=JetBrains+Mono:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"></script>
 <style>
   button, a.btn { min-height: 2.75rem; }
   body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
@@ -235,7 +238,8 @@
   .result-grid .stat{ text-align:center; }
   .subj-bars{ text-align:left; margin:20px 0 4px; position:relative; z-index:1;}
   .subj-bars h4{ margin:0 0 10px; font-size:.8rem; letter-spacing:.16em; text-transform:uppercase; color:var(--muted);}
-  .bar-row{ display:grid; grid-template-columns:110px 1fr 52px; gap:10px; align-items:center; margin-bottom:8px; font-weight:800; font-size:.9rem;}
+  .bar-row{ display:grid; grid-template-columns:minmax(110px, 165px) 1fr 52px; gap:10px; align-items:center; margin-bottom:8px; font-weight:800; font-size:.9rem;}
+  .bar-row > span:first-child{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .bar{ height:10px; background:var(--card2); border:1px solid var(--line); border-radius:99px; overflow:hidden;}
   .bar i{ display:block; height:100%; background:linear-gradient(90deg,var(--teal),var(--violet)); border-radius:99px;}
   .bar-row .frac{ font-family:"JetBrains Mono",monospace; text-align:right; color:var(--muted);}
@@ -543,8 +547,32 @@ var TRACKS = [
 /* ================= STATE ================= */
 var mode = "daily";               // daily | practice
 var best = {};                    // session best per track
+var liveBanks = {};               // cached Question Bank tuples per track
 var G = null;                     // live game state
 var soundOn = true, audioCtx = null;
+
+function renderMath(el){
+  if (!el || typeof window.renderMathInElement !== "function") return;
+  try{
+    window.renderMathInElement(el, {
+      delimiters: [
+        { left: "$$", right: "$$", display: false },
+        { left: "$", right: "$", display: false },
+        { left: "\\(", right: "\\)", display: false },
+        { left: "\\[", right: "\\]", display: false }
+      ],
+      throwOnError: false
+    });
+  }catch(e){}
+}
+
+function escapeHtml(str){
+  return String(str == null ? "" : str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
 
 function $(id){ return document.getElementById(id); }
 function todayStr(){
@@ -621,35 +649,67 @@ function show(id){
 }
 
 /* ================= GAME ================= */
+function loadTrackBank(track, cb){
+  if (liveBanks[track.id] && liveBanks[track.id].length){
+    cb(liveBanks[track.id]);
+    return;
+  }
+  fetch("/api/challenge/questions?track=" + encodeURIComponent(track.id))
+    .then(function(r){ return r.ok ? r.json() : null; })
+    .then(function(data){
+      if (data && Array.isArray(data.questions) && data.questions.length){
+        liveBanks[track.id] = data.questions;
+        cb(data.questions);
+      } else {
+        cb(track.bank);
+      }
+    })
+    .catch(function(){
+      cb(track.bank);
+    });
+}
+
 function startGame(trackId){
   var track = TRACKS.filter(function(t){ return t.id === trackId; })[0];
-  var rng = mode === "daily" ? seededRng(todayStr() + "|" + trackId) : Math.random;
-  var pool = shuffle(track.bank, rng).map(function(q){
-    var order = shuffle([0,1,2,3], rng);
-    return {
-      subject:q[0], text:q[1],
-      options: order.map(function(i){ return q[2][i]; }),
-      answer: order.indexOf(q[3]),
-      explain: q[4]
-    };
-  });
-  G = {
-    track:track, pool:pool, idx:0, score:0, streak:0, bestStreak:0,
-    correct:0, attempted:0, skips:3, fifty:true, extraTime:true,
-    locked:false, over:false, endAt:0, timer:null, lastTickSec:99,
-    log:[], bySubject:{}
-  };
   show("game");
-  $("lifeFifty").disabled = false;
-  $("lifeTime").disabled = false;
-  $("lifeSkip").disabled = false;
-  $("skipCnt").textContent = "×3";
-  updateHud();
-  countdown(function(){
-    G.endAt = Date.now() + 60000;
-    renderQuestion();
-    G.timer = setInterval(tick, 47);
-    tick();
+  $("qSubject").textContent = track.name;
+  $("qNo").textContent = "Loading questions...";
+  $("qMult").textContent = "";
+  $("qText").textContent = "Question Bank se sawal load ho rahe hain...";
+  $("options").innerHTML = "";
+  $("feedback").textContent = "";
+  $("lifeFifty").disabled = true;
+  $("lifeTime").disabled = true;
+  $("lifeSkip").disabled = true;
+
+  loadTrackBank(track, function(rawBank){
+    var rng = mode === "daily" ? seededRng(todayStr() + "|" + trackId) : Math.random;
+    var pool = shuffle(rawBank, rng).map(function(q){
+      var order = shuffle([0,1,2,3], rng);
+      return {
+        subject:q[0], text:q[1],
+        options: order.map(function(i){ return q[2][i]; }),
+        answer: order.indexOf(q[3]),
+        explain: q[4]
+      };
+    });
+    G = {
+      track:track, pool:pool, idx:0, score:0, streak:0, bestStreak:0,
+      correct:0, attempted:0, skips:3, fifty:true, extraTime:true,
+      locked:false, over:false, endAt:0, timer:null, lastTickSec:99,
+      log:[], bySubject:{}
+    };
+    $("lifeFifty").disabled = false;
+    $("lifeTime").disabled = false;
+    $("lifeSkip").disabled = false;
+    $("skipCnt").textContent = "×3";
+    updateHud();
+    countdown(function(){
+      G.endAt = Date.now() + 60000;
+      renderQuestion();
+      G.timer = setInterval(tick, 47);
+      tick();
+    });
   });
 }
 
@@ -690,11 +750,13 @@ function renderQuestion(){
   $("feedback").className = "feedback";
   var keys = ["A","B","C","D"];
   $("options").innerHTML = q.options.map(function(o, i){
-    return '<button class="opt" data-i="'+i+'"><span class="key">'+keys[i]+'</span><span>'+o+'</span></button>';
+    return '<button class="opt" data-i="'+i+'"><span class="key">'+keys[i]+'</span><span>'+escapeHtml(o)+'</span></button>';
   }).join("");
   Array.prototype.forEach.call(document.querySelectorAll(".opt"), function(el){
     el.addEventListener("click", function(){ answer(parseInt(el.getAttribute("data-i"), 10)); });
   });
+  renderMath($("qText"));
+  renderMath($("options"));
   updateHud();
 }
 
@@ -752,6 +814,7 @@ function answer(i){
     opts[q.answer].classList.add("correct");
     fb.textContent = "Galat! Sahi jawab: " + q.options[q.answer];
     fb.className = "feedback bad";
+    renderMath(fb);
     scorePop("−5", true);
     beep(190, .22, "sawtooth", .07);
     record(q, "wrong", i);
@@ -871,13 +934,14 @@ function endGame(){
   } else {
     rev += '<p class="sub">Ye ' + misses.length + ' sawal reh gaye. Sahi jawab aur wajah dono diye hain:</p>';
     misses.forEach(function(l){
-      var yours = l.outcome === "skipped" ? "Skip kiya" : "Tumhara jawab: " + l.q.options[l.chosen];
-      rev += '<div class="rev-item"><p class="rq">' + l.q.text + '</p>'
+      var yours = l.outcome === "skipped" ? "Skip kiya" : "Tumhara jawab: " + escapeHtml(l.q.options[l.chosen]);
+      rev += '<div class="rev-item"><p class="rq">' + escapeHtml(l.q.text) + '</p>'
            + '<p class="ra"><span class="yours">' + yours + '</span><br>'
-           + '<span class="right">Sahi jawab: ' + l.q.options[l.q.answer] + '</span> — ' + l.q.explain + '</p></div>';
+           + '<span class="right">Sahi jawab: ' + escapeHtml(l.q.options[l.q.answer]) + '</span> — ' + escapeHtml(l.q.explain) + '</p></div>';
     });
   }
   $("review").innerHTML = rev;
+  renderMath($("review"));
   show("result");
   if (G.correct >= 8) confetti();
 }
