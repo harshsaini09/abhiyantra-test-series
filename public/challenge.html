@@ -268,6 +268,19 @@
   .rev-item .ra{ margin:0; font-weight:700; font-size:.93rem; line-height:1.55; color:var(--muted);}
   .rev-item .ra .yours{ color:var(--bad); } .rev-item .ra .right{ color:var(--good); }
   .all-clear{ background:var(--good-bg); border:1px solid var(--good); border-radius:18px; padding:18px; font-weight:800; text-align:center;}
+  .lb-box{ margin-top:20px; background:var(--card2); border:1px solid var(--line); border-radius:18px; padding:16px; text-align:left; position:relative; z-index:1; }
+  .lb-head{ display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; flex-wrap:wrap; }
+  .lb-head h4{ margin:0; font-size:.82rem; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); }
+  .lb-head .lb-meta{ font-size:.8rem; font-weight:800; color:var(--accent); }
+  .lb-form{ display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap; }
+  .lb-form input{ flex:1; min-width:170px; min-height:2.6rem; border-radius:999px; border:1.5px solid var(--line); background:var(--card); color:var(--ink); padding:0 14px; font:inherit; font-weight:700; font-size:.9rem; }
+  .lb-form input:focus{ outline:none; border-color:var(--violet); }
+  .lb-list{ display:grid; gap:6px; }
+  .lb-row{ display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 12px; border-radius:12px; background:var(--card); border:1px solid var(--line); font-weight:800; font-size:.88rem; }
+  .lb-row .lb-name{ display:flex; align-items:center; gap:8px; min-width:0; }
+  .lb-row .lb-rank{ font-family:"JetBrains Mono",monospace; color:var(--accent); width:24px; flex:0 0 auto; }
+  .lb-row .lb-score{ font-family:"JetBrains Mono",monospace; color:var(--violet); flex:0 0 auto; }
+  .streak-pill{ border:1px solid color-mix(in srgb,var(--accent) 45%, var(--line)); background:color-mix(in srgb,var(--accent) 12%, var(--card)); color:var(--accent); border-radius:999px; padding:0 12px; font-weight:800; font-size:.82rem; min-height:2.75rem; display:inline-flex; align-items:center; gap:5px; }
   footer{ text-align:center; color:var(--muted); font-weight:600; font-size:.88rem; margin-top:36px; line-height:1.6;}
   footer a{ color:var(--accent); font-weight:800; text-decoration:none; padding:6px 2px; display:inline-block;}
   .toast{
@@ -304,8 +317,9 @@
   <div class="topbar">
     <div class="brand"><span class="mark">अ</span><span>ABHIYANTRA<small>TEST SERIES</small></span></div>
     <div class="top-actions">
+      <span class="streak-pill hidden" id="homeStreakPill" title="Daily Challenge Streak">🔥 <span id="homeStreakNum">0</span>d</span>
       <button class="icon-btn" id="soundBtn" aria-pressed="true" title="Sound on/off">🔊 Sound</button>
-      <a class="icon-btn site-link" href="https://abhiyantra.in" target="_blank" rel="noopener">abhiyantra.in ↗</a>
+      <a class="icon-btn site-link" href="https://abhiyantra.in?utm_source=60sec_challenge&utm_medium=game" target="_blank" rel="noopener">abhiyantra.in ↗</a>
     </div>
   </div>
 
@@ -416,12 +430,24 @@
         <div class="subj-bars" id="subjBars"></div>
         <div class="cta-row">
           <button class="btn primary" id="againBtn">↻ Phir se khelo</button>
-          <button class="btn violet" id="copyBtn">📋 Score copy karo</button>
+          <button class="btn violet" id="storyBtn">📸 Story Card</button>
+          <button class="btn ghost" id="copyBtn">📋 Score copy karo</button>
           <button class="btn ghost" id="changeBtn">Exam badlo</button>
         </div>
+        <div class="lb-box hidden" id="dailyBoard">
+          <div class="lb-head">
+            <h4>🏆 Today's Daily Leaderboard</h4>
+            <span class="lb-meta" id="lbMeta">Loading...</span>
+          </div>
+          <form class="lb-form" id="lbForm">
+            <input type="text" id="lbNameInput" maxlength="20" placeholder="Apna naam ya @insta likho..." required />
+            <button type="submit" class="btn primary" id="lbSubmitBtn">Save Rank</button>
+          </form>
+          <div class="lb-list" id="lbList"></div>
+        </div>
         <div class="free-strip">
-          <div><b>Roz ek FREE Daily Practice Test</b><span>Physics + Chemistry + Maths, highest-probability questions — bilkul ₹0.</span></div>
-          <a class="btn" href="https://abhiyantra.in" target="_blank" rel="noopener">abhiyantra.in ↗</a>
+          <div><b>Roz ek FREE Daily Practice Test</b><span id="freeStripDesc">Physics + Chemistry + Maths, highest-probability questions — bilkul ₹0.</span></div>
+          <a class="btn" id="freeTestCta" href="https://abhiyantra.in?utm_source=60sec_challenge&utm_medium=game" target="_blank" rel="noopener">abhiyantra.in ↗</a>
         </div>
       </div>
       <div class="review" id="review"></div>
@@ -430,7 +456,7 @@
 
   <footer>
     Abhiyantra Test Series — JEE Main · Class 12 Boards · GATE · IIT JAM<br>
-    <a href="https://abhiyantra.in" target="_blank" rel="noopener">abhiyantra.in par free test do ↗</a>
+    <a id="footerCta" href="https://abhiyantra.in?utm_source=60sec_challenge&utm_medium=game" target="_blank" rel="noopener">abhiyantra.in par free test do ↗</a>
   </footer>
 </div>
 
@@ -545,11 +571,48 @@ var TRACKS = [
 ];
 
 /* ================= STATE ================= */
+var BEST_STORAGE_KEY = "abhiyantra_challenge_best_v1";
+var STREAK_STORAGE_KEY = "abhiyantra_challenge_streak_v1";
 var mode = "daily";               // daily | practice
-var best = {};                    // session best per track
+var best = (function(){ try{ return JSON.parse(localStorage.getItem(BEST_STORAGE_KEY) || "{}") || {}; }catch(e){ return {}; } })();
+var dailyStreak = (function(){ try{ return JSON.parse(localStorage.getItem(STREAK_STORAGE_KEY) || "{\"count\":0,\"lastDate\":\"\"}") || {count:0,lastDate:""}; }catch(e){ return {count:0,lastDate:""}; } })();
 var liveBanks = {};               // cached Question Bank tuples per track
 var G = null;                     // live game state
 var soundOn = true, audioCtx = null;
+var lbSubmittedThisRun = false;
+
+function haptic(pattern){
+  try{ if (navigator.vibrate) navigator.vibrate(pattern); }catch(e){}
+}
+
+function saveBestScore(trackId, scoreVal){
+  if (best[trackId] == null || scoreVal > best[trackId]){
+    best[trackId] = scoreVal;
+    try{ localStorage.setItem(BEST_STORAGE_KEY, JSON.stringify(best)); }catch(e){}
+  }
+}
+
+function recordDailyStreak(){
+  var today = todayStr();
+  if (dailyStreak.lastDate === today) return;
+  var yest = new Date(Date.now() - 86400000);
+  var yestStr = yest.getFullYear() + "-" + (yest.getMonth()+1) + "-" + yest.getDate();
+  dailyStreak = {
+    count: dailyStreak.lastDate === yestStr ? (dailyStreak.count || 0) + 1 : 1,
+    lastDate: today
+  };
+  try{ localStorage.setItem(STREAK_STORAGE_KEY, JSON.stringify(dailyStreak)); }catch(e){}
+}
+
+function ctaUrlForTrack(trackId){
+  var base = "https://abhiyantra.in";
+  var utm = "utm_source=60sec_challenge&utm_medium=game&utm_campaign=" + encodeURIComponent(trackId || "general");
+  if (trackId === "jee") return base + "/test-series?exam=JEE_MAINS&" + utm;
+  if (trackId === "gate") return base + "/test-series?exam=GATE&" + utm;
+  if (trackId === "jam") return base + "/test-series?exam=IIT_JAM&" + utm;
+  if (trackId === "boards") return base + "/academics/test-series?" + utm;
+  return base + "?" + utm;
+}
 
 function renderMath(el){
   if (!el || typeof window.renderMathInElement !== "function") return;
@@ -625,6 +688,12 @@ function renderHome(){
     : "Har baar naye random sawal — bina pressure ke practice.";
   $("modeDaily").setAttribute("aria-pressed", String(mode==="daily"));
   $("modePractice").setAttribute("aria-pressed", String(mode==="practice"));
+  if (dailyStreak && dailyStreak.count > 0){
+    $("homeStreakNum").textContent = dailyStreak.count;
+    $("homeStreakPill").classList.remove("hidden");
+  } else {
+    $("homeStreakPill").classList.add("hidden");
+  }
 
   var html = "";
   TRACKS.forEach(function(t){
@@ -800,6 +869,7 @@ function answer(i){
     fb.textContent = "Sahi jawab! +" + pts + (G.streak >= 3 ? "  🔥 streak ×" + multiplier() : "");
     fb.className = "feedback good";
     scorePop("+" + pts, false);
+    haptic(20);
     beep(740, .12); setTimeout(function(){ beep(990, .14); }, 90);
     record(q, "correct", i);
     if (G.streak > 0 && G.streak % 5 === 0){
@@ -816,6 +886,7 @@ function answer(i){
     fb.className = "feedback bad";
     renderMath(fb);
     scorePop("−5", true);
+    haptic([35, 30, 35]);
     beep(190, .22, "sawtooth", .07);
     record(q, "wrong", i);
   }
@@ -901,12 +972,51 @@ function rankFor(correct){
   return ["🌱 Pehla Kadam", "Har topper yahin se shuru karta hai. Ek aur round khelo, score badhega pakka!"];
 }
 
+function renderLeaderboardList(rows){
+  if (!rows || !rows.length){
+    $("lbList").innerHTML = '<div style="color:var(--muted);font-weight:700;font-size:.86rem;">Aaj ke pehle player bano — apna score save karo!</div>';
+    return;
+  }
+  $("lbList").innerHTML = rows.map(function(r, idx){
+    return '<div class="lb-row"><span class="lb-name"><span class="lb-rank">#' + (idx+1) + '</span><span>' + escapeHtml(r.playerName) + '</span></span><span class="lb-score">' + r.score + ' pts · ' + r.correct + '✓</span></div>';
+  }).join("");
+}
+
+function loadLeaderboard(trackId){
+  $("lbMeta").textContent = "Loading...";
+  fetch("/api/challenge/leaderboard?track=" + encodeURIComponent(trackId))
+    .then(function(r){ return r.ok ? r.json() : null; })
+    .then(function(data){
+      if (!data) return;
+      $("lbMeta").textContent = (data.totalPlayers || 0) + " players today";
+      renderLeaderboardList(data.leaderboard || []);
+    })
+    .catch(function(){ $("lbMeta").textContent = "Offline"; });
+}
+
 function endGame(){
   if (!G || G.over) return;
   G.over = true;
   clearInterval(G.timer);
   beep(660, .18); setTimeout(function(){ beep(880, .22); }, 160);
-  if (best[G.track.id] == null || G.score > best[G.track.id]) best[G.track.id] = G.score;
+  saveBestScore(G.track.id, G.score);
+  if (mode === "daily") recordDailyStreak();
+  lbSubmittedThisRun = false;
+
+  var ctaHref = ctaUrlForTrack(G.track.id);
+  $("freeTestCta").href = ctaHref;
+  $("footerCta").href = ctaHref;
+  $("freeStripDesc").textContent = G.track.name + " ke full-length mocks aur free Daily Practice Tests — bilkul ₹0.";
+
+  if (mode === "daily"){
+    $("dailyBoard").classList.remove("hidden");
+    $("lbForm").classList.remove("hidden");
+    $("lbSubmitBtn").disabled = false;
+    $("lbSubmitBtn").textContent = "Save Rank";
+    loadLeaderboard(G.track.id);
+  } else {
+    $("dailyBoard").classList.add("hidden");
+  }
 
   var rank = rankFor(G.correct);
   $("resultKicker").textContent = "Time up! · " + G.track.name + (mode === "daily" ? " · Daily Challenge" : " · Practice");
@@ -948,6 +1058,120 @@ function endGame(){
 
 $("againBtn").addEventListener("click", function(){ if (G) startGame(G.track.id); });
 $("changeBtn").addEventListener("click", function(){ renderHome(); show("home"); });
+$("lbForm").addEventListener("submit", function(e){
+  e.preventDefault();
+  if (!G || lbSubmittedThisRun) return;
+  var nameVal = ($("lbNameInput").value || "").trim();
+  if (nameVal.length < 2){ toast("Kam se kam 2 letters ka naam likho!"); return; }
+  $("lbSubmitBtn").disabled = true;
+  $("lbSubmitBtn").textContent = "Saving...";
+  fetch("/api/challenge/score", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      track: G.track.id,
+      playerName: nameVal,
+      score: G.score,
+      correct: G.correct,
+      bestStreak: G.bestStreak
+    })
+  })
+    .then(function(r){ return r.ok ? r.json() : null; })
+    .then(function(data){
+      if (!data){ $("lbSubmitBtn").disabled = false; $("lbSubmitBtn").textContent = "Save Rank"; toast("Score save nahi ho paya."); return; }
+      lbSubmittedThisRun = true;
+      $("lbForm").classList.add("hidden");
+      $("lbMeta").textContent = "Rank #" + data.rank + " of " + data.totalPlayers + " · Top " + data.topPercentile + "%!";
+      renderLeaderboardList(data.leaderboard || []);
+      toast("Rank #" + data.rank + " saved! 🏆");
+    })
+    .catch(function(){ $("lbSubmitBtn").disabled = false; $("lbSubmitBtn").textContent = "Save Rank"; toast("Network error."); });
+});
+
+$("storyBtn").addEventListener("click", function(){
+  if (!G) return;
+  var canvas = document.createElement("canvas");
+  canvas.width = 1080; canvas.height = 1920;
+  var ctx = canvas.getContext("2d");
+
+  var grad = ctx.createLinearGradient(0, 0, 1080, 1920);
+  grad.addColorStop(0, "#0b1026");
+  grad.addColorStop(0.55, "#19174a");
+  grad.addColorStop(1, "#2a1238");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 1080, 1920);
+
+  ctx.strokeStyle = "rgba(255,255,255,0.06)";
+  ctx.lineWidth = 2;
+  for (var gx = 0; gx < 1080; gx += 60){ ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, 1920); ctx.stroke(); }
+  for (var gy = 0; gy < 1920; gy += 60){ ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(1080, gy); ctx.stroke(); }
+
+  ctx.fillStyle = "#ff6a00";
+  ctx.font = "800 42px Manrope, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("ABHIYANTRA · 60 SECOND CHALLENGE", 540, 220);
+
+  ctx.fillStyle = "rgba(255,255,255,0.12)";
+  ctx.fillRect(290, 270, 500, 74);
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "800 36px Manrope, sans-serif";
+  ctx.fillText(G.track.name.toUpperCase() + (mode === "daily" ? " · DAILY" : ""), 540, 320);
+
+  var rank = rankFor(G.correct);
+  ctx.fillStyle = "#ffc233";
+  ctx.font = "800 68px Manrope, sans-serif";
+  ctx.fillText(rank[0], 540, 520);
+
+  ctx.fillStyle = "#ff7a1a";
+  ctx.font = "800 220px monospace";
+  ctx.fillText(String(G.score), 540, 820);
+  ctx.fillStyle = "#a3abd0";
+  ctx.font = "800 38px Manrope, sans-serif";
+  ctx.fillText("POINTS IN 60 SECONDS", 540, 890);
+
+  var acc = G.attempted ? Math.round(G.correct / G.attempted * 100) + "%" : "0%";
+  var stats = [
+    ["SAHI JAWAB", String(G.correct)],
+    ["ACCURACY", acc],
+    ["BEST STREAK", G.bestStreak + " 🔥"]
+  ];
+  stats.forEach(function(st, i){
+    var bx = 110 + i * 295;
+    ctx.fillStyle = "rgba(255,255,255,0.08)";
+    ctx.fillRect(bx, 1020, 270, 210);
+    ctx.fillStyle = "#a3abd0";
+    ctx.font = "800 26px Manrope, sans-serif";
+    ctx.fillText(st[0], bx + 135, 1090);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "800 64px monospace";
+    ctx.fillText(st[1], bx + 135, 1175);
+  });
+
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "800 44px Manrope, sans-serif";
+  ctx.fillText("60 second mein mujhe hara sakte ho?", 540, 1460);
+
+  ctx.fillStyle = "#ff6a00";
+  ctx.fillRect(190, 1520, 700, 110);
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "800 46px Manrope, sans-serif";
+  ctx.fillText("abhiyantra.in/challenge", 540, 1592);
+
+  canvas.toBlob(function(blob){
+    if (!blob) return;
+    var file = new File([blob], "abhiyantra-60s-score.png", { type: "image/png" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })){
+      navigator.share({ files: [file], title: "Abhiyantra 60 Second Challenge", text: "Khelo: https://abhiyantra.in/challenge" }).catch(function(){});
+      return;
+    }
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "abhiyantra-60s-score.png";
+    a.click();
+    toast("Story Card download ho gaya! Instagram par share karo 📸");
+  }, "image/png");
+});
+
 $("copyBtn").addEventListener("click", function(){
   if (!G) return;
   var d = new Date().toLocaleDateString("en-IN", { day:"numeric", month:"long" });

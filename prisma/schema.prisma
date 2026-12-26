@@ -470,3 +470,16 @@ model YoutubeChannelConnection {
   updatedAt        DateTime @updatedAt
 }
 
+model ChallengeScore {
+  id         String   @id @default(cuid())
+  dayKey     String   // IST YYYY-MM-DD
+  track      String   // "jee" | "boards" | "gate" | "jam"
+  playerName String
+  score      Int
+  correct    Int
+  bestStreak Int
+  createdAt  DateTime @default(now())
+
+  @@index([dayKey, track, score(sort: Desc)])
+}
+

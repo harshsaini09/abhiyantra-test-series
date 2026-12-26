@@ -163,10 +163,38 @@ const handleHealth = (_req: Request, res: Response) => {
 app.get('/api/health', handleHealth);
 app.get('/health', handleHealth);
 
-// ─── 1b. Public 60-Second Challenge Question Feed (Strictly Exam-Tag Isolated & Cached) ───
+// ─── 1b. Public 60-Second Challenge Question Feed & Daily Leaderboard (Strictly Exam-Tag Isolated & Cached) ───
 type ChallengeTuple = [string, string, string[], number, string];
 const challengeCache = new Map<string, { data: ChallengeTuple[]; ts: number }>();
 const CHALLENGE_CACHE_TTL_MS = 10 * 60 * 1000;
+
+function getIstDayKey(): string {
+  return new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+function deterministicDailySample<T>(items: T[], seedStr: string, maxCount: number): T[] {
+  if (items.length <= maxCount) return items;
+  let h = 2166136261;
+  for (let i = 0; i < seedStr.length; i++) {
+    h ^= seedStr.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  const rng = () => {
+    h += 0x6d2b79f5;
+    let t = h;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const copy = items.slice();
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    const tmp = copy[i];
+    copy[i] = copy[j];
+    copy[j] = tmp;
+  }
+  return copy.slice(0, maxCount);
+}
 
 function formatShortChallengeExplanation(sol?: string | null): string {
   const cleaned = String(sol || '')
@@ -185,7 +213,7 @@ function toChallengeTuples(
     solution: string | null;
     subject: { name: string };
   }>,
-  limit: number = 80
+  limit: number = 800
 ): ChallengeTuple[] {
   const result: ChallengeTuple[] = [];
   for (const row of rows) {
@@ -228,16 +256,18 @@ app.get('/api/challenge/questions', async (req: Request, res: Response) => {
     return;
   }
 
+  const dayKey = getIstDayKey();
+  const cacheKey = `${dayKey}::${track}`;
   res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=600, stale-while-revalidate=600');
 
-  const cached = challengeCache.get(track);
+  const cached = challengeCache.get(cacheKey);
   if (cached && Date.now() - cached.ts < CHALLENGE_CACHE_TTL_MS) {
-    res.json({ track, source: 'question-bank', questions: cached.data });
+    res.json({ track, dayKey, source: 'question-bank', questions: cached.data });
     return;
   }
 
   if (!isDbConfigured || !prisma) {
-    res.json({ track, source: 'fallback', questions: [] });
+    res.json({ track, dayKey, source: 'fallback', questions: [] });
     return;
   }
 
@@ -250,24 +280,24 @@ app.get('/api/challenge/questions', async (req: Request, res: Response) => {
       subject: { select: { name: true } },
     } as const;
 
-    let tuples: ChallengeTuple[] = [];
+    let pool: ChallengeTuple[] = [];
 
     if (track === 'gate') {
       const rows = await prisma.question.findMany({
         where: { isArchived: false, type: 'MCQ', imageUrl: null, subject: { examCategory: 'GATE' } },
         select: selectFields,
         orderBy: { id: 'asc' },
-        take: 400,
+        take: 800,
       });
-      tuples = toChallengeTuples(rows, 80);
+      pool = toChallengeTuples(rows, 800);
     } else if (track === 'jam') {
       const rows = await prisma.question.findMany({
         where: { isArchived: false, type: 'MCQ', imageUrl: null, subject: { examCategory: 'IIT_JAM' } },
         select: selectFields,
         orderBy: { id: 'asc' },
-        take: 350,
+        take: 500,
       });
-      tuples = toChallengeTuples(rows, 80);
+      pool = toChallengeTuples(rows, 500);
     } else if (track === 'boards') {
       const rows = await prisma.question.findMany({
         where: {
@@ -278,19 +308,19 @@ app.get('/api/challenge/questions', async (req: Request, res: Response) => {
         },
         select: selectFields,
         orderBy: { id: 'asc' },
-        take: 350,
+        take: 700,
       });
-      tuples = toChallengeTuples(rows, 80);
+      pool = toChallengeTuples(rows, 700);
     } else {
-      // JEE Main: strictly JEE_MAINS tagged questions first, supplemented by Class 12 PCM (Physics/Chemistry/Mathematics) if < 30
+      // JEE Main: strictly JEE_MAINS tagged questions first, supplemented by Class 12 PCM (Physics/Chemistry/Mathematics) if < 80
       const jeeRows = await prisma.question.findMany({
         where: { isArchived: false, type: 'MCQ', imageUrl: null, subject: { examCategory: 'JEE_MAINS' } },
         select: selectFields,
         orderBy: { id: 'asc' },
-        take: 200,
+        take: 300,
       });
-      tuples = toChallengeTuples(jeeRows, 80);
-      if (tuples.length < 30) {
+      pool = toChallengeTuples(jeeRows, 300);
+      if (pool.length < 80) {
         const pcmRows = await prisma.question.findMany({
           where: {
             isArchived: false,
@@ -300,19 +330,97 @@ app.get('/api/challenge/questions', async (req: Request, res: Response) => {
           },
           select: selectFields,
           orderBy: { id: 'asc' },
-          take: 350,
+          take: 600,
         });
-        const existingSet = new Set(tuples.map((t) => t[1]));
-        const extra = toChallengeTuples(pcmRows, 80 - tuples.length).filter((t) => !existingSet.has(t[1]));
-        tuples = [...tuples, ...extra];
+        const existingSet = new Set(pool.map((t) => t[1]));
+        const extra = toChallengeTuples(pcmRows, 600).filter((t) => !existingSet.has(t[1]));
+        pool = [...pool, ...extra];
       }
     }
 
-    challengeCache.set(track, { data: tuples, ts: Date.now() });
-    res.json({ track, source: 'question-bank', questions: tuples });
+    const dailySlice = deterministicDailySample(pool, cacheKey, 80);
+    challengeCache.set(cacheKey, { data: dailySlice, ts: Date.now() });
+    res.json({ track, dayKey, poolSize: pool.length, source: 'question-bank', questions: dailySlice });
   } catch (err) {
     console.error('Error fetching challenge questions:', err);
-    res.json({ track, source: 'fallback', questions: [] });
+    res.json({ track, dayKey, source: 'fallback', questions: [] });
+  }
+});
+
+app.get('/api/challenge/leaderboard', async (req: Request, res: Response) => {
+  const track = String(req.query.track || 'jee').toLowerCase().trim();
+  if (!['jee', 'boards', 'gate', 'jam'].includes(track)) {
+    res.status(400).json({ error: 'Invalid track.' });
+    return;
+  }
+  const dayKey = getIstDayKey();
+  if (!isDbConfigured || !prisma) {
+    res.json({ track, dayKey, totalPlayers: 0, leaderboard: [] });
+    return;
+  }
+  try {
+    const [top, totalPlayers] = await Promise.all([
+      prisma.challengeScore.findMany({
+        where: { dayKey, track },
+        orderBy: [{ score: 'desc' }, { correct: 'desc' }, { createdAt: 'asc' }],
+        take: 5,
+        select: { playerName: true, score: true, correct: true, bestStreak: true },
+      }),
+      prisma.challengeScore.count({ where: { dayKey, track } }),
+    ]);
+    res.json({ track, dayKey, totalPlayers, leaderboard: top });
+  } catch (err) {
+    console.error('Error fetching challenge leaderboard:', err);
+    res.json({ track, dayKey, totalPlayers: 0, leaderboard: [] });
+  }
+});
+
+app.post('/api/challenge/score', async (req: Request, res: Response) => {
+  const { track: rawTrack, playerName: rawName, score: rawScore, correct: rawCorrect, bestStreak: rawStreak } =
+    req.body || {};
+  const track = String(rawTrack || '').toLowerCase().trim();
+  if (!['jee', 'boards', 'gate', 'jam'].includes(track)) {
+    res.status(400).json({ error: 'Invalid track.' });
+    return;
+  }
+  const playerName = String(rawName || '')
+    .replace(/[^a-zA-Z0-9_@.\s-]/g, '')
+    .trim()
+    .slice(0, 20);
+  if (playerName.length < 2) {
+    res.status(400).json({ error: 'Naam kam se kam 2 letters ka hona chahiye.' });
+    return;
+  }
+  const score = Math.max(0, Math.min(2500, Math.round(Number(rawScore) || 0)));
+  const correct = Math.max(0, Math.min(80, Math.round(Number(rawCorrect) || 0)));
+  const bestStreak = Math.max(0, Math.min(80, Math.round(Number(rawStreak) || 0)));
+
+  const dayKey = getIstDayKey();
+  if (!isDbConfigured || !prisma) {
+    res.status(503).json({ error: 'Database unavailable.' });
+    return;
+  }
+
+  try {
+    await prisma.challengeScore.create({
+      data: { dayKey, track, playerName, score, correct, bestStreak },
+    });
+    const [higherCount, totalPlayers, top] = await Promise.all([
+      prisma.challengeScore.count({ where: { dayKey, track, score: { gt: score } } }),
+      prisma.challengeScore.count({ where: { dayKey, track } }),
+      prisma.challengeScore.findMany({
+        where: { dayKey, track },
+        orderBy: [{ score: 'desc' }, { correct: 'desc' }, { createdAt: 'asc' }],
+        take: 5,
+        select: { playerName: true, score: true, correct: true, bestStreak: true },
+      }),
+    ]);
+    const rank = higherCount + 1;
+    const topPercentile = totalPlayers > 0 ? Math.max(1, Math.round((rank / totalPlayers) * 100)) : 1;
+    res.status(201).json({ rank, totalPlayers, topPercentile, leaderboard: top });
+  } catch (err) {
+    console.error('Error saving challenge score:', err);
+    res.status(500).json({ error: 'Failed to save score.' });
   }
 });
 
