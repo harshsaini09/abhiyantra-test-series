@@ -7,6 +7,7 @@ import {
   requireAuth,
   requireTeacherOrAdmin,
   resolveLiveAuthUser,
+  applyAdminStudentPreview,
   verifyUserToken,
 } from './auth.js';
 import { hasJamLecturesAccess } from './lib/passAccess.js';
@@ -159,7 +160,7 @@ async function resolveOptionalUser(req: Request) {
   if (!token) return null;
   const decoded = verifyUserToken(token);
   if (!decoded) return null;
-  return resolveLiveAuthUser(decoded);
+  return applyAdminStudentPreview(await resolveLiveAuthUser(decoded), req);
 }
 
 function slugifyCourse(value: string): string {

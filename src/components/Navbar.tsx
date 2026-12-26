@@ -970,6 +970,8 @@ export default function Navbar({ portalOverride }: NavbarProps) {
               value={
                 studentPreview.exam === 'GATE'
                   ? `GATE_${studentPreview.gatePaper}`
+                  : studentPreview.exam === 'OTHER'
+                  ? `OTHER_${studentPreview.academicClass}`
                   : studentPreview.exam
               }
               onChange={(e) => {
@@ -977,9 +979,12 @@ export default function Navbar({ portalOverride }: NavbarProps) {
                 if (v.startsWith('GATE_')) {
                   const paper = v.replace('GATE_', '') as 'DA' | 'AE' | 'CE';
                   updateStudentPreview({ exam: 'GATE', gatePaper: paper });
+                } else if (v.startsWith('OTHER_')) {
+                  const cls = v.replace('OTHER_', '') as 'CLASS_8' | 'CLASS_9' | 'CLASS_10' | 'CLASS_11' | 'CLASS_12' | 'BTECH';
+                  updateStudentPreview({ exam: 'OTHER', academicClass: cls });
                 } else {
                   updateStudentPreview({
-                    exam: v as 'IIT_JAM' | 'JEE_MAINS' | 'OTHER' | 'SKILLS',
+                    exam: v as 'IIT_JAM' | 'JEE_MAINS' | 'SKILLS',
                   });
                 }
               }}
@@ -990,21 +995,42 @@ export default function Navbar({ portalOverride }: NavbarProps) {
               <option value="GATE_CE" className="text-slate-900">GATE CE</option>
               <option value="IIT_JAM" className="text-slate-900">IIT JAM</option>
               <option value="JEE_MAINS" className="text-slate-900">JEE Mains</option>
-              <option value="OTHER" className="text-slate-900">Class 12 / Boards</option>
+              <option value="OTHER_CLASS_8" className="text-slate-900">Class 8</option>
+              <option value="OTHER_CLASS_9" className="text-slate-900">Class 9</option>
+              <option value="OTHER_CLASS_10" className="text-slate-900">Class 10</option>
+              <option value="OTHER_CLASS_11" className="text-slate-900">Class 11</option>
+              <option value="OTHER_CLASS_12" className="text-slate-900">Class 12</option>
+              <option value="OTHER_BTECH" className="text-slate-900">B.Tech</option>
               <option value="SKILLS" className="text-slate-900">Skills &amp; IDE</option>
             </select>
-            <button
-              type="button"
-              onClick={() => updateStudentPreview({ simulatePro: !studentPreview.simulatePro })}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold border transition cursor-pointer shrink-0 ${
-                studentPreview.simulatePro
-                  ? 'bg-amber-400 text-slate-950 border-amber-300'
-                  : 'bg-white/10 text-slate-200 border-white/20 hover:bg-white/15'
-              }`}
-              title="Toggle Free vs Pro Student simulation"
-            >
-              {studentPreview.simulatePro ? 'Pro Student' : 'Free Student'}
-            </button>
+            {studentPreview.exam !== 'OTHER' && (
+              <button
+                type="button"
+                onClick={() => updateStudentPreview({ simulatePro: !studentPreview.simulatePro })}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold border transition cursor-pointer shrink-0 ${
+                  studentPreview.simulatePro
+                    ? 'bg-amber-400 text-slate-950 border-amber-300'
+                    : 'bg-white/10 text-slate-200 border-white/20 hover:bg-white/15'
+                }`}
+                title="Toggle Free vs Pro Student simulation"
+              >
+                {studentPreview.simulatePro ? 'Pro Student' : 'Free Student'}
+              </button>
+            )}
+            {studentPreview.exam === 'GATE' && (
+              <button
+                type="button"
+                onClick={() => updateStudentPreview({ simulateRankPush: !studentPreview.simulateRankPush })}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold border transition cursor-pointer shrink-0 ${
+                  studentPreview.simulateRankPush
+                    ? 'bg-orange-500 text-white border-orange-300'
+                    : 'bg-white/10 text-slate-200 border-white/20 hover:bg-white/15'
+                }`}
+                title="Toggle Rank Push (₹129) pack simulation"
+              >
+                {studentPreview.simulateRankPush ? '🔥 Rank Push ON' : 'Rank Push OFF'}
+              </button>
+            )}
           </div>
           <button
             type="button"

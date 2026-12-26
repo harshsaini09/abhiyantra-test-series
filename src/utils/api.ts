@@ -102,6 +102,7 @@ export interface StudentPreviewConfig {
   gatePaper: 'DA' | 'AE' | 'CE';
   academicClass: 'CLASS_8' | 'CLASS_9' | 'CLASS_10' | 'CLASS_11' | 'CLASS_12' | 'BTECH';
   simulatePro: boolean;
+  simulateRankPush: boolean;
 }
 
 export const DEFAULT_STUDENT_PREVIEW: StudentPreviewConfig = {
@@ -110,6 +111,7 @@ export const DEFAULT_STUDENT_PREVIEW: StudentPreviewConfig = {
   gatePaper: 'DA',
   academicClass: 'CLASS_12',
   simulatePro: false,
+  simulateRankPush: false,
 };
 
 export function getStoredStudentPreview(): StudentPreviewConfig {
@@ -125,6 +127,7 @@ export function getStoredStudentPreview(): StudentPreviewConfig {
         ? parsed.academicClass
         : 'CLASS_12',
       simulatePro: Boolean(parsed.simulatePro),
+      simulateRankPush: Boolean(parsed.simulateRankPush),
     };
   } catch {
     return DEFAULT_STUDENT_PREVIEW;
@@ -172,6 +175,7 @@ export function getAuthHeaders(extraHeaders: Record<string, string> = {}): Recor
             headers['X-Preview-Gate-Paper'] = preview.gatePaper;
             headers['X-Preview-Class'] = preview.academicClass;
             headers['X-Preview-Pro'] = String(preview.simulatePro);
+            headers['X-Preview-Rank-Push'] = String(preview.simulateRankPush);
           }
         }
       }

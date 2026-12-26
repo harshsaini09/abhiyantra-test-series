@@ -5,6 +5,7 @@ import {
   isTeacherOrAdminUser,
   requireTeacherOrAdmin,
   resolveLiveAuthUser,
+  applyAdminStudentPreview,
   verifyUserToken,
 } from './auth.js';
 import { announcementMatchesStudentClass, normalizeAcademicClass } from './academicClasses.js';
@@ -45,7 +46,10 @@ router.get('/', async (req: Request, res: Response) => {
     const token =
       req.cookies?.token ||
       (req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.slice(7) : null);
-    const liveUser = await resolveLiveAuthUser(token ? verifyUserToken(token) : null);
+    const liveUser = applyAdminStudentPreview(
+      await resolveLiveAuthUser(token ? verifyUserToken(token) : null),
+      req
+    );
     const isStaff = isTeacherOrAdminUser(liveUser);
 
     const category = typeof req.query.category === 'string' ? req.query.category.trim().toUpperCase() : '';

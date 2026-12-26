@@ -1,6 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { prisma, isDbConfigured } from './db.js';
-import { requireAuth, requireTeacherOrAdmin, AuthenticatedRequest, verifyUserToken, resolveLiveAuthUser, isStaffUser } from './auth.js';
+import { requireAuth, requireTeacherOrAdmin, AuthenticatedRequest, verifyUserToken, resolveLiveAuthUser, applyAdminStudentPreview, isStaffUser } from './auth.js';
 import { ingestQuestions } from './ingest.js';
 import { inferSubjectFromContext } from './syllabusNormalizer.js';
 import { computeContentHash } from './contentHash.js';
@@ -169,7 +169,10 @@ router.get('/official', async (req: Request, res: Response): Promise<void> => {
     }
 
     const token = req.cookies?.token || (req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.slice(7) : null);
-    const user = await resolveLiveAuthUser(token ? verifyUserToken(token) : null);
+    const user = applyAdminStudentPreview(
+      await resolveLiveAuthUser(token ? verifyUserToken(token) : null),
+      req
+    );
 
     const { examCategory, gatePaper, academicClass: rawClassFilter } = req.query;
     const reqCategory = typeof examCategory === 'string' ? examCategory.toUpperCase() : undefined;

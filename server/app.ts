@@ -4,7 +4,7 @@ import cookieParser from 'cookie-parser';
 import { prisma, isDbConfigured } from './db.js';
 import { ingestQuestions, IngestTestInput } from './ingest.js';
 import { computeContentHash } from './contentHash.js';
-import authRouter, { AuthenticatedRequest, verifyUserToken, resolveLiveAuthUser, requireAuth, requireAdmin, requireTeacherOrAdmin, isStaffUser } from './auth.js';
+import authRouter, { AuthenticatedRequest, verifyUserToken, resolveLiveAuthUser, applyAdminStudentPreview, requireAuth, requireAdmin, requireTeacherOrAdmin, isStaffUser } from './auth.js';
 import { hasExamPassAccess } from './lib/passAccess.js';
 import reportCardsRouter from './reportCards.js';
 import mistakesRouter from './mistakes.js';
@@ -556,7 +556,10 @@ const handleStats = async (req: Request, res: Response) => {
   const token =
     req.cookies?.token ||
     (req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.slice(7) : null);
-  const liveUser = await resolveLiveAuthUser(token ? verifyUserToken(token) : null);
+  const liveUser = applyAdminStudentPreview(
+    await resolveLiveAuthUser(token ? verifyUserToken(token) : null),
+    req
+  );
   const isStaff = isStaffUser(liveUser);
   const isUnscopedRequest = !liveUser || isStaff || !liveUser.targetExam;
   const statsCacheKey = isUnscopedRequest
@@ -692,7 +695,10 @@ const handleHierarchy = async (req: Request, res: Response) => {
   const token =
     req.cookies?.token ||
     (req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.slice(7) : null);
-  const liveUser = await resolveLiveAuthUser(token ? verifyUserToken(token) : null);
+  const liveUser = applyAdminStudentPreview(
+    await resolveLiveAuthUser(token ? verifyUserToken(token) : null),
+    req
+  );
   const isStaff = isStaffUser(liveUser);
 
   if (liveUser && liveUser.role === 'STUDENT' && !isStaff && !liveUser.targetExam) {
@@ -754,7 +760,10 @@ const handleQuestions = async (req: Request, res: Response) => {
     const token =
       req.cookies?.token ||
       (req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.slice(7) : null);
-    const liveUser = await resolveLiveAuthUser(token ? verifyUserToken(token) : null);
+    const liveUser = applyAdminStudentPreview(
+    await resolveLiveAuthUser(token ? verifyUserToken(token) : null),
+    req
+  );
     const isStaff = isStaffUser(liveUser);
 
     if (!isStaff) {
@@ -1311,7 +1320,10 @@ const handleCustomTest = async (req: Request, res: Response) => {
     const token =
       req.cookies?.token ||
       (req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.slice(7) : null);
-    const liveUser = await resolveLiveAuthUser(token ? verifyUserToken(token) : null);
+    const liveUser = applyAdminStudentPreview(
+    await resolveLiveAuthUser(token ? verifyUserToken(token) : null),
+    req
+  );
     const isStaff = isStaffUser(liveUser);
 
     if (!isStaff) {

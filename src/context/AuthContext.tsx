@@ -312,17 +312,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           targetExam: studentPreview.exam,
           gateSubject: studentPreview.exam === 'GATE' ? studentPreview.gatePaper : null,
           academicClass: studentPreview.exam === 'OTHER' ? studentPreview.academicClass : null,
+          hasCompletedTrackOnboarding: true,
           isSubscribed: studentPreview.simulatePro,
           subscriptionTier: !studentPreview.simulatePro
             ? null
             : studentPreview.exam === 'IIT_JAM'
-            ? 'jam-combo'
+            ? 'jam-lectures-combo-pass'
             : studentPreview.exam === 'JEE_MAINS'
-            ? 'jee-pro'
+            ? 'jee-complete-pass'
             : studentPreview.exam === 'SKILLS'
             ? 'skill-pro'
-            : 'complete-pro',
-          rankPushAccess: false,
+            : 'gate-complete-pass',
+          rankPushAccess: studentPreview.exam === 'GATE' && studentPreview.simulateRankPush,
           rankPushUntil: null,
         };
 
@@ -334,6 +335,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setStoredStudentPreview(nextEnabled ? next : null);
       setStudentPreview(next);
       clearUserScopedCaches();
+      const adminOnlyPaths = ['/admin/payments', '/question-bank', '/qbank'];
+      if (nextEnabled && adminOnlyPaths.some((p) => window.location.pathname.startsWith(p))) {
+        window.location.href = '/';
+        return;
+      }
       window.location.reload();
     },
     [isRealAdmin, studentPreview]
