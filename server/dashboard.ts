@@ -1,5 +1,6 @@
 import { Router, Response } from 'express';
 import { prisma, isDbConfigured } from './db.js';
+import { hasRankPushAccess } from './lib/passAccess.js';
 import { AuthenticatedRequest, isTeacherOrAdminUser, requireAuth } from './auth.js';
 import { announcementMatchesStudentClass } from './academicClasses.js';
 import { announcementMatchesStudentContext } from './lib/announcementSync.js';
@@ -428,6 +429,7 @@ router.get('/home', async (req: AuthenticatedRequest, res: Response): Promise<vo
             const testWhere: any = {
               isOfficial: true,
               examCategory: isStaff ? { in: ['GATE', 'JEE_MAINS', 'IIT_JAM'] } : scopedExam,
+              ...(!isStaff && !hasRankPushAccess(req.user) ? { category: { not: 'RANK_PUSH' } } : {}),
             };
             if (!isStaff && scopedExam === 'GATE' && gateSubject) {
               testWhere.OR = [

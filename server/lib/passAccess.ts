@@ -10,6 +10,8 @@ export interface PassCheckUser {
   isSubscribed?: boolean;
   subscriptionTier?: string | null;
   subscriptionUntil?: string | null;
+  rankPushAccess?: boolean | null;
+  rankPushUntil?: string | Date | null;
   targetExam?: string | null;
 }
 
@@ -81,4 +83,19 @@ export function hasJamLecturesAccess(user?: PassCheckUser | null): boolean {
 export function isBoosterOnlyTier(tier?: string | null): boolean {
   if (!tier) return false;
   return BOOSTER_TIERS.has(tier.toLowerCase().trim());
+}
+
+export function hasRankPushAccess(user?: PassCheckUser | null): boolean {
+  if (!user) return false;
+  const roleUpper = String(user.role || '').toUpperCase();
+  const cleanEmail = String(user.email || '').toLowerCase().trim();
+  if (roleUpper === 'ADMIN' || roleUpper === 'TEACHER' || cleanEmail === 'harshsaini0912@gmail.com') {
+    return true;
+  }
+  if (!user.rankPushAccess) return false;
+  if (user.rankPushUntil) {
+    const exp = new Date(user.rankPushUntil).getTime();
+    if (Number.isFinite(exp) && exp <= Date.now()) return false;
+  }
+  return true;
 }

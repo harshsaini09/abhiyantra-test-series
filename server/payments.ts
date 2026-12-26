@@ -63,6 +63,25 @@ export const GATE_PLANS: PlanDefinition[] = [
   },
 ];
 
+export const RANK_PUSH_PLANS: PlanDefinition[] = [
+  {
+    id: 'gate-rank-push-pass',
+    name: 'GATE DA Rank Push Series (81 Topic Tests)',
+    price: 129,
+    originalPrice: 999,
+    discountBadge: '87% OFF - Rank Push Pack',
+    durationDays: 365,
+    popular: true,
+    features: [
+      '81 Dedicated Topic-Wise Medium–Hard Tests (1,053 Questions)',
+      'Covers AI, ML, Probability, Linear Algebra, Calculus, DSA & DBMS',
+      '20-Mark Timed Topic Drills with GATE Marking Scheme',
+      'Detailed Step-by-Step Solutions & Concept Breakdowns',
+      'Separate Rank Push Access · Valid for 1 Full Year',
+    ],
+  },
+];
+
 export const JEE_PLANS: PlanDefinition[] = [
   {
     id: 'jee-complete-pass',
@@ -163,7 +182,7 @@ export const SKILL_COURSE_PLANS: PlanDefinition[] = [
 ];
 
 export const PLANS: PlanDefinition[] = COMPREHENSIVE_PLANS;
-export const ALL_KNOWN_PLANS: PlanDefinition[] = [...GATE_PLANS, ...JEE_PLANS, ...JAM_PLANS, ...COMPREHENSIVE_PLANS, ...SKILL_COURSE_PLANS];
+export const ALL_KNOWN_PLANS: PlanDefinition[] = [...GATE_PLANS, ...RANK_PUSH_PLANS, ...JEE_PLANS, ...JAM_PLANS, ...COMPREHENSIVE_PLANS, ...SKILL_COURSE_PLANS];
 
 // Helper: generate unique Order ID
 function generateOrderId(planId: string): string {
@@ -194,11 +213,21 @@ router.get('/plans', (req, res: Response) => {
       ? JEE_PLANS
       : exam === 'IIT_JAM'
       ? JAM_PLANS
+      : exam === 'RANK_PUSH'
+      ? RANK_PUSH_PLANS
       : GATE_PLANS;
 
   res.json({
     success: true,
     plans: resolvedPlans,
+    rankPushPlans: RANK_PUSH_PLANS,
+    storeCatalog: {
+      gate: GATE_PLANS,
+      rankPush: RANK_PUSH_PLANS,
+      jee: JEE_PLANS,
+      jam: JAM_PLANS,
+      skills: SKILL_COURSE_PLANS,
+    },
     upi: {
       payeeId: UPI_PAYEE_ID,
       payeeName: UPI_PAYEE_NAME,
@@ -507,7 +536,24 @@ router.post('/admin/verify', requireAuth, async (req: AuthenticatedRequest, res:
         return baseMs + remPlan.durationDays * 24 * 60 * 60 * 1000 > now;
       });
 
-      if (!validRemaining && !payment.planId.startsWith('skill-')) {
+      if (payment.planId === 'gate-rank-push-pass') {
+        const remainingRankPush = await prisma.paymentRecord.findFirst({
+          where: {
+            userId: payment.userId,
+            id: { not: paymentId },
+            status: 'VERIFIED',
+            planId: 'gate-rank-push-pass',
+          },
+          orderBy: { verifiedAt: 'desc' },
+        });
+        if (!remainingRankPush) {
+          await prisma.user.update({
+            where: { id: payment.userId },
+            data: { rankPushAccess: false, rankPushUntil: null },
+          });
+          if (payment.user?.email) invalidateLiveAuthUserCache(payment.user.email);
+        }
+      } else if (!validRemaining && !payment.planId.startsWith('skill-')) {
         await prisma.user.update({
           where: { id: payment.userId },
           data: {
@@ -521,6 +567,24 @@ router.post('/admin/verify', requireAuth, async (req: AuthenticatedRequest, res:
     } else if (status === 'VERIFIED' && plan) {
       if (plan.id.startsWith('skill-')) {
         await activateSkillCoursePurchase(payment.userId, plan.id);
+      } else if (plan.id === 'gate-rank-push-pass') {
+        const newExpiry = new Date(Date.now() + plan.durationDays * 24 * 60 * 60 * 1000);
+        const targetUser = await prisma.user.findUnique({
+          where: { id: payment.userId },
+          select: { rankPushAccess: true, rankPushUntil: true },
+        });
+        const existingUntil =
+          targetUser?.rankPushAccess && targetUser.rankPushUntil && new Date(targetUser.rankPushUntil) > new Date()
+            ? new Date(targetUser.rankPushUntil)
+            : null;
+        await prisma.user.update({
+          where: { id: payment.userId },
+          data: {
+            rankPushAccess: true,
+            rankPushUntil: existingUntil && existingUntil > newExpiry ? existingUntil : newExpiry,
+          },
+        });
+        if (payment.user?.email) invalidateLiveAuthUserCache(payment.user.email);
       } else {
         const newExpiry = new Date(Date.now() + plan.durationDays * 24 * 60 * 60 * 1000);
         const targetUser = await prisma.user.findUnique({

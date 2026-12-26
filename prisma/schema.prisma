@@ -28,6 +28,8 @@ model User {
   isSubscribed      Boolean         @default(false)
   subscriptionTier  String?         // "GATE_FULL_PASS" | "PREMIUM"
   subscriptionUntil DateTime?
+  rankPushAccess    Boolean         @default(false)
+  rankPushUntil     DateTime?
   githubStudentRepo String?         // Organized private repo slug in GITHUB_STUDENTS_ORG (e.g. "rahul-sharma-a8f2")
   payments          PaymentRecord[]
   reportCards ReportCard[]

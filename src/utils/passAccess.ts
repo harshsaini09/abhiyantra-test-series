@@ -10,6 +10,8 @@ export interface PassCheckUser {
   isSubscribed?: boolean;
   subscriptionTier?: string | null;
   subscriptionUntil?: string | null;
+  rankPushAccess?: boolean | null;
+  rankPushUntil?: string | null;
   targetExam?: string | null;
 }
 
@@ -85,4 +87,19 @@ export function formatPassScopeLabel(user?: PassCheckUser | null): string {
   if (scope === 'JEE_MAINS') return `JEE Mains ${tierLabel}`;
   if (scope === 'GATE') return `GATE ${tierLabel}`;
   return tierLabel;
+}
+
+export function hasRankPushAccess(user?: PassCheckUser | null): boolean {
+  if (!user) return false;
+  const roleUpper = String(user.role || '').toUpperCase();
+  const cleanEmail = String(user.email || '').toLowerCase().trim();
+  if (roleUpper === 'ADMIN' || roleUpper === 'TEACHER' || cleanEmail === 'harshsaini0912@gmail.com') {
+    return true;
+  }
+  if (!user.rankPushAccess) return false;
+  if (user.rankPushUntil) {
+    const exp = new Date(user.rankPushUntil).getTime();
+    if (Number.isFinite(exp) && exp <= Date.now()) return false;
+  }
+  return true;
 }

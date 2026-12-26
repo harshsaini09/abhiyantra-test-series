@@ -39,6 +39,7 @@ async function ensureUserAndActivateSub(
 
   let user = await prisma.user.findUnique({ where: { email: normalizedEmail } });
   const isSkillPlan = resolvedPlan.id.startsWith('skill-');
+  const isRankPushPlan = resolvedPlan.id === 'gate-rank-push-pass';
 
   if (!user) {
     const emailHash = crypto.createHash('sha256').update(normalizedEmail).digest('hex').slice(0, 24);
@@ -48,11 +49,26 @@ async function ensureUserAndActivateSub(
         email: normalizedEmail,
         name: userName,
         role: 'STUDENT',
-        isSubscribed: !isSkillPlan,
-        subscriptionTier: isSkillPlan ? null : resolvedPlan.id,
-        subscriptionUntil: isSkillPlan ? null : newExpiry,
+        isSubscribed: !isSkillPlan && !isRankPushPlan,
+        subscriptionTier: isSkillPlan || isRankPushPlan ? null : resolvedPlan.id,
+        subscriptionUntil: isSkillPlan || isRankPushPlan ? null : newExpiry,
+        rankPushAccess: isRankPushPlan,
+        rankPushUntil: isRankPushPlan ? newExpiry : null,
       },
     });
+  } else if (isRankPushPlan) {
+    const existingRankUntil =
+      user.rankPushAccess && user.rankPushUntil && new Date(user.rankPushUntil) > new Date()
+        ? new Date(user.rankPushUntil)
+        : null;
+    user = await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        rankPushAccess: true,
+        rankPushUntil: existingRankUntil && existingRankUntil > newExpiry ? existingRankUntil : newExpiry,
+      },
+    });
+    invalidateLiveAuthUserCache(user.email);
   } else if (!isSkillPlan) {
     const existingActiveUntil =
       user.isSubscribed && user.subscriptionUntil && new Date(user.subscriptionUntil) > new Date()

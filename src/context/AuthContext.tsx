@@ -322,6 +322,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             : studentPreview.exam === 'SKILLS'
             ? 'skill-pro'
             : 'complete-pro',
+          rankPushAccess: false,
+          rankPushUntil: null,
         };
 
   const toggleStudentPreview = useCallback(

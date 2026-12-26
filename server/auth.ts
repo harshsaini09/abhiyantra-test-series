@@ -43,6 +43,8 @@ export interface AuthUser {
   isSubscribed?: boolean;
   subscriptionTier?: string | null;
   subscriptionUntil?: string | null;
+  rankPushAccess?: boolean;
+  rankPushUntil?: string | null;
   githubStudentRepo?: string | null;
 }
 
@@ -129,8 +131,14 @@ function refreshDynamicSubscription(user: AuthUser): AuthUser {
     user.isSubscribed &&
       (!user.subscriptionUntil || new Date(user.subscriptionUntil).getTime() > Date.now())
   );
-  if (isSubActive === Boolean(user.isSubscribed)) return user;
-  return { ...user, isSubscribed: isSubActive };
+  const isRankPushActive = Boolean(
+    user.rankPushAccess &&
+      (!user.rankPushUntil || new Date(user.rankPushUntil).getTime() > Date.now())
+  );
+  if (isSubActive === Boolean(user.isSubscribed) && isRankPushActive === Boolean(user.rankPushAccess)) {
+    return user;
+  }
+  return { ...user, isSubscribed: isSubActive, rankPushAccess: isRankPushActive };
 }
 
 export async function resolveLiveAuthUser(
@@ -163,6 +171,8 @@ export async function resolveLiveAuthUser(
           isSubscribed: true,
           subscriptionTier: true,
           subscriptionUntil: true,
+          rankPushAccess: true,
+          rankPushUntil: true,
           githubStudentRepo: true,
         },
       });
@@ -170,6 +180,10 @@ export async function resolveLiveAuthUser(
         const isSubActive = Boolean(
           dbUser.isSubscribed &&
             (!dbUser.subscriptionUntil || new Date(dbUser.subscriptionUntil) > new Date())
+        );
+        const isRankPushActive = Boolean(
+          dbUser.rankPushAccess &&
+            (!dbUser.rankPushUntil || new Date(dbUser.rankPushUntil) > new Date())
         );
         const resolved: AuthUser = {
           ...tokenUser,
@@ -185,6 +199,8 @@ export async function resolveLiveAuthUser(
           isSubscribed: isSubActive,
           subscriptionTier: dbUser.subscriptionTier,
           subscriptionUntil: dbUser.subscriptionUntil?.toISOString() || null,
+          rankPushAccess: isRankPushActive,
+          rankPushUntil: dbUser.rankPushUntil?.toISOString() || null,
           githubStudentRepo: dbUser.githubStudentRepo ?? null,
         };
         setLiveAuthCache(emailKey, resolved);
@@ -282,6 +298,8 @@ export async function requireAuth(req: AuthenticatedRequest, res: Response, next
           liveUser.jeePassActive = previewPro && previewExam === 'JEE_MAINS';
           liveUser.jamLecturesActive = previewPro && previewExam === 'IIT_JAM';
           liveUser.skillPassActive = previewPro && previewExam === 'SKILLS';
+          liveUser.rankPushAccess = false;
+          liveUser.rankPushUntil = null;
         }
         req.user = liveUser;
         next();

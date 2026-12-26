@@ -26,7 +26,7 @@ const AnswerSheetReviewModal = lazy(() => import('../components/AnswerSheetRevie
 import type { PreviewTestPayload } from '../components/TestPaperPreviewModal';
 import type { AcademicClassCode, PricingPlan, SavedReportCard } from '../types';
 import { ACADEMIC_CLASS_OPTIONS, formatAcademicClassLabel } from '../utils/academicClasses';
-import { hasExamPassAccess } from '../utils/passAccess';
+import { hasExamPassAccess, hasRankPushAccess } from '../utils/passAccess';
 import {
   Layers,
   Sparkles,
@@ -1533,6 +1533,9 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                   { id: 'FULL_MOCK', label: examFilter === 'JEE_MAINS' ? 'Full Mocks (75 Qs)' : examFilter === 'IIT_JAM' ? 'Full Mocks (60 Qs)' : 'Full Mocks (65 Qs)' },
                   { id: 'SUBJECT_PACK', label: 'Subject Packs' },
                   { id: 'TOPIC_TEST', label: 'Chapter Tests' },
+                  ...(isTeacherOrAdmin || hasRankPushAccess(user)
+                    ? [{ id: 'RANK_PUSH', label: '🔥 Rank Push' }]
+                    : []),
                 ].map((cat) => (
                   <button
                     key={cat.id}
@@ -1743,9 +1746,13 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
             const isTimeLocked =
               !isTeacherOrAdmin &&
               Boolean(test.opensAt && nowMs < new Date(test.opensAt).getTime());
+            const isRankPushTest = test.category === 'RANK_PUSH';
             const canTakeThisTest =
               !isTimeLocked &&
-              (isTeacherOrAdmin || isOtherTest || Boolean(test.isFree) || hasExamPassAccess(user, test.examCategory));
+              (isTeacherOrAdmin ||
+                (isRankPushTest
+                  ? hasRankPushAccess(user)
+                  : isOtherTest || Boolean(test.isFree) || hasExamPassAccess(user, test.examCategory)));
             const isHighlighted = Boolean(highlightedTestId && test.id === highlightedTestId);
             const pendingCount = isTeacherOrAdmin ? test.pendingGradingCount || 0 : 0;
             const isNeedsGradingHighlight = pendingCount > 0;

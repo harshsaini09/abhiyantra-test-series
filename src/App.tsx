@@ -113,6 +113,7 @@ const ReportCardsPage = lazy(() => import('./pages/ReportCardsPage'));
 const QuestionBankPage = lazy(() => import('./pages/QuestionBankPage'));
 const CustomTestBuilderPage = lazy(() => import('./pages/CustomTestBuilderPage'));
 const PricingPage = lazy(() => import('./pages/PricingPage'));
+const StorePage = lazy(() => import('./pages/StorePage'));
 const AdminPaymentsPage = lazy(() => import('./pages/AdminPaymentsPage'));
 const BloomscrollPage = lazy(() => import('./pages/BloomscrollPage'));
 const MyPersonalTestsPage = lazy(() => import('./pages/MyPersonalTestsPage'));
@@ -142,6 +143,7 @@ export function prefetchRouteChunk(path: string) {
   else if (path.startsWith('/custom-builder') || path === '/builder') void import('./pages/CustomTestBuilderPage');
   else if (path.startsWith('/report-cards')) void import('./pages/ReportCardsPage');
   else if (path.startsWith('/pricing')) void import('./pages/PricingPage');
+  else if (path.startsWith('/store')) void import('./pages/StorePage');
   else if (path.startsWith('/settings')) void import('./pages/SettingsPage');
 }
 
@@ -337,6 +339,7 @@ export default function App() {
             }
           />
           <Route path="/pricing" element={<PricingPage />} />
+          <Route path="/store" element={<StorePage />} />
           <Route
             path="/settings"
             element={

@@ -5,7 +5,7 @@ import { ingestQuestions } from './ingest.js';
 import { inferSubjectFromContext } from './syllabusNormalizer.js';
 import { computeContentHash } from './contentHash.js';
 import { normalizeAcademicClass } from './academicClasses.js';
-import { hasExamPassAccess, isBoosterOnlyTier } from './lib/passAccess.js';
+import { hasExamPassAccess, hasRankPushAccess, isBoosterOnlyTier } from './lib/passAccess.js';
 import { syncAnnouncementForScheduledTest } from './lib/announcementSync.js';
 
 const router = Router();
@@ -247,6 +247,11 @@ router.get('/official', async (req: Request, res: Response): Promise<void> => {
       }
     }
 
+    const canSeeRankPush = isTeacherOrAdmin || hasRankPushAccess(user);
+    if (!canSeeRankPush) {
+      whereClause.category = { not: 'RANK_PUSH' };
+    }
+
     const cacheKey = JSON.stringify({
       role: isTeacherOrAdmin ? 'STAFF' : user?.role || 'GUEST',
       targetExam: user?.targetExam || null,
@@ -254,6 +259,7 @@ router.get('/official', async (req: Request, res: Response): Promise<void> => {
       academicClass: user?.academicClass || reqClassFilter || null,
       examCategory: reqCategory || 'ALL',
       gatePaper: gatePaper || 'ALL',
+      rankPush: canSeeRankPush ? 'Y' : 'N',
     });
     const cachedEntry = officialTestsCache.get(cacheKey);
     const nowMs = Date.now();
@@ -463,9 +469,18 @@ router.get('/official/:id', requireAuth, async (req: AuthenticatedRequest, res: 
       }
     }
 
-    // Access check: Free for all if test.isFree OR test.examCategory === 'OTHER', otherwise requires exam-matched active pass or teacher/admin
+    // Access check: RANK_PUSH requires dedicated Rank Push Series pass; normal GATE Pro Pass does NOT unlock it
     const isOtherExam = test.examCategory === 'OTHER';
-    if (!test.isFree && !isOtherExam && !isTeacherOrAdmin && !hasExamPassAccess(user, test.examCategory)) {
+    if (test.category === 'RANK_PUSH') {
+      if (!isTeacherOrAdmin && !hasRankPushAccess(user)) {
+        res.status(403).json({
+          error: 'This test belongs to the GATE DA Rank Push Series (₹129). Unlock it from the Abhiyantra Store.',
+          requiresSubscription: true,
+          requiresRankPush: true,
+        });
+        return;
+      }
+    } else if (!test.isFree && !isOtherExam && !isTeacherOrAdmin && !hasExamPassAccess(user, test.examCategory)) {
       const targetLabel = test.examCategory === 'JEE_MAINS' ? 'JEE Mains' : test.examCategory === 'IIT_JAM' ? 'IIT JAM' : 'GATE';
       res.status(403).json({
         error: `This test series paper requires an active ${targetLabel} Pro Pass. Please unlock a ${targetLabel} pass to start.`,

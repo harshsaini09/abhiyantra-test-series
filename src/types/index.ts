@@ -240,6 +240,8 @@ export interface UserProfile {
   isSubscribed?: boolean;
   subscriptionTier?: string | null;
   subscriptionUntil?: string | null;
+  rankPushAccess?: boolean;
+  rankPushUntil?: string | null;
 }
 
 export interface PlatformUser {
@@ -255,6 +257,8 @@ export interface PlatformUser {
   isSubscribed?: boolean;
   subscriptionTier?: string | null;
   subscriptionUntil?: string | null;
+  rankPushAccess?: boolean;
+  rankPushUntil?: string | null;
   createdAt: string;
   _count?: {
     reportCards: number;
