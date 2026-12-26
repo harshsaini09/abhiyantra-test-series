@@ -54,10 +54,13 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Never intercept authenticated/mutable endpoints
+  // Never intercept authenticated/mutable endpoints or standalone challenge page
   if (
-    url.pathname.startsWith('/api/') &&
-    !isPublicCatalogApi(url.pathname)
+    url.pathname === '/challenge' ||
+    url.pathname === '/challenge/' ||
+    url.pathname === '/challenge.html' ||
+    (url.pathname.startsWith('/api/') &&
+    !isPublicCatalogApi(url.pathname))
   ) {
     return;
   }

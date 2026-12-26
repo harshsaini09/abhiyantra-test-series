@@ -48,6 +48,14 @@
       "destination": "/api/index.ts"
     },
     {
+      "source": "/challenge",
+      "destination": "/challenge.html"
+    },
+    {
+      "source": "/challenge/",
+      "destination": "/challenge.html"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

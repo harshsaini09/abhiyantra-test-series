@@ -1,0 +1,948 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="/favicon.svg" />
+<title>Abhiyantra 60 Second Challenge</title>
+<meta name="description" content="60 second mein JEE Main, Class 12 Boards, GATE aur IIT JAM ke rapid-fire sawal solve karo. Koi sign-up nahi, seedha khel!" />
+<link rel="canonical" href="https://abhiyantra.in/challenge" />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="Abhiyantra 60 Second Challenge" />
+<meta property="og:description" content="60 second mein kitne sawal tod sakte ho? JEE Main, Class 12 Boards, GATE & IIT JAM rapid-fire challenge!" />
+<meta property="og:url" content="https://abhiyantra.in/challenge" />
+<meta property="og:image" content="https://abhiyantra.in/abhiyantra-logo.png" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="Abhiyantra 60 Second Challenge" />
+<meta name="twitter:description" content="60 second mein kitne sawal tod sakte ho? Khelo aur free Daily Practice Test do." />
+<meta name="twitter:image" content="https://abhiyantra.in/abhiyantra-logo.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Manrope:wght@500;600;700;800&family=JetBrains+Mono:wght@600;800&display=swap" rel="stylesheet">
+<style>
+  button, a.btn { min-height: 2.75rem; }
+  body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+  * { box-sizing: border-box; }
+  :root{
+    --bg:#eef1f8; --bg2:#e2e8f6; --card:#ffffff; --card2:#f6f8fd;
+    --ink:#101736; --muted:#5a6486; --line:#d5dcee;
+    --accent:#ff6a00; --accent-ink:#ffffff; --violet:#5b3df5; --teal:#008f7a;
+    --good:#0a9d58; --good-bg:#e2f6ec; --bad:#e03131; --bad-bg:#fde8e8;
+    --gold:#f5a300; --shadow:0 18px 44px rgba(16,23,54,.14);
+    --grid:rgba(16,23,54,.055);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#090e20; --bg2:#0d1430; --card:#141b38; --card2:#10162e;
+      --ink:#f2f4ff; --muted:#a3abd0; --line:#28315c;
+      --accent:#ff7a1a; --violet:#8b74ff; --teal:#2fd4b6;
+      --good:#2fd67f; --good-bg:#0e3524; --bad:#ff6b6b; --bad-bg:#3d1620;
+      --gold:#ffc233; --shadow:0 18px 44px rgba(0,0,0,.45);
+      --grid:rgba(255,255,255,.05);
+    }
+  }
+  html{ -webkit-text-size-adjust:100%; }
+  body{
+    margin:0; color:var(--ink);
+    font-family:"Manrope",system-ui,sans-serif;
+    background:
+      linear-gradient(var(--grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px),
+      radial-gradient(900px 520px at 85% -10%, color-mix(in srgb, var(--violet) 22%, transparent), transparent 60%),
+      radial-gradient(760px 480px at -10% 30%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 60%),
+      linear-gradient(180deg,var(--bg),var(--bg2));
+    background-size:34px 34px,34px 34px,auto,auto,auto;
+    min-height:100dvh;
+  }
+  .wrap{ max-width:1060px; margin:0 auto; padding:18px 18px 56px; }
+  /* ---------- top bar ---------- */
+  .topbar{ display:flex; align-items:center; justify-content:space-between; gap:12px; padding:6px 2px 18px; }
+  .brand{ display:flex; align-items:center; gap:10px; font-family:"Bricolage Grotesque",sans-serif; font-weight:800; letter-spacing:.14em; font-size:.95rem; }
+  .brand .mark{
+    width:34px;height:34px;border-radius:10px;display:grid;place-items:center;color:#fff;
+    background:linear-gradient(135deg,var(--accent),var(--violet));
+    font-size:1.05rem; letter-spacing:0; box-shadow:var(--shadow);
+  }
+  .brand small{ display:block; letter-spacing:.22em; font-size:.58rem; color:var(--muted); font-family:"Manrope",sans-serif; font-weight:800;}
+  .top-actions{ display:flex; gap:8px; align-items:center; }
+  .icon-btn{
+    border:1px solid var(--line); background:var(--card); color:var(--ink);
+    border-radius:999px; padding:0 14px; font:inherit; font-weight:800; font-size:.85rem; cursor:pointer;
+    display:inline-flex; align-items:center; gap:7px; text-decoration:none;
+  }
+  .icon-btn:hover{ border-color:var(--accent); }
+  /* ---------- hero / home ---------- */
+  .hero{ display:grid; grid-template-columns:1.15fr .85fr; gap:26px; align-items:center; padding:10px 0 26px; }
+  .kicker{
+    display:inline-flex; align-items:center; gap:8px; font-weight:800; font-size:.78rem; letter-spacing:.14em;
+    color:var(--accent); text-transform:uppercase;
+  }
+  .kicker::before{ content:""; width:26px; height:3px; border-radius:2px; background:var(--accent); }
+  h1{
+    font-family:"Bricolage Grotesque",sans-serif; font-weight:800; line-height:.98;
+    font-size:clamp(2.6rem,7.2vw,4.6rem); margin:.35rem 0 .6rem; letter-spacing:-.01em;
+  }
+  h1 .sixty{ color:var(--accent); }
+  h1 .outline{ color:transparent; -webkit-text-stroke:2px var(--violet); }
+  .tagline{ font-size:clamp(1rem,2.4vw,1.18rem); color:var(--muted); font-weight:600; line-height:1.55; margin:0 0 18px; max-width:34rem;}
+  .tagline b{ color:var(--ink); }
+  .rules{ display:flex; flex-wrap:wrap; gap:8px; margin:0 0 6px; padding:0; list-style:none; }
+  .rules li{
+    background:var(--card); border:1px solid var(--line); border-radius:999px;
+    padding:8px 13px; font-size:.85rem; font-weight:800;
+  }
+  .rules li span{ color:var(--accent); }
+  /* timer visual card */
+  .arena-card{
+    position:relative; background:var(--card); border:1px solid var(--line); border-radius:26px;
+    box-shadow:var(--shadow); padding:26px 22px 20px; text-align:center; overflow:hidden;
+  }
+  .arena-card::after{
+    content:"60"; position:absolute; right:-14px; bottom:-46px; font-family:"Bricolage Grotesque",sans-serif;
+    font-weight:800; font-size:11rem; line-height:1; color:transparent;
+    -webkit-text-stroke:2px color-mix(in srgb, var(--violet) 30%, transparent); pointer-events:none;
+  }
+  .ring-box{ position:relative; width:190px; height:190px; margin:0 auto; }
+  .ring-box svg{ transform:rotate(-90deg); }
+  .ring-track{ fill:none; stroke:var(--line); stroke-width:13; }
+  .ring-prog{ fill:none; stroke:url(#ringGrad); stroke-width:13; stroke-linecap:round; }
+  .ring-center{ position:absolute; inset:0; display:grid; place-content:center; text-align:center; }
+  .ring-center .num{ font-family:"JetBrains Mono",monospace; font-weight:800; font-size:3.4rem; line-height:1; }
+  .ring-center .unit{ font-size:.72rem; font-weight:800; letter-spacing:.28em; color:var(--muted); margin-top:4px;}
+  .arena-card p{ color:var(--muted); font-weight:700; margin:14px 0 0; position:relative; z-index:1;}
+  .arena-card p b{ color:var(--ink); }
+  /* mode toggle */
+  .mode-row{ display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin:4px 0 16px; }
+  .mode-row .lbl{ font-weight:800; }
+  .seg{ display:inline-flex; background:var(--card); border:1px solid var(--line); border-radius:999px; padding:4px; }
+  .seg button{
+    border:0; background:transparent; color:var(--muted); font:inherit; font-weight:800; font-size:.9rem;
+    padding:0 18px; border-radius:999px; cursor:pointer; min-height:2.5rem;
+  }
+  .seg button[aria-pressed="true"]{ background:var(--ink); color:var(--bg); }
+  .mode-note{ color:var(--muted); font-weight:600; font-size:.9rem; }
+  /* track cards */
+  .tracks{ display:grid; grid-template-columns:repeat(2,1fr); gap:14px; }
+  .track{
+    text-align:left; font:inherit; cursor:pointer; color:var(--ink);
+    background:var(--card); border:1.5px solid var(--line); border-radius:22px; padding:20px;
+    display:flex; gap:16px; align-items:flex-start; transition:border-color .15s, transform .15s;
+  }
+  .track:hover{ border-color:var(--accent); transform:translateY(-2px); }
+  .track .badge{
+    flex:0 0 auto; width:56px; height:56px; border-radius:16px; display:grid; place-items:center;
+    font-family:"Bricolage Grotesque",sans-serif; font-weight:800; color:#fff; font-size:1rem; letter-spacing:.02em;
+  }
+  .track h3{ margin:2px 0 4px; font-family:"Bricolage Grotesque",sans-serif; font-size:1.3rem; }
+  .track p{ margin:0; color:var(--muted); font-weight:600; font-size:.92rem; line-height:1.45; }
+  .track .meta{ margin-top:10px; display:flex; flex-wrap:wrap; gap:6px; }
+  .chip{ font-size:.72rem; font-weight:800; letter-spacing:.06em; padding:4px 9px; border-radius:999px; background:var(--card2); border:1px solid var(--line); color:var(--muted); }
+  .chip.best{ color:var(--gold); border-color:color-mix(in srgb,var(--gold) 55%, var(--line)); }
+  .track .go{ margin-left:auto; align-self:center; font-weight:800; color:var(--accent); font-size:1.3rem; }
+  .how{
+    margin-top:22px; background:var(--card2); border:1px dashed var(--line); border-radius:20px; padding:18px 20px;
+    display:grid; grid-template-columns:repeat(3,1fr); gap:16px;
+  }
+  .how div b{ display:block; margin-bottom:4px; }
+  .how div span{ color:var(--muted); font-weight:600; font-size:.9rem; line-height:1.45; display:block;}
+  .how .n{ font-family:"JetBrains Mono",monospace; color:var(--accent); font-weight:800; }
+  /* ---------- game ---------- */
+  .hidden{ display:none !important; }
+  .game-shell{ max-width:760px; margin:0 auto; }
+  .hud{ display:flex; align-items:center; gap:12px; margin-bottom:14px; }
+  .hud-timer{ position:relative; width:92px; height:92px; flex:0 0 auto; }
+  .hud-timer svg{ transform:rotate(-90deg); }
+  .hud-timer .ring-track{ stroke-width:9; } .hud-timer .ring-prog{ stroke-width:9; stroke:var(--accent); transition:stroke-dashoffset .05s linear; }
+  .hud-timer .t{ position:absolute; inset:0; display:grid; place-items:center; font-family:"JetBrains Mono",monospace; font-weight:800; font-size:1.55rem; }
+  .hud-timer.urgent .t{ color:var(--bad); animation:pulse .5s infinite alternate; }
+  @keyframes pulse{ from{ transform:scale(1);} to{ transform:scale(1.12);} }
+  .hud-stats{ flex:1; display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+  .stat{ background:var(--card); border:1px solid var(--line); border-radius:16px; padding:10px 14px; position:relative; overflow:visible;}
+  .stat .k{ font-size:.66rem; font-weight:800; letter-spacing:.18em; color:var(--muted); text-transform:uppercase;}
+  .stat .v{ font-family:"JetBrains Mono",monospace; font-weight:800; font-size:1.45rem; line-height:1.15;}
+  .stat .v.hot{ color:var(--accent); }
+  .pop{
+    position:absolute; right:10px; top:-6px; font-family:"JetBrains Mono",monospace; font-weight:800; color:var(--good);
+    animation:rise .8s ease-out forwards; pointer-events:none; font-size:1rem;
+  }
+  .pop.neg{ color:var(--bad); }
+  @keyframes rise{ from{ opacity:0; transform:translateY(8px);} 25%{opacity:1;} to{ opacity:0; transform:translateY(-22px);} }
+  .timebar{ height:8px; border-radius:99px; background:var(--card); border:1px solid var(--line); overflow:hidden; margin-bottom:16px;}
+  .timebar i{ display:block; height:100%; width:100%; border-radius:99px; background:linear-gradient(90deg,var(--violet),var(--accent)); transition:width .05s linear;}
+  .timebar.urgent i{ background:var(--bad); }
+  .qcard{ background:var(--card); border:1px solid var(--line); border-radius:24px; box-shadow:var(--shadow); padding:24px 22px; position:relative; overflow:hidden;}
+  .qmeta{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px; }
+  .qmeta .subj{ background:color-mix(in srgb,var(--violet) 14%, var(--card)); color:var(--violet); font-weight:800; font-size:.78rem; letter-spacing:.08em; padding:5px 11px; border-radius:999px; text-transform:uppercase;}
+  .qmeta .qno{ color:var(--muted); font-weight:800; font-size:.85rem; }
+  .qmeta .mult{ margin-left:auto; font-family:"JetBrains Mono",monospace; font-weight:800; color:var(--accent); }
+  .question{ font-size:clamp(1.18rem,3.4vw,1.5rem); font-weight:800; line-height:1.4; margin:0 0 20px; }
+  .options{ display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .opt{
+    font:inherit; text-align:left; cursor:pointer; color:var(--ink);
+    background:var(--card2); border:1.5px solid var(--line); border-radius:16px; padding:15px 16px;
+    display:flex; gap:12px; align-items:center; font-weight:700; font-size:1rem; line-height:1.35;
+    transition:border-color .12s, background .12s, transform .12s;
+  }
+  .opt:hover:not(:disabled){ border-color:var(--violet); transform:translateY(-1px); }
+  .opt .key{
+    flex:0 0 auto; width:30px; height:30px; border-radius:9px; display:grid; place-items:center;
+    background:var(--card); border:1px solid var(--line); font-family:"JetBrains Mono",monospace; font-weight:800; font-size:.85rem;
+  }
+  .opt.correct{ background:var(--good-bg); border-color:var(--good); }
+  .opt.correct .key{ background:var(--good); color:#fff; border-color:var(--good);}
+  .opt.wrong{ background:var(--bad-bg); border-color:var(--bad); animation:shake .3s; }
+  .opt.wrong .key{ background:var(--bad); color:#fff; border-color:var(--bad);}
+  .opt.dim{ opacity:.32; }
+  .opt:disabled{ cursor:default; }
+  @keyframes shake{ 25%{transform:translateX(-4px);} 75%{transform:translateX(4px);} }
+  .lifelines{ display:flex; flex-wrap:wrap; gap:10px; margin-top:16px; }
+  .life{
+    font:inherit; font-weight:800; font-size:.9rem; cursor:pointer; color:var(--ink);
+    background:var(--card); border:1.5px solid var(--line); border-radius:999px; padding:0 18px;
+    display:inline-flex; align-items:center; gap:8px;
+  }
+  .life:hover:not(:disabled){ border-color:var(--gold); }
+  .life:disabled{ opacity:.4; cursor:default; text-decoration:line-through; }
+  .life .cnt{ font-family:"JetBrains Mono",monospace; color:var(--accent); }
+  .quit{ margin-left:auto; border:0; background:none; color:var(--muted); font:inherit; font-weight:800; cursor:pointer; padding:0 8px; }
+  .feedback{ min-height:1.6em; margin-top:14px; font-weight:800; text-align:center; }
+  .feedback.good{ color:var(--good); } .feedback.bad{ color:var(--bad); }
+  /* countdown overlay */
+  .count-overlay{
+    position:fixed; inset:0; z-index:40; display:grid; place-items:center;
+    background:color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter:blur(6px);
+  }
+  .count-overlay .big{
+    font-family:"Bricolage Grotesque",sans-serif; font-weight:800; font-size:clamp(6rem,26vw,11rem); color:var(--accent);
+    animation:zoom .55s ease-out;
+  }
+  @keyframes zoom{ from{ transform:scale(1.7); opacity:0;} to{ transform:scale(1); opacity:1;} }
+  /* ---------- result ---------- */
+  .result-shell{ max-width:760px; margin:0 auto; position:relative; }
+  #confetti{ position:fixed; inset:0; pointer-events:none; z-index:30; }
+  .result-card{ background:var(--card); border:1px solid var(--line); border-radius:26px; box-shadow:var(--shadow); padding:30px 24px; text-align:center; position:relative; overflow:hidden;}
+  .result-card::after{
+    content:""; position:absolute; inset:auto -20% -55% -20%; height:70%;
+    background:radial-gradient(closest-side, color-mix(in srgb,var(--accent) 26%, transparent), transparent);
+    pointer-events:none;
+  }
+  .rank-title{ font-family:"Bricolage Grotesque",sans-serif; font-weight:800; font-size:clamp(2rem,6vw,3rem); margin:.2rem 0 .3rem; line-height:1.05;}
+  .rank-sub{ color:var(--muted); font-weight:700; margin:0 auto 20px; max-width:30rem; line-height:1.5;}
+  .big-score{ font-family:"JetBrains Mono",monospace; font-weight:800; font-size:clamp(3.4rem,12vw,5.2rem); line-height:1; color:var(--accent);}
+  .big-score small{ font-size:.95rem; color:var(--muted); letter-spacing:.24em; display:block; margin-top:6px; font-family:"Manrope",sans-serif; font-weight:800;}
+  .result-grid{ display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin:24px 0 6px; position:relative; z-index:1;}
+  .result-grid .stat{ text-align:center; }
+  .subj-bars{ text-align:left; margin:20px 0 4px; position:relative; z-index:1;}
+  .subj-bars h4{ margin:0 0 10px; font-size:.8rem; letter-spacing:.16em; text-transform:uppercase; color:var(--muted);}
+  .bar-row{ display:grid; grid-template-columns:110px 1fr 52px; gap:10px; align-items:center; margin-bottom:8px; font-weight:800; font-size:.9rem;}
+  .bar{ height:10px; background:var(--card2); border:1px solid var(--line); border-radius:99px; overflow:hidden;}
+  .bar i{ display:block; height:100%; background:linear-gradient(90deg,var(--teal),var(--violet)); border-radius:99px;}
+  .bar-row .frac{ font-family:"JetBrains Mono",monospace; text-align:right; color:var(--muted);}
+  .cta-row{ display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin-top:24px; position:relative; z-index:1;}
+  .btn{
+    font:inherit; font-weight:800; cursor:pointer; border-radius:999px; padding:0 24px;
+    display:inline-flex; align-items:center; gap:8px; text-decoration:none; font-size:.98rem;
+  }
+  .btn.primary{ background:linear-gradient(135deg,var(--accent),#ff8a00); color:#fff; border:0; box-shadow:0 10px 24px color-mix(in srgb,var(--accent) 45%, transparent);}
+  .btn.ghost{ background:var(--card2); color:var(--ink); border:1.5px solid var(--line); }
+  .btn.violet{ background:var(--violet); color:#fff; border:0; }
+  .btn:hover{ filter:brightness(1.06); }
+  .free-strip{
+    margin-top:18px; border-radius:20px; padding:18px 20px; position:relative; z-index:1;
+    background:linear-gradient(120deg, color-mix(in srgb,var(--violet) 88%, #000), color-mix(in srgb,var(--accent) 80%, #000));
+    color:#fff; display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; text-align:left;
+  }
+  .free-strip b{ font-family:"Bricolage Grotesque",sans-serif; font-size:1.15rem; display:block;}
+  .free-strip span{ opacity:.88; font-weight:600; font-size:.92rem; }
+  .free-strip a{ background:#fff; color:#1a1440; }
+  .review{ margin-top:26px; }
+  .review h3{ font-family:"Bricolage Grotesque",sans-serif; font-size:1.35rem; margin:0 0 6px;}
+  .review p.sub{ color:var(--muted); font-weight:600; margin:0 0 14px; }
+  .rev-item{ background:var(--card); border:1px solid var(--line); border-radius:18px; padding:16px 18px; margin-bottom:10px; }
+  .rev-item .rq{ font-weight:800; line-height:1.45; margin:0 0 8px;}
+  .rev-item .ra{ margin:0; font-weight:700; font-size:.93rem; line-height:1.55; color:var(--muted);}
+  .rev-item .ra .yours{ color:var(--bad); } .rev-item .ra .right{ color:var(--good); }
+  .all-clear{ background:var(--good-bg); border:1px solid var(--good); border-radius:18px; padding:18px; font-weight:800; text-align:center;}
+  footer{ text-align:center; color:var(--muted); font-weight:600; font-size:.88rem; margin-top:36px; line-height:1.6;}
+  footer a{ color:var(--accent); font-weight:800; text-decoration:none; padding:6px 2px; display:inline-block;}
+  .toast{
+    position:fixed; left:50%; bottom:calc(22px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+    transform:translate(-50%,80px); background:var(--ink); color:var(--bg); font-weight:800;
+    padding:13px 22px; border-radius:999px; z-index:50; box-shadow:var(--shadow); max-width:92vw; text-align:center;
+    opacity:0; visibility:hidden; pointer-events:none; transition:transform .3s, opacity .3s, visibility .3s;
+  }
+  .toast.show{ transform:translate(-50%,0); opacity:1; visibility:visible; }
+  @media (max-width:560px){
+    .site-link{ display:none; }
+    .brand{ font-size:.82rem; letter-spacing:.1em; }
+    .icon-btn{ padding:0 12px; white-space:nowrap; }
+    .wrap{ padding-left:14px; padding-right:14px; }
+  }
+  @media (max-width:820px){
+    .hero{ grid-template-columns:1fr; gap:18px; }
+    .arena-card{ order:2; }
+    .tracks{ grid-template-columns:1fr; }
+    .how{ grid-template-columns:1fr; gap:12px; }
+    .options{ grid-template-columns:1fr; }
+    .result-grid{ grid-template-columns:repeat(2,1fr); }
+    .hud{ flex-wrap:wrap; }
+    .hud-stats{ grid-template-columns:repeat(3,1fr); }
+    .track .go{ display:none; }
+  }
+  @media (prefers-reduced-motion: reduce){
+    *{ animation-duration:.01ms !important; transition-duration:.01ms !important; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div class="brand"><span class="mark">अ</span><span>ABHIYANTRA<small>TEST SERIES</small></span></div>
+    <div class="top-actions">
+      <button class="icon-btn" id="soundBtn" aria-pressed="true" title="Sound on/off">🔊 Sound</button>
+      <a class="icon-btn site-link" href="https://abhiyantra.in" target="_blank" rel="noopener">abhiyantra.in ↗</a>
+    </div>
+  </div>
+
+  <!-- ============ HOME ============ -->
+  <section id="home">
+    <div class="hero">
+      <div>
+        <span class="kicker">The 60 Second Challenge</span>
+        <h1>60 second.<br>Kitne sawal<br><span class="outline">tod</span> sakte ho?</h1>
+        <p class="tagline">Ek minute, back-to-back rapid-fire questions, streak par <b>double-triple points</b> aur time khatam hone se pehle maximum score. Apna exam chuno aur shuru karo — <b>koi sign-up nahi, seedha khel.</b></p>
+        <ul class="rules">
+          <li><span>+10</span> har sahi jawab</li>
+          <li><span>×2 / ×3</span> streak bonus</li>
+          <li><span>−5</span> galat jawab</li>
+          <li><span>+3 sec</span> har 5-streak par</li>
+        </ul>
+      </div>
+      <div class="arena-card" aria-hidden="true">
+        <div class="ring-box">
+          <svg width="190" height="190" viewBox="0 0 190 190">
+            <defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#5b3df5"/><stop offset="100%" stop-color="#ff6a00"/>
+            </linearGradient></defs>
+            <circle class="ring-track" cx="95" cy="95" r="82"></circle>
+            <circle class="ring-prog" cx="95" cy="95" r="82" stroke-dasharray="515" stroke-dashoffset="64"></circle>
+          </svg>
+          <div class="ring-center"><div class="num">60</div><div class="unit">SECONDS</div></div>
+        </div>
+        <p>Teen lifelines milengi — <b>50:50</b>, <b>+5 second</b> aur <b>3 Skip</b>. Samajh ke use karna, topper!</p>
+      </div>
+    </div>
+
+    <div class="mode-row">
+      <span class="lbl">Mode:</span>
+      <div class="seg" role="group" aria-label="Challenge mode">
+        <button id="modeDaily" aria-pressed="true">📅 Daily Challenge</button>
+        <button id="modePractice" aria-pressed="false">🎲 Practice</button>
+      </div>
+      <span class="mode-note" id="modeNote"></span>
+    </div>
+
+    <div class="tracks" id="tracks"></div>
+
+    <div class="how">
+      <div><b><span class="n">01</span> &nbsp;Exam chuno</b><span>JEE Main, Class 12 Boards, GATE ya IIT JAM — sawal tumhare syllabus se aayenge.</span></div>
+      <div><b><span class="n">02</span> &nbsp;Streak banao</b><span>Lagatar sahi jawab par points double, phir triple. 5 ki streak par 3 second extra!</span></div>
+      <div><b><span class="n">03</span> &nbsp;Score share karo</b><span>Result copy karke doston ko challenge karo — aaj ka Daily Challenge sabke liye same hai.</span></div>
+    </div>
+  </section>
+
+  <!-- ============ GAME ============ -->
+  <section id="game" class="hidden">
+    <div class="game-shell">
+      <div class="hud">
+        <div class="hud-timer" id="hudTimer">
+          <svg width="92" height="92" viewBox="0 0 92 92">
+            <defs><linearGradient id="ringGrad2" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#5b3df5"/><stop offset="100%" stop-color="#ff6a00"/>
+            </linearGradient></defs>
+            <circle class="ring-track" cx="46" cy="46" r="39"></circle>
+            <circle class="ring-prog" id="ringProg" cx="46" cy="46" r="39" stroke="url(#ringGrad2)" stroke-dasharray="245" stroke-dashoffset="0"></circle>
+          </svg>
+          <div class="t" id="timeText">60</div>
+        </div>
+        <div class="hud-stats">
+          <div class="stat" id="scoreStat"><div class="k">Score</div><div class="v" id="scoreVal">0</div></div>
+          <div class="stat"><div class="k">Streak 🔥</div><div class="v" id="streakVal">0</div></div>
+          <div class="stat"><div class="k">Sahi Jawab</div><div class="v" id="correctVal">0</div></div>
+        </div>
+      </div>
+      <div class="timebar" id="timebar"><i id="timebarFill"></i></div>
+
+      <div class="qcard">
+        <div class="qmeta">
+          <span class="subj" id="qSubject">Physics</span>
+          <span class="qno" id="qNo">Question 1</span>
+          <span class="mult" id="qMult"></span>
+        </div>
+        <p class="question" id="qText"></p>
+        <div class="options" id="options"></div>
+        <div class="feedback" id="feedback" aria-live="polite"></div>
+      </div>
+
+      <div class="lifelines">
+        <button class="life" id="lifeFifty">✂️ 50 : 50</button>
+        <button class="life" id="lifeTime">⏱️ +5 Second</button>
+        <button class="life" id="lifeSkip">⏭️ Skip <span class="cnt" id="skipCnt">×3</span></button>
+        <button class="quit" id="quitBtn">Quit ✕</button>
+      </div>
+      <p style="color:var(--muted);font-weight:600;font-size:.85rem;margin-top:12px;">Keyboard: <b>1–4</b> ya <b>A–D</b> dabakar bhi jawab de sakte ho.</p>
+    </div>
+  </section>
+
+  <!-- ============ RESULT ============ -->
+  <section id="result" class="hidden">
+    <div class="result-shell">
+      <div class="result-card">
+        <span class="kicker" id="resultKicker">Time up!</span>
+        <div class="rank-title" id="rankTitle">Ranker</div>
+        <p class="rank-sub" id="rankSub"></p>
+        <div class="big-score"><span id="finalScore">0</span><small>POINTS</small></div>
+        <div class="result-grid">
+          <div class="stat"><div class="k">Sahi</div><div class="v" id="rCorrect">0</div></div>
+          <div class="stat"><div class="k">Attempted</div><div class="v" id="rAttempted">0</div></div>
+          <div class="stat"><div class="k">Accuracy</div><div class="v" id="rAccuracy">0%</div></div>
+          <div class="stat"><div class="k">Best Streak</div><div class="v" id="rStreak">0</div></div>
+        </div>
+        <div class="subj-bars" id="subjBars"></div>
+        <div class="cta-row">
+          <button class="btn primary" id="againBtn">↻ Phir se khelo</button>
+          <button class="btn violet" id="copyBtn">📋 Score copy karo</button>
+          <button class="btn ghost" id="changeBtn">Exam badlo</button>
+        </div>
+        <div class="free-strip">
+          <div><b>Roz ek FREE Daily Practice Test</b><span>Physics + Chemistry + Maths, highest-probability questions — bilkul ₹0.</span></div>
+          <a class="btn" href="https://abhiyantra.in" target="_blank" rel="noopener">abhiyantra.in ↗</a>
+        </div>
+      </div>
+      <div class="review" id="review"></div>
+    </div>
+  </section>
+
+  <footer>
+    Abhiyantra Test Series — JEE Main · Class 12 Boards · GATE · IIT JAM<br>
+    <a href="https://abhiyantra.in" target="_blank" rel="noopener">abhiyantra.in par free test do ↗</a>
+  </footer>
+</div>
+
+<canvas id="confetti" class="hidden"></canvas>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+/* ================= QUESTION BANK =================
+   [subject, question, [options], correctIndex, explanation] */
+var PCM = [
+["Physics","A body falls freely from rest. With g = 10 m/s², how far does it fall in the first second?",["5 m","10 m","15 m","20 m"],0,"s = ½gt² = ½ × 10 × 1 = 5 m."],
+["Physics","What is the SI unit of magnetic flux?",["Tesla","Weber","Henry","Gauss"],1,"Magnetic flux is measured in weber (Wb); tesla is flux density."],
+["Physics","Light travels through a medium of refractive index 1.5. Its speed in the medium is:",["3 × 10⁸ m/s","2 × 10⁸ m/s","1.5 × 10⁸ m/s","4.5 × 10⁸ m/s"],1,"v = c/n = 3×10⁸ / 1.5 = 2×10⁸ m/s."],
+["Physics","6 Ω and 3 Ω resistors are connected in parallel. Equivalent resistance?",["9 Ω","4.5 Ω","2 Ω","1 Ω"],2,"1/R = 1/6 + 1/3 = 1/2, so R = 2 Ω."],
+["Physics","The de Broglie wavelength of a particle increases when its:",["Momentum increases","Momentum decreases","Mass increases","Velocity increases"],1,"λ = h/p — smaller momentum means larger wavelength."],
+["Physics","The photoelectric effect best supports which nature of light?",["Wave nature","Particle nature","Neither","Both equally"],1,"Electrons are ejected by discrete photons — particle behaviour."],
+["Physics","Escape velocity from Earth's surface is about:",["7.9 km/s","9.8 km/s","11.2 km/s","15 km/s"],2,"Earth's escape velocity ≈ 11.2 km/s."],
+["Physics","If the plate area of a parallel-plate capacitor is doubled (separation fixed), capacitance:",["Halves","Stays same","Doubles","Quadruples"],2,"C = ε₀A/d, so C is directly proportional to area."],
+["Physics","A lens has power −2 dioptres. The lens is:",["Convex, f = 50 cm","Concave, f = 50 cm","Convex, f = 20 cm","Concave, f = 20 cm"],1,"Negative power means concave; f = 1/2 m = 50 cm."],
+["Physics","In simple harmonic motion, speed is maximum at:",["Extreme position","Mean position","Halfway point","Everywhere equal"],1,"At the mean position all energy is kinetic — speed is maximum."],
+["Physics","A 12 V battery is connected across a 4 Ω resistor. Current through it?",["48 A","3 A","0.33 A","8 A"],1,"I = V/R = 12/4 = 3 A."],
+["Physics","Which electromagnetic wave has the highest frequency?",["Radio waves","Microwaves","X-rays","Gamma rays"],3,"Gamma rays sit at the top of the EM spectrum."],
+["Physics","A step-up transformer increases:",["Current","Voltage","Power","Frequency"],1,"Step-up raises voltage (and lowers current); power stays ~same."],
+["Physics","The dimension of Planck's constant h is:",["[MLT⁻¹]","[ML²T⁻¹]","[ML²T⁻²]","[ML⁻¹T]"],1,"E = hν gives h the dimension of angular momentum, [ML²T⁻¹]."],
+["Chemistry","pH of 0.01 M HCl solution is:",["1","2","12","0.01"],1,"pH = −log(10⁻²) = 2."],
+["Chemistry","Oxidation state of chromium in K₂Cr₂O₇ is:",["+3","+5","+6","+7"],2,"2(+1) + 2x + 7(−2) = 0 gives x = +6."],
+["Chemistry","How many moles are there in 44 g of CO₂?",["0.5","1","2","4"],1,"Molar mass of CO₂ is 44 g/mol, so 44 g = 1 mole."],
+["Chemistry","Hybridisation of carbon in ethyne (HC≡CH) is:",["sp³","sp²","sp","sp³d"],2,"Triple-bonded carbon is sp hybridised (linear)."],
+["Chemistry","Which is the strongest acid among the hydrohalic acids?",["HF","HCl","HBr","HI"],3,"Acid strength increases down the group: HI > HBr > HCl > HF."],
+["Chemistry","At the cathode during electrolysis, which process occurs?",["Oxidation","Reduction","Both","Neither"],1,"Cathode is where reduction (gain of electrons) happens."],
+["Chemistry","How many π bonds are present in one benzene molecule?",["2","3","6","12"],1,"Benzene has 3 alternating double bonds, hence 3 π bonds."],
+["Chemistry","Molar mass of NaOH is:",["23 g/mol","40 g/mol","39 g/mol","58.5 g/mol"],1,"23 + 16 + 1 = 40 g/mol."],
+["Chemistry","Element with atomic number 17 is:",["Sulphur","Chlorine","Argon","Fluorine"],1,"Z = 17 is chlorine, a halogen."],
+["Chemistry","CH₃–CH₂–OH is commonly known as:",["Methanol","Ethanol","Propanol","Ethanoic acid"],1,"Two-carbon alcohol: ethanol."],
+["Chemistry","Which gas is evolved when zinc reacts with dilute HCl?",["Oxygen","Chlorine","Hydrogen","Carbon dioxide"],2,"Zn + 2HCl → ZnCl₂ + H₂↑."],
+["Chemistry","The shape of the CH₄ molecule is:",["Square planar","Trigonal planar","Tetrahedral","Linear"],2,"sp³ carbon with four bonds gives a tetrahedron."],
+["Maths","Derivative of sin x with respect to x is:",["−cos x","cos x","tan x","−sin x"],1,"d/dx (sin x) = cos x."],
+["Maths","∫ (1/x) dx equals:",["ln|x| + C","1/x² + C","x ln x + C","eˣ + C"],0,"The integral of 1/x is ln|x| + C."],
+["Maths","If sin θ = 3/5 and θ is acute, cos θ equals:",["3/4","4/5","5/4","5/3"],1,"3-4-5 triangle: cos θ = 4/5."],
+["Maths","Roots of x² − 5x + 6 = 0 are:",["1 and 6","2 and 3","−2 and −3","5 and 6"],1,"(x−2)(x−3) = 0, so x = 2, 3."],
+["Maths","log₂ 32 equals:",["4","5","6","16"],1,"2⁵ = 32, so log₂ 32 = 5."],
+["Maths","Determinant of [[2, 0], [0, 3]] is:",["5","6","0","1"],1,"2 × 3 − 0 = 6."],
+["Maths","Two coins are tossed. Probability of getting both heads?",["1/2","1/3","1/4","3/4"],2,"Only HH out of 4 outcomes: 1/4."],
+["Maths","AP: 2, 5, 8, 11, … The 10th term is:",["27","29","32","35"],1,"a₁₀ = 2 + 9×3 = 29."],
+["Maths","Slope of the line 2x + 3y = 6 is:",["2/3","−2/3","3/2","−3/2"],1,"y = −(2/3)x + 2, so slope = −2/3."],
+["Maths","lim (x→0) sin x / x equals:",["0","1","∞","Does not exist"],1,"The classic limit equals 1."],
+["Maths","i² (where i = √−1) equals:",["1","−1","i","−i"],1,"By definition i² = −1."],
+["Maths","If f(x) = x³, then f′(2) equals:",["6","8","12","24"],2,"f′(x) = 3x², so f′(2) = 12."]
+];
+
+var GATE = [
+["Aptitude","20% of 250 is:",["25","40","50","75"],2,"0.20 × 250 = 50."],
+["Aptitude","A speed of 60 km/h equals how many m/s?",["12.5","16.67","20","25"],1,"60 × 5/18 = 16.67 m/s."],
+["Aptitude","Next number in the series 2, 6, 12, 20, 30, … is:",["36","40","42","44"],2,"Differences grow by 2: next difference 12, so 30 + 12 = 42."],
+["Aptitude","If A : B = 2 : 3 and B : C = 4 : 5, then A : C is:",["8 : 15","2 : 5","6 : 15","4 : 15"],0,"A:C = (2×4) : (3×5) = 8 : 15."],
+["Aptitude","15 workers finish a job in 10 days. 25 workers will finish it in:",["4 days","6 days","8 days","12 days"],1,"Total work 150 worker-days; 150/25 = 6 days."],
+["Aptitude","Mean of 4, 8, 15, 16, 23, 42 is:",["16","18","20","21"],1,"Sum = 108; 108/6 = 18."],
+["Aptitude","Simple interest on ₹10,000 at 10% per year for 2 years:",["₹1,000","₹2,000","₹2,100","₹2,500"],1,"SI = 10000 × 10 × 2 / 100 = ₹2,000."],
+["Aptitude","A car covers 150 km in 2.5 hours. Its average speed:",["50 km/h","60 km/h","65 km/h","75 km/h"],1,"150 / 2.5 = 60 km/h."],
+["Aptitude","GCD of 36 and 48 is:",["6","8","12","18"],2,"36 = 12×3 and 48 = 12×4, so GCD = 12."],
+["Aptitude","'Candid' is closest in meaning to:",["Frank","Clever","Rude","Silent"],0,"Candid means frank and honest."],
+["Eng. Maths","Eigenvalues of the 2×2 identity matrix are:",["0 and 1","1 and 1","1 and −1","2 and 2"],1,"Identity matrix has all eigenvalues equal to 1."],
+["Eng. Maths","Laplace transform of the constant function 1 is:",["1","s","1/s","1/s²"],2,"L{1} = 1/s."],
+["Eng. Maths","Probability that two dice sum to 7 is:",["1/12","1/6","5/36","7/36"],1,"6 favourable outcomes out of 36 = 1/6."],
+["Eng. Maths","Derivative of e^(2x) is:",["e^(2x)","2e^(2x)","e^x","2e^x"],1,"Chain rule: d/dx e^(2x) = 2e^(2x)."],
+["Eng. Maths","Rank of a zero matrix is:",["1","0","Equal to its order","Undefined"],1,"A zero matrix has no non-zero rows, so rank 0."],
+["Eng. Maths","∫₀¹ x dx equals:",["1","1/2","1/3","2"],1,"[x²/2]₀¹ = 1/2."],
+["Eng. Maths","Determinant of a singular matrix is:",["1","−1","0","Infinite"],2,"Singular means non-invertible, determinant zero."],
+["Eng. Maths","Binary number 1010 in decimal is:",["8","10","12","14"],1,"8 + 0 + 2 + 0 = 10."],
+["Eng. Maths","Gradient of a scalar field is a:",["Scalar","Vector","Tensor","Constant"],1,"∇φ is a vector pointing in the direction of fastest increase."],
+["Eng. Maths","Curl of a gradient (∇ × ∇φ) is always:",["1","∇φ","0","Undefined"],2,"Curl of any gradient field is identically zero."],
+["Eng. Maths","If P(A) = 0.3, then P(not A) is:",["0.3","0.6","0.7","1.3"],2,"1 − 0.3 = 0.7."],
+["Eng. Maths","Period of sin(2πt) is:",["2π","π","1","2"],2,"sin(2πt) completes one cycle when t increases by 1."]
+];
+
+var JAM = [
+["Biotech","In DNA, adenine (A) pairs with:",["Guanine","Cytosine","Thymine","Uracil"],2,"A pairs with T via two hydrogen bonds."],
+["Biotech","Which organelle produces most of the cell's ATP?",["Ribosome","Mitochondrion","Golgi body","Nucleus"],1,"Mitochondria run oxidative phosphorylation — the ATP powerhouse."],
+["Biotech","Enzyme used in PCR to synthesise DNA at high temperature:",["Ligase","Taq polymerase","Helicase","Primase"],1,"Taq polymerase from Thermus aquaticus survives PCR heating."],
+["Biotech","The central dogma of molecular biology is:",["RNA → DNA → Protein","DNA → RNA → Protein","Protein → RNA → DNA","DNA → Protein → RNA"],1,"DNA is transcribed to RNA, translated to protein."],
+["Biotech","Protein synthesis takes place at the:",["Lysosome","Ribosome","Vacuole","Centrosome"],1,"Ribosomes translate mRNA into polypeptide chains."],
+["Biotech","pH of a neutral solution at 25 °C is:",["0","1","7","14"],2,"Neutral pH = 7 at 25 °C."],
+["Biotech","How many standard amino acids build proteins?",["10","20","22","64"],1,"20 standard amino acids; 64 is the number of codons."],
+["Biotech","Photosynthesis occurs in the:",["Mitochondrion","Chloroplast","Nucleolus","Peroxisome"],1,"Chloroplasts contain chlorophyll and run photosynthesis."],
+["Biotech","The start codon in mRNA is:",["UAA","UAG","AUG","UGA"],2,"AUG codes methionine and starts translation; the others are stop codons."],
+["Biotech","An enzyme speeds up a reaction by:",["Raising temperature","Lowering activation energy","Adding energy","Changing equilibrium"],1,"Enzymes lower the activation-energy barrier."],
+["Biotech","Normal pH of human blood is about:",["6.4","7.0","7.4","8.4"],2,"Blood pH is tightly held near 7.4."],
+["Biotech","Gram staining mainly differentiates bacteria by their:",["Flagella","Cell wall","DNA content","Shape only"],1,"Thick peptidoglycan (Gram-positive) retains crystal violet."],
+["Maths","lim (n→∞) (1 + 1/n)ⁿ equals:",["1","e","∞","0"],1,"This limit defines Euler's number e ≈ 2.718."],
+["Maths","Derivative of ln x is:",["1/x","x","eˣ","ln x"],0,"d/dx (ln x) = 1/x."],
+["Maths","Determinant of an orthogonal matrix is:",["0","1 only","±1","Any real"],2,"QᵀQ = I forces (det Q)² = 1, so det = ±1."],
+["Maths","The series Σ 1/n (harmonic series):",["Converges to 1","Converges to e","Diverges","Oscillates"],2,"The harmonic series diverges, slowly but surely."],
+["Maths","By Lagrange's theorem, order of a subgroup:",["Equals group order","Divides group order","Is always prime","Exceeds group order"],1,"Subgroup order always divides the group order."],
+["Maths","∫ eˣ dx equals:",["eˣ + C","xeˣ + C","e^(x+1) + C","ln x + C"],0,"eˣ is its own derivative and integral."],
+["Maths","Eigenvalues of a real symmetric matrix are always:",["Complex","Real","Zero","Imaginary"],1,"Spectral theorem: real symmetric ⇒ real eigenvalues."],
+["Maths","A function continuous on [a, b] must attain:",["A maximum and minimum","Only a maximum","Only a minimum","Neither"],0,"Extreme value theorem guarantees both max and min."]
+];
+
+var TRACKS = [
+  { id:"jee",    name:"JEE Main",        badge:"JEE",  color:"linear-gradient(135deg,#ff6a00,#ff2e63)",
+    desc:"Class 11–12 Physics, Chemistry, Maths — speed hi rank hai.", bank:PCM,
+    chips:["Physics","Chemistry","Maths"] },
+  { id:"boards", name:"Class 12 Boards", badge:"XII",  color:"linear-gradient(135deg,#5b3df5,#00a3ff)",
+    desc:"Board-pattern PCM rapid revision, Daily Practice Test style.", bank:PCM,
+    chips:["Physics","Chemistry","Maths"] },
+  { id:"gate",   name:"GATE",            badge:"GATE", color:"linear-gradient(135deg,#008f7a,#37b24d)",
+    desc:"General Aptitude + Engineering Maths — har branch ke free marks.", bank:GATE,
+    chips:["Aptitude","Eng. Maths"] },
+  { id:"jam",    name:"IIT JAM",         badge:"JAM",  color:"linear-gradient(135deg,#b5179e,#5b3df5)",
+    desc:"Biotechnology + Mathematics — JAM ke dono rang, ek minute mein.", bank:JAM,
+    chips:["Biotech","Maths"] }
+];
+
+/* ================= STATE ================= */
+var mode = "daily";               // daily | practice
+var best = {};                    // session best per track
+var G = null;                     // live game state
+var soundOn = true, audioCtx = null;
+
+function $(id){ return document.getElementById(id); }
+function todayStr(){
+  var d = new Date();
+  return d.getFullYear() + "-" + (d.getMonth()+1) + "-" + d.getDate();
+}
+function seededRng(seedStr){
+  var h = 2166136261;
+  for (var i=0;i<seedStr.length;i++){ h ^= seedStr.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return function(){
+    h += 0x6D2B79F5; var t = h;
+    t = Math.imul(t ^ (t>>>15), t | 1);
+    t ^= t + Math.imul(t ^ (t>>>7), t | 61);
+    return ((t ^ (t>>>14)) >>> 0) / 4294967296;
+  };
+}
+function shuffle(arr, rng){
+  var a = arr.slice();
+  for (var i=a.length-1;i>0;i--){ var j = Math.floor(rng()*(i+1)); var t=a[i]; a[i]=a[j]; a[j]=t; }
+  return a;
+}
+
+/* ================= SOUND ================= */
+function beep(freq, dur, type, vol){
+  if (!soundOn) return;
+  try{
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type || "sine"; o.frequency.value = freq;
+    g.gain.setValueAtTime(vol || 0.12, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + dur);
+  }catch(e){}
+}
+$("soundBtn").addEventListener("click", function(){
+  soundOn = !soundOn;
+  this.textContent = soundOn ? "🔊 Sound" : "🔇 Muted";
+  this.setAttribute("aria-pressed", String(soundOn));
+  if (soundOn) beep(660, .12);
+});
+
+/* ================= HOME ================= */
+function renderHome(){
+  var d = new Date();
+  var nice = d.toLocaleDateString("en-IN", { day:"numeric", month:"long" });
+  $("modeNote").textContent = mode === "daily"
+    ? "Aaj (" + nice + ") ke sawal sabke liye same hain — doston se seedha muqabla!"
+    : "Har baar naye random sawal — bina pressure ke practice.";
+  $("modeDaily").setAttribute("aria-pressed", String(mode==="daily"));
+  $("modePractice").setAttribute("aria-pressed", String(mode==="practice"));
+
+  var html = "";
+  TRACKS.forEach(function(t){
+    var chips = t.chips.map(function(c){ return '<span class="chip">'+c+'</span>'; }).join("");
+    if (best[t.id] != null) chips += '<span class="chip best">★ Best: ' + best[t.id] + '</span>';
+    html += '<button class="track" data-track="'+t.id+'">'
+      + '<span class="badge" style="background:'+t.color+'">'+t.badge+'</span>'
+      + '<span><h3>'+t.name+'</h3><p>'+t.desc+'</p><span class="meta">'+chips+'</span></span>'
+      + '<span class="go">→</span></button>';
+  });
+  $("tracks").innerHTML = html;
+  Array.prototype.forEach.call(document.querySelectorAll(".track"), function(el){
+    el.addEventListener("click", function(){ startGame(el.getAttribute("data-track")); });
+  });
+}
+$("modeDaily").addEventListener("click", function(){ mode="daily"; renderHome(); });
+$("modePractice").addEventListener("click", function(){ mode="practice"; renderHome(); });
+
+function show(id){
+  ["home","game","result"].forEach(function(s){ $(s).classList.toggle("hidden", s !== id); });
+  window.scrollTo({ top:0, behavior:"smooth" });
+}
+
+/* ================= GAME ================= */
+function startGame(trackId){
+  var track = TRACKS.filter(function(t){ return t.id === trackId; })[0];
+  var rng = mode === "daily" ? seededRng(todayStr() + "|" + trackId) : Math.random;
+  var pool = shuffle(track.bank, rng).map(function(q){
+    var order = shuffle([0,1,2,3], rng);
+    return {
+      subject:q[0], text:q[1],
+      options: order.map(function(i){ return q[2][i]; }),
+      answer: order.indexOf(q[3]),
+      explain: q[4]
+    };
+  });
+  G = {
+    track:track, pool:pool, idx:0, score:0, streak:0, bestStreak:0,
+    correct:0, attempted:0, skips:3, fifty:true, extraTime:true,
+    locked:false, over:false, endAt:0, timer:null, lastTickSec:99,
+    log:[], bySubject:{}
+  };
+  show("game");
+  $("lifeFifty").disabled = false;
+  $("lifeTime").disabled = false;
+  $("lifeSkip").disabled = false;
+  $("skipCnt").textContent = "×3";
+  updateHud();
+  countdown(function(){
+    G.endAt = Date.now() + 60000;
+    renderQuestion();
+    G.timer = setInterval(tick, 47);
+    tick();
+  });
+}
+
+function countdown(done){
+  var n = 3;
+  var ov = document.createElement("div");
+  ov.className = "count-overlay";
+  ov.innerHTML = '<div class="big">' + n + '</div>';
+  document.body.appendChild(ov);
+  beep(440, .15, "square", .06);
+  var iv = setInterval(function(){
+    n--;
+    if (n > 0){
+      ov.innerHTML = '<div class="big">' + n + '</div>';
+      beep(440, .15, "square", .06);
+    } else if (n === 0){
+      ov.innerHTML = '<div class="big">GO!</div>';
+      beep(880, .3, "square", .08);
+    } else {
+      clearInterval(iv);
+      ov.remove();
+      done();
+    }
+  }, 620);
+}
+
+function multiplier(){ return G.streak >= 5 ? 3 : (G.streak >= 3 ? 2 : 1); }
+
+function renderQuestion(){
+  if (G.idx >= G.pool.length){ endGame(); return; }
+  var q = G.pool[G.idx];
+  G.locked = false;
+  $("qSubject").textContent = q.subject;
+  $("qNo").textContent = "Question " + (G.idx + 1);
+  $("qMult").textContent = multiplier() > 1 ? "×" + multiplier() + " POINTS" : "";
+  $("qText").textContent = q.text;
+  $("feedback").textContent = "";
+  $("feedback").className = "feedback";
+  var keys = ["A","B","C","D"];
+  $("options").innerHTML = q.options.map(function(o, i){
+    return '<button class="opt" data-i="'+i+'"><span class="key">'+keys[i]+'</span><span>'+o+'</span></button>';
+  }).join("");
+  Array.prototype.forEach.call(document.querySelectorAll(".opt"), function(el){
+    el.addEventListener("click", function(){ answer(parseInt(el.getAttribute("data-i"), 10)); });
+  });
+  updateHud();
+}
+
+function updateHud(){
+  $("scoreVal").textContent = G.score;
+  $("streakVal").textContent = G.streak;
+  $("streakVal").className = "v" + (G.streak >= 3 ? " hot" : "");
+  $("correctVal").textContent = G.correct;
+}
+
+function scorePop(text, neg){
+  var s = document.createElement("span");
+  s.className = "pop" + (neg ? " neg" : "");
+  s.textContent = text;
+  $("scoreStat").appendChild(s);
+  setTimeout(function(){ s.remove(); }, 850);
+}
+
+function record(q, outcome, chosen){
+  G.log.push({ q:q, outcome:outcome, chosen:chosen });
+  if (!G.bySubject[q.subject]) G.bySubject[q.subject] = { right:0, total:0 };
+  G.bySubject[q.subject].total++;
+  if (outcome === "correct") G.bySubject[q.subject].right++;
+}
+
+function answer(i){
+  if (!G || G.locked || G.over) return;
+  var q = G.pool[G.idx];
+  var opts = document.querySelectorAll(".opt");
+  if (opts[i].disabled) return;
+  G.locked = true;
+  G.attempted++;
+  var fb = $("feedback");
+  if (i === q.answer){
+    var pts = 10 * multiplier();
+    G.score += pts;
+    G.correct++;
+    G.streak++;
+    G.bestStreak = Math.max(G.bestStreak, G.streak);
+    opts[i].classList.add("correct");
+    fb.textContent = "Sahi jawab! +" + pts + (G.streak >= 3 ? "  🔥 streak ×" + multiplier() : "");
+    fb.className = "feedback good";
+    scorePop("+" + pts, false);
+    beep(740, .12); setTimeout(function(){ beep(990, .14); }, 90);
+    record(q, "correct", i);
+    if (G.streak > 0 && G.streak % 5 === 0){
+      G.endAt += 3000;
+      fb.textContent += "  ·  +3 second bonus! ⏱️";
+      beep(1180, .2, "triangle", .1);
+    }
+  } else {
+    G.score = Math.max(0, G.score - 5);
+    G.streak = 0;
+    opts[i].classList.add("wrong");
+    opts[q.answer].classList.add("correct");
+    fb.textContent = "Galat! Sahi jawab: " + q.options[q.answer];
+    fb.className = "feedback bad";
+    scorePop("−5", true);
+    beep(190, .22, "sawtooth", .07);
+    record(q, "wrong", i);
+  }
+  Array.prototype.forEach.call(opts, function(o){ o.disabled = true; });
+  updateHud();
+  setTimeout(next, 620);
+}
+
+function next(){
+  if (!G || G.over) return;
+  G.idx++;
+  if (Date.now() >= G.endAt){ endGame(); return; }
+  renderQuestion();
+}
+
+function tick(){
+  if (!G || G.over) return;
+  var remain = Math.max(0, G.endAt - Date.now());
+  var secs = Math.ceil(remain / 1000);
+  $("timeText").textContent = secs;
+  var frac = Math.min(1, remain / 60000);
+  $("ringProg").style.strokeDashoffset = String(245 * (1 - frac));
+  $("timebarFill").style.width = (frac * 100) + "%";
+  var urgent = remain <= 10000;
+  $("hudTimer").classList.toggle("urgent", urgent);
+  $("timebar").classList.toggle("urgent", urgent);
+  if (secs <= 5 && secs > 0 && secs !== G.lastTickSec){
+    G.lastTickSec = secs;
+    beep(1050, .08, "square", .05);
+  }
+  if (remain <= 0) endGame();
+}
+
+/* lifelines */
+$("lifeFifty").addEventListener("click", function(){
+  if (!G || G.locked || G.over || !G.fifty) return;
+  G.fifty = false; this.disabled = true;
+  var q = G.pool[G.idx];
+  var wrong = [0,1,2,3].filter(function(i){ return i !== q.answer; });
+  shuffle(wrong, Math.random).slice(0,2).forEach(function(i){
+    var el = document.querySelectorAll(".opt")[i];
+    el.classList.add("dim"); el.disabled = true;
+  });
+  beep(560, .12, "triangle");
+});
+$("lifeTime").addEventListener("click", function(){
+  if (!G || G.over || !G.extraTime) return;
+  G.extraTime = false; this.disabled = true;
+  G.endAt += 5000;
+  $("feedback").textContent = "+5 second mil gaye! ⏱️";
+  $("feedback").className = "feedback good";
+  beep(1180, .18, "triangle", .1);
+  tick();
+});
+$("lifeSkip").addEventListener("click", function(){
+  if (!G || G.locked || G.over || G.skips <= 0) return;
+  G.skips--;
+  $("skipCnt").textContent = "×" + G.skips;
+  if (G.skips === 0) this.disabled = true;
+  record(G.pool[G.idx], "skipped", -1);
+  G.locked = true;
+  beep(380, .12, "triangle");
+  setTimeout(next, 180);
+});
+$("quitBtn").addEventListener("click", function(){
+  if (G && G.timer) clearInterval(G.timer);
+  G = null;
+  renderHome(); show("home");
+});
+document.addEventListener("keydown", function(e){
+  if (!G || G.over || $("game").classList.contains("hidden")) return;
+  var map = { "1":0, "2":1, "3":2, "4":3, "a":0, "b":1, "c":2, "d":3 };
+  var k = e.key.toLowerCase();
+  if (k in map) answer(map[k]);
+});
+
+/* ================= RESULT ================= */
+function rankFor(correct){
+  if (correct >= 16) return ["🏆 AIR Material!", "Ye speed toh topper wali hai! Ab isi form ko roz ke Daily Practice Test mein badlo."];
+  if (correct >= 12) return ["🔥 Ranker Zone", "Bahut badhiya! Thodi si aur practice aur tum top bracket mein ho."];
+  if (correct >= 8)  return ["💪 Solid Fighter", "Achha khela! Galat wale sawal neeche dekho, wahi tumhare extra marks hain."];
+  if (correct >= 5)  return ["⚡ Warming Up", "Shuruaat achhi hai. Roz ek free Daily Practice Test do, speed apne aap badhegi."];
+  return ["🌱 Pehla Kadam", "Har topper yahin se shuru karta hai. Ek aur round khelo, score badhega pakka!"];
+}
+
+function endGame(){
+  if (!G || G.over) return;
+  G.over = true;
+  clearInterval(G.timer);
+  beep(660, .18); setTimeout(function(){ beep(880, .22); }, 160);
+  if (best[G.track.id] == null || G.score > best[G.track.id]) best[G.track.id] = G.score;
+
+  var rank = rankFor(G.correct);
+  $("resultKicker").textContent = "Time up! · " + G.track.name + (mode === "daily" ? " · Daily Challenge" : " · Practice");
+  $("rankTitle").textContent = rank[0];
+  $("rankSub").textContent = rank[1];
+  $("finalScore").textContent = G.score;
+  $("rCorrect").textContent = G.correct;
+  $("rAttempted").textContent = G.attempted;
+  $("rAccuracy").textContent = G.attempted ? Math.round(G.correct / G.attempted * 100) + "%" : "—";
+  $("rStreak").textContent = G.bestStreak;
+
+  var bars = "<h4>Subject-wise performance</h4>";
+  Object.keys(G.bySubject).forEach(function(s){
+    var b = G.bySubject[s];
+    var pct = b.total ? Math.round(b.right / b.total * 100) : 0;
+    bars += '<div class="bar-row"><span>'+s+'</span><span class="bar"><i style="width:'+pct+'%"></i></span>'
+          + '<span class="frac">'+b.right+'/'+b.total+'</span></div>';
+  });
+  $("subjBars").innerHTML = bars;
+
+  var misses = G.log.filter(function(l){ return l.outcome !== "correct"; });
+  var rev = "<h3>Galtiyon se seekho 📚</h3>";
+  if (!misses.length){
+    rev += '<div class="all-clear">Ek bhi galti nahi — perfect round! 🎉</div>';
+  } else {
+    rev += '<p class="sub">Ye ' + misses.length + ' sawal reh gaye. Sahi jawab aur wajah dono diye hain:</p>';
+    misses.forEach(function(l){
+      var yours = l.outcome === "skipped" ? "Skip kiya" : "Tumhara jawab: " + l.q.options[l.chosen];
+      rev += '<div class="rev-item"><p class="rq">' + l.q.text + '</p>'
+           + '<p class="ra"><span class="yours">' + yours + '</span><br>'
+           + '<span class="right">Sahi jawab: ' + l.q.options[l.q.answer] + '</span> — ' + l.q.explain + '</p></div>';
+    });
+  }
+  $("review").innerHTML = rev;
+  show("result");
+  if (G.correct >= 8) confetti();
+}
+
+$("againBtn").addEventListener("click", function(){ if (G) startGame(G.track.id); });
+$("changeBtn").addEventListener("click", function(){ renderHome(); show("home"); });
+$("copyBtn").addEventListener("click", function(){
+  if (!G) return;
+  var d = new Date().toLocaleDateString("en-IN", { day:"numeric", month:"long" });
+  var text = "⏱️ Abhiyantra 60 Second Challenge (" + G.track.name + (mode==="daily" ? " · Daily " + d : "") + ")\n"
+    + "Score: " + G.score + " points · " + G.correct + " sahi jawab · Best streak: " + G.bestStreak + " 🔥\n"
+    + "60 second mein mujhe hara sakte ho? Khelo: abhiyantra.in/challenge · Roz FREE Daily Practice Test: abhiyantra.in";
+  function done(){ toast("Score copy ho gaya! Doston ko bhej do 📋"); }
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(done, function(){ fallbackCopy(text); done(); });
+  } else { fallbackCopy(text); done(); }
+});
+function fallbackCopy(text){
+  var ta = document.createElement("textarea");
+  ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+  document.body.appendChild(ta); ta.select();
+  try{ document.execCommand("copy"); }catch(e){}
+  ta.remove();
+}
+var toastTimer = null;
+function toast(msg){
+  var t = $("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ t.classList.remove("show"); }, 2600);
+}
+
+/* ================= CONFETTI ================= */
+function confetti(){
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  var c = $("confetti"), ctx = c.getContext("2d");
+  c.classList.remove("hidden");
+  c.width = window.innerWidth; c.height = window.innerHeight;
+  var colors = ["#ff6a00","#5b3df5","#ffc233","#2fd67f","#00a3ff","#ff2e63"];
+  var pieces = [];
+  for (var i=0;i<130;i++){
+    pieces.push({
+      x: Math.random()*c.width, y: -20 - Math.random()*c.height*0.4,
+      w: 6+Math.random()*7, h: 8+Math.random()*9,
+      vy: 2.2+Math.random()*3.2, vx: -1.4+Math.random()*2.8,
+      rot: Math.random()*Math.PI, vr: -0.12+Math.random()*0.24,
+      col: colors[i % colors.length]
+    });
+  }
+  var start = Date.now();
+  (function frame(){
+    ctx.clearRect(0,0,c.width,c.height);
+    pieces.forEach(function(p){
+      p.x += p.vx; p.y += p.vy; p.rot += p.vr;
+      ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.rot);
+      ctx.fillStyle = p.col; ctx.fillRect(-p.w/2,-p.h/2,p.w,p.h);
+      ctx.restore();
+    });
+    if (Date.now() - start < 3200) requestAnimationFrame(frame);
+    else { ctx.clearRect(0,0,c.width,c.height); c.classList.add("hidden"); }
+  })();
+}
+
+renderHome();
+</script>
+</body>
+</html>
