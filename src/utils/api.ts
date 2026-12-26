@@ -378,11 +378,14 @@ export async function fetchQuestions(filters: QuestionFilters = {}): Promise<Que
     if (filters.examCategory) params.append('examCategory', filters.examCategory);
     if (filters.gatePaper) params.append('gatePaper', filters.gatePaper);
 
-    const res = await fetch(`${API_BASE}/questions?${params.toString()}`);
+    const res = await fetch(`${API_BASE}/questions?${params.toString()}`, {
+      headers: getAuthHeaders(),
+      credentials: 'include',
+    });
     if (res.ok) {
       const data = await res.json();
       if (Array.isArray(data)) {
-        if (!filters.subjectId && !filters.topicId && !filters.type && !filters.marks && !filters.search && !filters.examCategory && !filters.gatePaper) {
+        if (!filters.subjectId && !filters.topicId && !filters.type && !filters.marks && !filters.difficulty && !filters.search && !filters.examCategory && !filters.gatePaper) {
           saveLocalQuestions(data);
         }
         return data;
@@ -401,6 +404,9 @@ export async function fetchQuestions(filters: QuestionFilters = {}): Promise<Que
   }
   if (filters.marks) {
     qs = qs.filter((q) => q.marks === filters.marks);
+  }
+  if (filters.difficulty) {
+    qs = qs.filter((q) => String(q.difficulty || 'MEDIUM').toUpperCase() === filters.difficulty);
   }
   if (filters.search && filters.search.trim()) {
     const s = filters.search.toLowerCase();

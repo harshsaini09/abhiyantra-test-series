@@ -169,6 +169,21 @@ export default function ReportCardTestReview({
     }
   };
 
+  const resolveQuestionDifficulty = (item: Question): 'EASY' | 'MEDIUM' | 'HARD' => {
+    const raw = String(item?.difficulty || '').trim().toUpperCase();
+    if (raw === 'EASY' || raw === 'MEDIUM' || raw === 'HARD') return raw;
+    const qLen = (item?.question || item?.questionText || '').length;
+    const solLen = (item?.solution || item?.explanation || '').length;
+    const marks = Number(item?.marks) || 1;
+    if (marks >= 2 && (qLen > 380 || solLen > 2000 || item?.type === 'NAT' || item?.type === 'MSQ')) {
+      return 'HARD';
+    }
+    if (marks === 1 && item?.type === 'MCQ' && qLen <= 230) {
+      return 'EASY';
+    }
+    return 'MEDIUM';
+  };
+
   // Helper to format marking scheme text
   const getMarkingScheme = (q: Question) => {
     if (reportCard.examCategory === 'OTHER') {
@@ -404,6 +419,40 @@ export default function ReportCardTestReview({
             return pred ? <RankPredictorCard prediction={pred} compact /> : null;
           })()}
 
+          {/* Difficulty-wise Breakdown */}
+          {reviews.length > 0 && (() => {
+            const levels = (['EASY', 'MEDIUM', 'HARD'] as const)
+              .map((lvl) => {
+                const items = reviews.filter((r) => resolveQuestionDifficulty(r.question) === lvl);
+                const right = items.filter((r) => r.isCorrect).length;
+                return { lvl, total: items.length, right };
+              })
+              .filter((x) => x.total > 0);
+            if (levels.length === 0) return null;
+            return (
+              <div className="flex flex-wrap items-center gap-2 bg-white border border-slate-200 rounded-2xl px-4 py-2.5 shadow-xs">
+                <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mr-1">
+                  Level Breakdown:
+                </span>
+                {levels.map((l) => (
+                  <span
+                    key={l.lvl}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-extrabold border ${
+                      l.lvl === 'EASY'
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        : l.lvl === 'HARD'
+                        ? 'bg-rose-50 text-rose-700 border-rose-200'
+                        : 'bg-amber-50 text-amber-700 border-amber-200'
+                    }`}
+                  >
+                    <span>{l.lvl === 'EASY' ? 'Easy' : l.lvl === 'HARD' ? 'Hard' : 'Medium'}:</span>
+                    <span>{l.right}/{l.total}</span>
+                  </span>
+                ))}
+              </div>
+            );
+          })()}
+
           {/* Question Header Card */}
           <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-4 sm:p-5 mb-5 space-y-3">
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
@@ -425,6 +474,23 @@ export default function ReportCardTestReview({
                 >
                   {q.type}
                 </span>
+
+                {(() => {
+                  const diff = resolveQuestionDifficulty(q);
+                  return (
+                    <span
+                      className={`px-2.5 py-0.5 rounded-full text-xs font-extrabold uppercase tracking-wide border ${
+                        diff === 'EASY'
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          : diff === 'HARD'
+                          ? 'bg-rose-50 text-rose-700 border-rose-200'
+                          : 'bg-amber-50 text-amber-700 border-amber-200'
+                      }`}
+                    >
+                      {diff}
+                    </span>
+                  );
+                })()}
 
                 {q.subject && (
                   <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
