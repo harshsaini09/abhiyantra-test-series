@@ -118,11 +118,13 @@ export default function Navbar({ portalOverride }: NavbarProps) {
     const updateCapacity = () => {
       const w = el.clientWidth;
       if (w <= 0) return;
-      // Reserve ~104px for "More" button when overflowing; each pill takes ~106-118px
-      const slotPx = window.innerWidth >= 1280 ? 124 : 108;
+      // Reserve ~104px for "More" button when overflowing; keep iPad (< 1280px) to max 4 front links + More
+      const isXl = window.innerWidth >= 1280;
+      const slotPx = isXl ? 126 : 118;
       const capacityWithoutMore = Math.floor(w / slotPx);
       const capacityWithMore = Math.max(2, Math.floor((w - 104) / slotPx));
-      setMaxNavLinks(capacityWithoutMore >= 7 ? capacityWithoutMore : capacityWithMore);
+      const rawMax = capacityWithoutMore >= 7 ? capacityWithoutMore : capacityWithMore;
+      setMaxNavLinks(isXl ? rawMax : Math.min(4, rawMax));
     };
     updateCapacity();
     if (typeof ResizeObserver !== 'undefined') {
@@ -347,8 +349,8 @@ export default function Navbar({ portalOverride }: NavbarProps) {
       className="bg-white/95 backdrop-blur-sm border-b border-slate-200 sticky top-0 z-50 shadow-xs w-full max-w-full overflow-visible min-w-0"
       style={{ zIndex: 50, overflow: 'visible' }}
     >
-      <div className="max-w-[1440px] mx-auto px-2.5 sm:px-5 lg:px-8 w-full max-w-full min-w-0 overflow-visible">
-        <div className="flex items-center justify-between h-14 sm:h-[64px] gap-1.5 sm:gap-4 w-full max-w-full min-w-0">
+      <div className="max-w-[1440px] mx-auto px-2.5 sm:px-5 lg:px-6 w-full max-w-full min-w-0 overflow-visible">
+        <div className="flex items-center justify-between h-12 sm:h-14 gap-1.5 sm:gap-3 w-full max-w-full min-w-0">
           {/* Logo & 1-Tap Track Switcher Pill */}
           <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 shrink-0">
             <Link
