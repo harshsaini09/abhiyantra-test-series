@@ -22,6 +22,7 @@ export interface BadgeStatus {
   icon: 'trophy' | 'flame' | 'target' | 'award' | 'zap' | 'crown';
   earned: boolean;
   unlockedAt: string | null;
+  celebratedAt?: string | null;
   progressText: string;
 }
 
@@ -42,6 +43,7 @@ export interface GamificationSummary {
     progressPercent: number;
   };
   badges: BadgeStatus[];
+  uncelebratedBadges: BadgeStatus[];
 }
 
 export interface GamificationDelta extends GamificationSummary {
@@ -160,10 +162,12 @@ export function computeLevelInfo(totalXp: number): LevelInfo {
 
 function buildBadges(
   earnedMap: Map<string, Date>,
-  stats: { currentStreak: number; longestStreak: number; natCorrectCount: number; fullMocksCompleted: number; totalTests: number }
+  stats: { currentStreak: number; longestStreak: number; natCorrectCount: number; fullMocksCompleted: number; totalTests: number },
+  celebratedMap?: Map<string, Date | null>
 ): BadgeStatus[] {
   return BADGE_DEFS.map((def) => {
     const unlockedAt = earnedMap.get(def.key) || null;
+    const celebratedAt = celebratedMap?.get(def.key) || null;
     let progressText = unlockedAt ? 'Unlocked' : 'Locked';
     if (!unlockedAt) {
       if (def.key === 'FIRST_TEST') progressText = `${Math.min(1, stats.totalTests)} / 1 test`;
@@ -177,6 +181,7 @@ function buildBadges(
       ...def,
       earned: Boolean(unlockedAt),
       unlockedAt: unlockedAt ? unlockedAt.toISOString() : null,
+      celebratedAt: celebratedAt ? celebratedAt.toISOString() : null,
       progressText,
     };
   });
@@ -199,7 +204,7 @@ export async function getUserGamificationSummary(userId: string): Promise<Gamifi
       dailyGoalDate: true,
       natCorrectCount: true,
       fullMocksCompleted: true,
-      badges: { select: { badgeKey: true, unlockedAt: true } },
+      badges: { select: { badgeKey: true, unlockedAt: true, celebratedAt: true } },
       _count: { select: { reportCards: true } },
     },
   });
@@ -220,6 +225,18 @@ export async function getUserGamificationSummary(userId: string): Promise<Gamifi
   const completed = doneToday >= target;
 
   const earnedMap = new Map(user.badges.map((b) => [b.badgeKey, b.unlockedAt]));
+  const celebratedMap = new Map(user.badges.map((b) => [b.badgeKey, b.celebratedAt ?? null]));
+  const badges = buildBadges(
+    earnedMap,
+    {
+      currentStreak: displayStreak,
+      longestStreak: user.longestStreak,
+      natCorrectCount: user.natCorrectCount,
+      fullMocksCompleted: user.fullMocksCompleted,
+      totalTests: user._count.reportCards,
+    },
+    celebratedMap
+  );
 
   return {
     currentStreak: displayStreak,
@@ -237,13 +254,8 @@ export async function getUserGamificationSummary(userId: string): Promise<Gamifi
       completed,
       progressPercent: Math.min(100, Math.round((doneToday / target) * 100)),
     },
-    badges: buildBadges(earnedMap, {
-      currentStreak: displayStreak,
-      longestStreak: user.longestStreak,
-      natCorrectCount: user.natCorrectCount,
-      fullMocksCompleted: user.fullMocksCompleted,
-      totalTests: user._count.reportCards,
-    }),
+    badges,
+    uncelebratedBadges: badges.filter((b) => b.earned && !b.celebratedAt),
   };
 }
 
@@ -276,7 +288,7 @@ export async function recordTestGamification(
       dailyGoalDate: true,
       natCorrectCount: true,
       fullMocksCompleted: true,
-      badges: { select: { badgeKey: true, unlockedAt: true } },
+      badges: { select: { badgeKey: true, unlockedAt: true, celebratedAt: true } },
     },
   });
   if (!user) return null;
@@ -360,15 +372,24 @@ export async function recordTestGamification(
   }
 
   const earnedMap = new Map(user.badges.map((b) => [b.badgeKey, b.unlockedAt]));
-  for (const k of newKeys) earnedMap.set(k, now);
+  const celebratedMap = new Map(user.badges.map((b) => [b.badgeKey, b.celebratedAt ?? null]));
+  for (const k of newKeys) {
+    earnedMap.set(k, now);
+    celebratedMap.set(k, null);
+  }
 
-  const badges = buildBadges(earnedMap, {
-    currentStreak: nextStreak,
-    longestStreak: nextLongest,
-    natCorrectCount: nextNatCorrect,
-    fullMocksCompleted: nextFullMocks,
-    totalTests: 1,
-  });
+  const badges = buildBadges(
+    earnedMap,
+    {
+      currentStreak: nextStreak,
+      longestStreak: nextLongest,
+      natCorrectCount: nextNatCorrect,
+      fullMocksCompleted: nextFullMocks,
+      totalTests: 1,
+    },
+    celebratedMap
+  );
+  const uncelebratedBadges = badges.filter((b) => b.earned && !b.celebratedAt);
 
   return {
     currentStreak: nextStreak,
@@ -387,6 +408,7 @@ export async function recordTestGamification(
       progressPercent: Math.min(100, Math.round((nextDoneToday / target) * 100)),
     },
     badges,
+    uncelebratedBadges,
     xpEarned,
     xpBreakdown: { correctXp, completionBonus, dailyGoalBonus },
     leveledUp: nextLevel.level > prevLevel.level,
@@ -395,6 +417,22 @@ export async function recordTestGamification(
     freezeAutoUsed,
     newlyUnlockedBadges: badges.filter((b) => newKeys.includes(b.key)),
   };
+}
+
+export async function acknowledgeCelebratedBadges(userId: string, badgeKeys?: string[]): Promise<number> {
+  if (!isDbConfigured || !prisma) return 0;
+  const cleanKeys = Array.isArray(badgeKeys)
+    ? badgeKeys.map((k) => String(k || '').trim()).filter(Boolean)
+    : [];
+  const result = await prisma.userBadge.updateMany({
+    where: {
+      userId,
+      celebratedAt: null,
+      ...(cleanKeys.length > 0 ? { badgeKey: { in: cleanKeys } } : {}),
+    },
+    data: { celebratedAt: new Date() },
+  });
+  return result.count;
 }
 
 export async function useStreakFreezeForUser(userId: string): Promise<{ ok: boolean; error?: string; summary?: GamificationSummary | null }> {

@@ -400,6 +400,7 @@ export interface BadgeStatus {
   icon: 'trophy' | 'flame' | 'target' | 'award' | 'zap' | 'crown';
   earned: boolean;
   unlockedAt: string | null;
+  celebratedAt?: string | null;
   progressText: string;
 }
 
@@ -420,6 +421,7 @@ export interface GamificationSummary {
     progressPercent: number;
   };
   badges: BadgeStatus[];
+  uncelebratedBadges?: BadgeStatus[];
 }
 
 export interface GamificationDelta extends GamificationSummary {

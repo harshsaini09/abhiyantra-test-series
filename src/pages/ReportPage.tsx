@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { hasExamPassAccess } from '../utils/passAccess';
+import BadgeUnlockCelebrationModal from '../components/BadgeUnlockCelebrationModal';
 import { ActionButtonLoadingContent } from '../components/ActionWaveLoader';
 import { GoogleLogin } from '@react-oauth/google';
 import { formatDurationHuman } from '../utils/scoring';
@@ -35,6 +36,7 @@ import type {
   SavedReportCard,
   AnswerSheetSubmissionSummary,
   BookmarkItem,
+  BadgeStatus,
 } from '../types';
 import {
   toggleBookmarkApi,
@@ -43,6 +45,7 @@ import {
   doesBookmarkMatchQuestion,
   getLocalBookmarks,
   initAnswerSheetApi,
+  acknowledgeBadgesApi,
 } from '../utils/api';
 import RichContent from '../components/RichContent';
 import { QuestionImage } from '../components/ImageLightbox';
@@ -102,6 +105,17 @@ export default function ReportPage() {
   const [activeFilter, setActiveFilter] = useState<FilterTab>('all');
   const [expandedQuestions, setExpandedQuestions] = useState<Set<number>>(new Set());
   const [bookmarks, setBookmarks] = useState<BookmarkItem[]>(() => getLocalBookmarks());
+  const [celebratingBadges, setCelebratingBadges] = useState<BadgeStatus[]>([]);
+
+  useEffect(() => {
+    const delta = savedReportCard?.gamificationDelta;
+    const pending = delta?.uncelebratedBadges?.length
+      ? delta.uncelebratedBadges
+      : delta?.newlyUnlockedBadges || [];
+    if (pending.length > 0) {
+      setCelebratingBadges(pending);
+    }
+  }, [savedReportCard]);
   const [navLoadingAction, setNavLoadingAction] = useState<
     'banner-reports' | 'retake' | 'reports' | 'qbank' | 'builder' | 'upload-another' | null
   >(null);
@@ -1171,6 +1185,20 @@ export default function ReportPage() {
           </button>
         </section>
       </main>
+      {celebratingBadges.length > 0 && (
+        <BadgeUnlockCelebrationModal
+          badges={celebratingBadges}
+          onClose={(keys) => {
+            setCelebratingBadges([]);
+            void acknowledgeBadgesApi(keys);
+          }}
+          onViewAll={(keys) => {
+            setCelebratingBadges([]);
+            void acknowledgeBadgesApi(keys);
+            navigate('/settings');
+          }}
+        />
+      )}
     </div>
   );
 }

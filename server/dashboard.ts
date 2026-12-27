@@ -20,6 +20,7 @@ import {
   getUserGamificationSummary,
   updateDailyGoalForUser,
   useStreakFreezeForUser,
+  acknowledgeCelebratedBadges,
 } from './lib/gamification.js';
 
 const router = Router();
@@ -824,6 +825,22 @@ router.patch('/gamification/daily-goal', async (req: AuthenticatedRequest, res: 
     res.json({ success: true, summary });
   } catch (err: any) {
     res.status(500).json({ error: err?.message || 'Failed to update daily goal.' });
+  }
+});
+
+router.post('/gamification/badges/ack', async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const authUser = req.user!;
+    const dbUser = await prisma.user.findUnique({ where: { email: authUser.email }, select: { id: true } });
+    if (!dbUser) {
+      res.status(404).json({ error: 'User not found.' });
+      return;
+    }
+    const badgeKeys = Array.isArray(req.body?.badgeKeys) ? req.body.badgeKeys : undefined;
+    const acknowledged = await acknowledgeCelebratedBadges(dbUser.id, badgeKeys);
+    res.json({ success: true, acknowledged });
+  } catch (err: any) {
+    res.status(500).json({ error: err?.message || 'Failed to acknowledge badges.' });
   }
 });
 

@@ -234,20 +234,35 @@ export default function GamificationStrip({
             className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-3xl w-full max-h-[85dvh] overflow-y-auto p-4 sm:p-6 space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <Award className="w-5 h-5 text-amber-500" />
-                <h3 className="text-base sm:text-lg font-black text-slate-900">
-                  Your Badges ({earnedCount}/{summary.badges.length})
-                </h3>
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-500 to-orange-500 text-white flex items-center justify-center shadow-xs">
+                    <Award className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 className="text-base sm:text-lg font-black text-slate-900 leading-tight">
+                      Your Badges ({earnedCount}/{summary.badges.length})
+                    </h3>
+                    <p className="text-[11px] font-semibold text-slate-500">
+                      Unlock milestones across streaks, mocks &amp; accuracy
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowBadgesModal(false)}
+                  className="p-2 rounded-xl hover:bg-slate-100 text-slate-500 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setShowBadgesModal(false)}
-                className="p-2 rounded-xl hover:bg-slate-100 text-slate-500 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
+              <div className="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-amber-500 via-orange-500 to-indigo-600 transition-all duration-500"
+                  style={{ width: `${Math.round((earnedCount / Math.max(1, summary.badges.length)) * 100)}%` }}
+                />
+              </div>
             </div>
             <BadgesGrid badges={summary.badges} />
           </div>

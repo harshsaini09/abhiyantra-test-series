@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Database,
   Wrench,
@@ -36,6 +36,9 @@ import { formatPassScopeLabel, hasExamPassAccess, hasJamLecturesAccess } from '.
 import { prefetchRouteChunk } from '../App';
 import { resolvePortalFromRoute, type PortalMode } from '../utils/portalContext';
 import MobileQuickFinder from './MobileQuickFinder';
+import BadgeUnlockCelebrationModal from './BadgeUnlockCelebrationModal';
+import { acknowledgeBadgesApi, fetchGamificationSummaryApi } from '../utils/api';
+import type { BadgeStatus } from '../types';
 
 interface NavbarProps {
   portalOverride?: PortalMode;
@@ -43,6 +46,7 @@ interface NavbarProps {
 
 export default function Navbar({ portalOverride }: NavbarProps) {
   const location = useLocation();
+  const navigate = useNavigate();
   const routeState = (location.state as any) || {};
   const portal: PortalMode =
     portalOverride ||
@@ -69,6 +73,8 @@ export default function Navbar({ portalOverride }: NavbarProps) {
   const [examDropdownOpen, setExamDropdownOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [quickFinderOpen, setQuickFinderOpen] = useState(false);
+  const [celebratingBadges, setCelebratingBadges] = useState<BadgeStatus[]>([]);
+  const badgeCheckUserRef = useRef<string | null>(null);
   const [maxNavLinks, setMaxNavLinks] = useState<number>(8);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const examDropdownRef = useRef<HTMLDivElement>(null);
@@ -97,6 +103,24 @@ export default function Navbar({ portalOverride }: NavbarProps) {
       document.body.classList.remove('has-mobile-bottom-nav');
     };
   }, []);
+
+  useEffect(() => {
+    if (!user || user.role !== 'STUDENT' || isStudentPreview) return;
+    if (location.pathname.startsWith('/report')) return;
+    if (badgeCheckUserRef.current === user.id) return;
+    badgeCheckUserRef.current = user.id;
+    let cancelled = false;
+    fetchGamificationSummaryApi()
+      .then((summary) => {
+        if (!cancelled && summary?.uncelebratedBadges && summary.uncelebratedBadges.length > 0) {
+          setCelebratingBadges(summary.uncelebratedBadges);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [user, isStudentPreview, location.pathname]);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -1239,6 +1263,20 @@ export default function Navbar({ portalOverride }: NavbarProps) {
           </button>
         </div>
       </div>
+    )}
+    {celebratingBadges.length > 0 && (
+      <BadgeUnlockCelebrationModal
+        badges={celebratingBadges}
+        onClose={(keys) => {
+          setCelebratingBadges([]);
+          void acknowledgeBadgesApi(keys);
+        }}
+        onViewAll={(keys) => {
+          setCelebratingBadges([]);
+          void acknowledgeBadgesApi(keys);
+          navigate('/settings');
+        }}
+      />
     )}
     </>
   );

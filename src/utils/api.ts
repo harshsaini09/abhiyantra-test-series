@@ -1122,6 +1122,22 @@ export async function updateDailyGoalApi(target: number): Promise<import('../typ
   return data.summary || null;
 }
 
+export async function acknowledgeBadgesApi(badgeKeys?: string[]): Promise<boolean> {
+  try {
+    const res = await fetch(`${API_BASE}/dashboard/gamification/badges/ack`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      credentials: 'include',
+      body: JSON.stringify({ badgeKeys }),
+    });
+    if (!res.ok) return false;
+    clearDashboardHomeCache();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function fetchStudentsReportSummaryApi(scope: string = 'ALL'): Promise<StudentReportSummary[]> {
   const res = await fetch(`${API_BASE}/report-cards/admin/students?scope=${encodeURIComponent(scope)}`, {
     headers: getAuthHeaders(),

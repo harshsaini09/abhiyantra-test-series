@@ -58,11 +58,12 @@ model User {
 }
 
 model UserBadge {
-  id         String   @id @default(cuid())
-  userId     String
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  badgeKey   String
-  unlockedAt DateTime @default(now())
+  id           String    @id @default(cuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  badgeKey     String
+  unlockedAt   DateTime  @default(now())
+  celebratedAt DateTime?
 
   @@unique([userId, badgeKey])
   @@index([userId])
