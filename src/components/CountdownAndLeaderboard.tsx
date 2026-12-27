@@ -268,9 +268,9 @@ export default function CountdownAndLeaderboard({
                       {row.firstName} {row.isMe && <span className="text-[10px] text-indigo-600">(You)</span>}
                     </span>
                   </div>
-                  <div className="flex items-center gap-2 shrink-0 tabular-nums">
-                    <span className="text-[10px] font-bold text-slate-500">
-                      {row.testsCount}T
+                  <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 tabular-nums">
+                    <span className="text-[10px] font-bold text-slate-500 whitespace-nowrap">
+                      {row.testsCount} {row.testsCount === 1 ? 'Test' : 'Tests'}
                     </span>
                     <span className="font-black text-indigo-700">
                       {row.totalMaxMarks !== undefined && row.totalMaxMarks > 0
