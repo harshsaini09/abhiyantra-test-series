@@ -153,7 +153,7 @@ export default function CountdownAndLeaderboard({
       <div
         className={`${
           countdownSyllabus ? 'lg:col-span-7' : 'lg:col-span-12'
-        } rounded-xl sm:rounded-2xl border border-slate-200 bg-white px-3 py-2 sm:p-3.5 shadow-2xs space-y-1.5 min-w-0`}
+        } rounded-xl sm:rounded-2xl border border-slate-200 bg-white px-3 py-2 sm:p-3.5 shadow-2xs space-y-2 min-w-0 max-w-full overflow-hidden`}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
@@ -184,9 +184,9 @@ export default function CountdownAndLeaderboard({
           </div>
 
           {/* Period + Multi-Track + Admin Class Toggles */}
-          <div className="flex items-center gap-1.5 flex-wrap shrink-0">
+          <div className="flex flex-wrap items-center justify-between sm:justify-end gap-1.5 w-full sm:w-auto max-w-full min-w-0">
             {availableTracks.length > 1 && (
-              <div className="inline-flex rounded-xl bg-slate-100 p-0.5 text-[11px] font-bold flex-wrap">
+              <div className="flex flex-wrap items-center gap-1 rounded-xl bg-slate-100 p-0.5 text-[11px] font-bold max-w-full min-w-0">
                 {availableTracks.map((t) => (
                   <button
                     key={t.key}
@@ -195,7 +195,7 @@ export default function CountdownAndLeaderboard({
                       setDidAutoFallback(true);
                       setSelectedTrack(t.key);
                     }}
-                    className={`px-2 py-1 rounded-lg transition cursor-pointer ${
+                    className={`px-2 py-1 rounded-lg transition cursor-pointer whitespace-nowrap ${
                       selectedTrack === t.key
                         ? 'bg-indigo-600 text-white shadow-2xs'
                         : 'text-slate-600 hover:text-slate-900'
@@ -207,40 +207,42 @@ export default function CountdownAndLeaderboard({
               </div>
             )}
 
-            {isAdminView && selectedTrack === 'OTHER' && (
-              <select
-                aria-label="Select Class for Leaderboard"
-                value={selectedClass}
-                onChange={(e) => setSelectedClass(e.target.value)}
-                className="rounded-xl bg-indigo-50 border border-indigo-200 px-2.5 py-1 text-[11px] font-extrabold text-indigo-800 outline-none cursor-pointer"
-              >
-                {ACADEMIC_CLASS_OPTIONS.map((c) => (
-                  <option key={c.code} value={c.code}>
-                    {c.label}
-                  </option>
-                ))}
-              </select>
-            )}
+            <div className="flex items-center justify-between sm:justify-end gap-1.5 w-full sm:w-auto min-w-0">
+              {isAdminView && selectedTrack === 'OTHER' && (
+                <select
+                  aria-label="Select Class for Leaderboard"
+                  value={selectedClass}
+                  onChange={(e) => setSelectedClass(e.target.value)}
+                  className="rounded-xl bg-indigo-50 border border-indigo-200 px-2.5 py-1 text-[11px] font-extrabold text-indigo-800 outline-none cursor-pointer min-w-0 max-w-[160px]"
+                >
+                  {ACADEMIC_CLASS_OPTIONS.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+              )}
 
-            <div className="inline-flex rounded-xl bg-slate-100 p-0.5 text-[11px] font-bold shrink-0">
-              <button
-                type="button"
-                onClick={() => setPeriod('daily')}
-                className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
-                  period === 'daily' ? 'bg-white text-indigo-700 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Daily
-              </button>
-              <button
-                type="button"
-                onClick={() => setPeriod('weekly')}
-                className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
-                  period === 'weekly' ? 'bg-white text-indigo-700 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Weekly
-              </button>
+              <div className="inline-flex rounded-xl bg-slate-100 p-0.5 text-[11px] font-bold shrink-0 ml-auto sm:ml-0">
+                <button
+                  type="button"
+                  onClick={() => setPeriod('daily')}
+                  className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
+                    period === 'daily' ? 'bg-white text-indigo-700 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Daily
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPeriod('weekly')}
+                  className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
+                    period === 'weekly' ? 'bg-white text-indigo-700 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Weekly
+                </button>
+              </div>
             </div>
           </div>
         </div>
