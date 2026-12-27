@@ -165,12 +165,26 @@ export default function RankJourneyPage() {
 
       <style>{`
         @keyframes abh-crest-shimmer {
-          0% { transform: translateX(-140%) rotate(25deg); }
-          100% { transform: translateX(220%) rotate(25deg); }
+          0% { transform: translateX(-120%); }
+          45%, 100% { transform: translateX(120%); }
         }
         @keyframes abh-trail-flow {
           0% { stroke-dashoffset: 56; }
           100% { stroke-dashoffset: 0; }
+        }
+        .abh-specular-sheen {
+          background: linear-gradient(
+            112deg,
+            transparent 20%,
+            rgba(255, 255, 255, 0.08) 38%,
+            rgba(255, 255, 255, 0.55) 49%,
+            rgba(255, 255, 255, 0.72) 50%,
+            rgba(255, 255, 255, 0.55) 51%,
+            rgba(255, 255, 255, 0.08) 62%,
+            transparent 80%
+          );
+          mix-blend-mode: overlay;
+          animation: abh-crest-shimmer 4.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
         }
       `}</style>
 
@@ -196,16 +210,22 @@ export default function RankJourneyPage() {
           <div className="pointer-events-none absolute -bottom-24 -left-16 w-64 h-64 rounded-full bg-amber-500/15 blur-3xl" />
 
           <div className="relative z-10 flex items-center gap-4 sm:gap-5">
-            {/* Collectible 3D-feel Metallic Hero Crest */}
+            {/* Collectible 3D Metallic Hero Crest */}
             <div className="relative shrink-0">
               <div
-                className={`w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-br ${currentTierObj.rimGradient} p-[3px] shadow-xl`}
+                className={`w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-br ${currentTierObj.rimGradient} p-[3px] shadow-[inset_0_1px_1px_rgba(255,255,255,0.7),inset_0_-2px_4px_rgba(0,0,0,0.4),0_12px_28px_-6px_rgba(15,23,42,0.55)]`}
               >
-                <div className="relative w-full h-full rounded-[13px] bg-slate-950/35 backdrop-blur-xs flex items-center justify-center overflow-hidden">
+                <div
+                  style={{
+                    backgroundImage:
+                      'radial-gradient(circle at 28% 22%, rgba(255,255,255,0.34) 0%, transparent 58%)',
+                  }}
+                  className="relative w-full h-full rounded-[13px] bg-slate-950/30 shadow-[inset_0_2px_6px_rgba(0,0,0,0.4),inset_0_-1px_1px_rgba(255,255,255,0.2)] flex items-center justify-center overflow-hidden"
+                >
                   <TierIcon icon={currentTierObj.icon} size="lg" />
                   <span
-                    style={{ animation: 'abh-crest-shimmer 3.2s ease-in-out infinite' }}
-                    className="pointer-events-none absolute inset-y-0 w-6 bg-white/30 blur-[2px]"
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 -mx-4 abh-specular-sheen"
                   />
                 </div>
               </div>
@@ -307,18 +327,26 @@ export default function RankJourneyPage() {
 
                     <div className="flex items-center justify-between gap-2.5">
                       <div className="flex items-center gap-3 min-w-0">
-                        {/* Metallic Crest Medallion with Shimmer */}
+                        {/* 3D Metallic Crest Medallion with Feathered Specular Sheen */}
                         <div
                           className={`w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-gradient-to-br ${
                             isUnlocked || isPreviewed ? tier.rimGradient : 'from-slate-300 to-slate-400'
-                          } p-[2px] shrink-0 shadow-sm`}
+                          } p-[2.5px] shrink-0 shadow-[inset_0_1px_1px_rgba(255,255,255,0.65),inset_0_-2px_3px_rgba(0,0,0,0.3),0_6px_14px_-4px_rgba(15,23,42,0.28)]`}
                         >
-                          <div className="relative w-full h-full rounded-[10px] bg-slate-950/20 flex items-center justify-center overflow-hidden">
+                          <div
+                            style={{
+                              backgroundImage:
+                                isUnlocked || isPreviewed
+                                  ? 'radial-gradient(circle at 28% 22%, rgba(255,255,255,0.32) 0%, transparent 58%)'
+                                  : undefined,
+                            }}
+                            className="relative w-full h-full rounded-[9.5px] bg-slate-950/20 shadow-[inset_0_2px_4px_rgba(0,0,0,0.28),inset_0_-1px_1px_rgba(255,255,255,0.2)] flex items-center justify-center overflow-hidden"
+                          >
                             <TierIcon icon={tier.icon} />
                             {(isUnlocked || isPreviewed) && (
                               <span
-                                style={{ animation: 'abh-crest-shimmer 3.8s ease-in-out infinite' }}
-                                className="pointer-events-none absolute inset-y-0 w-4 bg-white/30 blur-[1px]"
+                                aria-hidden="true"
+                                className="pointer-events-none absolute inset-0 -mx-2 abh-specular-sheen"
                               />
                             )}
                           </div>
