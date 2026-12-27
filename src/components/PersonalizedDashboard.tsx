@@ -1052,9 +1052,29 @@ export const PersonalizedDashboard: React.FC = () => {
             <CountdownAndLeaderboard
               countdownSyllabus={data.countdownSyllabus}
               examCategory={
-                data.competitive?.examCategory ||
-                (data.targetExam && data.targetExam !== 'SKILLS' ? data.targetExam : 'GATE')
+                shouldShowBoards &&
+                (data.boards?.stats?.testsAttempted || 0) > 0 &&
+                (data.competitive?.stats?.testsAttempted || 0) === 0
+                  ? 'OTHER'
+                  : data.competitive?.examCategory ||
+                    (data.targetExam && data.targetExam !== 'SKILLS' ? data.targetExam : 'OTHER')
               }
+              availableTracks={[
+                ...(shouldShowComp && data.competitive?.examCategory
+                  ? [
+                      {
+                        key: data.competitive.examCategory,
+                        label:
+                          data.competitive.examCategory === 'IIT_JAM'
+                            ? 'IIT JAM'
+                            : data.competitive.examCategory === 'JEE_MAINS'
+                            ? 'JEE Mains'
+                            : 'GATE',
+                      },
+                    ]
+                  : []),
+                ...(shouldShowBoards ? [{ key: 'OTHER', label: 'Boards' }] : []),
+              ]}
               onLeaderboardLoaded={setLeaderboardState}
             />
           </div>

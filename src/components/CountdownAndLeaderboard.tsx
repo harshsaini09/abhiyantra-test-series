@@ -3,27 +3,60 @@ import { CalendarClock, Crown, Loader2, Medal, TrendingUp } from 'lucide-react';
 import type { ExamCountdownAndSyllabus, LeaderboardPayload } from '../types';
 import { fetchLeaderboardApi } from '../utils/api';
 
+export interface LeaderboardTrackOption {
+  key: string;
+  label: string;
+}
+
 interface CountdownAndLeaderboardProps {
   countdownSyllabus?: ExamCountdownAndSyllabus | null;
   examCategory?: string | null;
+  availableTracks?: LeaderboardTrackOption[];
   onLeaderboardLoaded?: (lb: LeaderboardPayload | null) => void;
+}
+
+function formatMarksVal(v?: number): string {
+  const n = Number(v || 0);
+  return Number.isInteger(n) ? String(n) : n.toFixed(1).replace(/\.0$/, '');
 }
 
 export default function CountdownAndLeaderboard({
   countdownSyllabus,
   examCategory,
+  availableTracks = [],
   onLeaderboardLoaded,
 }: CountdownAndLeaderboardProps) {
   const [period, setPeriod] = useState<'weekly' | 'daily'>('weekly');
+  const [selectedTrack, setSelectedTrack] = useState<string>(examCategory || 'GATE');
+  const [didAutoFallback, setDidAutoFallback] = useState(false);
   const [leaderboard, setLeaderboard] = useState<LeaderboardPayload | null>(null);
   const [loadingLb, setLoadingLb] = useState(true);
 
   useEffect(() => {
+    if (examCategory) {
+      setSelectedTrack(examCategory);
+      setDidAutoFallback(false);
+    }
+  }, [examCategory]);
+
+  useEffect(() => {
     let active = true;
     setLoadingLb(true);
-    fetchLeaderboardApi(period, examCategory)
+    fetchLeaderboardApi(period, selectedTrack)
       .then((res) => {
         if (!active) return;
+        if (
+          !didAutoFallback &&
+          availableTracks.length > 1 &&
+          (!res || res.totalParticipants === 0)
+        ) {
+          const alt = availableTracks.find((t) => t.key !== selectedTrack);
+          if (alt) {
+            setDidAutoFallback(true);
+            setSelectedTrack(alt.key);
+            return;
+          }
+        }
         setLeaderboard(res);
         onLeaderboardLoaded?.(res);
       })
@@ -33,7 +66,7 @@ export default function CountdownAndLeaderboard({
     return () => {
       active = false;
     };
-  }, [period, examCategory]);
+  }, [period, selectedTrack, didAutoFallback, availableTracks.length]);
 
   const radius = 34;
   const circumference = 2 * Math.PI * radius;
@@ -132,45 +165,69 @@ export default function CountdownAndLeaderboard({
             </div>
           </div>
 
-          {/* Period Toggle */}
-          <div className="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-bold shrink-0">
-            <button
-              type="button"
-              onClick={() => setPeriod('weekly')}
-              className={`px-3 py-1 rounded-lg transition cursor-pointer ${
-                period === 'weekly' ? 'bg-white text-indigo-700 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Weekly
-            </button>
-            <button
-              type="button"
-              onClick={() => setPeriod('daily')}
-              className={`px-3 py-1 rounded-lg transition cursor-pointer ${
-                period === 'daily' ? 'bg-white text-indigo-700 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Daily
-            </button>
+          {/* Period + Multi-Track Toggles */}
+          <div className="flex items-center gap-1.5 flex-wrap shrink-0">
+            {availableTracks.length > 1 && (
+              <div className="inline-flex rounded-xl bg-slate-100 p-0.5 text-[11px] font-bold">
+                {availableTracks.map((t) => (
+                  <button
+                    key={t.key}
+                    type="button"
+                    onClick={() => {
+                      setDidAutoFallback(true);
+                      setSelectedTrack(t.key);
+                    }}
+                    className={`px-2 py-1 rounded-lg transition cursor-pointer ${
+                      selectedTrack === t.key
+                        ? 'bg-indigo-600 text-white shadow-2xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div className="inline-flex rounded-xl bg-slate-100 p-0.5 text-[11px] font-bold shrink-0">
+              <button
+                type="button"
+                onClick={() => setPeriod('weekly')}
+                className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
+                  period === 'weekly' ? 'bg-white text-indigo-700 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Weekly
+              </button>
+              <button
+                type="button"
+                onClick={() => setPeriod('daily')}
+                className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
+                  period === 'daily' ? 'bg-white text-indigo-700 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Daily
+              </button>
+            </div>
           </div>
         </div>
 
         {loadingLb ? (
-          <div className="py-6 flex items-center justify-center gap-2 text-xs text-slate-500">
+          <div className="py-5 flex items-center justify-center gap-2 text-xs text-slate-500">
             <Loader2 className="w-4 h-4 animate-spin text-indigo-600" />
             <span>Loading standings...</span>
           </div>
         ) : !leaderboard || leaderboard.aroundMe.length === 0 ? (
-          <div className="py-4 px-3 rounded-xl bg-slate-50 border border-slate-200 text-center text-xs text-slate-500">
+          <div className="py-3 px-3 rounded-xl bg-slate-50 border border-slate-200 text-center text-xs text-slate-500">
             Complete a test {period === 'daily' ? 'today' : 'this week'} to claim #1 on the leaderboard!
           </div>
         ) : (
           <div className="space-y-1.5">
-            {leaderboard.xpToNextRank !== null && leaderboard.nextRankTargetName && (
-              <div className="px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] font-bold text-amber-900 flex items-center gap-1.5">
+            {(leaderboard.pointsToNextRank ?? leaderboard.xpToNextRank) !== null && leaderboard.nextRankTargetName && (
+              <div className="px-2.5 py-1 rounded-xl bg-amber-50 border border-amber-200 text-[11px] font-bold text-amber-900 flex items-center gap-1.5">
                 <TrendingUp className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                 <span>
-                  Only <strong>{leaderboard.xpToNextRank} XP</strong> behind{' '}
+                  Only <strong>{leaderboard.pointsToNextRank ?? leaderboard.xpToNextRank} pts</strong> behind{' '}
                   <strong>{leaderboard.nextRankTargetName}</strong> — 1 rank up!
                 </span>
               </div>
@@ -186,7 +243,7 @@ export default function CountdownAndLeaderboard({
                       : 'bg-white text-slate-700'
                   }`}
                 >
-                  <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="flex items-center gap-2 min-w-0">
                     <span
                       className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-black shrink-0 ${
                         row.rank === 1
@@ -206,11 +263,18 @@ export default function CountdownAndLeaderboard({
                       {row.firstName} {row.isMe && <span className="text-[10px] text-indigo-600">(You)</span>}
                     </span>
                   </div>
-                  <div className="flex items-center gap-3 shrink-0 tabular-nums">
-                    <span className="hidden sm:inline text-[11px] text-slate-500">
-                      {row.avgAccuracy}% acc
+                  <div className="flex items-center gap-2 shrink-0 tabular-nums">
+                    <span className="text-[10px] font-bold text-slate-500">
+                      {row.testsCount}T
                     </span>
-                    <span className="font-black text-indigo-700">{row.xp} XP</span>
+                    <span className="font-black text-indigo-700">
+                      {row.totalMaxMarks !== undefined && row.totalMaxMarks > 0
+                        ? `${formatMarksVal(row.totalScore)}/${formatMarksVal(row.totalMaxMarks)}`
+                        : `${row.xp} XP`}
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[10px] font-extrabold">
+                      {row.avgAccuracy}%
+                    </span>
                   </div>
                 </div>
               ))}

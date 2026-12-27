@@ -555,6 +555,9 @@ export interface LeaderboardEntry {
   rank: number;
   firstName: string;
   xp: number;
+  totalScore?: number;
+  totalMaxMarks?: number;
+  perfScore?: number;
   testsCount: number;
   avgAccuracy: number;
   isMe: boolean;
@@ -566,7 +569,11 @@ export interface LeaderboardPayload {
   totalParticipants: number;
   myRank: number | null;
   myXp: number;
+  myScore?: number;
+  myMaxMarks?: number;
+  myPerfScore?: number;
   xpToNextRank: number | null;
+  pointsToNextRank?: number | null;
   nextRankTargetName: string | null;
   top3: LeaderboardEntry[];
   aroundMe: LeaderboardEntry[];

@@ -460,6 +460,9 @@ export interface LeaderboardEntry {
   rank: number;
   firstName: string;
   xp: number;
+  totalScore: number;
+  totalMaxMarks: number;
+  perfScore: number;
   testsCount: number;
   avgAccuracy: number;
   isMe: boolean;
@@ -471,7 +474,11 @@ export interface LeaderboardPayload {
   totalParticipants: number;
   myRank: number | null;
   myXp: number;
+  myScore?: number;
+  myMaxMarks?: number;
+  myPerfScore?: number;
   xpToNextRank: number | null;
+  pointsToNextRank?: number | null;
   nextRankTargetName: string | null;
   top3: LeaderboardEntry[];
   aroundMe: LeaderboardEntry[];
@@ -560,7 +567,7 @@ export async function getExamCountdownAndSyllabus(
   };
 }
 
-const leaderboardCache = new Map<string, { ranked: Array<{ uid: string; rank: number; firstName: string; xp: number; testsCount: number; avgAccuracy: number }>; ts: number }>();
+const leaderboardCache = new Map<string, { ranked: Array<{ uid: string; rank: number; firstName: string; xp: number; totalScore: number; totalMaxMarks: number; perfScore: number; testsCount: number; avgAccuracy: number }>; ts: number }>();
 const LEADERBOARD_TTL_MS = 15_000;
 
 export async function getLeaderboardForUser(
@@ -603,6 +610,7 @@ export async function getLeaderboardForUser(
       },
       select: {
         userId: true,
+        score: true,
         correctCount: true,
         accuracy: true,
         totalQuestions: true,
@@ -613,29 +621,54 @@ export async function getLeaderboardForUser(
 
     const byUser = new Map<
       string,
-      { firstName: string; xp: number; testsCount: number; accSum: number }
+      { firstName: string; xp: number; totalScore: number; totalMaxMarks: number; testsCount: number; accSum: number }
     >();
 
     for (const c of cards) {
       const firstName = (c.user?.name || 'Student').trim().split(/\s+/)[0] || 'Student';
       const isFull = c.totalQuestions >= 60 && c.maxMarks >= 100;
       const earned = Math.max(0, c.correctCount) * 10 + (isFull ? 50 : 25);
-      const prev = byUser.get(c.userId) || { firstName, xp: 0, testsCount: 0, accSum: 0 };
+      const prev = byUser.get(c.userId) || {
+        firstName,
+        xp: 0,
+        totalScore: 0,
+        totalMaxMarks: 0,
+        testsCount: 0,
+        accSum: 0,
+      };
       prev.xp += earned;
+      prev.totalScore += Math.max(0, Number(c.score) || 0);
+      prev.totalMaxMarks += Math.max(0, Number(c.maxMarks) || 0);
       prev.testsCount += 1;
       prev.accSum += Number(c.accuracy) || 0;
       byUser.set(c.userId, prev);
     }
 
     rankedBase = Array.from(byUser.entries())
-      .map(([uid, v]) => ({
-        uid,
-        firstName: v.firstName,
-        xp: v.xp,
-        testsCount: v.testsCount,
-        avgAccuracy: Number((v.accSum / Math.max(1, v.testsCount)).toFixed(1)),
-      }))
-      .sort((a, b) => b.xp - a.xp || b.avgAccuracy - a.avgAccuracy || b.testsCount - a.testsCount)
+      .map(([uid, v]) => {
+        const avgAccuracy = Number((v.accSum / Math.max(1, v.testsCount)).toFixed(1));
+        const totalScore = Number(v.totalScore.toFixed(1));
+        const totalMaxMarks = Number(v.totalMaxMarks.toFixed(1));
+        // Option B: Accuracy-weighted performance score (prevents low-accuracy spam from outranking high-accuracy scorers)
+        const perfScore = Math.round(Math.max(0, totalScore) * (0.5 + 0.5 * (avgAccuracy / 100)));
+        return {
+          uid,
+          firstName: v.firstName,
+          xp: v.xp,
+          totalScore,
+          totalMaxMarks,
+          perfScore,
+          testsCount: v.testsCount,
+          avgAccuracy,
+        };
+      })
+      .sort(
+        (a, b) =>
+          b.perfScore - a.perfScore ||
+          b.avgAccuracy - a.avgAccuracy ||
+          b.totalScore - a.totalScore ||
+          b.testsCount - a.testsCount
+      )
       .map((row, idx) => ({ ...row, rank: idx + 1 }));
 
     if (leaderboardCache.size > 40) leaderboardCache.clear();
@@ -646,6 +679,9 @@ export async function getLeaderboardForUser(
     rank: row.rank,
     firstName: row.firstName,
     xp: row.xp,
+    totalScore: row.totalScore,
+    totalMaxMarks: row.totalMaxMarks,
+    perfScore: row.perfScore,
     testsCount: row.testsCount,
     avgAccuracy: row.avgAccuracy,
     isMe: row.uid === userId,
@@ -665,13 +701,20 @@ export async function getLeaderboardForUser(
     aroundMe = ranked.slice(0, 5);
   }
 
+  const pointsToNextRank =
+    myEntry && aboveEntry ? Math.max(1, aboveEntry.perfScore - myEntry.perfScore + 1) : null;
+
   return {
     period,
     examCategory: safeCat,
     totalParticipants: ranked.length,
     myRank: myEntry ? myEntry.rank : null,
     myXp: myEntry ? myEntry.xp : 0,
+    myScore: myEntry ? myEntry.totalScore : 0,
+    myMaxMarks: myEntry ? myEntry.totalMaxMarks : 0,
+    myPerfScore: myEntry ? myEntry.perfScore : 0,
     xpToNextRank: myEntry && aboveEntry ? Math.max(1, aboveEntry.xp - myEntry.xp + 1) : null,
+    pointsToNextRank,
     nextRankTargetName: aboveEntry ? aboveEntry.firstName : null,
     top3,
     aroundMe,
