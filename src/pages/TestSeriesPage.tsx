@@ -1250,6 +1250,16 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
       if (a.isFree !== b.isFree) {
         return a.isFree ? -1 : 1;
       }
+      if (isAcademics) {
+        const dayMatchA = a.title.match(/\bDay\s+(\d+)\b/i);
+        const dayMatchB = b.title.match(/\bDay\s+(\d+)\b/i);
+        if (dayMatchA && dayMatchB) {
+          return Number(dayMatchA[1]) - Number(dayMatchB[1]);
+        }
+        if (dayMatchA || dayMatchB) {
+          return dayMatchA ? -1 : 1;
+        }
+      }
       return 0;
     });
 
