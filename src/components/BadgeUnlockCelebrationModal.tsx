@@ -9,63 +9,56 @@ const CONFETTI_COLORS = [
   '#10b981',
   '#06b6d4',
   '#f97316',
-  '#a855f7',
-  '#eab308',
 ];
 
-const CONFETTI_PIECES = Array.from({ length: 30 }, (_, i) => ({
+const CONFETTI_PIECES = Array.from({ length: 20 }, (_, i) => ({
   id: i,
-  left: `${(i * 3.3 + (i % 4) * 1.5) % 98}%`,
-  delay: `${(i % 7) * 0.1}s`,
-  duration: `${2.2 + (i % 5) * 0.35}s`,
+  left: `${(i * 4.9 + (i % 3) * 1.4) % 96 + 2}%`,
+  delay: `${(i % 5) * 0.12}s`,
+  duration: `${2.8 + (i % 4) * 0.4}s`,
   color: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
-  size: 7 + (i % 4) * 2,
-  rotate: (i * 47) % 360,
+  size: 6 + (i % 3) * 2,
+  rotate: (i * 43) % 360,
 }));
 
 function getBadgeTheme(icon: BadgeStatus['icon']) {
   if (icon === 'flame') {
     return {
-      glow: 'from-orange-500/40 via-amber-400/25 to-rose-500/30',
-      ring: 'from-orange-500 via-amber-400 to-rose-500',
-      pill: 'bg-orange-500/20 text-orange-200 border-orange-400/40',
-      btn: 'from-orange-500 to-rose-500 hover:from-orange-600 hover:to-rose-600',
+      ring: 'from-orange-400 to-rose-500',
+      pill: 'bg-orange-50/90 text-orange-700 border-orange-200',
+      btn: 'bg-slate-900 hover:bg-slate-800',
     };
   }
   if (icon === 'crown') {
     return {
-      glow: 'from-purple-500/40 via-fuchsia-400/25 to-amber-400/30',
-      ring: 'from-purple-500 via-fuchsia-500 to-amber-400',
-      pill: 'bg-purple-500/20 text-purple-200 border-purple-400/40',
-      btn: 'from-purple-600 to-fuchsia-600 hover:from-purple-700 hover:to-fuchsia-700',
+      ring: 'from-purple-500 to-fuchsia-500',
+      pill: 'bg-purple-50/90 text-purple-700 border-purple-200',
+      btn: 'bg-slate-900 hover:bg-slate-800',
     };
   }
   if (icon === 'target') {
     return {
-      glow: 'from-emerald-500/40 via-teal-400/25 to-cyan-500/30',
-      ring: 'from-emerald-500 via-teal-400 to-cyan-500',
-      pill: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40',
-      btn: 'from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700',
+      ring: 'from-emerald-400 to-teal-500',
+      pill: 'bg-emerald-50/90 text-emerald-700 border-emerald-200',
+      btn: 'bg-slate-900 hover:bg-slate-800',
     };
   }
   if (icon === 'trophy') {
     return {
-      glow: 'from-amber-400/40 via-yellow-300/25 to-indigo-500/30',
-      ring: 'from-amber-400 via-yellow-400 to-orange-500',
-      pill: 'bg-amber-500/20 text-amber-200 border-amber-400/40',
-      btn: 'from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600',
+      ring: 'from-amber-400 to-orange-500',
+      pill: 'bg-amber-50/90 text-amber-700 border-amber-200',
+      btn: 'bg-slate-900 hover:bg-slate-800',
     };
   }
   return {
-    glow: 'from-indigo-500/40 via-violet-400/25 to-cyan-400/30',
-    ring: 'from-indigo-500 via-violet-500 to-cyan-400',
-    pill: 'bg-indigo-500/20 text-indigo-200 border-indigo-400/40',
-    btn: 'from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700',
+    ring: 'from-indigo-500 to-violet-500',
+    pill: 'bg-indigo-50/90 text-indigo-700 border-indigo-200',
+    btn: 'bg-slate-900 hover:bg-slate-800',
   };
 }
 
-function LargeBadgeIcon({ icon }: { icon: BadgeStatus['icon'] }) {
-  const cls = 'w-12 h-12 sm:w-14 sm:h-14 text-white drop-shadow-md';
+function SleekBadgeIcon({ icon }: { icon: BadgeStatus['icon'] }) {
+  const cls = 'w-7 h-7 text-white drop-shadow-xs';
   if (icon === 'flame') return <Flame className={cls} />;
   if (icon === 'crown') return <Crown className={cls} />;
   if (icon === 'target') return <Target className={cls} />;
@@ -96,102 +89,89 @@ export default function BadgeUnlockCelebrationModal({
 
   return (
     <div
-      className="fixed inset-0 z-[100] bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-hidden"
+      style={{ animation: 'abh-badge-backdrop 0.35s ease-out forwards' }}
+      className="fixed inset-0 z-[100] bg-slate-900/25 backdrop-blur-md flex items-center justify-center p-4 overflow-hidden"
       onClick={() => onClose(allKeys)}
     >
       <style>{`
+        @keyframes abh-badge-backdrop {
+          0% { opacity: 0; }
+          100% { opacity: 1; }
+        }
         @keyframes abh-badge-zoom {
-          0% { opacity: 0; transform: scale(0.55) translateY(18px); }
-          65% { opacity: 1; transform: scale(1.04) translateY(-2px); }
+          0% { opacity: 0; transform: scale(0.9) translateY(10px); }
           100% { opacity: 1; transform: scale(1) translateY(0); }
         }
         @keyframes abh-badge-confetti {
-          0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
-          100% { transform: translateY(100vh) rotate(540deg); opacity: 0; }
-        }
-        @keyframes abh-badge-pulse-ring {
-          0%, 100% { transform: scale(1); opacity: 0.7; }
-          50% { transform: scale(1.12); opacity: 1; }
+          0% { transform: translateY(-16px) rotate(0deg); opacity: 0.85; }
+          85% { opacity: 0.75; }
+          100% { transform: translateY(100vh) rotate(420deg); opacity: 0; }
         }
       `}</style>
 
-      {/* Confetti Shower */}
+      {/* Soft Confetti Shower */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
         {CONFETTI_PIECES.map((c) => (
           <span
             key={c.id}
             style={{
               position: 'absolute',
-              top: '-12px',
+              top: '-10px',
               left: c.left,
               width: `${c.size}px`,
-              height: `${Math.round(c.size * 1.4)}px`,
+              height: `${Math.round(c.size * 1.3)}px`,
               backgroundColor: c.color,
               borderRadius: '2px',
               transform: `rotate(${c.rotate}deg)`,
-              animation: `abh-badge-confetti ${c.duration} ease-out ${c.delay} infinite`,
+              animation: `abh-badge-confetti ${c.duration} cubic-bezier(0.25, 0.46, 0.45, 0.94) ${c.delay} infinite`,
             }}
           />
         ))}
       </div>
 
-      {/* Zoom-in Celebration Card */}
+      {/* Sleek Translucent Frosted-Glass Card */}
       <div
         key={current.key}
         onClick={(e) => e.stopPropagation()}
-        style={{ animation: 'abh-badge-zoom 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards' }}
-        className="relative w-full max-w-md rounded-3xl bg-gradient-to-b from-slate-900 via-slate-900 to-indigo-950 border border-white/15 shadow-2xl p-6 sm:p-8 text-center text-white overflow-hidden"
+        style={{ animation: 'abh-badge-zoom 0.52s cubic-bezier(0.16, 1, 0.3, 1) forwards' }}
+        className="relative w-full max-w-sm rounded-3xl bg-white/80 backdrop-blur-xl border border-white/80 shadow-[0_20px_60px_-15px_rgba(15,23,42,0.28)] p-6 text-center text-slate-900"
       >
-        {/* Ambient Glow */}
-        <div
-          className={`pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-72 h-72 rounded-full bg-gradient-to-br ${theme.glow} blur-3xl`}
-          aria-hidden="true"
-        />
-
         <button
           type="button"
           onClick={() => onClose(allKeys)}
           aria-label="Close celebration"
-          className="absolute top-4 right-4 p-2 rounded-xl bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white transition cursor-pointer"
+          className="absolute top-3.5 right-3.5 p-1.5 rounded-full hover:bg-slate-900/5 text-slate-400 hover:text-slate-700 transition cursor-pointer"
         >
           <X className="w-4 h-4" />
         </button>
 
-        <div className="relative z-10 flex flex-col items-center space-y-4">
+        <div className="flex flex-col items-center space-y-3.5 pt-1">
           <span
-            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider border ${theme.pill}`}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider border ${theme.pill}`}
           >
-            <Sparkles className="w-3.5 h-3.5" />
-            New Badge Unlocked{badges.length > 1 ? ` · ${safeIndex + 1} of ${badges.length}` : ''}
+            <Sparkles className="w-3 h-3" />
+            Badge Unlocked{badges.length > 1 ? ` · ${safeIndex + 1}/${badges.length}` : ''}
           </span>
 
-          {/* Glowing Medallion */}
-          <div className="relative my-2 flex items-center justify-center">
-            <div
-              style={{ animation: 'abh-badge-pulse-ring 2.2s ease-in-out infinite' }}
-              className={`absolute w-32 h-32 rounded-full bg-gradient-to-br ${theme.ring} opacity-30 blur-md`}
-            />
-            <div
-              className={`relative w-24 h-24 sm:w-28 sm:h-28 rounded-3xl bg-gradient-to-br ${theme.ring} p-[3px] shadow-2xl`}
-            >
-              <div className="w-full h-full rounded-[21px] bg-slate-950/35 backdrop-blur-xs flex items-center justify-center">
-                <LargeBadgeIcon icon={current.icon} />
-              </div>
-            </div>
+          {/* Sleek Medallion */}
+          <div
+            className={`w-16 h-16 rounded-2xl bg-gradient-to-br ${theme.ring} flex items-center justify-center shadow-lg ring-4 ring-white/80`}
+          >
+            <SleekBadgeIcon icon={current.icon} />
           </div>
 
-          <div className="space-y-1.5 max-w-xs">
-            <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
+          <div className="space-y-1 max-w-[260px]">
+            <h2 className="text-xl font-black tracking-tight text-slate-900">
               {current.title}
             </h2>
-            <p className="text-xs sm:text-sm font-medium text-slate-300 leading-relaxed">
+            <p className="text-xs font-medium text-slate-600 leading-relaxed">
               {current.description}
             </p>
           </div>
 
           {current.unlockedAt && (
-            <span className="text-[11px] font-bold text-emerald-300 bg-emerald-500/15 border border-emerald-400/30 px-3 py-1 rounded-full">
-              Earned on{' '}
+            <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50/90 border border-emerald-200/80 px-2.5 py-0.5 rounded-full">
+              Earned{' '}
               {new Date(current.unlockedAt).toLocaleDateString('en-IN', {
                 day: 'numeric',
                 month: 'short',
@@ -200,24 +180,23 @@ export default function BadgeUnlockCelebrationModal({
             </span>
           )}
 
-          <div className="w-full pt-2 flex flex-col sm:flex-row gap-2.5">
+          <div className="w-full pt-1.5 flex items-center gap-2">
             {hasMore ? (
               <button
                 type="button"
                 onClick={() => setIndex((i) => i + 1)}
-                className={`flex-1 inline-flex items-center justify-center gap-1.5 py-3 px-4 rounded-2xl bg-gradient-to-r ${theme.btn} text-white text-sm font-black shadow-lg transition cursor-pointer`}
+                className={`flex-1 inline-flex items-center justify-center gap-1 py-2.5 px-4 rounded-xl ${theme.btn} text-white text-xs font-bold shadow-sm transition cursor-pointer`}
               >
-                <span>Next Badge ({safeIndex + 2}/{badges.length})</span>
-                <ChevronRight className="w-4 h-4" />
+                <span>Next ({safeIndex + 2}/{badges.length})</span>
+                <ChevronRight className="w-3.5 h-3.5" />
               </button>
             ) : (
               <button
                 type="button"
                 onClick={() => onClose(allKeys)}
-                className={`flex-1 inline-flex items-center justify-center gap-1.5 py-3 px-4 rounded-2xl bg-gradient-to-r ${theme.btn} text-white text-sm font-black shadow-lg transition cursor-pointer`}
+                className={`flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl ${theme.btn} text-white text-xs font-bold shadow-sm transition cursor-pointer`}
               >
-                <Sparkles className="w-4 h-4" />
-                <span>Awesome! Continue</span>
+                <span>Continue</span>
               </button>
             )}
 
@@ -225,9 +204,9 @@ export default function BadgeUnlockCelebrationModal({
               <button
                 type="button"
                 onClick={() => onViewAll(allKeys)}
-                className="inline-flex items-center justify-center gap-1.5 py-3 px-4 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs sm:text-sm font-bold transition cursor-pointer"
+                className="inline-flex items-center justify-center py-2.5 px-3.5 rounded-xl bg-white/70 hover:bg-white border border-slate-200/80 text-slate-700 text-xs font-bold transition cursor-pointer"
               >
-                <span>View All Badges</span>
+                View All
               </button>
             )}
           </div>
