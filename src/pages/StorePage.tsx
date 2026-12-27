@@ -11,6 +11,8 @@ import {
   Code2,
   ShieldCheck,
   Lock,
+  Crown,
+  BookOpen,
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import { PaymentModal } from '../components/PaymentModal';
@@ -23,7 +25,7 @@ interface StoreCatalogItem {
   tag: string;
   accent: string;
   badgeBg: string;
-  icon: 'rankpush' | 'gate' | 'jam' | 'jee';
+  icon: 'rankpush' | 'gate' | 'jam' | 'jee' | 'all' | 'board';
   highlightNote?: string;
   isOwned: boolean;
   openHref: string;
@@ -35,13 +37,45 @@ export default function StorePage() {
   const [selectedPlan, setSelectedPlan] = useState<PricingPlan | null>(null);
   const [isPaymentOpen, setIsPaymentOpen] = useState(false);
 
+  const ownsAllAccess =
+    Boolean(user?.isSubscribed) &&
+    (user?.subscriptionTier || '').toLowerCase().trim() === 'complete-pro-pass' &&
+    hasExamPassAccess(user, 'GATE');
   const ownsRankPush = hasRankPushAccess(user);
   const ownsGate = hasExamPassAccess(user, 'GATE');
   const ownsJamTests = hasExamPassAccess(user, 'IIT_JAM');
   const ownsJamCombo = hasJamLecturesAccess(user);
   const ownsJee = hasExamPassAccess(user, 'JEE_MAINS');
+  const ownsClass12 = Boolean(user?.isSubscribed) && ['complete-pro-pass', 'class-12-pcm-pass'].includes((user?.subscriptionTier || '').toLowerCase().trim());
+  const ownsClass10 = Boolean(user?.isSubscribed) && ['complete-pro-pass', 'class-10-pass'].includes((user?.subscriptionTier || '').toLowerCase().trim());
 
   const items: StoreCatalogItem[] = [
+    {
+      plan: {
+        id: 'complete-pro-pass',
+        name: 'All-Access Complete Pro Pass (All Exams)',
+        price: 499,
+        originalPrice: 1999,
+        discountBadge: '75% OFF · Best Value',
+        durationDays: 365,
+        popular: true,
+        features: [
+          'Unlock GATE, JEE Main + Adv, IIT JAM, Class 12 PCM & Class 10',
+          'Full Authentic CBT Mock Tests & All Subject/Topic Papers',
+          'Custom Test Builder + Mistake Notebook + Rank Predictor',
+          'Save ₹600+ vs buying individual exam packs separately',
+          'Valid for 1 Full Year (Through 2027 Examinations)',
+        ],
+      },
+      tag: 'Most Popular · All-Access',
+      accent: 'from-indigo-600 via-purple-600 to-pink-600',
+      badgeBg: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+      icon: 'all',
+      highlightNote: 'Best Value — Ek pass mein saare competitive & board exams',
+      isOwned: ownsAllAccess,
+      openHref: '/test-series',
+      openLabel: 'Open All-Access Portal',
+    },
     {
       plan: {
         id: 'gate-rank-push-pass',
@@ -63,7 +97,7 @@ export default function StorePage() {
       accent: 'from-orange-500 via-rose-500 to-amber-500',
       badgeBg: 'bg-orange-50 text-orange-700 border-orange-200',
       icon: 'rankpush',
-      highlightNote: 'Exclusive Pack — Not included in the ₹59 GATE Pro Pass',
+      highlightNote: '81 Rank Push tests + step-by-step solutions miss mat karein',
       isOwned: ownsRankPush,
       openHref: '/test-series',
       openLabel: 'Open Rank Push Tests',
@@ -71,26 +105,98 @@ export default function StorePage() {
     {
       plan: {
         id: 'gate-complete-pass',
-        name: 'GATE Complete Mock Test Series (2026/2027)',
-        price: 59,
-        originalPrice: 499,
-        discountBadge: '88% OFF · Best Value',
+        name: 'GATE CSE & DA Complete Mock Test Series (2026/2027)',
+        price: 299,
+        originalPrice: 999,
+        discountBadge: '70% OFF · Launch Offer',
         durationDays: 365,
         popular: false,
         features: [
-          'Full 65-Question Authentic GATE CBT Mock Tests (DA, AE, CE)',
+          'Full 65-Question Authentic GATE CBT Mock Tests (DA, CSE, AE, CE)',
           'Subject-Wise, Chapter-Wise & Engineering Maths Papers',
           'Custom Test Builder + Mistake Notebook + Rank Predictor',
           'Valid for 1 Full Year (Through GATE 2027)',
         ],
       },
-      tag: 'GATE · All Branches',
+      tag: 'GATE CSE & DA',
       accent: 'from-indigo-600 to-violet-600',
       badgeBg: 'bg-indigo-50 text-indigo-700 border-indigo-200',
       icon: 'gate',
       isOwned: ownsGate,
       openHref: '/test-series',
       openLabel: 'Open GATE Test Series',
+    },
+    {
+      plan: {
+        id: 'jee-complete-pass',
+        name: 'JEE Main + Advanced Complete Mock Series (2026/2027)',
+        price: 299,
+        originalPrice: 999,
+        discountBadge: '70% OFF · NTA + Adv',
+        durationDays: 365,
+        popular: false,
+        features: [
+          'Full 75-Question Authentic JEE Main & Advanced CBT Mock Tests',
+          'Physics, Chemistry & Mathematics (+4, -1 Marking Scheme)',
+          'Custom Test Builder, Mistake Notebook & Percentile Predictor',
+          'Valid for 1 Full Year (Through JEE 2027)',
+        ],
+      },
+      tag: 'JEE Main + Adv',
+      accent: 'from-cyan-600 to-blue-600',
+      badgeBg: 'bg-cyan-50 text-cyan-700 border-cyan-200',
+      icon: 'jee',
+      isOwned: ownsJee,
+      openHref: '/test-series',
+      openLabel: 'Open JEE Test Series',
+    },
+    {
+      plan: {
+        id: 'class-12-pcm-pass',
+        name: 'Class 12 PCM Board + CUET Test Series',
+        price: 199,
+        originalPrice: 699,
+        discountBadge: '72% OFF · Board Special',
+        durationDays: 365,
+        popular: false,
+        features: [
+          'Physics, Chemistry & Mathematics Chapter & Full-Length Tests',
+          'CBSE / ISC / UP Board Pattern Objective + Subjective Practice',
+          'Detailed Step-by-Step Solutions & Mistake Notebook',
+          'Class 12 Leaderboard & Daily Performance Tracking',
+        ],
+      },
+      tag: 'Class 12 PCM',
+      accent: 'from-emerald-600 to-teal-600',
+      badgeBg: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+      icon: 'board',
+      isOwned: ownsClass12,
+      openHref: '/academics',
+      openLabel: 'Open Class 12 Portal',
+    },
+    {
+      plan: {
+        id: 'class-10-pass',
+        name: 'Class 10 Board Foundation Test Series',
+        price: 149,
+        originalPrice: 499,
+        discountBadge: '70% OFF · Foundation Pack',
+        durationDays: 365,
+        popular: false,
+        features: [
+          'Mathematics & Science Chapter-Wise + Full Board Mock Tests',
+          'NCERT & Board Exam Pattern Practice with Instant Scoring',
+          'Detailed Solutions & Mistake Notebook',
+          'Class 10 Leaderboard & Daily Goal Tracking',
+        ],
+      },
+      tag: 'Class 10',
+      accent: 'from-sky-600 to-indigo-600',
+      badgeBg: 'bg-sky-50 text-sky-700 border-sky-200',
+      icon: 'board',
+      isOwned: ownsClass10,
+      openHref: '/academics',
+      openLabel: 'Open Class 10 Portal',
     },
     {
       plan: {
@@ -140,30 +246,6 @@ export default function StorePage() {
       openHref: '/test-series',
       openLabel: 'Open IIT JAM Tests',
     },
-    {
-      plan: {
-        id: 'jee-complete-pass',
-        name: 'JEE Mains Complete Mock Test Series (2026/2027)',
-        price: 59,
-        originalPrice: 499,
-        discountBadge: '88% OFF · NTA Pattern',
-        durationDays: 365,
-        popular: false,
-        features: [
-          'Full 75-Question Authentic JEE Mains NTA CBT Mock Tests',
-          'Physics, Chemistry & Mathematics (+4, -1 Marking Scheme)',
-          'Custom Test Builder, Mistake Notebook & Percentile Predictor',
-          'Valid for 1 Full Year (Through JEE 2027)',
-        ],
-      },
-      tag: 'JEE Mains',
-      accent: 'from-cyan-600 to-blue-600',
-      badgeBg: 'bg-cyan-50 text-cyan-700 border-cyan-200',
-      icon: 'jee',
-      isOwned: ownsJee,
-      openHref: '/test-series',
-      openLabel: 'Open JEE Test Series',
-    },
   ];
 
   const handleBuy = (plan: PricingPlan) => {
@@ -179,9 +261,15 @@ export default function StorePage() {
         {/* Hero */}
         <section className="rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-6 sm:p-10 shadow-xl relative overflow-hidden">
           <div className="relative z-10 max-w-2xl space-y-3">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-extrabold uppercase tracking-wider text-amber-300">
-              <ShoppingBag className="w-3.5 h-3.5" />
-              Abhiyantra Official Store
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-extrabold uppercase tracking-wider text-amber-300">
+                <ShoppingBag className="w-3.5 h-3.5" />
+                Abhiyantra Official Store
+              </div>
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-[11px] font-extrabold text-emerald-200">
+                <Sparkles className="w-3.5 h-3.5" />
+                Launch Season Offer · Introductory Pricing
+              </div>
             </div>
             <h1 className="text-2xl sm:text-4xl font-black tracking-tight leading-tight">
               Unlock Dedicated Test Series, Rank Push Packs &amp; Combos
@@ -196,20 +284,26 @@ export default function StorePage() {
         <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
           {items.map((item) => {
             const IconComp =
-              item.icon === 'rankpush'
+              item.icon === 'all'
+                ? Crown
+                : item.icon === 'rankpush'
                 ? Flame
                 : item.icon === 'jam'
                 ? Sparkles
                 : item.icon === 'jee'
                 ? Atom
+                : item.icon === 'board'
+                ? BookOpen
                 : GraduationCap;
 
             return (
               <div
                 key={item.plan.id}
                 className={`bg-white rounded-3xl border shadow-sm hover:shadow-xl transition-all flex flex-col justify-between overflow-hidden ${
-                  item.icon === 'rankpush'
-                    ? 'border-orange-300 ring-2 ring-orange-200/70 md:col-span-2 lg:col-span-1'
+                  item.icon === 'all'
+                    ? 'border-indigo-400 ring-2 ring-indigo-300/70'
+                    : item.icon === 'rankpush'
+                    ? 'border-orange-300 ring-2 ring-orange-200/70'
                     : 'border-slate-200'
                 }`}
               >

@@ -44,14 +44,14 @@ export interface PlanDefinition {
 export const GATE_PLANS: PlanDefinition[] = [
   {
     id: 'gate-complete-pass',
-    name: 'GATE Complete Mock Test Series (2026/2027)',
-    price: 59,
-    originalPrice: 499,
-    discountBadge: '88% OFF - Limited Special',
+    name: 'GATE CSE & DA Complete Mock Test Series (2026/2027)',
+    price: 299,
+    originalPrice: 999,
+    discountBadge: '70% OFF · Launch Offer',
     durationDays: 365,
     popular: true,
     features: [
-      'Full 65-Question Authentic GATE CBT Mock Tests',
+      'Full 65-Question Authentic GATE CBT Mock Tests (DA, CSE, AE, CE)',
       'All Subject-Wise, Chapter-Wise & Engineering Maths Papers',
       'Custom Test Builder with Unlimited Question Pool',
       'GATE Authentic Marking Scheme (+1, -1/3 & +2, -2/3)',
@@ -85,21 +85,56 @@ export const RANK_PUSH_PLANS: PlanDefinition[] = [
 export const JEE_PLANS: PlanDefinition[] = [
   {
     id: 'jee-complete-pass',
-    name: 'JEE Mains Complete Mock Test Series (2026/2027)',
-    price: 59,
-    originalPrice: 499,
-    discountBadge: '88% OFF - Limited Special',
+    name: 'JEE Main + Advanced Complete Mock Series (2026/2027)',
+    price: 299,
+    originalPrice: 999,
+    discountBadge: '70% OFF · NTA + Adv',
     durationDays: 365,
     popular: true,
     features: [
-      'Full 75-Question Authentic JEE Mains NTA CBT Mock Tests',
+      'Full 75-Question Authentic JEE Main & Advanced CBT Mock Tests',
       'All Physics, Chemistry & Mathematics Subject & Chapter Papers',
       'Custom Test Builder with Unlimited Question Pool',
-      'JEE Mains Authentic Marking Scheme (+4, -1)',
+      'JEE Authentic Marking Scheme (+4, -1)',
       'Step-by-Step Solutions with Mathematical Formulations',
       'Mistake Notebook & 1-Click Retest on Missed Questions',
       'AI-Powered Weak Topic Diagnosis & Ranking Insights',
       'Valid for 1 Full Year (Through JEE 2027)',
+    ],
+  },
+];
+
+export const BOARD_PLANS: PlanDefinition[] = [
+  {
+    id: 'class-12-pcm-pass',
+    name: 'Class 12 PCM Board + CUET Test Series',
+    price: 199,
+    originalPrice: 699,
+    discountBadge: '72% OFF · Board Special',
+    durationDays: 365,
+    popular: false,
+    features: [
+      'Physics, Chemistry & Mathematics Chapter & Full-Length Tests',
+      'CBSE / ISC / UP Board Pattern Objective + Subjective Practice',
+      'Detailed Step-by-Step Solutions & Mistake Notebook',
+      'Class 12 Leaderboard & Daily Performance Tracking',
+      'Valid for 1 Full Year',
+    ],
+  },
+  {
+    id: 'class-10-pass',
+    name: 'Class 10 Board Foundation Test Series',
+    price: 149,
+    originalPrice: 499,
+    discountBadge: '70% OFF · Foundation Pack',
+    durationDays: 365,
+    popular: false,
+    features: [
+      'Mathematics & Science Chapter-Wise + Full Board Mock Tests',
+      'NCERT & Board Exam Pattern Practice with Instant Scoring',
+      'Detailed Solutions & Mistake Notebook',
+      'Class 10 Leaderboard & Daily Goal Tracking',
+      'Valid for 1 Full Year',
     ],
   },
 ];
@@ -145,19 +180,19 @@ export const JAM_PLANS: PlanDefinition[] = [
 export const COMPREHENSIVE_PLANS: PlanDefinition[] = [
   {
     id: 'complete-pro-pass',
-    name: 'Complete Mock Series Pro Pass (2026/2027)',
-    price: 59,
-    originalPrice: 499,
-    discountBadge: '88% OFF - Limited Special',
+    name: 'All-Access Complete Pro Pass (All Exams)',
+    price: 499,
+    originalPrice: 1999,
+    discountBadge: '75% OFF · Best Value',
     durationDays: 365,
     popular: true,
     features: [
+      'Unlock GATE, JEE Main + Adv, IIT JAM, Class 12 PCM & Class 10',
       'Full Authentic CBT Mock Tests & All Subject/Topic Papers',
       'Custom Test Builder with Full Question Pool',
       'Step-by-Step Solutions with Mathematical Formulations',
       'Mistake Notebook & 1-Click Retest on Missed Questions',
       'AI-Powered Weak Topic Diagnosis & Percentile Ranking',
-      'Unlimited Retakes on all Mock & Sectional Papers',
       'Valid for 1 Full Year (Through 2027 Examinations)',
     ],
   },
@@ -182,7 +217,7 @@ export const SKILL_COURSE_PLANS: PlanDefinition[] = [
 ];
 
 export const PLANS: PlanDefinition[] = COMPREHENSIVE_PLANS;
-export const ALL_KNOWN_PLANS: PlanDefinition[] = [...GATE_PLANS, ...RANK_PUSH_PLANS, ...JEE_PLANS, ...JAM_PLANS, ...COMPREHENSIVE_PLANS, ...SKILL_COURSE_PLANS];
+export const ALL_KNOWN_PLANS: PlanDefinition[] = [...GATE_PLANS, ...RANK_PUSH_PLANS, ...JEE_PLANS, ...BOARD_PLANS, ...JAM_PLANS, ...COMPREHENSIVE_PLANS, ...SKILL_COURSE_PLANS];
 
 // Helper: generate unique Order ID
 function generateOrderId(planId: string): string {
@@ -222,9 +257,11 @@ router.get('/plans', (req, res: Response) => {
     plans: resolvedPlans,
     rankPushPlans: RANK_PUSH_PLANS,
     storeCatalog: {
+      allAccess: COMPREHENSIVE_PLANS,
       gate: GATE_PLANS,
       rankPush: RANK_PUSH_PLANS,
       jee: JEE_PLANS,
+      boards: BOARD_PLANS,
       jam: JAM_PLANS,
       skills: SKILL_COURSE_PLANS,
     },

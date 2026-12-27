@@ -22,7 +22,7 @@ export function getTierExamScope(subscriptionTier?: string | null): 'GATE' | 'JE
   if (GATE_PASS_TIERS.has(tier) || tier.startsWith('gate-')) return 'GATE';
   if (JEE_PASS_TIERS.has(tier) || tier.startsWith('jee-')) return 'JEE_MAINS';
   if (JAM_PASS_TIERS.has(tier) || tier.startsWith('jam-')) return 'IIT_JAM';
-  if (tier === 'complete-pro-pass') return null;
+  if (tier === 'complete-pro-pass' || tier === 'class-12-pcm-pass' || tier === 'class-10-pass') return null;
   return 'GATE';
 }
 
@@ -77,6 +77,9 @@ export function formatPassScopeLabel(user?: PassCheckUser | null): string {
   if (!user?.isSubscribed) return 'Free Tier';
   const scope = getPassExamScope(user);
   const tierLower = (user.subscriptionTier || '').toLowerCase().trim();
+  if (tierLower === 'complete-pro-pass') return 'All-Access Pro Pass';
+  if (tierLower === 'class-12-pcm-pass') return 'Class 12 PCM Pass';
+  if (tierLower === 'class-10-pass') return 'Class 10 Board Pass';
   if (scope === 'IIT_JAM') {
     if (JAM_COMBO_TIERS.has(tierLower)) return 'IIT JAM Lectures + Tests';
     if (BOOSTER_TIERS.has(tierLower)) return 'IIT JAM Booster Pass';

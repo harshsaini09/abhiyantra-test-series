@@ -18,8 +18,9 @@ export interface PassCheckUser {
 export function getPassTierRank(tier?: string | null): number {
   if (!tier) return 0;
   const normalized = tier.toLowerCase().trim();
+  if (normalized === 'complete-pro-pass') return 4;
   if (JAM_COMBO_TIERS.has(normalized)) return 3;
-  if (['complete-pro-pass', 'gate-complete-pass', 'jee-complete-pass', 'jam-complete-pass'].includes(normalized)) {
+  if (['gate-complete-pass', 'jee-complete-pass', 'jam-complete-pass', 'class-12-pcm-pass', 'class-10-pass'].includes(normalized)) {
     return 2;
   }
   if (BOOSTER_TIERS.has(normalized)) return 1;
@@ -33,7 +34,7 @@ export function getPassExamScope(user?: PassCheckUser | null): 'GATE' | 'JEE_MAI
   if (GATE_PASS_TIERS.has(tier) || tier.startsWith('gate-')) return 'GATE';
   if (JEE_PASS_TIERS.has(tier) || tier.startsWith('jee-')) return 'JEE_MAINS';
   if (JAM_PASS_TIERS.has(tier) || tier.startsWith('jam-')) return 'IIT_JAM';
-  if (tier === 'complete-pro-pass') return null;
+  if (tier === 'complete-pro-pass' || tier === 'class-12-pcm-pass' || tier === 'class-10-pass') return null;
   return 'GATE';
 }
 
