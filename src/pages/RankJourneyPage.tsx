@@ -423,23 +423,60 @@ export default function RankJourneyPage() {
                       aria-hidden="true"
                     >
                       <defs>
+                        <linearGradient id={`track-${tier.level}`} x1="0%" y1="0%" x2="0%" y2="100%">
+                          <stop offset="0%" stopColor="#cbd5e1" stopOpacity="0.7" />
+                          <stop offset="50%" stopColor="#e2e8f0" stopOpacity="0.9" />
+                          <stop offset="100%" stopColor="#cbd5e1" stopOpacity="0.7" />
+                        </linearGradient>
                         <linearGradient id={`grad-${tier.level}`} x1="0%" y1="0%" x2="100%" y2="100%">
-                          <stop offset="0%" stopColor="#6366f1" />
-                          <stop offset="50%" stopColor="#a855f7" />
+                          <stop offset="0%" stopColor="#4f46e5" />
+                          <stop offset="50%" stopColor="#9333ea" />
                           <stop offset="100%" stopColor="#f59e0b" />
                         </linearGradient>
                       </defs>
-                      {/* Thick Soft Base Track */}
+                      {/* 3D Recessed Groove Shadow */}
+                      <path
+                        d={curveD}
+                        transform="translate(0, 2)"
+                        fill="none"
+                        stroke="rgba(15, 23, 42, 0.10)"
+                        strokeWidth="11"
+                        strokeLinecap="round"
+                      />
+                      {/* 3D Frosted Metallic Rail Base */}
                       <path
                         d={curveD}
                         fill="none"
-                        stroke="#e2e8f0"
-                        strokeWidth="8"
+                        stroke={`url(#track-${tier.level})`}
+                        strokeWidth="9"
                         strokeLinecap="round"
                       />
-                      {/* Glowing Progress Path */}
+                      {/* 3D Top Bevel Specular Rim on Rail */}
+                      <path
+                        d={curveD}
+                        transform="translate(0, -1.5)"
+                        fill="none"
+                        stroke="rgba(255, 255, 255, 0.85)"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                      />
+                      {/* 3D Raised Glowing Progress Tube */}
                       {segmentFillPct > 0 && (
                         <>
+                          {/* Ambient Colored Aura */}
+                          <path
+                            d={curveD}
+                            pathLength={100}
+                            fill="none"
+                            stroke={`url(#grad-${tier.level})`}
+                            strokeWidth="13"
+                            strokeLinecap="round"
+                            strokeDasharray="100"
+                            strokeDashoffset={100 - segmentFillPct}
+                            opacity="0.24"
+                            style={{ filter: 'blur(3px)' }}
+                          />
+                          {/* Solid 3D Gradient Tube */}
                           <path
                             d={curveD}
                             pathLength={100}
@@ -449,16 +486,27 @@ export default function RankJourneyPage() {
                             strokeLinecap="round"
                             strokeDasharray="100"
                             strokeDashoffset={100 - segmentFillPct}
-                            style={{ filter: 'drop-shadow(0 2px 6px rgba(99,102,241,0.35))' }}
                           />
-                          {/* Animated Flowing Energy Stream */}
+                          {/* Glossy 3D Top Highlight Along Tube */}
+                          <path
+                            d={curveD}
+                            pathLength={100}
+                            transform="translate(0, -1.5)"
+                            fill="none"
+                            stroke="rgba(255, 255, 255, 0.45)"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeDasharray="100"
+                            strokeDashoffset={100 - segmentFillPct}
+                          />
+                          {/* Animated Flowing Energy Pulse */}
                           <path
                             d={curveD}
                             fill="none"
-                            stroke="rgba(255,255,255,0.65)"
+                            stroke="rgba(255, 255, 255, 0.72)"
                             strokeWidth="2.5"
                             strokeLinecap="round"
-                            strokeDasharray="8 20"
+                            strokeDasharray="8 22"
                             style={{ animation: 'abh-trail-flow 1.4s linear infinite' }}
                           />
                         </>
