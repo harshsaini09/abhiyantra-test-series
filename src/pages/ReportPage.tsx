@@ -772,40 +772,6 @@ export default function ReportPage() {
             ))}
           </div>
 
-          {/* Difficulty-wise Breakdown (when questions carry difficulty tags) */}
-          {(() => {
-            const tagged = results.questionResults.filter((r) => Boolean(r.question.difficulty));
-            if (tagged.length === 0) return null;
-            const levels = (['EASY', 'MEDIUM', 'HARD'] as const).map((lvl) => {
-              const items = tagged.filter((r) => String(r.question.difficulty).toUpperCase() === lvl);
-              const right = items.filter((r) => r.isCorrect).length;
-              return { lvl, total: items.length, right };
-            }).filter((x) => x.total > 0);
-            if (levels.length === 0) return null;
-            return (
-              <div className="flex flex-wrap items-center gap-2 bg-white border border-slate-200 rounded-2xl px-4 py-3 shadow-xs">
-                <span className="text-xs font-extrabold uppercase tracking-wider text-slate-500 mr-1">
-                  Level Breakdown:
-                </span>
-                {levels.map((l) => (
-                  <span
-                    key={l.lvl}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-extrabold border ${
-                      l.lvl === 'EASY'
-                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                        : l.lvl === 'HARD'
-                        ? 'bg-rose-50 text-rose-700 border-rose-200'
-                        : 'bg-amber-50 text-amber-700 border-amber-200'
-                    }`}
-                  >
-                    <span>{l.lvl === 'EASY' ? 'Easy' : l.lvl === 'HARD' ? 'Hard' : 'Medium'}:</span>
-                    <span>{l.right}/{l.total}</span>
-                  </span>
-                ))}
-              </div>
-            );
-          })()}
-
           {/* Question Cards */}
           <div className="space-y-4">
             {filteredQuestions.length === 0 && (

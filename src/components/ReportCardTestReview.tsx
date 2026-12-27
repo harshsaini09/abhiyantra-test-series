@@ -6,7 +6,6 @@ import {
   MinusCircle,
   Clock,
   RotateCcw,
-  Printer,
   Bookmark,
   ChevronLeft,
   ChevronRight,
@@ -316,15 +315,6 @@ export default function ReportCardTestReview({
                 )}
               </button>
             )}
-
-            <button
-              onClick={() => window.print()}
-              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-semibold transition cursor-pointer"
-              title="Print or Save PDF"
-            >
-              <Printer className="w-3.5 h-3.5" />
-              <span>Print</span>
-            </button>
           </div>
         </div>
       </header>
@@ -417,40 +407,6 @@ export default function ReportCardTestReview({
                 negativeMarks: reportCard.negativeMarks,
               });
             return pred ? <RankPredictorCard prediction={pred} compact /> : null;
-          })()}
-
-          {/* Difficulty-wise Breakdown */}
-          {reviews.length > 0 && (() => {
-            const levels = (['EASY', 'MEDIUM', 'HARD'] as const)
-              .map((lvl) => {
-                const items = reviews.filter((r) => resolveQuestionDifficulty(r.question) === lvl);
-                const right = items.filter((r) => r.isCorrect).length;
-                return { lvl, total: items.length, right };
-              })
-              .filter((x) => x.total > 0);
-            if (levels.length === 0) return null;
-            return (
-              <div className="flex flex-wrap items-center gap-2 bg-white border border-slate-200 rounded-2xl px-4 py-2.5 shadow-xs">
-                <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mr-1">
-                  Level Breakdown:
-                </span>
-                {levels.map((l) => (
-                  <span
-                    key={l.lvl}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-extrabold border ${
-                      l.lvl === 'EASY'
-                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                        : l.lvl === 'HARD'
-                        ? 'bg-rose-50 text-rose-700 border-rose-200'
-                        : 'bg-amber-50 text-amber-700 border-amber-200'
-                    }`}
-                  >
-                    <span>{l.lvl === 'EASY' ? 'Easy' : l.lvl === 'HARD' ? 'Hard' : 'Medium'}:</span>
-                    <span>{l.right}/{l.total}</span>
-                  </span>
-                ))}
-              </div>
-            );
           })()}
 
           {/* Question Header Card */}
@@ -1101,25 +1057,6 @@ function PaletteContent({
               </button>
             );
           })}
-        </div>
-      </div>
-
-      {/* Legend Footer */}
-      <div className="p-3 border-t border-slate-200 bg-slate-50 text-xs text-slate-600 space-y-1.5">
-        <span className="font-extrabold text-[11px] text-slate-500 uppercase tracking-wider block mb-1">
-          Review Legend
-        </span>
-        <div className="flex items-center gap-2">
-          <span className="w-3.5 h-3.5 rounded-md bg-emerald-500 shrink-0" />
-          <span>Correct Question</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="w-3.5 h-3.5 rounded-md bg-rose-500 shrink-0" />
-          <span>Incorrect Question</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="w-3.5 h-3.5 rounded-md bg-slate-200 shrink-0" />
-          <span>Unattempted Question</span>
         </div>
       </div>
     </div>
