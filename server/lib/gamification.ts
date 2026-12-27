@@ -575,7 +575,8 @@ export async function getLeaderboardForUser(
   userId: string,
   period: 'daily' | 'weekly',
   examCategory: string,
-  academicClass?: string | null
+  academicClass?: string | null,
+  isAdminView = false
 ): Promise<LeaderboardPayload> {
   const safeCat = (examCategory || 'GATE').toUpperCase();
   const safeClass = safeCat === 'OTHER' && academicClass ? academicClass.toUpperCase() : null;
@@ -717,7 +718,7 @@ export async function getLeaderboardForUser(
     const end = Math.min(ranked.length, myIdx + 3);
     aroundMe = ranked.slice(start, end);
   } else {
-    aroundMe = ranked.slice(0, 5);
+    aroundMe = ranked.slice(0, isAdminView ? 10 : 5);
   }
 
   const pointsToNextRank =

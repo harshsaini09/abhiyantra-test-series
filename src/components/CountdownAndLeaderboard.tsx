@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { CalendarClock, Crown, Loader2, Medal, TrendingUp } from 'lucide-react';
 import type { ExamCountdownAndSyllabus, LeaderboardPayload } from '../types';
 import { fetchLeaderboardApi } from '../utils/api';
-import { formatAcademicClassLabel } from '../utils/academicClasses';
+import { ACADEMIC_CLASS_OPTIONS, formatAcademicClassLabel } from '../utils/academicClasses';
 
 export interface LeaderboardTrackOption {
   key: string;
@@ -14,6 +14,7 @@ interface CountdownAndLeaderboardProps {
   examCategory?: string | null;
   academicClass?: string | null;
   availableTracks?: LeaderboardTrackOption[];
+  isAdminView?: boolean;
   onLeaderboardLoaded?: (lb: LeaderboardPayload | null) => void;
 }
 
@@ -27,10 +28,12 @@ export default function CountdownAndLeaderboard({
   examCategory,
   academicClass,
   availableTracks = [],
+  isAdminView = false,
   onLeaderboardLoaded,
 }: CountdownAndLeaderboardProps) {
   const [period, setPeriod] = useState<'daily' | 'weekly'>('daily');
   const [selectedTrack, setSelectedTrack] = useState<string>(examCategory || 'GATE');
+  const [selectedClass, setSelectedClass] = useState<string>(academicClass || 'CLASS_12');
   const [didAutoFallback, setDidAutoFallback] = useState(false);
   const [leaderboard, setLeaderboard] = useState<LeaderboardPayload | null>(null);
   const [loadingLb, setLoadingLb] = useState(true);
@@ -43,12 +46,20 @@ export default function CountdownAndLeaderboard({
   }, [examCategory]);
 
   useEffect(() => {
+    if (academicClass) {
+      setSelectedClass(academicClass);
+    }
+  }, [academicClass]);
+
+  useEffect(() => {
     let active = true;
     setLoadingLb(true);
-    fetchLeaderboardApi(period, selectedTrack)
+    const classParam = isAdminView && selectedTrack === 'OTHER' ? selectedClass : undefined;
+    fetchLeaderboardApi(period, selectedTrack, classParam)
       .then((res) => {
         if (!active) return;
         if (
+          !isAdminView &&
           !didAutoFallback &&
           availableTracks.length > 1 &&
           (!res || res.totalParticipants === 0)
@@ -69,7 +80,7 @@ export default function CountdownAndLeaderboard({
     return () => {
       active = false;
     };
-  }, [period, selectedTrack, didAutoFallback, availableTracks.length]);
+  }, [period, selectedTrack, selectedClass, isAdminView, didAutoFallback, availableTracks.length]);
 
   const radius = 34;
   const circumference = 2 * Math.PI * radius;
@@ -156,24 +167,26 @@ export default function CountdownAndLeaderboard({
                   : selectedTrack === 'JEE_MAINS'
                   ? 'JEE Mains'
                   : selectedTrack === 'OTHER'
-                  ? academicClass
-                    ? formatAcademicClassLabel(academicClass)
+                  ? (isAdminView ? selectedClass : academicClass)
+                    ? formatAcademicClassLabel(isAdminView ? selectedClass : academicClass)
                     : 'Boards'
                   : 'GATE'}{' '}
                 Leaderboard
               </h3>
               <p className="text-[11px] text-slate-500">
-                {leaderboard?.myRank
+                {isAdminView
+                  ? `${leaderboard?.totalParticipants || 0} active students (Admin View)`
+                  : leaderboard?.myRank
                   ? `Your Rank: #${leaderboard.myRank} of ${leaderboard.totalParticipants}`
                   : `${leaderboard?.totalParticipants || 0} active learners`}
               </p>
             </div>
           </div>
 
-          {/* Period + Multi-Track Toggles */}
+          {/* Period + Multi-Track + Admin Class Toggles */}
           <div className="flex items-center gap-1.5 flex-wrap shrink-0">
             {availableTracks.length > 1 && (
-              <div className="inline-flex rounded-xl bg-slate-100 p-0.5 text-[11px] font-bold">
+              <div className="inline-flex rounded-xl bg-slate-100 p-0.5 text-[11px] font-bold flex-wrap">
                 {availableTracks.map((t) => (
                   <button
                     key={t.key}
@@ -192,6 +205,21 @@ export default function CountdownAndLeaderboard({
                   </button>
                 ))}
               </div>
+            )}
+
+            {isAdminView && selectedTrack === 'OTHER' && (
+              <select
+                aria-label="Select Class for Leaderboard"
+                value={selectedClass}
+                onChange={(e) => setSelectedClass(e.target.value)}
+                className="rounded-xl bg-indigo-50 border border-indigo-200 px-2.5 py-1 text-[11px] font-extrabold text-indigo-800 outline-none cursor-pointer"
+              >
+                {ACADEMIC_CLASS_OPTIONS.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
             )}
 
             <div className="inline-flex rounded-xl bg-slate-100 p-0.5 text-[11px] font-bold shrink-0">

@@ -980,6 +980,21 @@ export const PersonalizedDashboard: React.FC = () => {
           </section>
         )}
 
+        {/* Admin All-Exams & All-Classes Leaderboard Explorer */}
+        {!loading && data?.isStaff && (data.role === 'ADMIN' || user?.role === 'ADMIN') && (
+          <CountdownAndLeaderboard
+            isAdminView
+            examCategory="OTHER"
+            academicClass="CLASS_12"
+            availableTracks={[
+              { key: 'GATE', label: 'GATE' },
+              { key: 'IIT_JAM', label: 'IIT JAM' },
+              { key: 'JEE_MAINS', label: 'JEE Mains' },
+              { key: 'OTHER', label: 'School & College' },
+            ]}
+          />
+        )}
+
         {/* Multi-Track Filter Pills (ONLY rendered when user genuinely has > 1 active track) */}
         {!loading && showTrackPills && (
           <div className="flex items-center gap-2 overflow-x-auto pb-1">

@@ -1061,12 +1061,14 @@ export interface StudentReportSummary {
 }
 
 export async function fetchLeaderboardApi(
-  period: 'daily' | 'weekly' = 'weekly',
-  examCategory?: string | null
+  period: 'daily' | 'weekly' = 'daily',
+  examCategory?: string | null,
+  academicClass?: string | null
 ): Promise<import('../types').LeaderboardPayload | null> {
   try {
     const params = new URLSearchParams({ period });
     if (examCategory) params.set('examCategory', examCategory);
+    if (academicClass) params.set('academicClass', academicClass);
     const res = await fetch(`${API_BASE}/dashboard/gamification/leaderboard?${params.toString()}`, {
       headers: getAuthHeaders(),
       credentials: 'include',
