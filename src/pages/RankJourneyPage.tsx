@@ -24,85 +24,98 @@ interface RankTierDef {
   title: string;
   minXp: number;
   tagline: string;
+  perk: string;
   side: 'left' | 'right';
   icon: 'compass' | 'zap' | 'swords' | 'shield' | 'flame' | 'crown';
-  gradient: string;
-  ring: string;
+  rimGradient: string;
+  cardSurface: string;
   badgeBg: string;
+  glowColor: string;
 }
 
-// Top-to-Bottom progression: Level 1 (Beginner) at top -> Level 6 (Grandmaster) at bottom
 const RANK_TIERS: RankTierDef[] = [
   {
     level: 1,
     title: 'Beginner',
     minXp: 0,
     tagline: 'Base Camp · Every Topper Starts Here',
+    perk: 'Unlocks your personal XP Journey & daily goal tracking.',
     side: 'left',
     icon: 'compass',
-    gradient: 'from-slate-600 to-slate-800',
-    ring: 'border-slate-300 bg-white',
+    rimGradient: 'from-slate-400 via-slate-600 to-slate-800',
+    cardSurface: 'border-slate-200/90 bg-white/95',
     badgeBg: 'bg-slate-100 text-slate-700 border-slate-200',
+    glowColor: 'shadow-slate-300/40',
   },
   {
     level: 2,
     title: 'Learner',
     minXp: 200,
     tagline: 'First Milestones · Building Momentum',
+    perk: 'Marks your first consistent practice streak.',
     side: 'right',
     icon: 'zap',
-    gradient: 'from-emerald-500 via-teal-500 to-cyan-600',
-    ring: 'border-emerald-300 bg-gradient-to-br from-emerald-50 to-teal-50/60',
+    rimGradient: 'from-emerald-400 via-teal-500 to-cyan-600',
+    cardSurface: 'border-emerald-200 bg-gradient-to-br from-emerald-50/90 via-white to-teal-50/60',
     badgeBg: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+    glowColor: 'shadow-emerald-200/60',
   },
   {
     level: 3,
     title: 'Challenger',
     minXp: 600,
     tagline: 'Timed Exam Battles · Accuracy Focus',
+    perk: 'Proves speed & negative-mark discipline under pressure.',
     side: 'left',
     icon: 'swords',
-    gradient: 'from-cyan-500 via-blue-600 to-indigo-600',
-    ring: 'border-cyan-300 bg-gradient-to-br from-cyan-50 to-sky-50/60',
+    rimGradient: 'from-cyan-400 via-blue-500 to-indigo-600',
+    cardSurface: 'border-cyan-200 bg-gradient-to-br from-cyan-50/90 via-white to-sky-50/60',
     badgeBg: 'bg-cyan-100 text-cyan-800 border-cyan-200',
+    glowColor: 'shadow-cyan-200/60',
   },
   {
     level: 4,
     title: 'Ranker',
     minXp: 1500,
     tagline: 'Competitive Rhythm · Strong Daily Habit',
+    perk: 'Top-tier consistency across daily & weekly leaderboards.',
     side: 'right',
     icon: 'shield',
-    gradient: 'from-indigo-600 via-violet-600 to-purple-600',
-    ring: 'border-indigo-300 bg-gradient-to-br from-indigo-50 to-violet-50/60',
+    rimGradient: 'from-indigo-400 via-violet-600 to-purple-700',
+    cardSurface: 'border-indigo-200 bg-gradient-to-br from-indigo-50/90 via-white to-violet-50/70',
     badgeBg: 'bg-indigo-100 text-indigo-800 border-indigo-200',
+    glowColor: 'shadow-indigo-300/60',
   },
   {
     level: 5,
     title: 'Topper',
     minXp: 3500,
     tagline: 'Exam Ready · High-Accuracy Mastery',
+    perk: 'Elite exam-mode command & multi-mock endurance.',
     side: 'left',
     icon: 'flame',
-    gradient: 'from-purple-600 via-fuchsia-500 to-pink-500',
-    ring: 'border-purple-300 bg-gradient-to-br from-purple-50 to-fuchsia-50/60',
+    rimGradient: 'from-purple-500 via-fuchsia-500 to-pink-500',
+    cardSurface: 'border-purple-200 bg-gradient-to-br from-purple-50/90 via-white to-fuchsia-50/70',
     badgeBg: 'bg-purple-100 text-purple-800 border-purple-200',
+    glowColor: 'shadow-purple-300/60',
   },
   {
     level: 6,
     title: 'Grandmaster',
     minXp: 7500,
     tagline: 'Summit Peak · Elite Top 1% Consistency',
+    perk: 'The Golden Crown — highest prestige on Abhiyantra.',
     side: 'right',
     icon: 'crown',
-    gradient: 'from-amber-400 via-orange-500 to-rose-500',
-    ring: 'border-amber-300 bg-gradient-to-br from-amber-50 to-orange-50/70',
+    rimGradient: 'from-amber-300 via-orange-500 to-rose-500',
+    cardSurface: 'border-amber-300 bg-gradient-to-br from-amber-50/95 via-yellow-50/70 to-orange-50/80',
     badgeBg: 'bg-amber-100 text-amber-800 border-amber-200',
+    glowColor: 'shadow-amber-300/70',
   },
 ];
 
-function TierIcon({ icon }: { icon: RankTierDef['icon'] }) {
-  const cls = 'w-5 h-5 text-white';
+function TierIcon({ icon, size = 'md' }: { icon: RankTierDef['icon']; size?: 'md' | 'lg' }) {
+  const cls = size === 'lg' ? 'w-7 h-7 sm:w-8 sm:h-8 text-white drop-shadow' : 'w-5 h-5 text-white drop-shadow-xs';
   if (icon === 'crown') return <Crown className={cls} />;
   if (icon === 'flame') return <Flame className={cls} />;
   if (icon === 'shield') return <Shield className={cls} />;
@@ -116,6 +129,7 @@ export default function RankJourneyPage() {
   const [summary, setSummary] = useState<GamificationSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [testsPerDay, setTestsPerDay] = useState<1 | 2 | 3>(1);
+  const [previewLevel, setPreviewLevel] = useState<number | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -144,6 +158,7 @@ export default function RankJourneyPage() {
   const nextTitle = summary?.levelInfo.nextLevelTitle ?? null;
   const xpNeededForNext = summary?.levelInfo.xpNeededForNext ?? 200;
   const progressPct = summary?.levelInfo.progressPercent ?? 0;
+  const currentTierObj = RANK_TIERS.find((t) => t.level === currentLevel) || RANK_TIERS[0];
 
   const xpPerDay = testsPerDay * 140;
   const daysToNext = nextTitle ? Math.max(1, Math.ceil(xpNeededForNext / xpPerDay)) : 0;
@@ -151,8 +166,19 @@ export default function RankJourneyPage() {
   const daysToGrandmaster = xpToGrandmaster > 0 ? Math.max(1, Math.ceil(xpToGrandmaster / xpPerDay)) : 0;
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col">
+    <div className="min-h-screen bg-gradient-to-b from-slate-50 via-indigo-50/35 to-amber-50/25 flex flex-col">
       <Navbar />
+
+      <style>{`
+        @keyframes abh-crest-shimmer {
+          0% { transform: translateX(-140%) rotate(25deg); }
+          100% { transform: translateX(220%) rotate(25deg); }
+        }
+        @keyframes abh-trail-flow {
+          0% { stroke-dashoffset: 56; }
+          100% { stroke-dashoffset: 0; }
+        }
+      `}</style>
 
       <main className="flex-1 max-w-3xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-7 space-y-6">
         {/* Top Bar */}
@@ -164,66 +190,85 @@ export default function RankJourneyPage() {
             <ArrowLeft className="w-4 h-4" />
             <span>Back to Dashboard</span>
           </Link>
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 border border-indigo-200 text-[11px] font-extrabold text-indigo-700">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/90 border border-indigo-200/80 shadow-2xs text-[11px] font-extrabold text-indigo-700">
             <Mountain className="w-3.5 h-3.5" />
             XP Rank Ladder
           </span>
         </div>
 
-        {/* Hero Summary Card */}
-        <section className="rounded-2xl sm:rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-violet-950 text-white p-4 sm:p-6 shadow-lg space-y-3.5">
-          <div className="flex items-center justify-between gap-3">
-            <div className="min-w-0 space-y-1">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="px-2 py-0.5 rounded-md bg-amber-400 text-slate-950 text-[10px] font-black uppercase tracking-wider">
-                  Level {currentLevel}
-                </span>
-                <h1 className="text-xl sm:text-2xl font-black tracking-tight">{currentTitle}</h1>
-              </div>
-              <p className="text-xs text-indigo-200 font-semibold">
-                {nextTitle
-                  ? `${xpNeededForNext.toLocaleString('en-IN')} XP needed to reach ${nextTitle}`
-                  : 'Highest Rank Conquered!'}
-              </p>
-            </div>
-            <div className="text-right shrink-0">
-              <p className="text-xl sm:text-3xl font-black text-amber-300 tabular-nums leading-none">
-                {loading ? '...' : totalXp.toLocaleString('en-IN')}
-              </p>
-              <p className="text-[10px] font-bold text-indigo-300 uppercase tracking-wider mt-1">Total XP</p>
-            </div>
-          </div>
+        {/* Spotlight Hero Rank Crest Card */}
+        <section className="rounded-3xl bg-gradient-to-br from-slate-950 via-indigo-950 to-violet-950 text-white p-5 sm:p-6 shadow-2xl relative overflow-hidden border border-white/10">
+          <div className="pointer-events-none absolute -top-24 -right-16 w-72 h-72 rounded-full bg-indigo-500/25 blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-24 -left-16 w-64 h-64 rounded-full bg-amber-500/15 blur-3xl" />
 
-          <div className="space-y-1.5">
-            <div className="h-2.5 w-full rounded-full bg-white/15 overflow-hidden">
+          <div className="relative z-10 flex items-center gap-4 sm:gap-5">
+            {/* Collectible 3D-feel Metallic Hero Crest */}
+            <div className="relative shrink-0">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-amber-400 via-pink-500 to-indigo-400 transition-all duration-700"
-                style={{ width: `${progressPct}%` }}
-              />
+                className={`w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-br ${currentTierObj.rimGradient} p-[3px] shadow-xl`}
+              >
+                <div className="relative w-full h-full rounded-[13px] bg-slate-950/35 backdrop-blur-xs flex items-center justify-center overflow-hidden">
+                  <TierIcon icon={currentTierObj.icon} size="lg" />
+                  <span
+                    style={{ animation: 'abh-crest-shimmer 3.2s ease-in-out infinite' }}
+                    className="pointer-events-none absolute inset-y-0 w-6 bg-white/30 blur-[2px]"
+                  />
+                </div>
+              </div>
+              <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[9px] font-black uppercase tracking-wider shadow-md whitespace-nowrap">
+                Lvl {currentLevel}
+              </span>
             </div>
-            <div className="flex items-center justify-between text-[11px] font-semibold text-indigo-200">
-              <span>{progressPct}% through Level {currentLevel}</span>
-              <span>{nextTitle ? `Next: ${nextTitle}` : 'Max Level'}</span>
+
+            <div className="min-w-0 flex-1 space-y-2">
+              <div className="flex items-baseline justify-between gap-2 flex-wrap">
+                <h1 className="text-xl sm:text-3xl font-black tracking-tight text-white">{currentTitle}</h1>
+                <span className="text-base sm:text-2xl font-black text-amber-300 tabular-nums">
+                  {loading ? '...' : `${totalXp.toLocaleString('en-IN')} XP`}
+                </span>
+              </div>
+
+              <div className="space-y-1">
+                <div className="h-2.5 w-full rounded-full bg-white/15 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-amber-400 via-pink-500 to-indigo-400 transition-all duration-700"
+                    style={{ width: `${progressPct}%` }}
+                  />
+                </div>
+                <div className="flex items-center justify-between text-[11px] font-semibold text-indigo-200">
+                  <span>{progressPct}% through Level {currentLevel}</span>
+                  <span>
+                    {nextTitle
+                      ? `${xpNeededForNext.toLocaleString('en-IN')} XP to ${nextTitle}`
+                      : 'Summit Conquered!'}
+                  </span>
+                </div>
+              </div>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 pt-2.5 border-t border-white/10 text-[10px] sm:text-[11px] font-bold text-indigo-100">
+          <div className="relative z-10 flex flex-wrap items-center gap-2 pt-4 mt-4 border-t border-white/10 text-[10px] sm:text-[11px] font-bold text-indigo-100">
             <span className="text-indigo-300 uppercase tracking-wider mr-0.5">Earn XP:</span>
-            <span className="px-2.5 py-0.5 rounded-full bg-white/10">+10 / Correct Q</span>
-            <span className="px-2.5 py-0.5 rounded-full bg-white/10">+25 / Test</span>
-            <span className="px-2.5 py-0.5 rounded-full bg-white/10">+50 / Full Mock</span>
-            <span className="px-2.5 py-0.5 rounded-full bg-white/10">+20 / Daily Goal</span>
+            <span className="px-2.5 py-0.5 rounded-full bg-white/10 border border-white/10">+10 / Correct Q</span>
+            <span className="px-2.5 py-0.5 rounded-full bg-white/10 border border-white/10">+25 / Test</span>
+            <span className="px-2.5 py-0.5 rounded-full bg-white/10 border border-white/10">+50 / Full Mock</span>
+            <span className="px-2.5 py-0.5 rounded-full bg-white/10 border border-white/10">+20 / Daily Goal</span>
           </div>
         </section>
 
-        {/* Zig-Zag S-Curve Ladder (Level 1 Top -> Level 6 Bottom, clean breathing room) */}
-        <section className="pt-2 pb-1">
+        {/* Hint for interactive tap */}
+        <p className="text-center text-[11px] font-semibold text-slate-500">
+          Tap any rank crest below to preview its perks &amp; unlock target
+        </p>
+
+        {/* Glowing Zig-Zag S-Curve Ladder (Level 1 -> Level 6) */}
+        <section className="py-1">
           {RANK_TIERS.map((tier, idx) => {
             const isUnlocked = totalXp >= tier.minXp;
             const isCurrent = currentLevel === tier.level;
+            const isPreviewed = previewLevel === tier.level;
             const nextTier = idx < RANK_TIERS.length - 1 ? RANK_TIERS[idx + 1] : null;
 
-            // Connector goes DOWN from current tier (idx) to nextTier (idx + 1)
             let segmentFillPct = 0;
             let isActiveClimbSegment = false;
             if (nextTier) {
@@ -238,25 +283,29 @@ export default function RankJourneyPage() {
 
             const startX = tier.side === 'right' ? 285 : 115;
             const endX = nextTier?.side === 'right' ? 285 : 115;
-            // Draw path top-down (from tier -> nextTier) so progress fills downward as you scroll!
-            const curveD = `M ${startX} 0 C ${startX} 30, ${endX} 30, ${endX} 60`;
+            const curveD = `M ${startX} 0 C ${startX} 32, ${endX} 32, ${endX} 64`;
             const xpRemaining = Math.max(0, tier.minXp - totalXp);
+            const approxTestsLeft = Math.max(1, Math.ceil(xpRemaining / 140));
             const alignRight = tier.side === 'right';
 
             return (
               <div key={tier.level}>
                 <div className={`flex ${alignRight ? 'justify-end' : 'justify-start'}`}>
-                  <div
-                    className={`w-[86%] sm:w-[62%] rounded-2xl border p-3.5 sm:p-4 transition-all relative ${
+                  <button
+                    type="button"
+                    onClick={() => setPreviewLevel(isPreviewed ? null : tier.level)}
+                    className={`text-left w-[88%] sm:w-[64%] rounded-2xl border p-3.5 sm:p-4 transition-all relative cursor-pointer ${
                       isCurrent
-                        ? `${tier.ring} border-indigo-400 ring-2 ring-indigo-500/25 shadow-md`
+                        ? `${tier.cardSurface} border-indigo-400 ring-2 ring-indigo-500/30 shadow-lg ${tier.glowColor}`
                         : isUnlocked
-                        ? `${tier.ring} shadow-xs`
-                        : 'bg-white/85 border-slate-200 opacity-85'
+                        ? `${tier.cardSurface} shadow-md ${tier.glowColor} hover:-translate-y-0.5`
+                        : isPreviewed
+                        ? 'bg-white border-indigo-300 ring-2 ring-indigo-200 shadow-md'
+                        : 'bg-white/85 border-slate-200/90 opacity-90 hover:opacity-100 hover:border-slate-300'
                     }`}
                   >
                     {isCurrent && (
-                      <span className="absolute -top-2.5 left-3.5 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-indigo-600 text-white text-[9px] font-black uppercase tracking-wider shadow-xs">
+                      <span className="absolute -top-2.5 left-3.5 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-indigo-600 text-white text-[9px] font-black uppercase tracking-wider shadow-md">
                         <Sparkles className="w-2.5 h-2.5 text-amber-300" />
                         You Are Here
                       </span>
@@ -264,13 +313,23 @@ export default function RankJourneyPage() {
 
                     <div className="flex items-center justify-between gap-2.5">
                       <div className="flex items-center gap-3 min-w-0">
+                        {/* Metallic Crest Medallion with Shimmer */}
                         <div
-                          className={`w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-gradient-to-br ${
-                            isUnlocked ? tier.gradient : 'from-slate-300 to-slate-400'
-                          } flex items-center justify-center shrink-0 shadow-xs`}
+                          className={`w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-gradient-to-br ${
+                            isUnlocked || isPreviewed ? tier.rimGradient : 'from-slate-300 to-slate-400'
+                          } p-[2px] shrink-0 shadow-sm`}
                         >
-                          <TierIcon icon={tier.icon} />
+                          <div className="relative w-full h-full rounded-[10px] bg-slate-950/20 flex items-center justify-center overflow-hidden">
+                            <TierIcon icon={tier.icon} />
+                            {(isUnlocked || isPreviewed) && (
+                              <span
+                                style={{ animation: 'abh-crest-shimmer 3.8s ease-in-out infinite' }}
+                                className="pointer-events-none absolute inset-y-0 w-4 bg-white/30 blur-[1px]"
+                              />
+                            )}
+                          </div>
                         </div>
+
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5 flex-wrap">
                             <span className="text-[10px] font-black uppercase text-slate-500">Lvl {tier.level}</span>
@@ -317,48 +376,76 @@ export default function RankJourneyPage() {
                         )}
                       </div>
                     )}
-                  </div>
+
+                    {/* Tap-to-Preview Drawer */}
+                    {isPreviewed && (
+                      <div className="mt-3 pt-2.5 border-t border-slate-200/80 text-[11px] text-slate-700 space-y-1">
+                        <p className="font-semibold">{tier.perk}</p>
+                        {!isUnlocked && (
+                          <p className="text-indigo-700 font-bold">
+                            Estimated effort: ~{approxTestsLeft} {approxTestsLeft === 1 ? 'test' : 'tests'} ({xpRemaining.toLocaleString('en-IN')} XP needed)
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </button>
                 </div>
 
+                {/* Flowing Energy S-Curve Connector */}
                 {nextTier && (
                   <div className="relative h-12 sm:h-16 w-full my-1">
                     <svg
-                      viewBox="0 0 400 60"
+                      viewBox="0 0 400 64"
                       preserveAspectRatio="none"
                       className="w-full h-full overflow-visible"
                       aria-hidden="true"
                     >
                       <defs>
                         <linearGradient id={`grad-${tier.level}`} x1="0%" y1="0%" x2="100%" y2="100%">
-                          <stop offset="0%" stopColor="#4f46e5" />
+                          <stop offset="0%" stopColor="#6366f1" />
+                          <stop offset="50%" stopColor="#a855f7" />
                           <stop offset="100%" stopColor="#f59e0b" />
                         </linearGradient>
                       </defs>
+                      {/* Thick Soft Base Track */}
                       <path
                         d={curveD}
                         fill="none"
-                        stroke="#cbd5e1"
-                        strokeWidth="3.5"
-                        strokeDasharray="6 6"
+                        stroke="#e2e8f0"
+                        strokeWidth="8"
                         strokeLinecap="round"
                       />
+                      {/* Glowing Progress Path */}
                       {segmentFillPct > 0 && (
-                        <path
-                          d={curveD}
-                          pathLength={100}
-                          fill="none"
-                          stroke={`url(#grad-${tier.level})`}
-                          strokeWidth="4.5"
-                          strokeLinecap="round"
-                          strokeDasharray="100"
-                          strokeDashoffset={100 - segmentFillPct}
-                        />
+                        <>
+                          <path
+                            d={curveD}
+                            pathLength={100}
+                            fill="none"
+                            stroke={`url(#grad-${tier.level})`}
+                            strokeWidth="8"
+                            strokeLinecap="round"
+                            strokeDasharray="100"
+                            strokeDashoffset={100 - segmentFillPct}
+                            style={{ filter: 'drop-shadow(0 2px 6px rgba(99,102,241,0.35))' }}
+                          />
+                          {/* Animated Flowing Energy Stream */}
+                          <path
+                            d={curveD}
+                            fill="none"
+                            stroke="rgba(255,255,255,0.65)"
+                            strokeWidth="2.5"
+                            strokeLinecap="round"
+                            strokeDasharray="8 20"
+                            style={{ animation: 'abh-trail-flow 1.4s linear infinite' }}
+                          />
+                        </>
                       )}
                     </svg>
 
                     {isActiveClimbSegment && (
                       <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                        <span className="px-2.5 py-0.5 rounded-full bg-white border border-indigo-400 shadow-xs text-[10px] font-black text-indigo-700">
+                        <span className="px-3 py-0.5 rounded-full bg-white border-2 border-indigo-500 shadow-md text-[10px] font-black text-indigo-700">
                           Climbing · {segmentFillPct}% → {nextTier.title}
                         </span>
                       </div>
@@ -373,7 +460,7 @@ export default function RankJourneyPage() {
         {/* Start Test CTA */}
         <Link
           to="/test-series"
-          className="w-full inline-flex items-center justify-center gap-2 py-3 px-5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-extrabold shadow-md transition"
+          className="w-full inline-flex items-center justify-center gap-2 py-3 px-5 rounded-2xl bg-gradient-to-r from-indigo-600 via-violet-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white text-xs sm:text-sm font-extrabold shadow-lg transition"
         >
           <Rocket className="w-4 h-4" />
           <span>Start a Test &amp; Earn XP</span>
