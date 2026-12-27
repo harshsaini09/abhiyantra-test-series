@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Award, CheckCircle2, Flame, Shield, Sparkles, Target, X } from 'lucide-react';
+import { Award, CheckCircle2, ChevronRight, Flame, Shield, Sparkles, Target, X } from 'lucide-react';
 import type { GamificationSummary } from '../types';
 import { updateDailyGoalApi, applyStreakFreezeApi } from '../utils/api';
 import BadgesGrid from './BadgesGrid';
@@ -129,8 +129,12 @@ export default function GamificationStrip({
           {freezeMsg && <p className="text-[10px] font-semibold text-sky-700 leading-tight">{freezeMsg}</p>}
         </div>
 
-        {/* 2. XP & Level Progress Tile */}
-        <div className="rounded-xl sm:rounded-2xl border border-indigo-200/80 bg-gradient-to-br from-indigo-50/70 via-white to-violet-50/50 p-2 sm:p-3 shadow-2xs flex flex-col justify-between gap-1.5 min-w-0">
+        {/* 2. XP & Level Progress Tile (Click to open full Rank Journey) */}
+        <Link
+          to="/ranks"
+          className="group rounded-xl sm:rounded-2xl border border-indigo-200/80 bg-gradient-to-br from-indigo-50/70 via-white to-violet-50/50 p-2 sm:p-3 shadow-2xs hover:shadow-md hover:border-indigo-300 hover:-translate-y-0.5 transition-all flex flex-col justify-between gap-1.5 min-w-0"
+          title="View full XP & Rank Ascent Ladder"
+        >
           <div className="flex items-start justify-between gap-1">
             <div className="min-w-0">
               <div className="flex items-center gap-1 flex-wrap">
@@ -141,13 +145,16 @@ export default function GamificationStrip({
                   {levelInfo.title}
                 </span>
               </div>
-              <p className="text-[11px] text-slate-600 mt-0.5">
+              <p className="text-[11px] text-slate-600 mt-0.5 flex items-center gap-1">
                 <strong className="text-indigo-700 font-extrabold tabular-nums">
                   {summary.totalXp.toLocaleString('en-IN')} XP
                 </strong>
+                <span className="text-[9px] font-bold text-indigo-500 opacity-80 group-hover:opacity-100 inline-flex items-center">
+                  Ladder <ChevronRight className="w-2.5 h-2.5" />
+                </span>
               </p>
             </div>
-            <Sparkles className="w-3.5 h-3.5 text-indigo-500 shrink-0 mt-0.5" />
+            <Sparkles className="w-3.5 h-3.5 text-indigo-500 shrink-0 mt-0.5 group-hover:scale-110 transition-transform" />
           </div>
 
           <div className="space-y-1">
@@ -166,7 +173,7 @@ export default function GamificationStrip({
               </span>
             </div>
           </div>
-        </div>
+        </Link>
 
         {/* 3. Daily Goal Compact Bar */}
         <div className="col-span-2 md:col-span-1 rounded-xl sm:rounded-2xl border border-emerald-200/80 bg-gradient-to-br from-emerald-50/70 via-white to-teal-50/50 p-2 sm:p-3 shadow-2xs flex flex-col justify-between gap-1.5 min-w-0">
