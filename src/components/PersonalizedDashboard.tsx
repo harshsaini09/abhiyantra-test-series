@@ -550,7 +550,7 @@ export const PersonalizedDashboard: React.FC = () => {
         </div>
       )}
 
-      <main className="flex-1 max-w-5xl w-full mx-auto px-3 sm:px-6 py-3 sm:py-5 space-y-3 sm:space-y-4">
+      <main className="flex-1 max-w-5xl w-full mx-auto px-3 sm:px-5 py-2.5 sm:py-4 space-y-2.5 sm:space-y-3.5">
         {/* Greeting Header */}
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
@@ -1038,7 +1038,7 @@ export const PersonalizedDashboard: React.FC = () => {
 
         {/* ═══════════════ PHASE 1 & 2 GAMIFICATION: STREAK, XP, GOAL, COUNTDOWN, LEADERBOARD ═══════════════ */}
         {!loading && data && !data.isStaff && !data.needsTrackPicker && data.gamification && (
-          <div className="space-y-2.5 sm:space-y-3">
+          <div className="space-y-2 sm:space-y-2.5">
             <NearMissNudges
               gamification={data.gamification}
               leaderboard={leaderboardState}
@@ -1062,7 +1062,7 @@ export const PersonalizedDashboard: React.FC = () => {
 
         {/* ═══════════════ TRACK 1: SCHOOL & COLLEGE BOARDS ═══════════════ */}
         {!loading && shouldShowBoards && data?.boards && (
-          <section className="space-y-3.5">
+          <section className="space-y-2.5">
             {/* Urgent Pending Answer Sheet Scan Banner */}
             {data.boards.pendingUpload && (
               <div className="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-md flex items-center justify-between gap-3">
@@ -1102,11 +1102,11 @@ export const PersonalizedDashboard: React.FC = () => {
             />
 
             {/* Quick 3 Action Tiles */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
               <Link
                 to="/academics/test-series"
                 onTouchStart={() => prefetchRouteChunk('/academics/test-series')}
-                className="p-3 sm:p-3.5 rounded-2xl bg-white border border-slate-200 hover:border-amber-300 transition space-y-1 min-h-[76px]"
+                className="p-2.5 sm:p-3 rounded-xl sm:rounded-2xl bg-white border border-slate-200 hover:border-amber-300 transition space-y-0.5 min-h-[64px]"
               >
                 <Layers className="w-4 h-4 text-amber-600" />
                 <p className="text-xs sm:text-sm font-black text-slate-900">Board Tests</p>
@@ -1115,7 +1115,7 @@ export const PersonalizedDashboard: React.FC = () => {
               <Link
                 to="/academics/my-tests"
                 onTouchStart={() => prefetchRouteChunk('/academics/my-tests')}
-                className="p-3 sm:p-3.5 rounded-2xl bg-white border border-slate-200 hover:border-amber-300 transition space-y-1 min-h-[76px]"
+                className="p-2.5 sm:p-3 rounded-xl sm:rounded-2xl bg-white border border-slate-200 hover:border-amber-300 transition space-y-0.5 min-h-[64px]"
               >
                 <BookOpen className="w-4 h-4 text-amber-600" />
                 <p className="text-xs sm:text-sm font-black text-slate-900">My Tests</p>
@@ -1124,7 +1124,7 @@ export const PersonalizedDashboard: React.FC = () => {
               <Link
                 to="/academics/report-cards"
                 onTouchStart={() => prefetchRouteChunk('/academics/report-cards')}
-                className="p-3 sm:p-3.5 rounded-2xl bg-white border border-slate-200 hover:border-amber-300 transition space-y-1 min-h-[76px]"
+                className="p-2.5 sm:p-3 rounded-xl sm:rounded-2xl bg-white border border-slate-200 hover:border-amber-300 transition space-y-0.5 min-h-[64px]"
               >
                 <Award className="w-4 h-4 text-amber-600" />
                 <p className="text-xs sm:text-sm font-black text-slate-900">Report Cards</p>

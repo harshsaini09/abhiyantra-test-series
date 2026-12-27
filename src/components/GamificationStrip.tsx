@@ -55,30 +55,30 @@ export default function GamificationStrip({
     <>
       <section
         aria-label="Daily Streak, XP Level, and Daily Goal"
-        className="grid grid-cols-2 md:grid-cols-3 gap-2 sm:gap-3 w-full min-w-0"
+        className="grid grid-cols-2 md:grid-cols-3 gap-1.5 sm:gap-2.5 w-full min-w-0"
       >
         {/* 1. Daily Streak + Badges Tile */}
-        <div className="rounded-2xl border border-orange-200/80 bg-gradient-to-br from-orange-50/90 via-white to-amber-50/60 p-2.5 sm:p-3.5 shadow-2xs flex flex-col justify-between gap-2 min-w-0">
-          <div className="flex items-center gap-2 min-w-0">
+        <div className="rounded-xl sm:rounded-2xl border border-orange-200/80 bg-gradient-to-br from-orange-50/90 via-white to-amber-50/60 p-2 sm:p-3 shadow-2xs flex flex-col justify-between gap-1.5 min-w-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
             <div
-              className={`w-8 h-8 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center shrink-0 ${
+              className={`w-7 h-7 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl flex items-center justify-center shrink-0 ${
                 summary.currentStreak > 0
                   ? 'bg-gradient-to-br from-orange-500 to-amber-500 text-white shadow-xs'
                   : 'bg-slate-100 text-slate-400'
               }`}
             >
-              <Flame className="w-4 h-4 sm:w-5 sm:h-5" />
+              <Flame className="w-3.5 h-3.5 sm:w-4.5 sm:h-4.5" />
             </div>
             <div className="min-w-0">
               <div className="flex items-baseline gap-1">
-                <span className="text-lg sm:text-2xl font-black text-slate-900 tabular-nums leading-none">
+                <span className="text-base sm:text-xl font-black text-slate-900 tabular-nums leading-none">
                   {summary.currentStreak}
                 </span>
-                <span className="text-[10px] sm:text-xs font-extrabold uppercase tracking-wide text-orange-700 truncate">
+                <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wide text-orange-700 truncate">
                   {summary.currentStreak === 1 ? 'Day' : 'Days'}
                 </span>
               </div>
-              <p className="text-[10px] sm:text-[11px] text-slate-600 mt-0.5 truncate">
+              <p className="text-[10px] text-slate-600 truncate">
                 {summary.streakActiveToday
                   ? 'Active today'
                   : summary.canFreezeMissedDay
@@ -88,30 +88,30 @@ export default function GamificationStrip({
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-1.5 pt-1.5 border-t border-orange-100 text-[10px] sm:text-[11px]">
+          <div className="flex items-center justify-between gap-1 pt-1 border-t border-orange-100 text-[10px]">
             {summary.canFreezeMissedDay ? (
               summary.isPro && summary.streakFreezesLeft > 0 ? (
                 <button
                   type="button"
                   disabled={freezing}
                   onClick={handleUseFreeze}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-600 hover:bg-sky-700 text-white font-bold transition cursor-pointer disabled:opacity-50 truncate"
+                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-sky-600 hover:bg-sky-700 text-white font-bold transition cursor-pointer disabled:opacity-50 truncate"
                 >
-                  <Shield className="w-3 h-3 shrink-0" />
+                  <Shield className="w-2.5 h-2.5 shrink-0" />
                   <span className="truncate">{freezing ? '...' : `Freeze (${summary.streakFreezesLeft})`}</span>
                 </button>
               ) : (
                 <Link
                   to="/pricing"
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold transition truncate"
+                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold transition truncate"
                 >
-                  <Shield className="w-3 h-3 shrink-0" />
+                  <Shield className="w-2.5 h-2.5 shrink-0" />
                   <span className="truncate">Freeze (Pro)</span>
                 </Link>
               )
             ) : (
               <span className="text-slate-500 font-medium inline-flex items-center gap-1 truncate">
-                <Shield className="w-3 h-3 text-sky-600 shrink-0" />
+                <Shield className="w-2.5 h-2.5 text-sky-600 shrink-0" />
                 <span className="truncate">
                   {summary.isPro ? `${summary.streakFreezesLeft} Freeze` : 'Pro Freeze'}
                 </span>
@@ -120,7 +120,7 @@ export default function GamificationStrip({
             <button
               type="button"
               onClick={() => setShowBadgesModal(true)}
-              className="inline-flex items-center gap-1 font-extrabold text-indigo-700 hover:text-indigo-900 cursor-pointer shrink-0"
+              className="inline-flex items-center gap-0.5 font-extrabold text-indigo-700 hover:text-indigo-900 cursor-pointer shrink-0"
             >
               <Award className="w-3 h-3" />
               <span>{earnedCount}/{summary.badges.length}</span>
@@ -130,24 +130,24 @@ export default function GamificationStrip({
         </div>
 
         {/* 2. XP & Level Progress Tile */}
-        <div className="rounded-2xl border border-indigo-200/80 bg-gradient-to-br from-indigo-50/70 via-white to-violet-50/50 p-2.5 sm:p-3.5 shadow-2xs flex flex-col justify-between gap-2 min-w-0">
-          <div className="flex items-start justify-between gap-1.5">
+        <div className="rounded-xl sm:rounded-2xl border border-indigo-200/80 bg-gradient-to-br from-indigo-50/70 via-white to-violet-50/50 p-2 sm:p-3 shadow-2xs flex flex-col justify-between gap-1.5 min-w-0">
+          <div className="flex items-start justify-between gap-1">
             <div className="min-w-0">
               <div className="flex items-center gap-1 flex-wrap">
-                <span className="px-1.5 py-0.5 rounded-md text-[9px] sm:text-[10px] font-black uppercase tracking-wider bg-indigo-600 text-white">
+                <span className="px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider bg-indigo-600 text-white leading-none">
                   Lvl {levelInfo.level}
                 </span>
                 <span className="text-xs sm:text-sm font-black text-slate-900 truncate">
                   {levelInfo.title}
                 </span>
               </div>
-              <p className="text-[11px] sm:text-xs text-slate-600 mt-1">
+              <p className="text-[11px] text-slate-600 mt-0.5">
                 <strong className="text-indigo-700 font-extrabold tabular-nums">
                   {summary.totalXp.toLocaleString('en-IN')} XP
                 </strong>
               </p>
             </div>
-            <Sparkles className="w-4 h-4 text-indigo-500 shrink-0 mt-0.5" />
+            <Sparkles className="w-3.5 h-3.5 text-indigo-500 shrink-0 mt-0.5" />
           </div>
 
           <div className="space-y-1">
@@ -169,62 +169,57 @@ export default function GamificationStrip({
         </div>
 
         {/* 3. Daily Goal Compact Bar */}
-        <div className="col-span-2 md:col-span-1 rounded-2xl border border-emerald-200/80 bg-gradient-to-br from-emerald-50/70 via-white to-teal-50/50 p-2.5 sm:p-3.5 shadow-2xs flex flex-col justify-between gap-2 min-w-0">
+        <div className="col-span-2 md:col-span-1 rounded-xl sm:rounded-2xl border border-emerald-200/80 bg-gradient-to-br from-emerald-50/70 via-white to-teal-50/50 p-2 sm:p-3 shadow-2xs flex flex-col justify-between gap-1.5 min-w-0">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0">
-              <Target className="w-4 h-4 text-emerald-600 shrink-0" />
+            <div className="flex items-center gap-1.5 min-w-0">
+              <Target className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
               <div className="min-w-0 flex items-baseline gap-1.5 flex-wrap">
-                <span className="text-[11px] font-extrabold uppercase tracking-wide text-emerald-800">
-                  Daily Goal
+                <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wide text-emerald-800">
+                  Goal
                 </span>
-                <span className="text-sm sm:text-base font-black text-slate-900 tabular-nums">
+                <span className="text-xs sm:text-sm font-black text-slate-900 tabular-nums">
                   {dailyGoal.done}/{dailyGoal.target} Qs
                 </span>
               </div>
             </div>
 
-            {dailyGoal.completed ? (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-black shrink-0">
-                <CheckCircle2 className="w-3 h-3" />
-                Done!
-              </span>
-            ) : (
-              <Link
-                to={quickPracticePath}
-                className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black transition shrink-0"
-              >
-                Practice
-              </Link>
-            )}
+            <div className="flex items-center gap-1 shrink-0">
+              {[10, 20, 30].map((val) => (
+                <button
+                  key={val}
+                  type="button"
+                  disabled={updatingGoal}
+                  onClick={() => handleChangeGoal(val)}
+                  className={`px-1.5 py-0.5 rounded text-[10px] font-bold border transition cursor-pointer ${
+                    dailyGoal.target === val
+                      ? 'bg-emerald-600 text-white border-emerald-600'
+                      : 'bg-white text-slate-600 border-slate-200 hover:border-emerald-300'
+                  }`}
+                >
+                  {val}
+                </button>
+              ))}
+              {dailyGoal.completed ? (
+                <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md bg-emerald-600 text-white text-[10px] font-black ml-0.5">
+                  <CheckCircle2 className="w-3 h-3" />
+                  Done
+                </span>
+              ) : (
+                <Link
+                  to={quickPracticePath}
+                  className="px-2 py-0.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-black transition ml-0.5"
+                >
+                  Practice
+                </Link>
+              )}
+            </div>
           </div>
 
-          <div className="space-y-1.5">
-            <div className="h-1.5 w-full rounded-full bg-emerald-100 overflow-hidden">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 transition-all duration-500"
-                style={{ width: `${dailyGoal.progressPercent}%` }}
-              />
-            </div>
-            <div className="flex items-center justify-between gap-2 text-[10px] font-bold text-slate-500">
-              <span>Target (~10m):</span>
-              <div className="flex items-center gap-1">
-                {[10, 20, 30].map((val) => (
-                  <button
-                    key={val}
-                    type="button"
-                    disabled={updatingGoal}
-                    onClick={() => handleChangeGoal(val)}
-                    className={`px-2 py-0.5 rounded-md border transition cursor-pointer ${
-                      dailyGoal.target === val
-                        ? 'bg-emerald-600 text-white border-emerald-600'
-                        : 'bg-white text-slate-600 border-slate-200 hover:border-emerald-300'
-                    }`}
-                  >
-                    {val}
-                  </button>
-                ))}
-              </div>
-            </div>
+          <div className="h-1.5 w-full rounded-full bg-emerald-100 overflow-hidden">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 transition-all duration-500"
+              style={{ width: `${dailyGoal.progressPercent}%` }}
+            />
           </div>
         </div>
       </section>

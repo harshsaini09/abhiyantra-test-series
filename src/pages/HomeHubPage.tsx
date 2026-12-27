@@ -236,12 +236,12 @@ export default function HomeHubPage() {
       )}
 
       {/* Mobile-First Above-the-Fold Quick Action Grid (0-Scroll, 1-2 Tap Phone UX) */}
-      <section className="lg:hidden bg-white border-b border-slate-200 px-3.5 pt-3.5 pb-4 space-y-3">
-        <div className="grid grid-cols-2 gap-2.5">
+      <section className="lg:hidden bg-white border-b border-slate-200 px-3 pt-2.5 pb-3">
+        <div className="grid grid-cols-2 gap-2">
           <Link
             to="/academics/test-series"
             onTouchStart={() => prefetchRouteChunk('/academics/test-series')}
-            className="p-3 rounded-2xl bg-amber-50/70 border border-amber-200 hover:border-amber-400 transition space-y-1 min-h-[68px]"
+            className="p-2.5 rounded-xl bg-amber-50/70 border border-amber-200 hover:border-amber-400 transition space-y-0.5 min-h-[56px]"
           >
             <div className="flex items-center justify-between">
               <School className="w-4 h-4 text-amber-700" />
@@ -254,7 +254,7 @@ export default function HomeHubPage() {
           <Link
             to="/test-series"
             onTouchStart={() => prefetchRouteChunk('/test-series')}
-            className="p-3 rounded-2xl bg-indigo-50/70 border border-indigo-200 hover:border-indigo-400 transition space-y-1 min-h-[68px]"
+            className="p-2.5 rounded-xl bg-indigo-50/70 border border-indigo-200 hover:border-indigo-400 transition space-y-0.5 min-h-[56px]"
           >
             <div className="flex items-center justify-between">
               <GraduationCap className="w-4 h-4 text-indigo-700" />
@@ -267,7 +267,7 @@ export default function HomeHubPage() {
           <Link
             to="/skills"
             onTouchStart={() => prefetchRouteChunk('/skills')}
-            className="p-3 rounded-2xl bg-emerald-50/70 border border-emerald-200 hover:border-emerald-400 transition space-y-1 min-h-[68px]"
+            className="p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200 hover:border-emerald-400 transition space-y-0.5 min-h-[56px]"
           >
             <div className="flex items-center justify-between">
               <Code2 className="w-4 h-4 text-emerald-700" />
@@ -280,7 +280,7 @@ export default function HomeHubPage() {
           <Link
             to="/announcements"
             onTouchStart={() => prefetchRouteChunk('/announcements')}
-            className="p-3 rounded-2xl bg-rose-50/70 border border-rose-200 hover:border-rose-400 transition space-y-1 min-h-[68px]"
+            className="p-2.5 rounded-xl bg-rose-50/70 border border-rose-200 hover:border-rose-400 transition space-y-0.5 min-h-[56px]"
           >
             <div className="flex items-center justify-between">
               <Megaphone className="w-4 h-4 text-rose-700" />
@@ -293,22 +293,22 @@ export default function HomeHubPage() {
       </section>
 
       {/* Hero Header */}
-      <section className="relative overflow-hidden bg-white border-b border-slate-200/80 pt-6 pb-8 sm:pt-10 sm:pb-10">
+      <section className="relative overflow-hidden bg-white border-b border-slate-200/80 pt-4 pb-5 sm:pt-7 sm:pb-7">
         <div className="absolute -top-28 -left-28 w-72 h-72 bg-indigo-500/5 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute -bottom-28 -right-28 w-72 h-72 bg-emerald-500/5 rounded-full blur-3xl pointer-events-none" />
 
         <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col items-center text-center relative z-10">
-          <div className="mb-3 hidden lg:block">
+          <div className="mb-2 hidden lg:block">
             <img
               src="/logo.avif"
               alt="Abhiyantra Logo"
               loading="lazy"
               decoding="async"
-              className="h-14 sm:h-20 md:h-24 w-auto object-contain mx-auto drop-shadow-xs"
+              className="h-12 sm:h-16 md:h-18 w-auto object-contain mx-auto drop-shadow-xs"
             />
           </div>
 
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-bold mb-3">
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 text-[11px] font-bold mb-2">
             <Sparkles className="w-3.5 h-3.5" />
             <span>Abhiyantra Unified Learning Ecosystem</span>
           </div>
@@ -323,7 +323,7 @@ export default function HomeHubPage() {
             in-browser Python labs with personal cloud &amp; GitHub project storage, and board/college exam prep.
           </p>
 
-          <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+          <div className="mt-3.5 flex flex-wrap items-center justify-center gap-2">
             <Link
               to="/test-series"
               onMouseEnter={() => prefetchRouteChunk('/test-series')}
@@ -363,19 +363,19 @@ export default function HomeHubPage() {
             </Link>
           </div>
 
-          <div className="w-full max-w-full overflow-hidden mt-5">
+          <div className="w-full max-w-full overflow-hidden mt-4">
             <StudentCarousel />
           </div>
         </div>
       </section>
 
       {/* 3 Core Vertical Sections */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-10">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-3.5 sm:px-6 py-5 sm:py-8 space-y-6 sm:space-y-8">
         <GamesForExamSection />
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 sm:gap-7 items-stretch">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-5 items-stretch">
           {/* PILLAR 1: Competitive Exams / Test Series */}
-          <section className="bg-white rounded-3xl border border-indigo-200/80 shadow-sm hover:shadow-lg transition-all flex flex-col overflow-hidden">
-            <div className="p-5 sm:p-6 bg-gradient-to-br from-indigo-950 via-indigo-900 to-slate-900 text-white">
+          <section className="bg-white rounded-2xl border border-indigo-200/80 shadow-sm hover:shadow-lg transition-all flex flex-col overflow-hidden">
+            <div className="p-4 sm:p-5 bg-gradient-to-br from-indigo-950 via-indigo-900 to-slate-900 text-white">
               <div className="flex items-center justify-between gap-2 mb-3">
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-500/25 border border-indigo-400/30 text-indigo-200 text-[11px] font-bold uppercase tracking-wider">
                   <GraduationCap className="w-3.5 h-3.5" />
@@ -458,8 +458,8 @@ export default function HomeHubPage() {
           </section>
 
           {/* PILLAR 2: Skill Courses */}
-          <section className="bg-white rounded-3xl border border-emerald-200/80 shadow-sm hover:shadow-lg transition-all flex flex-col overflow-hidden">
-            <div className="p-5 sm:p-6 bg-gradient-to-br from-emerald-950 via-teal-900 to-slate-900 text-white">
+          <section className="bg-white rounded-2xl border border-emerald-200/80 shadow-sm hover:shadow-lg transition-all flex flex-col overflow-hidden">
+            <div className="p-4 sm:p-5 bg-gradient-to-br from-emerald-950 via-teal-900 to-slate-900 text-white">
               <div className="flex items-center justify-between gap-2 mb-3">
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/25 border border-emerald-400/30 text-emerald-200 text-[11px] font-bold uppercase tracking-wider">
                   <Code2 className="w-3.5 h-3.5" />
@@ -522,8 +522,8 @@ export default function HomeHubPage() {
           </section>
 
           {/* PILLAR 3: School & College Academics */}
-          <section className="bg-white rounded-3xl border border-amber-200/80 shadow-sm hover:shadow-lg transition-all flex flex-col overflow-hidden">
-            <div className="p-5 sm:p-6 bg-gradient-to-br from-amber-950 via-orange-950 to-slate-900 text-white">
+          <section className="bg-white rounded-2xl border border-amber-200/80 shadow-sm hover:shadow-lg transition-all flex flex-col overflow-hidden">
+            <div className="p-4 sm:p-5 bg-gradient-to-br from-amber-950 via-orange-950 to-slate-900 text-white">
               <div className="flex items-center justify-between gap-2 mb-3">
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/25 border border-amber-400/30 text-amber-200 text-[11px] font-bold uppercase tracking-wider">
                   <School className="w-3.5 h-3.5" />

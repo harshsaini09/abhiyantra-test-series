@@ -43,35 +43,35 @@ export default function CountdownAndLeaderboard({
   return (
     <section
       aria-label="Exam Countdown, Syllabus Progress, and Leaderboard"
-      className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 sm:gap-3 w-full min-w-0"
+      className="grid grid-cols-1 lg:grid-cols-12 gap-2 sm:gap-2.5 w-full min-w-0"
     >
-      {/* Left: Compact Exam Countdown + Syllabus Progress Ring */}
+      {/* Left: Ultra-Compact Exam Countdown + Syllabus Progress Ring */}
       {countdownSyllabus && (
-        <div className="lg:col-span-5 rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 sm:p-4 shadow-2xs flex items-center justify-between gap-3 min-w-0">
-          <div className="space-y-1 min-w-0">
+        <div className="lg:col-span-5 rounded-xl sm:rounded-2xl border border-slate-200 bg-white px-3 py-2 sm:p-3.5 shadow-2xs flex items-center justify-between gap-2.5 min-w-0">
+          <div className="space-y-0.5 min-w-0">
             <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-extrabold uppercase tracking-wider">
-                <CalendarClock className="w-3 h-3" />
+              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 text-[9px] font-extrabold uppercase tracking-wider">
+                <CalendarClock className="w-2.5 h-2.5" />
                 <span>{countdownSyllabus.examLabel}</span>
               </span>
-              <span className="text-[11px] text-slate-500 font-medium">
+              <span className="text-[10px] text-slate-500 font-medium">
                 {countdownSyllabus.examDateLabel}
               </span>
             </div>
             <div className="flex items-baseline gap-1.5">
-              <span className="text-2xl sm:text-3xl font-black text-slate-900 tabular-nums leading-none">
+              <span className="text-xl sm:text-2xl font-black text-slate-900 tabular-nums leading-none">
                 {countdownSyllabus.daysRemaining}
               </span>
-              <span className="text-xs font-extrabold text-slate-600">Days Left</span>
+              <span className="text-[11px] font-extrabold text-slate-600">Days Left</span>
+              <span className="text-[10px] font-semibold text-emerald-700 truncate">
+                · {countdownSyllabus.completedTests}/{countdownSyllabus.totalTests} tests
+              </span>
             </div>
-            <p className="text-[11px] font-semibold text-emerald-700 truncate">
-              {countdownSyllabus.completedTests}/{countdownSyllabus.totalTests} official tests done
-            </p>
           </div>
 
-          {/* Compact Syllabus Progress Ring */}
-          <div className="relative w-16 h-16 sm:w-20 sm:h-20 shrink-0 flex items-center justify-center">
-            <svg className="w-16 h-16 sm:w-20 sm:h-20 -rotate-90" viewBox="0 0 84 84">
+          {/* Mini Syllabus Progress Ring */}
+          <div className="relative w-12 h-12 sm:w-14 sm:h-14 shrink-0 flex items-center justify-center">
+            <svg className="w-12 h-12 sm:w-14 sm:h-14 -rotate-90" viewBox="0 0 84 84">
               <circle
                 cx="42"
                 cy="42"
@@ -94,11 +94,8 @@ export default function CountdownAndLeaderboard({
               />
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-              <span className="text-xs sm:text-sm font-black text-slate-900 tabular-nums leading-none">
+              <span className="text-[11px] sm:text-xs font-black text-slate-900 tabular-nums leading-none">
                 {pct}%
-              </span>
-              <span className="text-[8px] font-bold uppercase tracking-wider text-slate-500 mt-0.5">
-                Syllabus
               </span>
             </div>
           </div>
@@ -109,7 +106,7 @@ export default function CountdownAndLeaderboard({
       <div
         className={`${
           countdownSyllabus ? 'lg:col-span-7' : 'lg:col-span-12'
-        } rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 sm:p-4 shadow-2xs space-y-2 min-w-0`}
+        } rounded-xl sm:rounded-2xl border border-slate-200 bg-white px-3 py-2 sm:p-3.5 shadow-2xs space-y-1.5 min-w-0`}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
