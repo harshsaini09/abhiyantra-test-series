@@ -128,7 +128,6 @@ export default function RankJourneyPage() {
   const { user } = useAuth();
   const [summary, setSummary] = useState<GamificationSummary | null>(null);
   const [loading, setLoading] = useState(true);
-  const [testsPerDay, setTestsPerDay] = useState<1 | 2 | 3>(1);
   const [previewLevel, setPreviewLevel] = useState<number | null>(null);
 
   useEffect(() => {
@@ -159,11 +158,6 @@ export default function RankJourneyPage() {
   const xpNeededForNext = summary?.levelInfo.xpNeededForNext ?? 200;
   const progressPct = summary?.levelInfo.progressPercent ?? 0;
   const currentTierObj = RANK_TIERS.find((t) => t.level === currentLevel) || RANK_TIERS[0];
-
-  const xpPerDay = testsPerDay * 140;
-  const daysToNext = nextTitle ? Math.max(1, Math.ceil(xpNeededForNext / xpPerDay)) : 0;
-  const xpToGrandmaster = Math.max(0, 7500 - totalXp);
-  const daysToGrandmaster = xpToGrandmaster > 0 ? Math.max(1, Math.ceil(xpToGrandmaster / xpPerDay)) : 0;
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-50 via-indigo-50/35 to-amber-50/25 flex flex-col">
@@ -465,64 +459,6 @@ export default function RankJourneyPage() {
           <Rocket className="w-4 h-4" />
           <span>Start a Test &amp; Earn XP</span>
         </Link>
-
-        {/* Pace Estimator Calculator at the Bottom */}
-        <section className="rounded-2xl bg-white border border-slate-200 p-4 sm:p-5 shadow-xs space-y-3">
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
-                <Rocket className="w-4 h-4" />
-              </div>
-              <div>
-                <h3 className="text-xs sm:text-sm font-black text-slate-900">XP Pace Estimator</h3>
-                <p className="text-[11px] text-slate-500 font-medium">See how fast you can reach the next rank</p>
-              </div>
-            </div>
-            <div className="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
-              {([1, 2, 3] as const).map((n) => (
-                <button
-                  key={n}
-                  type="button"
-                  onClick={() => setTestsPerDay(n)}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition cursor-pointer ${
-                    testsPerDay === n
-                      ? 'bg-indigo-600 text-white shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  {n} test/day
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-            <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3">
-              <p className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
-                Next Rank ({nextTitle || 'Maxed'})
-              </p>
-              <p className="text-sm font-black text-slate-900 mt-0.5">
-                {nextTitle ? `~${daysToNext} ${daysToNext === 1 ? 'day' : 'days'}` : 'Conquered'}
-              </p>
-              <p className="text-[11px] text-slate-600 mt-0.5">
-                At ~{xpPerDay} XP/day ({xpNeededForNext.toLocaleString('en-IN')} XP left)
-              </p>
-            </div>
-            <div className="rounded-xl bg-amber-50/70 border border-amber-200/80 p-3">
-              <p className="text-[10px] font-extrabold uppercase tracking-wider text-amber-700">
-                Grandmaster (7,500 XP)
-              </p>
-              <p className="text-sm font-black text-slate-900 mt-0.5">
-                {xpToGrandmaster > 0 ? `~${daysToGrandmaster} days` : 'Conquered'}
-              </p>
-              <p className="text-[11px] text-slate-600 mt-0.5">
-                {xpToGrandmaster > 0
-                  ? `${xpToGrandmaster.toLocaleString('en-IN')} XP remaining`
-                  : 'Top 1% Summit reached!'}
-              </p>
-            </div>
-          </div>
-        </section>
       </main>
     </div>
   );
