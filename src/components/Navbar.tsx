@@ -404,35 +404,68 @@ export default function Navbar({ portalOverride }: NavbarProps) {
                 : links.map((l) => l.to)
             );
             const visibleLinks = links.filter((l) => visibleSet.has(l.to));
+            const showCompMore = isTeacherOrAdmin || studentHasComp || portal === 'COMPETITIVE';
+            const showBoardsMore = isTeacherOrAdmin || studentHasBoards || portal === 'ACADEMICS';
+            const showSkillsMore = isTeacherOrAdmin || studentTrack === 'SKILLS' || portal === 'SKILLS';
+            const showJamMore = isTeacherOrAdmin || (studentHasComp && competitiveExam === 'IIT_JAM');
+            const showStoreMore =
+              isTeacherOrAdmin ||
+              !isPassUnlocked ||
+              (studentHasComp && competitiveExam === 'GATE' && !user?.rankPushAccess);
+
             const allExtraPages: Array<{ to: string; label: string; icon: React.ReactNode; external?: boolean }> = [
               { to: '/', label: 'Home', icon: <Home className="w-4 h-4" /> },
-              { to: '/test-series', label: 'Test Series', icon: <Layers className="w-4 h-4" /> },
-              { to: '/academics/test-series', label: 'Board Tests', icon: <School className="w-4 h-4" /> },
-              { to: '/custom-builder', label: 'Custom Builder', icon: <Wrench className="w-4 h-4" /> },
-              { to: '/my-personal-tests', label: 'My Tests', icon: <BookOpen className="w-4 h-4" /> },
-              { to: '/academics/my-tests', label: 'Academic Tests & AI Prompt', icon: <BookOpen className="w-4 h-4 text-amber-600" /> },
-              { to: '/report-cards', label: 'Reports', icon: <Award className="w-4 h-4" /> },
-              { to: '/academics/report-cards', label: 'Board Reports', icon: <Award className="w-4 h-4 text-amber-600" /> },
-              ...(!isTeacherOrAdmin
+              ...(showCompMore
                 ? [
-                    { to: '/report-cards?tab=mistakes', label: 'Mistake Notebook', icon: <Sparkles className="w-4 h-4 text-rose-500" /> },
-                    { to: '/report-cards?tab=bookmarks', label: 'Bookmarks', icon: <BookOpen className="w-4 h-4 text-amber-500" /> },
+                    { to: '/test-series', label: 'Test Series', icon: <Layers className="w-4 h-4" /> },
+                    { to: '/custom-builder', label: 'Custom Builder', icon: <Wrench className="w-4 h-4" /> },
+                    { to: '/my-personal-tests', label: 'My Tests', icon: <BookOpen className="w-4 h-4" /> },
+                    { to: '/report-cards', label: 'Reports', icon: <Award className="w-4 h-4" /> },
+                    ...(!isTeacherOrAdmin
+                      ? [
+                          { to: '/report-cards?tab=mistakes', label: 'Mistake Notebook', icon: <Sparkles className="w-4 h-4 text-rose-500" /> },
+                          { to: '/report-cards?tab=bookmarks', label: 'Bookmarks', icon: <BookOpen className="w-4 h-4 text-amber-500" /> },
+                        ]
+                      : []),
+                    { to: '/bloomscroll', label: 'Bloomscroll', icon: <Flame className="w-4 h-4 text-rose-500" /> },
+                    { to: '/challenge', label: '60s Challenge Game', icon: <Gamepad2 className="w-4 h-4 text-indigo-600" />, external: true },
+                    ...(isTeacherOrAdmin || competitiveExam === 'GATE'
+                      ? [{ to: '/games/gate-maths', label: 'GATE Maths Revision', icon: <Gamepad2 className="w-4 h-4 text-violet-600" />, external: true }]
+                      : []),
                   ]
-                : [
-                    { to: '/question-bank', label: 'Question Bank', icon: <Database className="w-4 h-4 text-emerald-600" /> },
-                  ]),
+                : []),
+              ...(showBoardsMore
+                ? [
+                    { to: '/academics/test-series', label: 'Board Tests', icon: <School className="w-4 h-4" /> },
+                    { to: '/academics/my-tests', label: isTeacherOrAdmin ? 'Academic Tests & AI Prompt' : 'My Academic Tests', icon: <BookOpen className="w-4 h-4 text-amber-600" /> },
+                    { to: '/academics/report-cards', label: 'Board Reports', icon: <Award className="w-4 h-4 text-amber-600" /> },
+                    ...(!showCompMore
+                      ? [{ to: '/challenge', label: '60s Challenge Game', icon: <Gamepad2 className="w-4 h-4 text-indigo-600" />, external: true }]
+                      : []),
+                  ]
+                : []),
+              ...(showJamMore
+                ? [{ to: '/jam/lectures', label: 'JAM Video Lectures', icon: <Video className="w-4 h-4 text-violet-600" /> }]
+                : []),
+              ...(showSkillsMore
+                ? [
+                    { to: '/skills', label: 'Skill Courses', icon: <Code2 className="w-4 h-4 text-emerald-600" /> },
+                    { to: '/skills/dashboard', label: 'Coding Hub', icon: <FolderGit2 className="w-4 h-4 text-emerald-600" /> },
+                    { to: '/skills/playground', label: 'Python IDE', icon: <Terminal className="w-4 h-4 text-emerald-600" /> },
+                  ]
+                : []),
+              ...(isTeacherOrAdmin
+                ? [{ to: '/question-bank', label: 'Question Bank', icon: <Database className="w-4 h-4 text-emerald-600" /> }]
+                : []),
               ...(isMasterAdmin
                 ? [{ to: '/admin/payments', label: 'Payments & Users', icon: <ShieldCheck className="w-4 h-4 text-sky-600" /> }]
                 : []),
-              { to: '/bloomscroll', label: 'Bloomscroll', icon: <Flame className="w-4 h-4 text-rose-500" /> },
-              { to: '/jam/lectures', label: 'JAM Video Lectures', icon: <Video className="w-4 h-4 text-violet-600" /> },
-              { to: '/skills', label: 'Skill Courses', icon: <Code2 className="w-4 h-4 text-emerald-600" /> },
-              { to: '/skills/dashboard', label: 'Coding Hub', icon: <FolderGit2 className="w-4 h-4 text-emerald-600" /> },
-              { to: '/skills/playground', label: 'Python IDE', icon: <Terminal className="w-4 h-4 text-emerald-600" /> },
-              { to: '/challenge', label: '60s Challenge Game', icon: <Gamepad2 className="w-4 h-4 text-indigo-600" />, external: true },
-              { to: '/games/gate-maths', label: 'GATE Maths Revision', icon: <Gamepad2 className="w-4 h-4 text-violet-600" />, external: true },
-              { to: '/store', label: 'Store', icon: <ShoppingBag className="w-4 h-4 text-emerald-600" /> },
-              { to: '/pricing', label: 'Pricing & Passes', icon: <Sparkles className="w-4 h-4 text-amber-500" /> },
+              ...(showStoreMore
+                ? [{ to: '/store', label: 'Store', icon: <ShoppingBag className="w-4 h-4 text-emerald-600" /> }]
+                : []),
+              ...(!isTeacherOrAdmin && !isPassUnlocked
+                ? [{ to: '/pricing', label: 'Pricing & Passes', icon: <Sparkles className="w-4 h-4 text-amber-500" /> }]
+                : []),
               { to: '/settings', label: 'Settings', icon: <Settings className="w-4 h-4" /> },
             ];
             const overflowFromNav = links.filter((l) => !visibleSet.has(l.to));
