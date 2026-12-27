@@ -330,6 +330,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
   const [mathSubjectTab, setMathSubjectTab] = useState<string>('ALL');
   const [coreSubjectTab, setCoreSubjectTab] = useState<string>('ALL');
   const [streamSubjectTab, setStreamSubjectTab] = useState<string>('ALL');
+  const [jeeClassTab, setJeeClassTab] = useState<'ALL' | 'CLASS_11' | 'CLASS_12'>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [studentReportMap, setStudentReportMap] = useState<Record<string, SavedReportCard>>({});
 
@@ -684,6 +685,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
 
   useEffect(() => {
     setStreamSubjectTab('ALL');
+    setJeeClassTab('ALL');
   }, [examFilter]);
 
   useEffect(() => {
@@ -1564,9 +1566,19 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                         : 'Full Mocks (65 Qs)'
                     } (${categoryCounts.FULL_MOCK})`,
                   },
-                  { id: 'SUBJECT_PACK', label: `Subject Packs (${categoryCounts.SUBJECT_PACK})` },
-                  { id: 'TOPIC_TEST', label: `Topic Tests (${categoryCounts.TOPIC_TEST})` },
-                  ...(isTeacherOrAdmin || hasRankPushAccess(user)
+                  {
+                    id: 'SUBJECT_PACK',
+                    label: `${
+                      examFilter === 'JEE_MAINS' ? 'Sectional Mocks (25 Qs)' : 'Subject Packs'
+                    } (${categoryCounts.SUBJECT_PACK})`,
+                  },
+                  {
+                    id: 'TOPIC_TEST',
+                    label: `${
+                      examFilter === 'JEE_MAINS' ? 'Chapter Tests' : 'Topic Tests'
+                    } (${categoryCounts.TOPIC_TEST})`,
+                  },
+                  ...(examFilter === 'GATE' && (isTeacherOrAdmin || hasRankPushAccess(user))
                     ? [{ id: 'RANK_PUSH', label: `🔥 Rank Push (${categoryCounts.RANK_PUSH})` }]
                     : []),
                 ].map((cat) => (
@@ -1578,6 +1590,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                       setMathSubjectTab('ALL');
                       setCoreSubjectTab('ALL');
                       setStreamSubjectTab('ALL');
+                      setJeeClassTab('ALL');
                     }}
                     className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                       selectedCategory === cat.id
@@ -1750,6 +1763,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                     setMathSubjectTab('ALL');
                     setCoreSubjectTab('ALL');
                     setStreamSubjectTab('ALL');
+                    setJeeClassTab('ALL');
                   }}
                   className="inline-flex items-center gap-2 px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-xl text-xs sm:text-sm transition-all cursor-pointer"
                 >
@@ -1912,9 +1926,14 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                       {test.category === 'FULL_MOCK'
                         ? (test.examCategory === 'JEE_MAINS' ? 'Full 75-Q Mock' : test.examCategory === 'IIT_JAM' ? 'Full 60-Q Mock' : test.examCategory === 'OTHER' ? 'Mock Test' : 'Full 65-Q Mock')
                         : test.category === 'SUBJECT_PACK'
-                        ? 'Subject Pack'
-                        : 'Topic Test'}
+                        ? (test.examCategory === 'JEE_MAINS' ? 'Sectional Mock' : 'Subject Pack')
+                        : (test.examCategory === 'JEE_MAINS' ? 'Chapter Test' : 'Topic Test')}
                     </span>
+                    {test.examCategory === 'JEE_MAINS' && (test.academicClass === 'CLASS_11' || test.academicClass === 'CLASS_12') && (
+                      <span className="px-2 py-0.5 rounded-lg text-[10px] font-extrabold bg-indigo-50 text-indigo-700 border border-indigo-200 whitespace-nowrap">
+                        {test.academicClass === 'CLASS_11' ? 'Class 11' : 'Class 12'}
+                      </span>
+                    )}
                     {(test.subject || inferSubjectFromTitle(test.title, test.examCategory)) && (
                       <span className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-50 text-slate-600 border border-slate-200/60 whitespace-nowrap truncate max-w-[180px]">
                         {test.subject || inferSubjectFromTitle(test.title, test.examCategory)}
@@ -2307,8 +2326,19 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
             );
           }
 
+          const isJeeView = !isAcademics && examFilter === 'JEE_MAINS';
+          const jeeClassCounts = {
+            ALL: filteredTests.length,
+            CLASS_11: filteredTests.filter((t) => t.academicClass === 'CLASS_11').length,
+            CLASS_12: filteredTests.filter((t) => t.academicClass === 'CLASS_12').length,
+          };
+          const classScopedTests =
+            isJeeView && jeeClassTab !== 'ALL'
+              ? filteredTests.filter((t) => t.academicClass === jeeClassTab || t.academicClass === 'ALL')
+              : filteredTests;
+
           const streamSubjectCounts = new Map<string, number>();
-          for (const item of filteredTests) {
+          for (const item of classScopedTests) {
             const subLabel = (item.subject || inferSubjectFromTitle(item.title, item.examCategory) || 'General').trim();
             streamSubjectCounts.set(subLabel, (streamSubjectCounts.get(subLabel) || 0) + 1);
           }
@@ -2316,8 +2346,8 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
           const activeStreamSubject = streamSubjects.some((s) => s.label === streamSubjectTab) ? streamSubjectTab : 'ALL';
           const visibleStreamTests =
             activeStreamSubject === 'ALL'
-              ? filteredTests
-              : filteredTests.filter(
+              ? classScopedTests
+              : classScopedTests.filter(
                   (t) => (t.subject || inferSubjectFromTitle(t.title, t.examCategory) || 'General').trim() === activeStreamSubject
                 );
           const streamDoneCount = visibleStreamTests.filter((t) => Boolean(getMatchedReport(t))).length;
@@ -2376,6 +2406,32 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                 </div>
               </div>
 
+              {isJeeView && (jeeClassCounts.CLASS_11 > 0 || jeeClassCounts.CLASS_12 > 0) && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {[
+                    { id: 'ALL' as const, label: `All Classes (${jeeClassCounts.ALL})` },
+                    { id: 'CLASS_11' as const, label: `Class 11 (${jeeClassCounts.CLASS_11})` },
+                    { id: 'CLASS_12' as const, label: `Class 12 (${jeeClassCounts.CLASS_12})` },
+                  ].map((cls) => (
+                    <button
+                      key={cls.id}
+                      type="button"
+                      onClick={() => {
+                        setJeeClassTab(cls.id);
+                        setStreamSubjectTab('ALL');
+                      }}
+                      className={`px-2.5 sm:px-3 py-1 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                        jeeClassTab === cls.id
+                          ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
+                          : 'bg-white text-slate-600 border-slate-200 hover:border-slate-400'
+                      }`}
+                    >
+                      {cls.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+
               {streamSubjects.length > 1 && (
                 <div className="flex flex-wrap items-center gap-1.5 pb-1">
                   <button
@@ -2387,7 +2443,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                         : 'bg-white text-slate-600 border-slate-200 hover:border-indigo-300 hover:text-indigo-700'
                     }`}
                   >
-                    All ({filteredTests.length})
+                    All ({classScopedTests.length})
                   </button>
                   {streamSubjects.map((sub) => (
                     <button
