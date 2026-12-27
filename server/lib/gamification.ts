@@ -569,7 +569,7 @@ export async function getExamCountdownAndSyllabus(
 }
 
 const leaderboardCache = new Map<string, { ranked: Array<{ uid: string; rank: number; firstName: string; xp: number; totalScore: number; totalMaxMarks: number; perfScore: number; testsCount: number; avgAccuracy: number }>; ts: number }>();
-const LEADERBOARD_TTL_MS = 15_000;
+const LEADERBOARD_TTL_MS = 60_000;
 
 export async function getLeaderboardForUser(
   userId: string,

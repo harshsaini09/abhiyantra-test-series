@@ -146,10 +146,10 @@ function AnnouncementScheduleGrid({
   const upcomingBadgeBg = isIndigo ? 'bg-indigo-100 text-indigo-800' : 'bg-amber-100 text-amber-800';
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5">
+    <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 sm:gap-3">
       {!topAnn ? (
-        <div className="md:col-span-7 p-4 sm:p-5 rounded-2xl bg-white border-2 border-slate-200 shadow-2xs flex flex-col justify-between space-y-3">
-          <div className="space-y-2">
+        <div className="md:col-span-7 p-3 sm:p-3.5 rounded-xl sm:rounded-2xl bg-white border-2 border-slate-200 shadow-2xs flex flex-col justify-between space-y-2">
+          <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-slate-100 border border-slate-200 text-slate-700">
                 <Calendar className={`w-3 h-3 ${iconAccent}`} />
@@ -181,9 +181,9 @@ function AnnouncementScheduleGrid({
         (() => {
           const isTodayHero = topStatus === 'TODAY';
           return (
-            <div className={`relative md:col-span-7 p-4 sm:p-5 rounded-2xl border-2 ${isHeroAttempted ? 'bg-white border-emerald-300' : isEndLocked ? 'bg-slate-50/90 border-slate-300' : `bg-white ${heroBorder}`} shadow-2xs flex flex-col justify-between space-y-3`}>
+            <div className={`relative md:col-span-7 p-3 sm:p-3.5 rounded-xl sm:rounded-2xl border-2 ${isHeroAttempted ? 'bg-white border-emerald-300' : isEndLocked ? 'bg-slate-50/90 border-slate-300' : `bg-white ${heroBorder}`} shadow-2xs flex flex-col justify-between space-y-2`}>
               {isHeroAttempted && <DoneHangTag />}
-              <div className={`space-y-2 ${isHeroAttempted ? 'pr-12' : ''}`}>
+              <div className={`space-y-1.5 ${isHeroAttempted ? 'pr-12' : ''}`}>
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <span
                     className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${
@@ -969,6 +969,15 @@ export const PersonalizedDashboard: React.FC = () => {
                   Question Bank
                 </Link>
               )}
+              {(data.role === 'ADMIN' || user?.role === 'ADMIN') && (
+                <Link
+                  to="/admin/payments"
+                  onMouseEnter={() => prefetchRouteChunk('/admin/payments')}
+                  className="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-black transition whitespace-nowrap text-center"
+                >
+                  Payments &amp; Users
+                </Link>
+              )}
               <Link
                 to="/jam/lectures"
                 onMouseEnter={() => prefetchRouteChunk('/jam/lectures')}
@@ -1188,7 +1197,7 @@ export const PersonalizedDashboard: React.FC = () => {
 
             {/* Latest Recent Board Results */}
             {data.boards.recentReports.length > 0 && (
-              <div className="p-4 rounded-2xl bg-white border border-slate-200 space-y-2.5">
+              <div className="p-3 rounded-xl sm:rounded-2xl bg-white border border-slate-200 space-y-2">
                 <div className="flex items-center justify-between">
                   <h3 className="text-xs font-extrabold text-slate-900 uppercase tracking-wider">
                     Recent Board Attempts &amp; Evaluations

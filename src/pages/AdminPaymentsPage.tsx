@@ -96,11 +96,16 @@ export const AdminPaymentsPage: React.FC = () => {
   useEffect(() => {
     if (isMasterAdmin) {
       loadPayments();
-      loadUsers();
     } else {
       setLoading(false);
     }
   }, [isMasterAdmin]);
+
+  useEffect(() => {
+    if (isMasterAdmin && activeTab === 'USERS' && usersList.length === 0 && !loadingUsers) {
+      loadUsers();
+    }
+  }, [isMasterAdmin, activeTab]);
 
   const handleCopyId = async (id: string) => {
     try {
