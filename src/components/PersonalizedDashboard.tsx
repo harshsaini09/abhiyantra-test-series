@@ -918,21 +918,19 @@ export const PersonalizedDashboard: React.FC = () => {
 
         {/* Staff / Admin Quick Control Strip */}
         {!loading && data?.isStaff && data.staffSummary && (
-          <section className="p-3.5 rounded-2xl bg-slate-900 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm w-full max-w-full min-w-0 overflow-hidden">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="p-2 rounded-xl bg-amber-500/20 text-amber-300 shrink-0">
+          <section className="p-2.5 sm:p-3 rounded-xl sm:rounded-2xl bg-slate-900 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-sm w-full max-w-full min-w-0 overflow-hidden">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="p-1.5 rounded-lg bg-amber-500/20 text-amber-300 shrink-0">
                 <FileCheck2 className="w-4 h-4" />
               </div>
               <div className="min-w-0">
                 <p className="text-xs font-black truncate">
-                  {data.staffSummary.pendingEvaluationsCount} Written Sheet(s) Pending Grading
-                </p>
-                <p className="text-[11px] text-slate-400">
-                  {data.staffSummary.totalPublishedTests} published tests across portals
+                  {data.staffSummary.pendingEvaluationsCount} Pending Grading
+                  <span className="text-slate-400 font-semibold"> · {data.staffSummary.totalPublishedTests} Published Tests</span>
                 </p>
               </div>
             </div>
-            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto min-w-0">
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5 w-full sm:w-auto min-w-0">
               {(() => {
                 const gradingPath =
                   data.staffSummary.pendingGradingPortal === 'COMPETITIVE'
@@ -944,11 +942,11 @@ export const PersonalizedDashboard: React.FC = () => {
                   <Link
                     to={gradingHref}
                     onMouseEnter={() => prefetchRouteChunk(gradingPath)}
-                    className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black transition whitespace-nowrap inline-flex items-center gap-1.5"
+                    className="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-black transition whitespace-nowrap inline-flex items-center justify-center gap-1"
                   >
                     <span>Grade Sheets</span>
                     {pendingCount > 0 && (
-                      <span className="px-1.5 py-0.2 rounded-full bg-slate-950/15 text-slate-950 text-[10px] font-black">
+                      <span className="px-1.5 rounded-full bg-slate-950/15 text-slate-950 text-[10px] font-black">
                         {pendingCount}
                       </span>
                     )}
@@ -958,21 +956,30 @@ export const PersonalizedDashboard: React.FC = () => {
               <Link
                 to="/academics/my-tests"
                 onMouseEnter={() => prefetchRouteChunk('/academics/my-tests')}
-                className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-black transition whitespace-nowrap"
+                className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-black transition whitespace-nowrap text-center"
               >
-                AI Prompt &amp; My Tests
+                AI Prompt &amp; Tests
               </Link>
+              {(data.role === 'ADMIN' || user?.role === 'ADMIN') && (
+                <Link
+                  to="/question-bank"
+                  onMouseEnter={() => prefetchRouteChunk('/question-bank')}
+                  className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-black transition whitespace-nowrap text-center"
+                >
+                  Question Bank
+                </Link>
+              )}
               <Link
                 to="/jam/lectures"
                 onMouseEnter={() => prefetchRouteChunk('/jam/lectures')}
-                className="px-3 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-black transition whitespace-nowrap"
+                className="px-2.5 py-1 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-[11px] font-black transition whitespace-nowrap text-center"
               >
                 JAM Lectures
               </Link>
               <Link
                 to="/announcements"
                 onMouseEnter={() => prefetchRouteChunk('/announcements')}
-                className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-xs font-bold transition whitespace-nowrap"
+                className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-[11px] font-bold transition whitespace-nowrap text-center"
               >
                 Announcements
               </Link>
@@ -1350,13 +1357,13 @@ export const PersonalizedDashboard: React.FC = () => {
                 )}
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-2 gap-2">
                 <Link
                   to="/skills"
                   onTouchStart={() => prefetchRouteChunk('/skills')}
-                  className="p-3.5 rounded-2xl bg-white border border-slate-200 hover:border-emerald-300 transition space-y-1.5 flex flex-col justify-between"
+                  className="p-2.5 sm:p-3 rounded-xl sm:rounded-2xl bg-white border border-slate-200 hover:border-emerald-300 transition space-y-1 flex flex-col justify-between"
                 >
-                  <Code2 className="w-5 h-5 text-emerald-600" />
+                  <Code2 className="w-4 h-4 text-emerald-600" />
                   <div>
                     <p className="text-xs sm:text-sm font-black text-slate-900">All Courses</p>
                     <p className="text-[11px] text-slate-500">
@@ -1367,9 +1374,9 @@ export const PersonalizedDashboard: React.FC = () => {
                 <Link
                   to="/skills/dashboard"
                   onTouchStart={() => prefetchRouteChunk('/skills/dashboard')}
-                  className="p-3.5 rounded-2xl bg-white border border-slate-200 hover:border-emerald-300 transition space-y-1.5 flex flex-col justify-between"
+                  className="p-2.5 sm:p-3 rounded-xl sm:rounded-2xl bg-white border border-slate-200 hover:border-emerald-300 transition space-y-1 flex flex-col justify-between"
                 >
-                  <FolderGit2 className="w-5 h-5 text-emerald-600" />
+                  <FolderGit2 className="w-4 h-4 text-emerald-600" />
                   <div>
                     <p className="text-xs sm:text-sm font-black text-slate-900">GitHub Workspace</p>
                     <p className="text-[11px] text-slate-500 truncate">
@@ -1384,9 +1391,9 @@ export const PersonalizedDashboard: React.FC = () => {
 
         {/* ═══════════════ TRACK 3: COMPETITIVE EXAMS (GATE / JEE) ═══════════════ */}
         {!loading && shouldShowComp && data?.competitive && (
-          <section className="space-y-3.5">
+          <section className="space-y-2.5">
             {/* Hero Recommended Mock */}
-            <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-indigo-950 via-indigo-900 to-slate-900 text-white shadow-lg space-y-3">
+            <div className="p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-gradient-to-br from-indigo-950 via-indigo-900 to-slate-900 text-white shadow-md space-y-2">
               {(() => {
                 const topTest = data.competitive!.recommendedTests[0];
                 return (

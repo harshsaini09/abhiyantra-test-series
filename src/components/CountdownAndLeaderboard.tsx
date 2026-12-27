@@ -266,7 +266,11 @@ export default function CountdownAndLeaderboard({
               </div>
             )}
 
-            <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 overflow-hidden">
+            <div
+              className={`divide-y divide-slate-100 rounded-xl border border-slate-200 ${
+                isAdminView ? 'max-h-60 overflow-y-auto' : 'overflow-hidden'
+              }`}
+            >
               {leaderboard.aroundMe.map((row) => (
                 <div
                   key={`${row.rank}_${row.firstName}`}
