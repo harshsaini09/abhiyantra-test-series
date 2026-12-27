@@ -1051,6 +1051,7 @@ export const PersonalizedDashboard: React.FC = () => {
             />
             <CountdownAndLeaderboard
               countdownSyllabus={data.countdownSyllabus}
+              academicClass={data.academicClass}
               examCategory={
                 shouldShowBoards &&
                 (data.boards?.stats?.testsAttempted || 0) > 0 &&
@@ -1073,7 +1074,16 @@ export const PersonalizedDashboard: React.FC = () => {
                       },
                     ]
                   : []),
-                ...(shouldShowBoards ? [{ key: 'OTHER', label: 'Boards' }] : []),
+                ...(shouldShowBoards
+                  ? [
+                      {
+                        key: 'OTHER',
+                        label: data.academicClass
+                          ? formatAcademicClassLabel(data.academicClass)
+                          : 'Boards',
+                      },
+                    ]
+                  : []),
               ]}
               onLeaderboardLoaded={setLeaderboardState}
             />

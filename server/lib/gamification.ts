@@ -471,6 +471,7 @@ export interface LeaderboardEntry {
 export interface LeaderboardPayload {
   period: 'daily' | 'weekly';
   examCategory: string;
+  academicClass?: string | null;
   totalParticipants: number;
   myRank: number | null;
   myXp: number;
@@ -573,13 +574,16 @@ const LEADERBOARD_TTL_MS = 15_000;
 export async function getLeaderboardForUser(
   userId: string,
   period: 'daily' | 'weekly',
-  examCategory: string
+  examCategory: string,
+  academicClass?: string | null
 ): Promise<LeaderboardPayload> {
   const safeCat = (examCategory || 'GATE').toUpperCase();
+  const safeClass = safeCat === 'OTHER' && academicClass ? academicClass.toUpperCase() : null;
   if (!isDbConfigured || !prisma) {
     return {
       period,
       examCategory: safeCat,
+      academicClass: safeClass,
       totalParticipants: 0,
       myRank: null,
       myXp: 0,
@@ -590,7 +594,7 @@ export async function getLeaderboardForUser(
     };
   }
 
-  const cacheKey = `${period}::${safeCat}`;
+  const cacheKey = safeClass ? `${period}::${safeCat}::${safeClass}` : `${period}::${safeCat}`;
   const cached = leaderboardCache.get(cacheKey);
   let rankedBase = cached && Date.now() - cached.ts < LEADERBOARD_TTL_MS ? cached.ranked : null;
 
@@ -606,7 +610,22 @@ export async function getLeaderboardForUser(
       where: {
         submittedAt: { gte: windowStart },
         examCategory: safeCat,
-        user: { role: 'STUDENT' },
+        user: {
+          role: 'STUDENT',
+          ...(safeClass ? { academicClass: safeClass } : {}),
+        },
+        ...(safeClass
+          ? {
+              OR: [
+                { publishedTestId: null },
+                {
+                  publishedTest: {
+                    OR: [{ academicClass: safeClass }, { academicClass: 'ALL' }, { academicClass: null }],
+                  },
+                },
+              ],
+            }
+          : {}),
       },
       select: {
         userId: true,
@@ -707,6 +726,7 @@ export async function getLeaderboardForUser(
   return {
     period,
     examCategory: safeCat,
+    academicClass: safeClass,
     totalParticipants: ranked.length,
     myRank: myEntry ? myEntry.rank : null,
     myXp: myEntry ? myEntry.xp : 0,

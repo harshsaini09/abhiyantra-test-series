@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { CalendarClock, Crown, Loader2, Medal, TrendingUp } from 'lucide-react';
 import type { ExamCountdownAndSyllabus, LeaderboardPayload } from '../types';
 import { fetchLeaderboardApi } from '../utils/api';
+import { formatAcademicClassLabel } from '../utils/academicClasses';
 
 export interface LeaderboardTrackOption {
   key: string;
@@ -11,6 +12,7 @@ export interface LeaderboardTrackOption {
 interface CountdownAndLeaderboardProps {
   countdownSyllabus?: ExamCountdownAndSyllabus | null;
   examCategory?: string | null;
+  academicClass?: string | null;
   availableTracks?: LeaderboardTrackOption[];
   onLeaderboardLoaded?: (lb: LeaderboardPayload | null) => void;
 }
@@ -23,6 +25,7 @@ function formatMarksVal(v?: number): string {
 export default function CountdownAndLeaderboard({
   countdownSyllabus,
   examCategory,
+  academicClass,
   availableTracks = [],
   onLeaderboardLoaded,
 }: CountdownAndLeaderboardProps) {
@@ -148,12 +151,14 @@ export default function CountdownAndLeaderboard({
             </div>
             <div className="min-w-0">
               <h3 className="text-sm sm:text-base font-black text-slate-900 truncate">
-                {leaderboard?.examCategory === 'IIT_JAM'
+                {selectedTrack === 'IIT_JAM'
                   ? 'IIT JAM'
-                  : leaderboard?.examCategory === 'JEE_MAINS'
+                  : selectedTrack === 'JEE_MAINS'
                   ? 'JEE Mains'
-                  : leaderboard?.examCategory === 'OTHER'
-                  ? 'Boards'
+                  : selectedTrack === 'OTHER'
+                  ? academicClass
+                    ? formatAcademicClassLabel(academicClass)
+                    : 'Boards'
                   : 'GATE'}{' '}
                 Leaderboard
               </h3>

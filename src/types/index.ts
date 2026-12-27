@@ -566,6 +566,7 @@ export interface LeaderboardEntry {
 export interface LeaderboardPayload {
   period: 'daily' | 'weekly';
   examCategory: string;
+  academicClass?: string | null;
   totalParticipants: number;
   myRank: number | null;
   myXp: number;

@@ -749,7 +749,7 @@ router.get('/gamification/leaderboard', async (req: AuthenticatedRequest, res: R
     const period = req.query.period === 'daily' ? 'daily' : 'weekly';
     const dbUser = await prisma.user.findUnique({
       where: { email: authUser.email },
-      select: { id: true, targetExam: true },
+      select: { id: true, targetExam: true, academicClass: true },
     });
     if (!dbUser) {
       res.status(404).json({ error: 'User not found.' });
@@ -761,7 +761,7 @@ router.get('/gamification/leaderboard', async (req: AuthenticatedRequest, res: R
         : dbUser.targetExam && dbUser.targetExam !== 'SKILLS'
         ? dbUser.targetExam
         : 'GATE';
-    const leaderboard = await getLeaderboardForUser(dbUser.id, period, examCat);
+    const leaderboard = await getLeaderboardForUser(dbUser.id, period, examCat, dbUser.academicClass);
     res.json({ leaderboard });
   } catch (err: any) {
     res.status(500).json({ error: err?.message || 'Failed to load leaderboard.' });
