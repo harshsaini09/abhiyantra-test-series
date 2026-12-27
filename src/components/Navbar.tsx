@@ -26,6 +26,8 @@ import {
   Eye,
   EyeOff,
   ShoppingBag,
+  Flame,
+  Gamepad2,
 } from 'lucide-react';
 import { GoogleLogin } from '@react-oauth/google';
 import { useAuth } from '../context/AuthContext';
@@ -210,9 +212,23 @@ export default function Navbar({ portalOverride }: NavbarProps) {
   const studentHasBoards = Boolean(user && !isTeacherOrAdmin && (user.academicClass || studentTrack === 'OTHER'));
   const studentHasComp = Boolean(studentTrack === 'GATE' || studentTrack === 'JEE_MAINS' || studentTrack === 'IIT_JAM');
 
+  const staffHubLinks = [
+    { to: '/test-series', label: 'Test Series', shortLabel: 'Series', icon: <Layers className="w-4 h-4" /> },
+    { to: '/academics/test-series', label: 'Board Tests', shortLabel: 'Boards', icon: <School className="w-4 h-4" /> },
+    { to: '/question-bank', label: 'Question Bank', shortLabel: 'Q-Bank', icon: <Database className="w-4 h-4" /> },
+    { to: '/announcements', label: 'Schedule', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
+    { to: '/custom-builder', label: 'Builder', shortLabel: 'Builder', icon: <Wrench className="w-4 h-4" /> },
+    { to: '/report-cards', label: 'Reports', shortLabel: 'Reports', icon: <Award className="w-4 h-4" /> },
+    ...(isMasterAdmin
+      ? [{ to: '/admin/payments', label: 'Payments & Users', shortLabel: 'Payments', icon: <ShieldCheck className="w-4 h-4 text-sky-600" /> }]
+      : []),
+  ];
+
   const links =
     portal === 'HUB'
-      ? studentNeedsOnboarding
+      ? isTeacherOrAdmin
+        ? staffHubLinks
+        : studentNeedsOnboarding
         ? []
         : studentHasBoards && studentHasComp
         ? [
@@ -370,12 +386,11 @@ export default function Navbar({ portalOverride }: NavbarProps) {
           {links.length > 0 && (() => {
             const getLinkPriority = (to: string): number => {
               if (to === '/test-series' || to === '/academics/test-series' || to === '/skills') return 1;
-              if (to === '/custom-builder' || to === '/skills/dashboard') return 2;
+              if (to === '/custom-builder' || to === '/skills/dashboard' || to === '/question-bank') return 2;
               if (to === '/announcements') return 3;
               if (to === '/report-cards' || to === '/academics/report-cards' || to === '/skills/playground') return 4;
               if (to === '/my-personal-tests' || to === '/academics/my-tests') return 5;
               if (to === '/store') return 6;
-              if (to === '/question-bank') return 7;
               if (to === '/') return 9; // Logo already navigates Home
               return 8;
             };
@@ -389,8 +404,47 @@ export default function Navbar({ portalOverride }: NavbarProps) {
                 : links.map((l) => l.to)
             );
             const visibleLinks = links.filter((l) => visibleSet.has(l.to));
-            const overflowLinks = links.filter((l) => !visibleSet.has(l.to));
-            const hasActiveOverflow = overflowLinks.some((l) => isLinkActive(l.to));
+            const allExtraPages: Array<{ to: string; label: string; icon: React.ReactNode; external?: boolean }> = [
+              { to: '/', label: 'Home', icon: <Home className="w-4 h-4" /> },
+              { to: '/test-series', label: 'Test Series', icon: <Layers className="w-4 h-4" /> },
+              { to: '/academics/test-series', label: 'Board Tests', icon: <School className="w-4 h-4" /> },
+              { to: '/custom-builder', label: 'Custom Builder', icon: <Wrench className="w-4 h-4" /> },
+              { to: '/my-personal-tests', label: 'My Tests', icon: <BookOpen className="w-4 h-4" /> },
+              { to: '/academics/my-tests', label: 'Academic Tests & AI Prompt', icon: <BookOpen className="w-4 h-4 text-amber-600" /> },
+              { to: '/report-cards', label: 'Reports', icon: <Award className="w-4 h-4" /> },
+              { to: '/academics/report-cards', label: 'Board Reports', icon: <Award className="w-4 h-4 text-amber-600" /> },
+              ...(!isTeacherOrAdmin
+                ? [
+                    { to: '/report-cards?tab=mistakes', label: 'Mistake Notebook', icon: <Sparkles className="w-4 h-4 text-rose-500" /> },
+                    { to: '/report-cards?tab=bookmarks', label: 'Bookmarks', icon: <BookOpen className="w-4 h-4 text-amber-500" /> },
+                  ]
+                : [
+                    { to: '/question-bank', label: 'Question Bank', icon: <Database className="w-4 h-4 text-emerald-600" /> },
+                  ]),
+              ...(isMasterAdmin
+                ? [{ to: '/admin/payments', label: 'Payments & Users', icon: <ShieldCheck className="w-4 h-4 text-sky-600" /> }]
+                : []),
+              { to: '/bloomscroll', label: 'Bloomscroll', icon: <Flame className="w-4 h-4 text-rose-500" /> },
+              { to: '/jam/lectures', label: 'JAM Video Lectures', icon: <Video className="w-4 h-4 text-violet-600" /> },
+              { to: '/skills', label: 'Skill Courses', icon: <Code2 className="w-4 h-4 text-emerald-600" /> },
+              { to: '/skills/dashboard', label: 'Coding Hub', icon: <FolderGit2 className="w-4 h-4 text-emerald-600" /> },
+              { to: '/skills/playground', label: 'Python IDE', icon: <Terminal className="w-4 h-4 text-emerald-600" /> },
+              { to: '/challenge', label: '60s Challenge Game', icon: <Gamepad2 className="w-4 h-4 text-indigo-600" />, external: true },
+              { to: '/games/gate-maths', label: 'GATE Maths Revision', icon: <Gamepad2 className="w-4 h-4 text-violet-600" />, external: true },
+              { to: '/store', label: 'Store', icon: <ShoppingBag className="w-4 h-4 text-emerald-600" /> },
+              { to: '/pricing', label: 'Pricing & Passes', icon: <Sparkles className="w-4 h-4 text-amber-500" /> },
+              { to: '/settings', label: 'Settings', icon: <Settings className="w-4 h-4" /> },
+            ];
+            const overflowFromNav = links.filter((l) => !visibleSet.has(l.to));
+            const seenMore = new Set<string>(visibleLinks.map((l) => l.to));
+            const moreItems: Array<{ to: string; label: string; icon: React.ReactNode; external?: boolean }> = [];
+            for (const item of [...overflowFromNav, ...allExtraPages]) {
+              if (!seenMore.has(item.to)) {
+                seenMore.add(item.to);
+                moreItems.push(item);
+              }
+            }
+            const hasActiveOverflow = moreItems.some((l) => !l.external && isLinkActive(l.to));
 
             return (
               <div
@@ -418,7 +472,7 @@ export default function Navbar({ portalOverride }: NavbarProps) {
                   );
                 })}
 
-                {overflowLinks.length > 0 && (
+                {moreItems.length > 0 && (
                   <div className="relative shrink-0" ref={moreDropdownRef}>
                     <button
                       type="button"
@@ -434,9 +488,22 @@ export default function Navbar({ portalOverride }: NavbarProps) {
                     </button>
 
                     {moreOpen && (
-                      <div className="absolute right-0 mt-2 w-48 rounded-2xl bg-white border border-slate-200 shadow-xl py-1.5 z-50">
-                        {overflowLinks.map((link) => {
-                          const isActive = isLinkActive(link.to);
+                      <div className="absolute right-0 mt-2 w-60 max-h-[75dvh] overflow-y-auto rounded-2xl bg-white border border-slate-200 shadow-xl py-1.5 z-50">
+                        {moreItems.map((link) => {
+                          const isActive = !link.external && isLinkActive(link.to);
+                          if (link.external) {
+                            return (
+                              <a
+                                key={link.to}
+                                href={link.to}
+                                onClick={() => setMoreOpen(false)}
+                                className="flex items-center gap-2.5 px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition"
+                              >
+                                {link.icon}
+                                <span>{link.label}</span>
+                              </a>
+                            );
+                          }
                           return (
                             <Link
                               key={link.to}
