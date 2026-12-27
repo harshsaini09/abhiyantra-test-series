@@ -645,7 +645,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
     const queryFilter = isAcademics ? 'OTHER' : examFilter === 'ALL' ? 'COMPETITIVE' : examFilter;
     const queryGatePaper =
       !isAcademics && examFilter === 'GATE'
-        ? isTeacherOrAdmin
+        ? isTeacherOrAdmin || !user
           ? gateBranchFilter !== 'ALL'
             ? gateBranchFilter
             : undefined
@@ -1213,7 +1213,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
           t.gatePaper === 'ALL' ||
           t.gatePaper === 'ENG_MATH';
         if (!isBranchMatch) return false;
-      } else if (isTeacherOrAdmin && examFilter === 'GATE' && gateBranchFilter !== 'ALL') {
+      } else if ((isTeacherOrAdmin || !user) && examFilter === 'GATE' && gateBranchFilter !== 'ALL') {
         const branchPaper = gateBranchFilter.toUpperCase();
         const isBranchMatch =
           !t.gatePaper ||
@@ -1500,9 +1500,9 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
               )}
             </div>
 
-            {/* GATE Branch Indicator or Teacher Filter */}
+            {/* GATE Branch Indicator or Guest/Teacher Filter */}
             {examFilter === 'GATE' && (
-              isTeacherOrAdmin ? (
+              isTeacherOrAdmin || !user ? (
                 <div className="flex flex-wrap items-center bg-slate-100 p-1 rounded-xl border border-slate-200 gap-1 max-w-full">
                   <button
                     type="button"
@@ -2095,13 +2095,14 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
           if (examFilter === 'GATE') {
             const engMathTests = filteredTests.filter(isEngMathItem);
             const coreTests = filteredTests.filter((t) => !isEngMathItem(t));
-            const activeGateLabel = isTeacherOrAdmin
-              ? gateBranchFilter !== 'ALL'
-                ? `${getGatePaperBadge(gateBranchFilter).emoji} ${getGatePaperBadge(gateBranchFilter).label}`
-                : 'All GATE Branches'
-              : user?.gateSubject
-              ? `${getGatePaperBadge(user.gateSubject).emoji} ${getGatePaperBadge(user.gateSubject).label}`
-              : 'All GATE Branches';
+            const activeGateLabel =
+              isTeacherOrAdmin || !user
+                ? gateBranchFilter !== 'ALL'
+                  ? `${getGatePaperBadge(gateBranchFilter).emoji} ${getGatePaperBadge(gateBranchFilter).label}`
+                  : 'All GATE Branches'
+                : user?.gateSubject
+                ? `${getGatePaperBadge(user.gateSubject).emoji} ${getGatePaperBadge(user.gateSubject).label}`
+                : 'All GATE Branches';
 
             const buildSubjectGroups = (list: OfficialTestItem[], section: 'MATH' | 'CORE') => {
               const counts = new Map<string, number>();
