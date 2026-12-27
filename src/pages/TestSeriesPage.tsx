@@ -1560,7 +1560,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                     id: 'FULL_MOCK',
                     label: `${
                       examFilter === 'JEE_MAINS'
-                        ? 'Full Mocks (75 Qs)'
+                        ? 'Full Mocks'
                         : examFilter === 'IIT_JAM'
                         ? 'Full Mocks (60 Qs)'
                         : 'Full Mocks (65 Qs)'
@@ -1924,7 +1924,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                     )}
                     <span className="px-2.5 py-1 rounded-lg text-[11px] font-bold uppercase tracking-wider bg-slate-100 text-slate-700 border border-slate-200/80 whitespace-nowrap">
                       {test.category === 'FULL_MOCK'
-                        ? (test.examCategory === 'JEE_MAINS' ? 'Full 75-Q Mock' : test.examCategory === 'IIT_JAM' ? 'Full 60-Q Mock' : test.examCategory === 'OTHER' ? 'Mock Test' : 'Full 65-Q Mock')
+                        ? (test.examCategory === 'JEE_MAINS' ? 'Full Mock' : test.examCategory === 'IIT_JAM' ? 'Full 60-Q Mock' : test.examCategory === 'OTHER' ? 'Mock Test' : 'Full 65-Q Mock')
                         : test.category === 'SUBJECT_PACK'
                         ? (test.examCategory === 'JEE_MAINS' ? 'Sectional Mock' : 'Subject Pack')
                         : (test.examCategory === 'JEE_MAINS' ? 'Chapter Test' : 'Topic Test')}
