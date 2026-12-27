@@ -550,7 +550,7 @@ export const PersonalizedDashboard: React.FC = () => {
         </div>
       )}
 
-      <main className="flex-1 max-w-5xl w-full mx-auto px-3.5 sm:px-6 py-4 sm:py-6 space-y-4 sm:space-y-5">
+      <main className="flex-1 max-w-5xl w-full mx-auto px-3 sm:px-6 py-3 sm:py-5 space-y-3 sm:space-y-4">
         {/* Greeting Header */}
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
@@ -1038,7 +1038,7 @@ export const PersonalizedDashboard: React.FC = () => {
 
         {/* ═══════════════ PHASE 1 & 2 GAMIFICATION: STREAK, XP, GOAL, COUNTDOWN, LEADERBOARD ═══════════════ */}
         {!loading && data && !data.isStaff && !data.needsTrackPicker && data.gamification && (
-          <div className="space-y-3.5 sm:space-y-4">
+          <div className="space-y-2.5 sm:space-y-3">
             <NearMissNudges
               gamification={data.gamification}
               leaderboard={leaderboardState}
