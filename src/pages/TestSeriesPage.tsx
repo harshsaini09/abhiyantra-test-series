@@ -1569,7 +1569,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                   {
                     id: 'SUBJECT_PACK',
                     label: `${
-                      examFilter === 'JEE_MAINS' ? 'Sectional Mocks (25 Qs)' : 'Subject Packs'
+                      examFilter === 'JEE_MAINS' ? 'Sectional Mocks' : 'Subject Packs'
                     } (${categoryCounts.SUBJECT_PACK})`,
                   },
                   {
