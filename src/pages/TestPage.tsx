@@ -208,6 +208,7 @@ export default function TestPage() {
     );
 
   const [showFullscreenModal, setShowFullscreenModal] = useState(mode === 'exam' && canUseFullscreen);
+  const [showRecordingPrompt, setShowRecordingPrompt] = useState(mode === 'exam');
 
   const [strikeCount, setStrikeCount] = useState<number>(() => {
     if (!storageIdentity) return 0;
@@ -778,6 +779,21 @@ export default function TestPage() {
 
           {/* Right: Controls (Proctoring status, Fullscreen, Calculator, Palette, Timer, Submit) */}
           <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+            {/* Blinking Red Screen Recording Indicator (Exam mode only) */}
+            {mode === 'exam' && !isSubmitted && (
+              <div
+                className="flex items-center gap-1.5 px-2 py-1 rounded-lg text-[10px] sm:text-xs font-extrabold bg-rose-50 text-rose-700 border border-rose-200 shadow-2xs"
+                title="Your screen is recording, and the recording will be reviewed for evaluation."
+              >
+                <span className="relative flex h-2 w-2 shrink-0">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-500 opacity-85" />
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-red-600" />
+                </span>
+                <span className="tracking-wide">REC</span>
+                <span className="hidden md:inline font-semibold text-rose-600">· Recording</span>
+              </div>
+            )}
+
             {/* Live Proctoring Strike Badge (Exam mode only) */}
             {mode === 'exam' && (
               <div
@@ -1400,8 +1416,74 @@ export default function TestPage() {
         </div>
       )}
 
+      {/* ═══ Exam Mode Screen Recording Deterrent Prompt (Exam mode only) ═══ */}
+      {showRecordingPrompt && !showStrike1Modal && mode === 'exam' && !isSubmitted && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 backdrop-blur-md p-4 overflow-y-auto">
+          <div className="w-full max-w-md max-h-[92dvh] overflow-y-auto rounded-2xl bg-white p-5 sm:p-6 shadow-2xl border border-rose-200 text-center space-y-4 my-auto">
+            {/* Creative Proctoring Monitor Visual */}
+            <div className="relative mx-auto rounded-2xl bg-slate-950 border border-slate-800 p-4 text-left overflow-hidden shadow-inner">
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-red-600/20 border border-red-500/40 text-red-400 text-[10px] font-black tracking-wider uppercase">
+                  <span className="relative flex h-2 w-2">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-90" />
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500" />
+                  </span>
+                  <span>REC · LIVE</span>
+                </div>
+                <span className="text-[10px] font-mono text-slate-400">PROCTORING ACTIVE</span>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <div className="relative w-12 h-12 rounded-xl bg-slate-900 border border-slate-700 flex items-center justify-center shrink-0">
+                  <span className="absolute inset-1 rounded-lg border border-red-500/30 animate-pulse" />
+                  <ShieldAlert className="w-6 h-6 text-red-400" />
+                </div>
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <div className="flex items-center gap-1.5">
+                    <span className="h-1.5 flex-1 rounded-full bg-slate-800 overflow-hidden">
+                      <span className="block h-full w-2/3 bg-gradient-to-r from-red-500 to-rose-400 animate-pulse rounded-full" />
+                    </span>
+                    <span className="text-[9px] font-mono text-emerald-400">LOCKED</span>
+                  </div>
+                  <p className="text-[11px] text-slate-300 font-medium leading-snug">
+                    Screen &amp; window activity monitor armed for this exam session.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <h3 className="text-lg font-extrabold text-slate-900">
+                Your screen has been recorded
+              </h3>
+              <p className="text-xs sm:text-sm font-semibold text-rose-700 leading-relaxed">
+                Your screen is recording, and the recording will be reviewed for evaluation.
+              </p>
+              <p className="text-[11px] text-slate-500 leading-relaxed">
+                Floating apps, split-screen, and tab or window switches are strictly prohibited and flagged under the 2-strike exam policy.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                if (canUseFullscreen) {
+                  requestFullscreen();
+                }
+                setShowFullscreenModal(false);
+                setShowRecordingPrompt(false);
+              }}
+              className="w-full py-3 bg-rose-600 hover:bg-rose-700 active:scale-98 text-white rounded-xl text-xs sm:text-sm font-extrabold transition shadow-md cursor-pointer flex items-center justify-center gap-2"
+            >
+              <ShieldCheck className="w-4 h-4" />
+              <span>I Understand — Start Exam</span>
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* ═══ Full Screen Required Modal ═══ */}
-      {showFullscreenModal && !showStrike1Modal && mode === 'exam' && !isSubmitted && (
+      {showFullscreenModal && !showRecordingPrompt && !showStrike1Modal && mode === 'exam' && !isSubmitted && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/85 backdrop-blur-md p-4 overflow-y-auto">
           <div className="w-full max-w-md max-h-[92dvh] overflow-y-auto rounded-2xl bg-white p-5 sm:p-6 shadow-2xl border border-indigo-200 text-center space-y-4 my-auto">
             <div className="w-14 h-14 rounded-2xl bg-indigo-50 border border-indigo-100 text-indigo-600 mx-auto flex items-center justify-center">

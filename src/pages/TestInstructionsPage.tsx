@@ -658,7 +658,7 @@ export const TestInstructionsPage: React.FC = () => {
               )}
             </div>
             <p className="text-xs text-slate-700 leading-relaxed font-medium">
-              <strong>Candidate Undertaking:</strong> I have read and understood all the official instructions and the detailed syllabus for the <strong>{testData.title}</strong> examination. I confirm that all computer hardware and screen components are functioning properly. I am ready to begin the test under authentic exam regulations.
+              <strong>Candidate Undertaking:</strong> I have read and understood all the official instructions and the detailed syllabus for the <strong>{testData.title}</strong> examination. I confirm that all computer hardware and screen components are functioning properly, and I understand that during Exam Mode my screen is recording and the recording will be reviewed for evaluation. I am ready to begin the test under authentic exam regulations.
             </p>
           </div>
 
