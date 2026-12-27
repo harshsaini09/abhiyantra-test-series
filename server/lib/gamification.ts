@@ -782,6 +782,7 @@ export async function getLeaderboardForUser(
       where: {
         submittedAt: { gte: windowStart },
         examCategory: safeCat,
+        mode: 'EXAM',
         user: {
           role: 'STUDENT',
           ...(safeClass ? { academicClass: safeClass } : {}),

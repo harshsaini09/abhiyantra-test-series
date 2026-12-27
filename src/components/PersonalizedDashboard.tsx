@@ -1473,7 +1473,7 @@ export const PersonalizedDashboard: React.FC = () => {
               const compExam = data.competitive!.examCategory;
               const examName = compExam === 'JEE_MAINS' ? 'JEE Mains' : compExam === 'IIT_JAM' ? 'IIT JAM' : 'GATE';
               const isJamTestsOnly = compExam === 'IIT_JAM' && hasExamPassAccess(user, 'IIT_JAM') && !hasJamLecturesAccess(user);
-              const passPrice = isJamTestsOnly ? '₹299' : compExam === 'IIT_JAM' ? '₹99 / ₹299' : '₹59';
+              const passPrice = isJamTestsOnly ? '₹299' : compExam === 'IIT_JAM' ? '₹99 / ₹299' : '₹299';
               return (
                 <div className="p-3 sm:p-3.5 rounded-xl sm:rounded-2xl bg-gradient-to-r from-amber-50 via-white to-indigo-50 border border-amber-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                   <div className="flex items-start gap-3 min-w-0">

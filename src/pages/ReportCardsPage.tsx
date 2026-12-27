@@ -2312,7 +2312,7 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
                 <div className="space-y-2 max-w-xl">
                   <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">
                     <Sparkles className="w-3.5 h-3.5 text-indigo-400" />
-                    ₹59 Full Pro Pass Feature
+                    ₹299 Full Pro Pass Feature
                   </div>
                   <h2 className="text-2xl font-black tracking-tight text-white">
                     My Personal Test Series

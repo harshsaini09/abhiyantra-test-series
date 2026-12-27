@@ -1396,7 +1396,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                 className="px-6 py-3.5 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-bold rounded-2xl text-xs sm:text-sm shadow-lg shadow-amber-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-95"
               >
                 <Sparkles className="w-4 h-4" />
-                <span>{examFilter === 'IIT_JAM' ? 'Unlock IIT JAM (₹99 / ₹299)' : 'Unlock All Papers (₹59)'}</span>
+                <span>{examFilter === 'IIT_JAM' ? 'Unlock IIT JAM (₹99 / ₹299)' : 'Unlock All Papers (₹299)'}</span>
               </button>
             ) : (
               <div className="px-4 py-3 bg-emerald-950/60 border border-emerald-500/30 rounded-2xl text-emerald-300 text-xs font-semibold flex items-center gap-2">
@@ -2083,7 +2083,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                         className="w-full py-2.5 px-3 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md shadow-amber-500/20 transition cursor-pointer active:scale-98"
                       >
                         <Sparkles className="w-3.5 h-3.5" />
-                        <span>Unlock for {test.examCategory === 'IIT_JAM' ? '₹99' : '₹59'}</span>
+                        <span>Unlock for {test.examCategory === 'IIT_JAM' ? '₹99' : '₹299'}</span>
                       </button>
                     </div>
                   )}

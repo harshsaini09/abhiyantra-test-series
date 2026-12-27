@@ -67,10 +67,10 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
   const defaultPlan: PricingPlan = isEnrolledJee
     ? {
         id: 'jee-complete-pass',
-        name: 'JEE Mains Complete Mock Test Series (2026/2027)',
-        price: 59,
-        originalPrice: 499,
-        discountBadge: '88% OFF - Limited Special',
+        name: 'JEE Main + Advanced Complete Mock Series (2026/2027)',
+        price: 299,
+        originalPrice: 999,
+        discountBadge: '70% OFF · NTA + Adv',
         durationDays: 365,
         popular: true,
         features: [
@@ -98,10 +98,10 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
       }
     : {
         id: 'gate-complete-pass',
-        name: 'GATE Complete Mock Test Series (2026/2027)',
-        price: 59,
-        originalPrice: 499,
-        discountBadge: '88% OFF - Limited Special',
+        name: 'GATE CSE & DA Complete Mock Test Series (2026/2027)',
+        price: 299,
+        originalPrice: 999,
+        discountBadge: '70% OFF · Launch Offer',
         durationDays: 365,
         popular: true,
         features: [

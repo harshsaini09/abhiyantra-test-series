@@ -492,7 +492,7 @@ router.get('/official/:id', requireAuth, async (req: AuthenticatedRequest, res: 
       return;
     }
 
-    // Tier enforcement: Full Mock papers require the ₹59 Pro Pass (not a ₹29 Booster Pass)
+    // Tier enforcement: Full Mock papers require the Complete Pro Pass (not a Booster Pass)
     if (
       !test.isFree &&
       !isOtherExam &&
@@ -501,7 +501,7 @@ router.get('/official/:id', requireAuth, async (req: AuthenticatedRequest, res: 
       isBoosterOnlyTier(user?.subscriptionTier)
     ) {
       res.status(403).json({
-        error: 'Full-length Mock papers require the ₹59 Complete Pro Pass. Upgrade from your ₹29 Booster Pass to unlock Full Mocks.',
+        error: 'Full-length Mock papers require the Complete Pro Pass. Upgrade from your Booster Pass to unlock Full Mocks.',
         requiresSubscription: true,
       });
       return;
@@ -811,7 +811,7 @@ router.get('/my-personal/:id', requireAuth, async (req: AuthenticatedRequest, re
   }
 });
 
-// ─── 6. Save Test to "My Personal Test Series" (Pro Pass ₹59 or Teacher/Admin) ───
+// ─── 6. Save Test to "My Personal Test Series" (Pro Pass or Teacher/Admin) ───
 router.post('/save-personal', requireAuth, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     const user = req.user;
@@ -826,7 +826,7 @@ router.post('/save-personal', requireAuth, async (req: AuthenticatedRequest, res
 
     if (!isTeacherOrAdmin && !isProPassHolder) {
       res.status(403).json({
-        error: 'Creating personal test series requires the ₹59 Complete Pro Pass. Please upgrade your pass to unlock this feature.',
+        error: 'Creating personal test series requires the Complete Pro Pass. Please upgrade your pass to unlock this feature.',
       });
       return;
     }

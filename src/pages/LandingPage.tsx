@@ -156,7 +156,7 @@ export default function LandingPage() {
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:from-amber-500 hover:to-amber-700 text-slate-950 text-sm font-black rounded-xl shadow-lg hover:shadow-amber-500/25 transition-all cursor-pointer"
               >
                 <Sparkles className="w-4 h-4 text-slate-950 fill-current" />
-                {activeLandingExam === 'IIT_JAM' ? 'Get IIT JAM Pass (From ₹99)' : 'Get Full Pass (₹59)'}
+                {activeLandingExam === 'IIT_JAM' ? 'Get IIT JAM Pass (From ₹99)' : 'Get Full Pass (₹299)'}
               </button>
             )}
             <button
