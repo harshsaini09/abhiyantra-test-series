@@ -29,7 +29,7 @@ export default function CountdownAndLeaderboard({
   availableTracks = [],
   onLeaderboardLoaded,
 }: CountdownAndLeaderboardProps) {
-  const [period, setPeriod] = useState<'weekly' | 'daily'>('weekly');
+  const [period, setPeriod] = useState<'daily' | 'weekly'>('daily');
   const [selectedTrack, setSelectedTrack] = useState<string>(examCategory || 'GATE');
   const [didAutoFallback, setDidAutoFallback] = useState(false);
   const [leaderboard, setLeaderboard] = useState<LeaderboardPayload | null>(null);
@@ -197,21 +197,21 @@ export default function CountdownAndLeaderboard({
             <div className="inline-flex rounded-xl bg-slate-100 p-0.5 text-[11px] font-bold shrink-0">
               <button
                 type="button"
-                onClick={() => setPeriod('weekly')}
-                className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
-                  period === 'weekly' ? 'bg-white text-indigo-700 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Weekly
-              </button>
-              <button
-                type="button"
                 onClick={() => setPeriod('daily')}
                 className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
                   period === 'daily' ? 'bg-white text-indigo-700 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 Daily
+              </button>
+              <button
+                type="button"
+                onClick={() => setPeriod('weekly')}
+                className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
+                  period === 'weekly' ? 'bg-white text-indigo-700 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Weekly
               </button>
             </div>
           </div>
