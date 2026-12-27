@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import { useAuth } from '../context/AuthContext';
-import { fetchGamificationSummaryApi } from '../utils/api';
+import { fetchGamificationSummaryApi, getCachedDashboardHome } from '../utils/api';
 import type { GamificationSummary } from '../types';
 
 interface RankTierDef {
@@ -126,8 +126,9 @@ function TierIcon({ icon, size = 'md' }: { icon: RankTierDef['icon']; size?: 'md
 
 export default function RankJourneyPage() {
   const { user } = useAuth();
-  const [summary, setSummary] = useState<GamificationSummary | null>(null);
-  const [loading, setLoading] = useState(true);
+  const cachedGamification = user ? getCachedDashboardHome(user.id)?.gamification ?? null : null;
+  const [summary, setSummary] = useState<GamificationSummary | null>(cachedGamification);
+  const [loading, setLoading] = useState(!cachedGamification);
   const [previewLevel, setPreviewLevel] = useState<number | null>(null);
 
   useEffect(() => {
@@ -136,9 +137,14 @@ export default function RankJourneyPage() {
       setLoading(false);
       return;
     }
+    const cached = getCachedDashboardHome(user.id)?.gamification ?? null;
+    if (cached) {
+      setSummary(cached);
+      setLoading(false);
+    }
     fetchGamificationSummaryApi()
       .then((res) => {
-        if (!cancelled) {
+        if (!cancelled && res) {
           setSummary(res);
           setLoading(false);
         }
@@ -176,15 +182,20 @@ export default function RankJourneyPage() {
           background: linear-gradient(
             112deg,
             transparent 20%,
-            rgba(255, 255, 255, 0.08) 38%,
-            rgba(255, 255, 255, 0.55) 49%,
-            rgba(255, 255, 255, 0.72) 50%,
-            rgba(255, 255, 255, 0.55) 51%,
-            rgba(255, 255, 255, 0.08) 62%,
+            rgba(255, 255, 255, 0.06) 38%,
+            rgba(255, 255, 255, 0.42) 49%,
+            rgba(255, 255, 255, 0.56) 50%,
+            rgba(255, 255, 255, 0.42) 51%,
+            rgba(255, 255, 255, 0.06) 62%,
             transparent 80%
           );
-          mix-blend-mode: overlay;
+          will-change: transform;
           animation: abh-crest-shimmer 4.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .abh-specular-sheen, .abh-trail-pulse {
+            animation: none !important;
+          }
         }
       `}</style>
 
@@ -343,7 +354,7 @@ export default function RankJourneyPage() {
                             className="relative w-full h-full rounded-[9.5px] bg-slate-950/20 shadow-[inset_0_2px_4px_rgba(0,0,0,0.28),inset_0_-1px_1px_rgba(255,255,255,0.2)] flex items-center justify-center overflow-hidden"
                           >
                             <TierIcon icon={tier.icon} />
-                            {(isUnlocked || isPreviewed) && (
+                            {(isCurrent || isPreviewed) && (
                               <span
                                 aria-hidden="true"
                                 className="pointer-events-none absolute inset-0 -mx-2 abh-specular-sheen"
@@ -463,18 +474,17 @@ export default function RankJourneyPage() {
                       {/* 3D Raised Glowing Progress Tube */}
                       {segmentFillPct > 0 && (
                         <>
-                          {/* Ambient Colored Aura */}
+                          {/* Ambient Colored Aura (GPU-light, no SVG filter blur) */}
                           <path
                             d={curveD}
                             pathLength={100}
                             fill="none"
                             stroke={`url(#grad-${tier.level})`}
-                            strokeWidth="13"
+                            strokeWidth="12"
                             strokeLinecap="round"
                             strokeDasharray="100"
                             strokeDashoffset={100 - segmentFillPct}
-                            opacity="0.24"
-                            style={{ filter: 'blur(3px)' }}
+                            opacity="0.18"
                           />
                           {/* Solid 3D Gradient Tube */}
                           <path
@@ -507,6 +517,7 @@ export default function RankJourneyPage() {
                             strokeWidth="2.5"
                             strokeLinecap="round"
                             strokeDasharray="8 22"
+                            className="abh-trail-pulse"
                             style={{ animation: 'abh-trail-flow 1.4s linear infinite' }}
                           />
                         </>
