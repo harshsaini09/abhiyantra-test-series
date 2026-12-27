@@ -20,6 +20,9 @@ import {
   FileCheck2,
   Flame,
   Megaphone,
+  Gamepad2,
+  Timer,
+  Headphones,
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import PersonalizedDashboard from '../components/PersonalizedDashboard';
@@ -160,6 +163,55 @@ export default function HomeHubPage() {
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-50 via-white to-slate-100 flex flex-col">
       <Navbar />
+
+      {/* Top Live Arcade Strip (Guest / Non-Signed-In 0-Scroll Visibility) */}
+      <div className="bg-gradient-to-r from-indigo-50/90 via-violet-50/80 to-amber-50/70 border-b border-indigo-200/70">
+        <div className="max-w-6xl mx-auto px-3.5 sm:px-6 py-2 sm:py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 min-w-0">
+          <div className="flex items-center justify-between sm:justify-start gap-2 min-w-0">
+            <div className="inline-flex items-center gap-2 min-w-0">
+              <span className="relative flex h-2 w-2 shrink-0">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-500 opacity-75" />
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-indigo-600" />
+              </span>
+              <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-slate-900 tracking-tight truncate">
+                <Gamepad2 className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                <span>Games for Exam</span>
+              </span>
+            </div>
+            <span className="px-2 py-0.5 rounded-full bg-white/90 border border-indigo-200/80 text-[10px] font-extrabold text-indigo-700 uppercase tracking-wider shrink-0">
+              Free · No Login
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 min-w-0">
+            <a
+              href="/challenge"
+              className="group inline-flex items-center justify-between sm:justify-start gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl bg-white hover:bg-indigo-600 border border-indigo-200 hover:border-indigo-600 shadow-xs transition-all min-w-0"
+            >
+              <span className="inline-flex items-center gap-1.5 min-w-0">
+                <Timer className="w-3.5 h-3.5 text-indigo-600 group-hover:text-white shrink-0 transition-colors" />
+                <span className="text-[11px] sm:text-xs font-extrabold text-slate-900 group-hover:text-white truncate transition-colors">
+                  60s Challenge
+                </span>
+              </span>
+              <ArrowRight className="w-3 h-3 text-indigo-500 group-hover:text-white group-hover:translate-x-0.5 shrink-0 transition-all" />
+            </a>
+
+            <a
+              href="/games/gate-maths"
+              className="group inline-flex items-center justify-between sm:justify-start gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl bg-white hover:bg-violet-600 border border-violet-200 hover:border-violet-600 shadow-xs transition-all min-w-0"
+            >
+              <span className="inline-flex items-center gap-1.5 min-w-0">
+                <Headphones className="w-3.5 h-3.5 text-violet-600 group-hover:text-white shrink-0 transition-colors" />
+                <span className="text-[11px] sm:text-xs font-extrabold text-slate-900 group-hover:text-white truncate transition-colors">
+                  GATE Maths
+                </span>
+              </span>
+              <ArrowRight className="w-3 h-3 text-violet-500 group-hover:text-white group-hover:translate-x-0.5 shrink-0 transition-all" />
+            </a>
+          </div>
+        </div>
+      </div>
 
       {/* Resume Test Banner if an exam is in progress */}
       {showResumeBanner && (
