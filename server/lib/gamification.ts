@@ -15,11 +15,29 @@ export interface LevelInfo {
   progressPercent: number;
 }
 
+export type BadgeIconName =
+  | 'trophy'
+  | 'flame'
+  | 'target'
+  | 'award'
+  | 'zap'
+  | 'crown'
+  | 'sparkles'
+  | 'shield'
+  | 'sun'
+  | 'moon'
+  | 'rocket'
+  | 'swords'
+  | 'medal'
+  | 'gem'
+  | 'flag'
+  | 'star';
+
 export interface BadgeStatus {
   key: string;
   title: string;
   description: string;
-  icon: 'trophy' | 'flame' | 'target' | 'award' | 'zap' | 'crown';
+  icon: BadgeIconName;
   earned: boolean;
   unlockedAt: string | null;
   celebratedAt?: string | null;
@@ -106,6 +124,66 @@ export const BADGE_DEFS = [
     description: 'Scored 90%+ accuracy in an Exam-mode test (10+ Qs).',
     icon: 'award' as const,
   },
+  {
+    key: 'PERFECT_100',
+    title: 'Perfectionist 100%',
+    description: 'Scored 100% marks with zero mistakes in an Exam-mode test (10+ Qs).',
+    icon: 'sparkles' as const,
+  },
+  {
+    key: 'ZERO_NEGATIVE',
+    title: 'Zero Negative Ninja',
+    description: 'Completed a 15+ Q Exam-mode test with zero wrong answers.',
+    icon: 'shield' as const,
+  },
+  {
+    key: 'EARLY_BIRD',
+    title: 'Early Bird',
+    description: 'Submitted a test between 5:00 AM and 8:00 AM IST.',
+    icon: 'sun' as const,
+  },
+  {
+    key: 'NIGHT_OWL',
+    title: 'Night Owl',
+    description: 'Submitted a late-night study test between 11:00 PM and 3:00 AM IST.',
+    icon: 'moon' as const,
+  },
+  {
+    key: 'DAILY_HAT_TRICK',
+    title: 'Hat-Trick Day',
+    description: 'Completed 3 or more tests in a single day.',
+    icon: 'rocket' as const,
+  },
+  {
+    key: 'WEEKEND_WARRIOR',
+    title: 'Weekend Warrior',
+    description: 'Practiced on both Saturday and Sunday of the same weekend.',
+    icon: 'swords' as const,
+  },
+  {
+    key: 'TESTS_10',
+    title: 'Test Veteran',
+    description: 'Completed 10 tests across your preparation journey.',
+    icon: 'medal' as const,
+  },
+  {
+    key: 'TESTS_25',
+    title: 'Exam Grinder',
+    description: 'Completed 25 tests on Abhiyantra.',
+    icon: 'gem' as const,
+  },
+  {
+    key: 'MARATHON_5_MOCKS',
+    title: 'Mock Marathoner',
+    description: 'Completed 5 full-length (60+ Q) mock examinations.',
+    icon: 'flag' as const,
+  },
+  {
+    key: 'XP_5000',
+    title: '5K XP Titan',
+    description: 'Earned 5,000+ total XP through consistent practice.',
+    icon: 'star' as const,
+  },
 ];
 
 export function getIstDateKey(date: Date = new Date()): string {
@@ -162,7 +240,7 @@ export function computeLevelInfo(totalXp: number): LevelInfo {
 
 function buildBadges(
   earnedMap: Map<string, Date>,
-  stats: { currentStreak: number; longestStreak: number; natCorrectCount: number; fullMocksCompleted: number; totalTests: number },
+  stats: { currentStreak: number; longestStreak: number; natCorrectCount: number; fullMocksCompleted: number; totalTests: number; totalXp: number },
   celebratedMap?: Map<string, Date | null>
 ): BadgeStatus[] {
   return BADGE_DEFS.map((def) => {
@@ -176,6 +254,16 @@ function buildBadges(
       else if (def.key === 'NAT_MASTER') progressText = `${Math.min(50, stats.natCorrectCount)} / 50 NAT`;
       else if (def.key === 'FULL_MOCK_FINISHER') progressText = `${Math.min(1, stats.fullMocksCompleted)} / 1 mock`;
       else if (def.key === 'HIGH_ACCURACY_90') progressText = 'Score ≥90% in Exam (10+ Qs)';
+      else if (def.key === 'PERFECT_100') progressText = '100% score in Exam (10+ Qs)';
+      else if (def.key === 'ZERO_NEGATIVE') progressText = '0 wrong in Exam (15+ Qs)';
+      else if (def.key === 'EARLY_BIRD') progressText = 'Submit 5–8 AM IST';
+      else if (def.key === 'NIGHT_OWL') progressText = 'Submit 11 PM–3 AM IST';
+      else if (def.key === 'DAILY_HAT_TRICK') progressText = '3+ tests in 1 day';
+      else if (def.key === 'WEEKEND_WARRIOR') progressText = 'Sat + Sun same weekend';
+      else if (def.key === 'TESTS_10') progressText = `${Math.min(10, stats.totalTests)} / 10 tests`;
+      else if (def.key === 'TESTS_25') progressText = `${Math.min(25, stats.totalTests)} / 25 tests`;
+      else if (def.key === 'MARATHON_5_MOCKS') progressText = `${Math.min(5, stats.fullMocksCompleted)} / 5 mocks`;
+      else if (def.key === 'XP_5000') progressText = `${Math.min(5000, stats.totalXp).toLocaleString()} / 5,000 XP`;
     }
     return {
       ...def,
@@ -234,6 +322,7 @@ export async function getUserGamificationSummary(userId: string): Promise<Gamifi
       natCorrectCount: user.natCorrectCount,
       fullMocksCompleted: user.fullMocksCompleted,
       totalTests: user._count.reportCards,
+      totalXp: user.totalXp,
     },
     celebratedMap
   );
@@ -289,6 +378,7 @@ export async function recordTestGamification(
       natCorrectCount: true,
       fullMocksCompleted: true,
       badges: { select: { badgeKey: true, unlockedAt: true, celebratedAt: true } },
+      _count: { select: { reportCards: true } },
     },
   });
   if (!user) return null;
@@ -352,8 +442,11 @@ export async function recordTestGamification(
   });
 
   // Check badge unlocks
+  const now = new Date();
   const existingKeys = new Set(user.badges.map((b) => b.badgeKey));
   const candidateKeys: string[] = ['FIRST_TEST'];
+  const totalTests = Math.max(1, (user._count?.reportCards || 0));
+
   if (nextStreak >= 7 || nextLongest >= 7) candidateKeys.push('STREAK_7');
   if (nextStreak >= 30 || nextLongest >= 30) candidateKeys.push('STREAK_30');
   if (nextNatCorrect >= 50) candidateKeys.push('NAT_MASTER');
@@ -361,9 +454,48 @@ export async function recordTestGamification(
   if (input.mode === 'EXAM' && input.totalQuestions >= 10 && input.accuracy >= 90) {
     candidateKeys.push('HIGH_ACCURACY_90');
   }
+  if (
+    input.mode === 'EXAM' &&
+    input.totalQuestions >= 10 &&
+    input.incorrectCount === 0 &&
+    input.correctCount >= input.totalQuestions &&
+    input.accuracy >= 100
+  ) {
+    candidateKeys.push('PERFECT_100');
+  }
+  if (input.mode === 'EXAM' && input.totalQuestions >= 15 && attemptedInTest >= 10 && input.incorrectCount === 0) {
+    candidateKeys.push('ZERO_NEGATIVE');
+  }
+  if (totalTests >= 10) candidateKeys.push('TESTS_10');
+  if (totalTests >= 25) candidateKeys.push('TESTS_25');
+  if (nextFullMocks >= 5) candidateKeys.push('MARATHON_5_MOCKS');
+  if (nextTotalXp >= 5000) candidateKeys.push('XP_5000');
+
+  const istHour = Number(
+    new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Kolkata', hour: 'numeric', hour12: false }).format(now)
+  );
+  if (attemptedInTest >= 5 && istHour >= 5 && istHour < 8) candidateKeys.push('EARLY_BIRD');
+  if (attemptedInTest >= 5 && (istHour >= 23 || istHour < 3)) candidateKeys.push('NIGHT_OWL');
+
+  const todayMidnightIst = new Date(`${todayIst}T00:00:00+05:30`);
+  const todayTestsCount = await prisma.reportCard.count({
+    where: { userId, submittedAt: { gte: todayMidnightIst } },
+  });
+  if (todayTestsCount >= 3) candidateKeys.push('DAILY_HAT_TRICK');
+
+  const istDayOfWeek = new Date(`${todayIst}T12:00:00+05:30`).getUTCDay(); // 0=Sun, 6=Sat
+  if (istDayOfWeek === 0 || istDayOfWeek === 6) {
+    const pairedDayStart = new Date(
+      todayMidnightIst.getTime() + (istDayOfWeek === 0 ? -86_400_000 : 86_400_000)
+    );
+    const pairedDayEnd = new Date(pairedDayStart.getTime() + 86_400_000);
+    const pairedCount = await prisma.reportCard.count({
+      where: { userId, submittedAt: { gte: pairedDayStart, lt: pairedDayEnd } },
+    });
+    if (pairedCount > 0) candidateKeys.push('WEEKEND_WARRIOR');
+  }
 
   const newKeys = candidateKeys.filter((k) => !existingKeys.has(k));
-  const now = new Date();
   if (newKeys.length > 0) {
     await prisma.userBadge.createMany({
       data: newKeys.map((badgeKey) => ({ userId, badgeKey, unlockedAt: now })),
@@ -385,7 +517,8 @@ export async function recordTestGamification(
       longestStreak: nextLongest,
       natCorrectCount: nextNatCorrect,
       fullMocksCompleted: nextFullMocks,
-      totalTests: 1,
+      totalTests,
+      totalXp: nextTotalXp,
     },
     celebratedMap
   );

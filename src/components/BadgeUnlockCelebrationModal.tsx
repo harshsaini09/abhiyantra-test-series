@@ -1,5 +1,24 @@
 import { useState } from 'react';
-import { Award, ChevronRight, Crown, Flame, Sparkles, Target, Trophy, X, Zap } from 'lucide-react';
+import {
+  Award,
+  ChevronRight,
+  Crown,
+  Flag,
+  Flame,
+  Gem,
+  Medal,
+  MoonStar,
+  Rocket,
+  ShieldCheck,
+  Sparkles,
+  Star,
+  Sun,
+  Swords,
+  Target,
+  Trophy,
+  X,
+  Zap,
+} from 'lucide-react';
 import type { BadgeStatus } from '../types';
 
 const CONFETTI_COLORS = [
@@ -22,31 +41,38 @@ const CONFETTI_PIECES = Array.from({ length: 20 }, (_, i) => ({
 }));
 
 function getBadgeTheme(icon: BadgeStatus['icon']) {
-  if (icon === 'flame') {
+  if (icon === 'flame' || icon === 'rocket') {
     return {
       ring: 'from-orange-400 to-rose-500',
       pill: 'bg-orange-50/90 text-orange-700 border-orange-200',
       btn: 'bg-slate-900 hover:bg-slate-800',
     };
   }
-  if (icon === 'crown') {
+  if (icon === 'crown' || icon === 'moon') {
     return {
-      ring: 'from-purple-500 to-fuchsia-500',
+      ring: 'from-purple-500 to-indigo-600',
       pill: 'bg-purple-50/90 text-purple-700 border-purple-200',
       btn: 'bg-slate-900 hover:bg-slate-800',
     };
   }
-  if (icon === 'target') {
+  if (icon === 'target' || icon === 'shield' || icon === 'flag') {
     return {
       ring: 'from-emerald-400 to-teal-500',
       pill: 'bg-emerald-50/90 text-emerald-700 border-emerald-200',
       btn: 'bg-slate-900 hover:bg-slate-800',
     };
   }
-  if (icon === 'trophy') {
+  if (icon === 'trophy' || icon === 'sun' || icon === 'medal' || icon === 'star') {
     return {
       ring: 'from-amber-400 to-orange-500',
       pill: 'bg-amber-50/90 text-amber-700 border-amber-200',
+      btn: 'bg-slate-900 hover:bg-slate-800',
+    };
+  }
+  if (icon === 'gem' || icon === 'sparkles') {
+    return {
+      ring: 'from-cyan-400 to-blue-600',
+      pill: 'bg-cyan-50/90 text-cyan-700 border-cyan-200',
       btn: 'bg-slate-900 hover:bg-slate-800',
     };
   }
@@ -64,6 +90,16 @@ function SleekBadgeIcon({ icon }: { icon: BadgeStatus['icon'] }) {
   if (icon === 'target') return <Target className={cls} />;
   if (icon === 'trophy') return <Trophy className={cls} />;
   if (icon === 'award') return <Award className={cls} />;
+  if (icon === 'sparkles') return <Sparkles className={cls} />;
+  if (icon === 'shield') return <ShieldCheck className={cls} />;
+  if (icon === 'sun') return <Sun className={cls} />;
+  if (icon === 'moon') return <MoonStar className={cls} />;
+  if (icon === 'rocket') return <Rocket className={cls} />;
+  if (icon === 'swords') return <Swords className={cls} />;
+  if (icon === 'medal') return <Medal className={cls} />;
+  if (icon === 'gem') return <Gem className={cls} />;
+  if (icon === 'flag') return <Flag className={cls} />;
+  if (icon === 'star') return <Star className={cls} />;
   return <Zap className={cls} />;
 }
 

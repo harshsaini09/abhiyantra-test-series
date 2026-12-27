@@ -393,11 +393,29 @@ export interface LevelInfo {
   progressPercent: number;
 }
 
+export type BadgeIconName =
+  | 'trophy'
+  | 'flame'
+  | 'target'
+  | 'award'
+  | 'zap'
+  | 'crown'
+  | 'sparkles'
+  | 'shield'
+  | 'sun'
+  | 'moon'
+  | 'rocket'
+  | 'swords'
+  | 'medal'
+  | 'gem'
+  | 'flag'
+  | 'star';
+
 export interface BadgeStatus {
   key: string;
   title: string;
   description: string;
-  icon: 'trophy' | 'flame' | 'target' | 'award' | 'zap' | 'crown';
+  icon: BadgeIconName;
   earned: boolean;
   unlockedAt: string | null;
   celebratedAt?: string | null;
