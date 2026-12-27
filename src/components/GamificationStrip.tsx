@@ -1,10 +1,9 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Award, CheckCircle2, Flame, Shield, Sparkles, Target, X } from 'lucide-react';
-import type { BadgeStatus, GamificationSummary } from '../types';
+import type { GamificationSummary } from '../types';
 import { updateDailyGoalApi, applyStreakFreezeApi } from '../utils/api';
 import BadgesGrid from './BadgesGrid';
-import BadgeUnlockCelebrationModal from './BadgeUnlockCelebrationModal';
 
 interface GamificationStripProps {
   summary: GamificationSummary;
@@ -21,15 +20,6 @@ export default function GamificationStrip({
   const [freezeMsg, setFreezeMsg] = useState<string | null>(null);
   const [updatingGoal, setUpdatingGoal] = useState(false);
   const [showBadgesModal, setShowBadgesModal] = useState(false);
-  const [previewBadge, setPreviewBadge] = useState<BadgeStatus | null>(null);
-
-  const triggerTestAnimation = () => {
-    const sample =
-      summary.badges.find((b) => b.key === 'STREAK_7' && b.earned) ||
-      summary.badges.find((b) => b.earned) ||
-      summary.badges[0];
-    if (sample) setPreviewBadge(sample);
-  };
 
   const earnedCount = summary.badges.filter((b) => b.earned).length;
   const { levelInfo, dailyGoal } = summary;
@@ -127,25 +117,14 @@ export default function GamificationStrip({
                 </span>
               </span>
             )}
-            <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                onClick={triggerTestAnimation}
-                className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-amber-100 hover:bg-amber-200 text-amber-800 font-extrabold cursor-pointer"
-                title="Preview Badge Unlock Animation"
-              >
-                <Sparkles className="w-2.5 h-2.5" />
-                <span>Test</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowBadgesModal(true)}
-                className="inline-flex items-center gap-0.5 font-extrabold text-indigo-700 hover:text-indigo-900 cursor-pointer shrink-0"
-              >
-                <Award className="w-3 h-3" />
-                <span>{earnedCount}/{summary.badges.length}</span>
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => setShowBadgesModal(true)}
+              className="inline-flex items-center gap-0.5 font-extrabold text-indigo-700 hover:text-indigo-900 cursor-pointer shrink-0"
+            >
+              <Award className="w-3 h-3" />
+              <span>{earnedCount}/{summary.badges.length}</span>
+            </button>
           </div>
           {freezeMsg && <p className="text-[10px] font-semibold text-sky-700 leading-tight">{freezeMsg}</p>}
         </div>
@@ -270,23 +249,13 @@ export default function GamificationStrip({
                     </p>
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={triggerTestAnimation}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold cursor-pointer"
-                  >
-                    <Sparkles className="w-3.5 h-3.5" />
-                    <span>Test Animation</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowBadgesModal(false)}
-                    className="p-2 rounded-xl hover:bg-slate-100 text-slate-500 cursor-pointer"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowBadgesModal(false)}
+                  className="p-2 rounded-xl hover:bg-slate-100 text-slate-500 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
               </div>
               <div className="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
                 <div
@@ -298,16 +267,6 @@ export default function GamificationStrip({
             <BadgesGrid badges={summary.badges} />
           </div>
         </div>
-      )}
-      {previewBadge && (
-        <BadgeUnlockCelebrationModal
-          badges={[previewBadge]}
-          onClose={() => setPreviewBadge(null)}
-          onViewAll={() => {
-            setPreviewBadge(null);
-            setShowBadgesModal(true);
-          }}
-        />
       )}
     </>
   );
