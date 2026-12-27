@@ -250,7 +250,7 @@ function AnnouncementScheduleGrid({
                         : testSeriesPath
                     }
                     onTouchStart={() => prefetchRouteChunk(testSeriesPath)}
-                    className="flex-1 min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black transition"
+                    className="flex-1 min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black transition"
                   >
                     <span>{linked && !isLocked ? 'Go to Test' : browseLabel}</span>
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -259,7 +259,7 @@ function AnnouncementScheduleGrid({
                 <Link
                   to="/announcements"
                   onTouchStart={() => prefetchRouteChunk('/announcements')}
-                  className="min-h-[42px] inline-flex items-center justify-center px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold transition"
+                  className="min-h-[38px] inline-flex items-center justify-center px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold transition"
                 >
                   Schedule
                 </Link>
@@ -269,7 +269,7 @@ function AnnouncementScheduleGrid({
         })()
       )}
 
-      <div className="md:col-span-5 p-4 rounded-2xl bg-white border border-slate-200 space-y-2.5">
+      <div className="md:col-span-5 p-3 sm:p-3.5 rounded-xl sm:rounded-2xl bg-white border border-slate-200 space-y-2 min-w-0">
         <div className="flex items-center justify-between">
           <h3 className="text-xs font-extrabold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
             <Megaphone className={`w-3.5 h-3.5 ${iconAccent}`} />
@@ -281,7 +281,7 @@ function AnnouncementScheduleGrid({
         </div>
 
         {upcomingList.length === 0 ? (
-          <div className="py-4 text-center space-y-1.5">
+          <div className="py-3 text-center space-y-1">
             <p className="text-xs text-slate-500">No upcoming tests scheduled right now.</p>
             {hasPastAnnouncements && (
               <Link to="/announcements" className={`inline-block text-[11px] font-bold ${linkAccent} hover:underline`}>
@@ -290,7 +290,7 @@ function AnnouncementScheduleGrid({
             )}
           </div>
         ) : (
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             {upcomingList.map((item) => {
               const badge = formatScheduledBadge(item.scheduledDate);
               const isTodayItem = classifyAnnouncementDay(item, nowMs) === 'TODAY';
@@ -304,7 +304,7 @@ function AnnouncementScheduleGrid({
                 <Link
                   key={item.id}
                   to="/announcements"
-                  className={`flex items-center gap-2.5 p-2 rounded-xl border transition ${
+                  className={`flex items-center gap-2 p-1.5 sm:p-2 rounded-xl border transition min-w-0 ${
                     isItemEndLocked
                       ? 'bg-slate-100/80 border-slate-200 opacity-80'
                       : isTodayItem
@@ -313,7 +313,7 @@ function AnnouncementScheduleGrid({
                   }`}
                 >
                   <div
-                    className={`w-9 h-9 rounded-lg flex flex-col items-center justify-center shrink-0 leading-none ${
+                    className={`w-8 h-8 rounded-lg flex flex-col items-center justify-center shrink-0 leading-none ${
                       isTodayItem ? todayBadgeBg : upcomingBadgeBg
                     }`}
                   >
@@ -1435,20 +1435,20 @@ export const PersonalizedDashboard: React.FC = () => {
                       </p>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                       <Link
                         to="/test-series"
                         onTouchStart={() => prefetchRouteChunk('/test-series')}
-                        className="flex-1 min-w-[150px] min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-white hover:bg-indigo-50 text-indigo-950 text-xs font-black transition"
+                        className="flex-1 min-w-[140px] min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white hover:bg-indigo-50 text-indigo-950 text-xs font-black transition"
                       >
-                        <Play className="w-4 h-4 fill-current" />
+                        <Play className="w-3.5 h-3.5 fill-current" />
                         <span>Open Mock Series</span>
                       </Link>
                       {data.competitive!.examCategory === 'IIT_JAM' && (
                         <Link
                           to="/jam/lectures"
                           onTouchStart={() => prefetchRouteChunk('/jam/lectures')}
-                          className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-violet-500 hover:bg-violet-400 text-white text-xs font-black transition"
+                          className="min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-violet-500 hover:bg-violet-400 text-white text-xs font-black transition"
                         >
                           <Video className="w-3.5 h-3.5" />
                           <span>Video Lectures</span>
@@ -1457,7 +1457,7 @@ export const PersonalizedDashboard: React.FC = () => {
                       <Link
                         to="/bloomscroll"
                         onTouchStart={() => prefetchRouteChunk('/bloomscroll')}
-                        className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-500 hover:bg-rose-400 text-white text-xs font-black transition"
+                        className="min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-white text-xs font-black transition"
                       >
                         <Flame className="w-3.5 h-3.5" />
                         <span>Bloomscroll</span>
@@ -1475,7 +1475,7 @@ export const PersonalizedDashboard: React.FC = () => {
               const isJamTestsOnly = compExam === 'IIT_JAM' && hasExamPassAccess(user, 'IIT_JAM') && !hasJamLecturesAccess(user);
               const passPrice = isJamTestsOnly ? '₹299' : compExam === 'IIT_JAM' ? '₹99 / ₹299' : '₹59';
               return (
-                <div className="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-r from-amber-50 via-white to-indigo-50 border border-amber-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="p-3 sm:p-3.5 rounded-xl sm:rounded-2xl bg-gradient-to-r from-amber-50 via-white to-indigo-50 border border-amber-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                   <div className="flex items-start gap-3 min-w-0">
                     <div className="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0">
                       <Lock className="w-4 h-4" />
@@ -1514,7 +1514,7 @@ export const PersonalizedDashboard: React.FC = () => {
 
             {/* IIT JAM Exclusive: Video Lectures & Linked Practice Card */}
             {(data.competitive.examCategory === 'IIT_JAM' || (data.isStaff && targetExam === 'IIT_JAM')) && (
-              <div className="p-4 sm:p-5 rounded-2xl bg-white border border-violet-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-white border border-violet-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                 <div className="flex items-start gap-3 min-w-0">
                   <div className="w-10 h-10 rounded-xl bg-violet-100 text-violet-700 flex items-center justify-center shrink-0">
                     <Video className="w-5 h-5" />
@@ -1595,19 +1595,19 @@ export const PersonalizedDashboard: React.FC = () => {
             })()}
 
             {/* 4 Micro-Analytics Tiles */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-              <div className="p-3.5 rounded-2xl bg-white border border-slate-200">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div className="p-2.5 sm:p-3 rounded-xl sm:rounded-2xl bg-white border border-slate-200">
                 <p className="text-[10px] font-bold text-slate-500 uppercase">Avg Accuracy</p>
-                <p className="text-lg font-black text-indigo-600 mt-0.5">
+                <p className="text-base sm:text-lg font-black text-indigo-600 mt-0.5">
                   {data.competitive.stats.avgAccuracy}%
                 </p>
                 <p className="text-[11px] text-slate-500">
                   Avg score {data.competitive.stats.avgScorePercent}%
                 </p>
               </div>
-              <div className="p-3.5 rounded-2xl bg-white border border-slate-200">
+              <div className="p-2.5 sm:p-3 rounded-xl sm:rounded-2xl bg-white border border-slate-200">
                 <p className="text-[10px] font-bold text-slate-500 uppercase">Tests Taken</p>
-                <p className="text-lg font-black text-slate-900 mt-0.5">
+                <p className="text-base sm:text-lg font-black text-slate-900 mt-0.5">
                   {data.competitive.stats.testsAttempted}
                 </p>
                 <p className="text-[11px] text-slate-500">
@@ -1616,20 +1616,20 @@ export const PersonalizedDashboard: React.FC = () => {
               </div>
               <Link
                 to="/report-cards?tab=mistakes"
-                className="p-3.5 rounded-2xl bg-white border border-slate-200 hover:border-rose-300 transition"
+                className="p-2.5 sm:p-3 rounded-xl sm:rounded-2xl bg-white border border-slate-200 hover:border-rose-300 transition"
               >
                 <p className="text-[10px] font-bold text-slate-500 uppercase">Mistakes</p>
-                <p className="text-lg font-black text-rose-600 mt-0.5">
+                <p className="text-base sm:text-lg font-black text-rose-600 mt-0.5">
                   {data.competitive.stats.mistakesCount}
                 </p>
                 <p className="text-[11px] text-rose-600 font-bold">Review Qs →</p>
               </Link>
               <Link
                 to="/report-cards?tab=bookmarks"
-                className="p-3.5 rounded-2xl bg-white border border-slate-200 hover:border-amber-300 transition"
+                className="p-2.5 sm:p-3 rounded-xl sm:rounded-2xl bg-white border border-slate-200 hover:border-amber-300 transition"
               >
                 <p className="text-[10px] font-bold text-slate-500 uppercase">Bookmarks</p>
-                <p className="text-lg font-black text-amber-600 mt-0.5">
+                <p className="text-base sm:text-lg font-black text-amber-600 mt-0.5">
                   {data.competitive.stats.bookmarksCount}
                 </p>
                 <p className="text-[11px] text-slate-500">Saved items</p>
@@ -1637,11 +1637,11 @@ export const PersonalizedDashboard: React.FC = () => {
             </div>
 
             {/* Competitive Quick Launch Row */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
               <Link
                 to="/custom-builder"
                 onTouchStart={() => prefetchRouteChunk('/custom-builder')}
-                className="p-3 rounded-2xl bg-white border border-slate-200 hover:border-indigo-300 transition space-y-1"
+                className="p-2.5 sm:p-3 rounded-xl sm:rounded-2xl bg-white border border-slate-200 hover:border-indigo-300 transition space-y-0.5"
               >
                 <Wrench className="w-4 h-4 text-indigo-600" />
                 <p className="text-xs sm:text-sm font-black text-slate-900">Builder</p>
@@ -1650,7 +1650,7 @@ export const PersonalizedDashboard: React.FC = () => {
               <Link
                 to="/my-personal-tests"
                 onTouchStart={() => prefetchRouteChunk('/my-personal-tests')}
-                className="p-3 rounded-2xl bg-white border border-slate-200 hover:border-indigo-300 transition space-y-1"
+                className="p-2.5 sm:p-3 rounded-xl sm:rounded-2xl bg-white border border-slate-200 hover:border-indigo-300 transition space-y-0.5"
               >
                 <BookOpen className="w-4 h-4 text-indigo-600" />
                 <p className="text-xs sm:text-sm font-black text-slate-900">My Tests</p>
@@ -1659,7 +1659,7 @@ export const PersonalizedDashboard: React.FC = () => {
               <Link
                 to="/report-cards"
                 onTouchStart={() => prefetchRouteChunk('/report-cards')}
-                className="p-3 rounded-2xl bg-white border border-slate-200 hover:border-indigo-300 transition space-y-1"
+                className="p-2.5 sm:p-3 rounded-xl sm:rounded-2xl bg-white border border-slate-200 hover:border-indigo-300 transition space-y-0.5"
               >
                 <Calendar className="w-4 h-4 text-indigo-600" />
                 <p className="text-xs sm:text-sm font-black text-slate-900">Reports</p>

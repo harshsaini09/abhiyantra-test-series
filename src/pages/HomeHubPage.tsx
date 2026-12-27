@@ -483,8 +483,8 @@ export default function HomeHubPage() {
               </Link>
             </div>
 
-            <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between space-y-4 bg-slate-50/50">
-              <div className="space-y-2">
+            <div className="p-3.5 sm:p-4 flex-1 flex flex-col justify-between space-y-2.5 bg-slate-50/50">
+              <div className="space-y-1.5">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-1">
                   Subsections &amp; Coding Hub
                 </p>
@@ -493,7 +493,7 @@ export default function HomeHubPage() {
                     key={item.to}
                     to={item.to}
                     onMouseEnter={() => prefetchRouteChunk(item.to)}
-                    className="flex items-center justify-between gap-3 p-3 rounded-xl bg-white border border-slate-200/80 hover:border-emerald-300 hover:bg-emerald-50/40 transition-all group"
+                    className="flex items-center justify-between gap-2.5 p-2 sm:p-2.5 rounded-xl bg-white border border-slate-200/80 hover:border-emerald-300 hover:bg-emerald-50/40 transition-all group"
                   >
                     <div className="flex items-start gap-2.5 min-w-0">
                       <div className="p-1.5 rounded-lg bg-emerald-50 shrink-0 mt-0.5">{item.icon}</div>
@@ -509,7 +509,7 @@ export default function HomeHubPage() {
                 ))}
               </div>
 
-              <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200/80 text-xs text-emerald-900 space-y-1.5">
+              <div className="p-2.5 sm:p-3 rounded-xl bg-emerald-50 border border-emerald-200/80 text-xs text-emerald-900 space-y-1">
                 <div className="flex items-center gap-1.5 font-extrabold">
                   <Cpu className="w-4 h-4 text-emerald-700" />
                   <span>Zero-Setup Student Workspace</span>
@@ -547,8 +547,8 @@ export default function HomeHubPage() {
               </Link>
             </div>
 
-            <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between space-y-4 bg-slate-50/50">
-              <div className="space-y-2">
+            <div className="p-3.5 sm:p-4 flex-1 flex flex-col justify-between space-y-2.5 bg-slate-50/50">
+              <div className="space-y-1.5">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-1">
                   Subsections &amp; Assessments
                 </p>
@@ -557,7 +557,7 @@ export default function HomeHubPage() {
                     key={item.to + item.title}
                     to={item.to}
                     onMouseEnter={() => prefetchRouteChunk(item.to)}
-                    className="flex items-center justify-between gap-3 p-3 rounded-xl bg-white border border-slate-200/80 hover:border-amber-300 hover:bg-amber-50/40 transition-all group"
+                    className="flex items-center justify-between gap-2.5 p-2 sm:p-2.5 rounded-xl bg-white border border-slate-200/80 hover:border-amber-300 hover:bg-amber-50/40 transition-all group"
                   >
                     <div className="flex items-start gap-2.5 min-w-0">
                       <div className="p-1.5 rounded-lg bg-amber-50 shrink-0 mt-0.5">{item.icon}</div>
