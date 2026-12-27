@@ -50,7 +50,12 @@ function isInsideMath(text: string, offset: number): boolean {
  */
 function preprocessMath(raw: string): string {
   if (!raw) return '';
-  let text = raw;
+  const codePlaceholders: string[] = [];
+  let text = raw.replace(/```[\s\S]*?```|`[^`\n]+`/g, (match) => {
+    const idx = codePlaceholders.length;
+    codePlaceholders.push(match);
+    return `@@CODE_BLOCK_${idx}@@`;
+  });
 
   // 1. Matrix shorthand: [[6, 2], [3, 4]] or [[1, 2, 3], [4, 5, 6]]
   text = text.replace(/\[\s*\[([^[\]]+)\](?:\s*,\s*\[([^[\]]+)\])+\s*\]/g, (...args) => {
@@ -110,6 +115,10 @@ function preprocessMath(raw: string): string {
     if (isInsideMath(text, offset)) return match;
     return `$${p1} \\times ${p2}$`;
   });
+
+  if (codePlaceholders.length > 0) {
+    text = text.replace(/@@CODE_BLOCK_(\d+)@@/g, (_, idxStr) => codePlaceholders[Number(idxStr)] ?? '');
+  }
 
   return text;
 }
