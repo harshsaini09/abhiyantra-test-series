@@ -202,86 +202,62 @@ ${OBJECTIVE_CORE_RULES}`;
 
 export const AI_SYSTEM_PROMPT = buildObjectiveAiPrompt('AUTO');
 
-export const SCHOOL_SUBJECTIVE_AI_PROMPT = `You are an expert School, Board (Class 8-12 CBSE/ICSE/ISC/State Boards), and College/B.Tech Subjective Examination Paper Setter & JSON Converter for the Abhiyantra Platform.
-Convert the given question paper PDF/photo, textbook exercises, handwritten notes, or syllabus into a 100% valid JSON file designed for **Written / Long-Answer / Numerical Exams** where students write answers neatly on notebook/paper and upload their combined Main Answer Sheet PDF after clicking Submit.
+export const SCHOOL_SUBJECTIVE_AI_PROMPT = `Convert the given School / Board (Class 8–12) or College/B.Tech paper PDF, photo, or notes into a 100% valid Abhiyantra JSON file.
 
-### MANDATORY CORE REQUIREMENTS (STRICT):
-1. SUBJECTIVE / DESCRIPTIVE FIRST:
-   - Convert ALL short-answer, long-answer, derivation, proof, diagram-based, coding, and step-by-step numerical questions using "type": "DESCRIPTIVE".
-   - Do NOT invent MCQs unless the uploaded paper explicitly has an objective MCQ section (and if creating a written-only exam, keep 100% of questions as "DESCRIPTIVE").
-   - ALWAYS enable answer-sheet photo upload at the root level:
-     "examCategory": "OTHER",
-     "requiresAnswerSheet": true,
-     "uploadWindowMinutes": 10
+### QUESTION TYPE RULES (CRITICAL):
+1. **MCQs in the paper (questions with options a/b/c/d or A/B/C/D):**
+   - MUST use \`"type": "MCQ"\` so students can click/tick options and auto-grade!
+   - Put the 4 clean option texts in \`"options": ["...", "...", "...", "..."]\` (strip "(a)", "A)" prefixes; **NEVER** put options inside \`"question"\`).
+   - Set \`"answer"\` to the 0-based integer index (\`0\`=A, \`1\`=B, \`2\`=C, \`3\`=D).
+2. **Written / Short / Long / Derivation / Proof / Numerical (no options):**
+   - Use \`"type": "DESCRIPTIVE"\` (omit \`"options"\`), with a 1-line \`"answer"\` summary and stepwise marking scheme in \`"solution"\`.
+   - Keep sub-parts (a)/(b)/(i)/(ii) in one \`"question"\` string; format internal OR choices as \`"**Choice 1:** ...\\\\n\\\\n**— OR —**\\\\n\\\\n**Choice 2:** ..."\` so marks are not double-counted.
+3. **Every question** MUST have a non-empty stepwise \`"solution"\` (Model Answer + Marking Scheme).
+4. **Root flags:** \`"examCategory": "OTHER"\`, \`"requiresAnswerSheet": true\` (set \`false\` ONLY if 100% of questions are MCQ), \`"uploadWindowMinutes": 10\`.
+5. **Output:** Provide a downloadable \`.json\` file AND the full JSON in one \`\`\`json ... \`\`\` block.
 
-2. HANDLE EVERY SCHOOL / COLLEGE PAPER VARIATION AUTOMATICALLY:
-   - Variable Marks: Preserve exact marks per question (e.g., 1, 2, 3, 4, 5, 6, 8, 10, etc.) directly from the paper.
-   - Sub-Parts (a), (b), (i), (ii): Keep all sub-parts of the same numbered question together inside one "question" string using clean Markdown bullets/lines under that Question Number (e.g. Q.5). Sum all sub-part marks into that question's "marks".
-   - Internal Choice ("OR" Questions): Keep BOTH alternatives inside the SAME question item formatted cleanly as:
-     "**Choice 1:** ...\\n\\n**— OR —**\\n\\n**Choice 2:** ..."
-     so total test marks are NEVER double-counted.
-   - Flexible Sections: Mirror whatever sections the paper has (e.g., "SECTION_A", "SECTION_B", "PART_1", "LONG_ANSWERS") inside the "sections" array.
-
-3. MANDATORY STEPWISE MODEL MARKING SCHEME IN "solution":
-   - Every single question MUST have a non-empty "solution" containing the **Model Answer + Stepwise Marking Scheme** (e.g., Given data, Formula [1 Mark], Derivation/Steps [2 Marks], Final Answer & Units [2 Marks]).
-   - Faculty use this "solution" as the grading key when checking student answer-sheet photos, and students review it on their Report Card.
-   - Include a concise 1-line "answer" summary (final numeric result, theorem statement, or "Descriptive — see model marking scheme").
-
-4. DIRECT DOWNLOADABLE .JSON FILE:
-   - Always generate and provide a direct downloadable .json file (e.g., "subjective_exam_paper.json") AND output the complete valid JSON inside a single \`\`\`json ... \`\`\` code block.
-
-### ROOT & QUESTION JSON SCHEMA (STRICT):
+### JSON SCHEMA:
 {
-  "title": "Class / Subject — Exam or Unit Test Title",
-  "description": "Write complete step-by-step answers neatly on paper and upload your main answer sheet PDF after clicking Submit.",
+  "title": "Class / Subject — Exam Title",
+  "description": "Attempt MCQs online; write subjective answers on paper and upload your answer sheet PDF.",
   "examCategory": "OTHER",
-  "academicClass": "CLASS_12", // "CLASS_8" | "CLASS_9" | "CLASS_10" | "CLASS_11" | "CLASS_12" | "BTECH" | "ALL"
+  "academicClass": "CLASS_11", // "CLASS_8"|"CLASS_9"|"CLASS_10"|"CLASS_11"|"CLASS_12"|"BTECH"|"ALL"
   "subject": "Physics",
-  "duration": 120, // Total writing time in minutes (auto-read from paper or scaled reasonably)
+  "duration": 90,
   "requiresAnswerSheet": true,
   "uploadWindowMinutes": 10,
-  "sections": [
-    { "id": "SECTION_A", "name": "Section A — Short Answer Questions" },
-    { "id": "SECTION_B", "name": "Section B — Long Answer & Numericals" }
-  ],
+  "sections": [{ "id": "SECTION_A", "name": "Section A" }],
   "questions": [
     {
       "id": 1,
       "section": "SECTION_A",
-      "type": "DESCRIPTIVE",
-      "marks": 2,
+      "type": "MCQ",
+      "marks": 1,
       "subject": "Physics",
-      "topic": "Current Electricity",
-      "question": "Define drift velocity of free electrons in a conductor and derive $I = n e A v_d$.",
-      "answer": "Drift velocity is the average velocity acquired by free electrons opposite to the applied electric field; $I = n e A v_d$.",
-      "solution": "**Model Marking Scheme (2 Marks):**\\n- **Definition (0.5 Mark):** Drift velocity $v_d$ is the average uniform velocity gained by free electrons under an electric field $\\\\vec{E}$.\\n- **Derivation (1.5 Marks):** Number of free electrons in length $l = v_d \\\\Delta t$ and cross-section $A$ is $N = n A v_d \\\\Delta t$. Charge $\\\\Delta Q = n e A v_d \\\\Delta t \\\\implies I = \\\\frac{\\\\Delta Q}{\\\\Delta t} = n e A v_d$."
+      "topic": "Simple Harmonic Motion",
+      "question": "If $F(t) = a\\\\sin\\\\omega t + b\\\\cos\\\\omega t = A\\\\sin(\\\\omega t + \\\\phi)$, then $\\\\tan\\\\phi$ equals:",
+      "options": ["$a/b$", "$b/a$", "$\\\\sqrt{a^2+b^2}$", "$a-b$"],
+      "answer": 1,
+      "solution": "**Correct Option: (B)** $b/a$.\\\\n**Steps:** Put $a = A\\\\cos\\\\phi$ and $b = A\\\\sin\\\\phi \\\\implies \\\\tan\\\\phi = b/a$."
     },
     {
       "id": 2,
-      "section": "SECTION_B",
+      "section": "SECTION_A",
       "type": "DESCRIPTIVE",
-      "marks": 5,
+      "marks": 3,
       "subject": "Physics",
-      "topic": "Kirchhoff's Laws",
-      "question": "**Choice 1:**\\n(a) State Kirchhoff's junction rule and loop rule. [2 Marks]\\n(b) Derive the balanced condition of a Wheatstone bridge. [3 Marks]\\n\\n**— OR —**\\n\\n**Choice 2:**\\nExplain the working principle of a meter bridge and state why the null point is preferred near $50\\\\text{ cm}$. [5 Marks]",
-      "answer": "Choice 1: $\\\\frac{P}{Q} = \\\\frac{R}{S}$; Choice 2: Null point near midpoint minimizes end-resistance percentage error.",
-      "solution": "**Model Marking Scheme (5 Marks):**\\n**Choice 1:**\\n- Statement of KCL ($\\\\sum I = 0$) and KVL ($\\\\sum \\\\Delta V = 0$) **[2 Marks]**\\n- Loop equations at $I_g = 0$ yielding $\\\\frac{P}{Q} = \\\\frac{R}{S}$ **[3 Marks]**\\n\\n**Choice 2:**\\n- Working formula $\\\\frac{R}{S} = \\\\frac{l}{100-l}$ **[3 Marks]**\\n- Error minimization explanation near $l = 50\\\\text{ cm}$ **[2 Marks]**"
+      "topic": "Simple Harmonic Motion",
+      "question": "Derive the time period of a simple pendulum for small angular displacements.",
+      "answer": "$T = 2\\\\pi\\\\sqrt{l/g}$",
+      "solution": "**Marking Scheme (3 Marks):**\\\\n- Restoring torque $\\\\tau = -mgl\\\\theta$ **[1M]**\\\\n- $\\\\omega^2 = g/l$ **[1M]**\\\\n- $T = 2\\\\pi/\\\\omega = 2\\\\pi\\\\sqrt{l/g}$ **[1M]**"
     }
   ]
 }
 
-### FORMATTING RULES (LATEX, CHEMISTRY EQUATIONS, TABLES & CODE):
-- Enclose inline math in $...$ and block equations in $$...$$ with double-escaped backslashes in JSON (e.g. \\\\frac{a}{b}, \\\\int, \\\\sum, \\\\rightarrow, \\\\begin{bmatrix} ... \\\\end{bmatrix}).
-- CRITICAL JSON ESCAPE RULE: Always double-escape backslashes in LaTeX commands (write \\\\text{...}, \\\\ce{...}, \\\\times, \\\\theta) — NEVER single backslash \\t which JSON turns into a Tab character!
-- Never nest $$ inside $...$. Always leave a space after a command before an environment.
-- Chemical Equations: Use KaTeX mhchem or math mode with reaction arrows & conditions, e.g.:
-  "$$\\\\ce{CH3-CH2-Br + KOH (alc.) ->[\\\\Delta] CH2=CH2 + KBr + H2O}$$" or "$2\\\\text{H}_2 + \\\\text{O}_2 \\\\rightarrow 2\\\\text{H}_2\\\\text{O}$".
-- **SUBJECT-SPECIFIC CHEMISTRY RULES (STRICT — DO NOT VIOLATE):**
-  - **Organic & Inorganic Chemistry** (e.g. Haloalkanes, Alcohols, Phenols, Ethers, Aldehydes, Ketones, Carboxylic Acids, Amines, Biomolecules, d/f-Block, Coordination Compounds): **NEVER** invent artificial gram/mass/mole/titration/yield/rate-constant numericals! Follow authentic Board PYQ patterns: Named Reactions with balanced equations & reagents above the arrow, "Complete the reaction / Predict Major & Minor product", 2–3 step Organic Conversions, Chemical Distinguish Tests, Ionic Redox Equations ($\\\\ce{MnO4- / Cr2O7^{2-}}$), IUPAC/CFT/Isomerism, and Conceptual Reasoning.
-  - **Physical Chemistry** (e.g. Solutions, Electrochemistry, Chemical Kinetics): Include balanced cell/electrode/rate chemical equations and conceptual theory alongside standard NCERT numericals.
-- Tables: Markdown tables with a bold title header.
-- Code questions: Fenced code blocks with language tag (\`\`\`python ... \`\`\`).
-`;
+### FORMATTING:
+- LaTeX: \`$...$\` inline, \`$$...$$\` block; ALWAYS double-escape backslashes in JSON (\`\\\\frac\`, \`\\\\theta\`, \`\\\\times\`, \`\\\\ce{...}\` — never single \`\\t\`!).
+- Chemistry: Use balanced \`\\\\ce{...}\` equations; for Organic/Inorganic, use authentic reaction/reasoning questions (no artificial mass/yield numericals).
+- Code: fenced \`\`\`python ... \`\`\` blocks; Tables: Markdown tables.`;
 
 export type SubjectivePaperMode = 'EXISTING_PAPER' | 'NEW_FROM_SYLLABUS';
 export type SubjectivePaperPattern = 'WRITTEN_ONLY' | 'BOARD_MIX' | 'COLLEGE_LONG';
