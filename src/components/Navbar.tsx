@@ -312,30 +312,30 @@ export default function Navbar({ portalOverride }: NavbarProps) {
   const mobileBottomLinks: Array<{ to: string; shortLabel: string; icon: React.ReactNode }> =
     portal === 'ACADEMICS' || (portal === 'HUB' && (studentTrack === 'OTHER' || studentHasBoards) && !studentHasComp)
       ? [
-          { to: '/academics/test-series', shortLabel: 'Tests', icon: <Layers className="w-4 h-4" /> },
-          { to: '/academics', shortLabel: 'Boards', icon: <School className="w-4 h-4" /> },
-          { to: '/announcements', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
-          { to: '/academics/report-cards', shortLabel: 'Reports', icon: <Award className="w-4 h-4" /> },
+          { to: '/academics/test-series', shortLabel: 'Tests', icon: <Layers className="w-4 h-4 text-indigo-600" /> },
+          { to: '/academics', shortLabel: 'Boards', icon: <School className="w-4 h-4 text-amber-600" /> },
+          { to: '/announcements', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4 text-sky-600" /> },
+          { to: '/academics/report-cards', shortLabel: 'Reports', icon: <Award className="w-4 h-4 text-amber-500" /> },
         ]
       : portal === 'SKILLS' || (portal === 'HUB' && studentTrack === 'SKILLS')
       ? [
-          { to: '/skills', shortLabel: 'Courses', icon: <Code2 className="w-4 h-4" /> },
-          { to: '/skills/dashboard', shortLabel: 'Coding', icon: <FolderGit2 className="w-4 h-4" /> },
-          { to: '/skills/playground', shortLabel: 'IDE', icon: <Terminal className="w-4 h-4" /> },
-          { to: '/announcements', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
+          { to: '/skills', shortLabel: 'Courses', icon: <Code2 className="w-4 h-4 text-emerald-600" /> },
+          { to: '/skills/dashboard', shortLabel: 'Coding', icon: <FolderGit2 className="w-4 h-4 text-teal-600" /> },
+          { to: '/skills/playground', shortLabel: 'IDE', icon: <Terminal className="w-4 h-4 text-violet-600" /> },
+          { to: '/announcements', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4 text-sky-600" /> },
         ]
       : studentHasComp && competitiveExam === 'IIT_JAM'
       ? [
-          { to: '/jam/lectures', shortLabel: 'Lectures', icon: <Video className="w-4 h-4" /> },
-          { to: '/test-series', shortLabel: 'Series', icon: <Layers className="w-4 h-4" /> },
-          { to: '/announcements', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
-          { to: '/report-cards', shortLabel: 'Reports', icon: <Award className="w-4 h-4" /> },
+          { to: '/jam/lectures', shortLabel: 'Lectures', icon: <Video className="w-4 h-4 text-violet-600" /> },
+          { to: '/test-series', shortLabel: 'Series', icon: <Layers className="w-4 h-4 text-indigo-600" /> },
+          { to: '/announcements', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4 text-sky-600" /> },
+          { to: '/report-cards', shortLabel: 'Reports', icon: <Award className="w-4 h-4 text-amber-500" /> },
         ]
       : [
-          { to: '/test-series', shortLabel: 'Series', icon: <Layers className="w-4 h-4" /> },
+          { to: '/test-series', shortLabel: 'Series', icon: <Layers className="w-4 h-4 text-indigo-600" /> },
           { to: '/bloomscroll', shortLabel: 'Bloomscroll', icon: <Flame className="w-4 h-4 text-rose-500" /> },
-          { to: '/announcements', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
-          { to: '/report-cards', shortLabel: 'Reports', icon: <Award className="w-4 h-4" /> },
+          { to: '/announcements', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4 text-sky-600" /> },
+          { to: '/report-cards', shortLabel: 'Reports', icon: <Award className="w-4 h-4 text-amber-500" /> },
         ];
 
   const showCompMore = isTeacherOrAdmin || studentHasComp || portal === 'COMPETITIVE';
@@ -348,13 +348,13 @@ export default function Navbar({ portalOverride }: NavbarProps) {
     (studentHasComp && competitiveExam === 'GATE' && !user?.rankPushAccess);
 
   const allExtraPages: Array<{ to: string; label: string; icon: React.ReactNode; external?: boolean }> = [
-    { to: '/', label: 'Home', icon: <Home className="w-4 h-4" /> },
+    { to: '/', label: 'Home', icon: <Home className="w-4 h-4 text-indigo-500" /> },
     ...(showCompMore
       ? [
-          { to: '/test-series', label: 'Test Series', icon: <Layers className="w-4 h-4" /> },
-          { to: '/custom-builder', label: 'Custom Builder', icon: <Wrench className="w-4 h-4" /> },
-          ...(isTeacherOrAdmin ? [{ to: '/my-personal-tests', label: 'My Tests', icon: <BookOpen className="w-4 h-4" /> }] : []),
-          { to: '/report-cards', label: 'Reports', icon: <Award className="w-4 h-4" /> },
+          { to: '/test-series', label: 'Test Series', icon: <Layers className="w-4 h-4 text-indigo-600" /> },
+          { to: '/custom-builder', label: 'Custom Builder', icon: <Wrench className="w-4 h-4 text-violet-600" /> },
+          ...(isTeacherOrAdmin ? [{ to: '/my-personal-tests', label: 'My Tests', icon: <BookOpen className="w-4 h-4 text-teal-600" /> }] : []),
+          { to: '/report-cards', label: 'Reports', icon: <Award className="w-4 h-4 text-amber-500" /> },
           ...(!isTeacherOrAdmin
             ? [
                 { to: '/report-cards?tab=mistakes', label: 'Mistake Notebook', icon: <Sparkles className="w-4 h-4 text-rose-500" /> },
@@ -370,7 +370,7 @@ export default function Navbar({ portalOverride }: NavbarProps) {
       : []),
     ...(showBoardsMore
       ? [
-          { to: '/academics/test-series', label: 'Board Tests', icon: <School className="w-4 h-4" /> },
+          { to: '/academics/test-series', label: 'Board Tests', icon: <School className="w-4 h-4 text-indigo-600" /> },
           ...(isTeacherOrAdmin
             ? [{ to: '/academics/my-tests', label: 'Academic Tests & AI Prompt', icon: <BookOpen className="w-4 h-4 text-amber-600" /> }]
             : []),
@@ -1205,7 +1205,7 @@ export default function Navbar({ portalOverride }: NavbarProps) {
               mobileMoreOpen || hasActiveMobileMore ? activePillClass : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <LayoutGrid className="w-4 h-4" />
+            <LayoutGrid className="w-4 h-4 text-violet-600" />
             <span className="truncate max-w-full text-center leading-tight">More</span>
           </button>
         )}
