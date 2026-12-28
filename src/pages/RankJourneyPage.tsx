@@ -160,8 +160,9 @@ export default function RankJourneyPage() {
   const totalXp = summary?.totalXp ?? 0;
   const currentLevel = summary?.levelInfo.level ?? 1;
   const currentTitle = summary?.levelInfo.title ?? 'Beginner';
-  const nextTitle = summary?.levelInfo.nextLevelTitle ?? null;
-  const xpNeededForNext = summary?.levelInfo.xpNeededForNext ?? 200;
+  const nextTierObj = RANK_TIERS.find((t) => t.level === currentLevel + 1) ?? null;
+  const nextTitle = summary?.levelInfo.nextLevelTitle ?? nextTierObj?.title ?? null;
+  const xpNeededForNext = summary?.levelInfo.xpNeededForNext ?? (nextTierObj ? Math.max(0, nextTierObj.minXp - totalXp) : 0);
   const progressPct = summary?.levelInfo.progressPercent ?? 0;
   const currentTierObj = RANK_TIERS.find((t) => t.level === currentLevel) || RANK_TIERS[0];
 
@@ -263,9 +264,9 @@ export default function RankJourneyPage() {
                 <div className="flex items-center justify-between text-[11px] font-semibold text-indigo-200">
                   <span>{progressPct}% through Level {currentLevel}</span>
                   <span>
-                    {nextTitle
-                      ? `${xpNeededForNext.toLocaleString('en-IN')} XP to ${nextTitle}`
-                      : 'Summit Conquered!'}
+                    {currentLevel >= RANK_TIERS[RANK_TIERS.length - 1].level || !nextTitle
+                      ? 'Summit Conquered!'
+                      : `${xpNeededForNext.toLocaleString('en-IN')} XP to ${nextTitle}`}
                   </span>
                 </div>
               </div>
