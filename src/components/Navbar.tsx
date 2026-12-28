@@ -28,6 +28,8 @@ import {
   ShoppingBag,
   Flame,
   Gamepad2,
+  LayoutGrid,
+  X,
 } from 'lucide-react';
 import { GoogleLogin } from '@react-oauth/google';
 import { useAuth } from '../context/AuthContext';
@@ -72,6 +74,7 @@ export default function Navbar({ portalOverride }: NavbarProps) {
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [examDropdownOpen, setExamDropdownOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   const [quickFinderOpen, setQuickFinderOpen] = useState(false);
   const [celebratingBadges, setCelebratingBadges] = useState<BadgeStatus[]>([]);
   const badgeCheckUserRef = useRef<string | null>(null);
@@ -302,86 +305,113 @@ export default function Navbar({ portalOverride }: NavbarProps) {
       ? 'bg-amber-50 text-amber-800 border border-amber-200/80 shadow-2xs'
       : 'bg-indigo-50 text-indigo-700 border border-indigo-200/80 shadow-2xs';
 
-  const mobileBottomLinks =
-    portal === 'HUB'
-      ? studentNeedsOnboarding
-        ? [{ to: '/', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> }]
-        : studentHasBoards && studentHasComp
-        ? [
-            { to: '/', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
-            { to: '/academics/test-series', shortLabel: 'Boards', icon: <School className="w-4 h-4" /> },
-            { to: '/test-series', shortLabel: competitiveExam === 'JEE_MAINS' ? 'JEE' : competitiveExam === 'IIT_JAM' ? 'JAM' : 'GATE', icon: <GraduationCap className="w-4 h-4" /> },
-            { to: '/announcements', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
-            { to: '/report-cards', shortLabel: 'Reports', icon: <Award className="w-4 h-4" /> },
-          ]
-        : studentTrack === 'OTHER' || studentHasBoards
-        ? [
-            { to: '/', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
-            { to: '/academics/test-series', shortLabel: 'Tests', icon: <Layers className="w-4 h-4" /> },
-            { to: '/announcements', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
-            { to: '/academics/report-cards', shortLabel: 'Reports', icon: <Award className="w-4 h-4" /> },
-          ]
-        : studentTrack === 'SKILLS'
-        ? [
-            { to: '/', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
-            { to: '/skills', shortLabel: 'Courses', icon: <Code2 className="w-4 h-4" /> },
-            { to: '/announcements', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
-            { to: '/skills/dashboard', shortLabel: 'Coding', icon: <FolderGit2 className="w-4 h-4" /> },
-            { to: '/skills/playground', shortLabel: 'IDE', icon: <Terminal className="w-4 h-4" /> },
-          ]
-        : studentHasComp
-        ? competitiveExam === 'IIT_JAM'
-          ? [
-              { to: '/', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
-              { to: '/jam/lectures', shortLabel: 'Lectures', icon: <Video className="w-4 h-4" /> },
-              { to: '/test-series', shortLabel: 'Series', icon: <Layers className="w-4 h-4" /> },
-              { to: '/announcements', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
-              { to: '/report-cards', shortLabel: 'Reports', icon: <Award className="w-4 h-4" /> },
-            ]
-          : [
-              { to: '/', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
-              { to: '/test-series', shortLabel: 'Series', icon: <Layers className="w-4 h-4" /> },
-              { to: '/announcements', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
-              { to: '/report-cards', shortLabel: 'Reports', icon: <Award className="w-4 h-4" /> },
-            ]
-        : [
-            { to: '/', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
-            { to: '/academics/test-series', shortLabel: 'Boards', icon: <Layers className="w-4 h-4" /> },
-            { to: '/test-series', shortLabel: 'Test Series', icon: <GraduationCap className="w-4 h-4" /> },
-            { to: '/announcements', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
-            { to: '/skills', shortLabel: 'Skills', icon: <Code2 className="w-4 h-4" /> },
-          ]
-      : portal === 'ACADEMICS'
+  useEffect(() => {
+    setMobileMoreOpen(false);
+  }, [location.pathname, location.search]);
+
+  const mobileBottomLinks: Array<{ to: string; shortLabel: string; icon: React.ReactNode }> =
+    portal === 'ACADEMICS' || (portal === 'HUB' && (studentTrack === 'OTHER' || studentHasBoards) && !studentHasComp)
       ? [
-          { to: '/', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
           { to: '/academics/test-series', shortLabel: 'Tests', icon: <Layers className="w-4 h-4" /> },
+          { to: '/academics', shortLabel: 'Boards', icon: <School className="w-4 h-4" /> },
           { to: '/announcements', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
-          ...(isTeacherOrAdmin ? [{ to: '/academics/my-tests', shortLabel: 'My Tests', icon: <BookOpen className="w-4 h-4" /> }] : []),
           { to: '/academics/report-cards', shortLabel: 'Reports', icon: <Award className="w-4 h-4" /> },
         ]
-      : portal === 'SKILLS'
+      : portal === 'SKILLS' || (portal === 'HUB' && studentTrack === 'SKILLS')
       ? [
-          { to: '/', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
           { to: '/skills', shortLabel: 'Courses', icon: <Code2 className="w-4 h-4" /> },
-          { to: '/announcements', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
           { to: '/skills/dashboard', shortLabel: 'Coding', icon: <FolderGit2 className="w-4 h-4" /> },
           { to: '/skills/playground', shortLabel: 'IDE', icon: <Terminal className="w-4 h-4" /> },
+          { to: '/announcements', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
         ]
-      : competitiveExam === 'IIT_JAM'
+      : studentHasComp && competitiveExam === 'IIT_JAM'
       ? [
-          { to: '/', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
           { to: '/jam/lectures', shortLabel: 'Lectures', icon: <Video className="w-4 h-4" /> },
           { to: '/test-series', shortLabel: 'Series', icon: <Layers className="w-4 h-4" /> },
           { to: '/announcements', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
           { to: '/report-cards', shortLabel: 'Reports', icon: <Award className="w-4 h-4" /> },
         ]
       : [
-          { to: '/', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
           { to: '/test-series', shortLabel: 'Series', icon: <Layers className="w-4 h-4" /> },
+          { to: '/custom-builder', shortLabel: 'Builder', icon: <Wrench className="w-4 h-4" /> },
           { to: '/announcements', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
-          ...(isTeacherOrAdmin ? [{ to: '/my-personal-tests', shortLabel: 'My Tests', icon: <BookOpen className="w-4 h-4" /> }] : []),
           { to: '/report-cards', shortLabel: 'Reports', icon: <Award className="w-4 h-4" /> },
         ];
+
+  const showCompMore = isTeacherOrAdmin || studentHasComp || portal === 'COMPETITIVE';
+  const showBoardsMore = isTeacherOrAdmin || studentHasBoards || portal === 'ACADEMICS';
+  const showSkillsMore = isTeacherOrAdmin || studentTrack === 'SKILLS' || portal === 'SKILLS';
+  const showJamMore = isTeacherOrAdmin || (studentHasComp && competitiveExam === 'IIT_JAM');
+  const showStoreMore =
+    isTeacherOrAdmin ||
+    !isPassUnlocked ||
+    (studentHasComp && competitiveExam === 'GATE' && !user?.rankPushAccess);
+
+  const allExtraPages: Array<{ to: string; label: string; icon: React.ReactNode; external?: boolean }> = [
+    { to: '/', label: 'Home', icon: <Home className="w-4 h-4" /> },
+    ...(showCompMore
+      ? [
+          { to: '/test-series', label: 'Test Series', icon: <Layers className="w-4 h-4" /> },
+          { to: '/custom-builder', label: 'Custom Builder', icon: <Wrench className="w-4 h-4" /> },
+          ...(isTeacherOrAdmin ? [{ to: '/my-personal-tests', label: 'My Tests', icon: <BookOpen className="w-4 h-4" /> }] : []),
+          { to: '/report-cards', label: 'Reports', icon: <Award className="w-4 h-4" /> },
+          ...(!isTeacherOrAdmin
+            ? [
+                { to: '/report-cards?tab=mistakes', label: 'Mistake Notebook', icon: <Sparkles className="w-4 h-4 text-rose-500" /> },
+                { to: '/report-cards?tab=bookmarks', label: 'Bookmarks', icon: <BookOpen className="w-4 h-4 text-amber-500" /> },
+              ]
+            : []),
+          { to: '/bloomscroll', label: 'Bloomscroll', icon: <Flame className="w-4 h-4 text-rose-500" /> },
+          { to: '/challenge', label: '60s Challenge Game', icon: <Gamepad2 className="w-4 h-4 text-indigo-600" />, external: true },
+          ...(isTeacherOrAdmin || competitiveExam === 'GATE'
+            ? [{ to: '/games/gate-maths', label: 'GATE Maths Revision', icon: <Gamepad2 className="w-4 h-4 text-violet-600" />, external: true }]
+            : []),
+        ]
+      : []),
+    ...(showBoardsMore
+      ? [
+          { to: '/academics/test-series', label: 'Board Tests', icon: <School className="w-4 h-4" /> },
+          ...(isTeacherOrAdmin
+            ? [{ to: '/academics/my-tests', label: 'Academic Tests & AI Prompt', icon: <BookOpen className="w-4 h-4 text-amber-600" /> }]
+            : []),
+          { to: '/academics/report-cards', label: 'Board Reports', icon: <Award className="w-4 h-4 text-amber-600" /> },
+          ...(!showCompMore
+            ? [{ to: '/challenge', label: '60s Challenge Game', icon: <Gamepad2 className="w-4 h-4 text-indigo-600" />, external: true }]
+            : []),
+        ]
+      : []),
+    ...(showJamMore
+      ? [{ to: '/jam/lectures', label: 'JAM Video Lectures', icon: <Video className="w-4 h-4 text-violet-600" /> }]
+      : []),
+    ...(showSkillsMore
+      ? [
+          { to: '/skills', label: 'Skill Courses', icon: <Code2 className="w-4 h-4 text-emerald-600" /> },
+          { to: '/skills/dashboard', label: 'Coding Hub', icon: <FolderGit2 className="w-4 h-4 text-emerald-600" /> },
+          { to: '/skills/playground', label: 'Python IDE', icon: <Terminal className="w-4 h-4 text-emerald-600" /> },
+        ]
+      : []),
+    ...(isTeacherOrAdmin
+      ? [{ to: '/question-bank', label: 'Question Bank', icon: <Database className="w-4 h-4 text-emerald-600" /> }]
+      : []),
+    ...(isMasterAdmin
+      ? [{ to: '/admin/payments', label: 'Payments & Users', icon: <ShieldCheck className="w-4 h-4 text-sky-600" /> }]
+      : []),
+    ...(showStoreMore
+      ? [{ to: '/store', label: 'Store', icon: <ShoppingBag className="w-4 h-4 text-emerald-600" /> }]
+      : []),
+    ...(!isTeacherOrAdmin && !isPassUnlocked
+      ? [{ to: '/pricing', label: 'Pricing & Passes', icon: <Sparkles className="w-4 h-4 text-amber-500" /> }]
+      : []),
+    { to: '/settings', label: 'Settings', icon: <Settings className="w-4 h-4" /> },
+  ];
+
+  const mobileSeen = new Set<string>(mobileBottomLinks.map((l) => l.to));
+  const mobileMoreItems = allExtraPages.filter((item) => {
+    if (mobileSeen.has(item.to)) return false;
+    mobileSeen.add(item.to);
+    return true;
+  });
+  const hasActiveMobileMore = mobileMoreItems.some((l) => !l.external && l.to !== '/' && isLinkActive(l.to));
 
   return (
     <>
@@ -428,72 +458,6 @@ export default function Navbar({ portalOverride }: NavbarProps) {
                 : links.map((l) => l.to)
             );
             const visibleLinks = links.filter((l) => visibleSet.has(l.to));
-            const showCompMore = isTeacherOrAdmin || studentHasComp || portal === 'COMPETITIVE';
-            const showBoardsMore = isTeacherOrAdmin || studentHasBoards || portal === 'ACADEMICS';
-            const showSkillsMore = isTeacherOrAdmin || studentTrack === 'SKILLS' || portal === 'SKILLS';
-            const showJamMore = isTeacherOrAdmin || (studentHasComp && competitiveExam === 'IIT_JAM');
-            const showStoreMore =
-              isTeacherOrAdmin ||
-              !isPassUnlocked ||
-              (studentHasComp && competitiveExam === 'GATE' && !user?.rankPushAccess);
-
-            const allExtraPages: Array<{ to: string; label: string; icon: React.ReactNode; external?: boolean }> = [
-              { to: '/', label: 'Home', icon: <Home className="w-4 h-4" /> },
-              ...(showCompMore
-                ? [
-                    { to: '/test-series', label: 'Test Series', icon: <Layers className="w-4 h-4" /> },
-                    { to: '/custom-builder', label: 'Custom Builder', icon: <Wrench className="w-4 h-4" /> },
-                    ...(isTeacherOrAdmin ? [{ to: '/my-personal-tests', label: 'My Tests', icon: <BookOpen className="w-4 h-4" /> }] : []),
-                    { to: '/report-cards', label: 'Reports', icon: <Award className="w-4 h-4" /> },
-                    ...(!isTeacherOrAdmin
-                      ? [
-                          { to: '/report-cards?tab=mistakes', label: 'Mistake Notebook', icon: <Sparkles className="w-4 h-4 text-rose-500" /> },
-                          { to: '/report-cards?tab=bookmarks', label: 'Bookmarks', icon: <BookOpen className="w-4 h-4 text-amber-500" /> },
-                        ]
-                      : []),
-                    { to: '/bloomscroll', label: 'Bloomscroll', icon: <Flame className="w-4 h-4 text-rose-500" /> },
-                    { to: '/challenge', label: '60s Challenge Game', icon: <Gamepad2 className="w-4 h-4 text-indigo-600" />, external: true },
-                    ...(isTeacherOrAdmin || competitiveExam === 'GATE'
-                      ? [{ to: '/games/gate-maths', label: 'GATE Maths Revision', icon: <Gamepad2 className="w-4 h-4 text-violet-600" />, external: true }]
-                      : []),
-                  ]
-                : []),
-              ...(showBoardsMore
-                ? [
-                    { to: '/academics/test-series', label: 'Board Tests', icon: <School className="w-4 h-4" /> },
-                    ...(isTeacherOrAdmin
-                      ? [{ to: '/academics/my-tests', label: 'Academic Tests & AI Prompt', icon: <BookOpen className="w-4 h-4 text-amber-600" /> }]
-                      : []),
-                    { to: '/academics/report-cards', label: 'Board Reports', icon: <Award className="w-4 h-4 text-amber-600" /> },
-                    ...(!showCompMore
-                      ? [{ to: '/challenge', label: '60s Challenge Game', icon: <Gamepad2 className="w-4 h-4 text-indigo-600" />, external: true }]
-                      : []),
-                  ]
-                : []),
-              ...(showJamMore
-                ? [{ to: '/jam/lectures', label: 'JAM Video Lectures', icon: <Video className="w-4 h-4 text-violet-600" /> }]
-                : []),
-              ...(showSkillsMore
-                ? [
-                    { to: '/skills', label: 'Skill Courses', icon: <Code2 className="w-4 h-4 text-emerald-600" /> },
-                    { to: '/skills/dashboard', label: 'Coding Hub', icon: <FolderGit2 className="w-4 h-4 text-emerald-600" /> },
-                    { to: '/skills/playground', label: 'Python IDE', icon: <Terminal className="w-4 h-4 text-emerald-600" /> },
-                  ]
-                : []),
-              ...(isTeacherOrAdmin
-                ? [{ to: '/question-bank', label: 'Question Bank', icon: <Database className="w-4 h-4 text-emerald-600" /> }]
-                : []),
-              ...(isMasterAdmin
-                ? [{ to: '/admin/payments', label: 'Payments & Users', icon: <ShieldCheck className="w-4 h-4 text-sky-600" /> }]
-                : []),
-              ...(showStoreMore
-                ? [{ to: '/store', label: 'Store', icon: <ShoppingBag className="w-4 h-4 text-emerald-600" /> }]
-                : []),
-              ...(!isTeacherOrAdmin && !isPassUnlocked
-                ? [{ to: '/pricing', label: 'Pricing & Passes', icon: <Sparkles className="w-4 h-4 text-amber-500" /> }]
-                : []),
-              { to: '/settings', label: 'Settings', icon: <Settings className="w-4 h-4" /> },
-            ];
             const overflowFromNav = links.filter((l) => !visibleSet.has(l.to));
             const seenMore = new Set<string>(visibleLinks.map((l) => l.to));
             const moreItems: Array<{ to: string; label: string; icon: React.ReactNode; external?: boolean }> = [];
@@ -1150,6 +1114,66 @@ export default function Navbar({ portalOverride }: NavbarProps) {
       </div>
     </nav>
 
+    {/* Mobile "More" Bottom Sheet Drawer (< 1024px) */}
+    {mobileMoreOpen && (
+      <div className="fixed inset-0 z-50 lg:hidden flex flex-col justify-end">
+        <div
+          className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs"
+          onClick={() => setMobileMoreOpen(false)}
+        />
+        <div
+          className="relative z-10 bg-white rounded-t-3xl border-t border-slate-200 shadow-2xl max-h-[75dvh] flex flex-col overflow-hidden animate-in slide-in-from-bottom-4 duration-150"
+          style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 64px)' }}
+        >
+          <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100">
+            <span className="text-sm font-black text-slate-900">More Pages &amp; Tools</span>
+            <button
+              type="button"
+              onClick={() => setMobileMoreOpen(false)}
+              className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+              aria-label="Close More menu"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          <div className="overflow-y-auto p-3 grid grid-cols-2 gap-2">
+            {mobileMoreItems.map((item) => {
+              const isActive = !item.external && isLinkActive(item.to);
+              if (item.external) {
+                return (
+                  <a
+                    key={item.to}
+                    href={item.to}
+                    onClick={() => setMobileMoreOpen(false)}
+                    className="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 bg-slate-50/60 hover:bg-slate-100 text-xs font-bold text-slate-700 transition"
+                  >
+                    <span className="shrink-0">{item.icon}</span>
+                    <span className="truncate">{item.label}</span>
+                  </a>
+                );
+              }
+              return (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  onClick={() => setMobileMoreOpen(false)}
+                  onTouchStart={() => prefetchRouteChunk(item.to)}
+                  className={`flex items-center gap-2.5 p-2.5 rounded-xl border text-xs font-bold transition ${
+                    isActive
+                      ? 'bg-indigo-50 border-indigo-200 text-indigo-700'
+                      : 'border-slate-200 bg-slate-50/60 hover:bg-slate-100 text-slate-700'
+                  }`}
+                >
+                  <span className="shrink-0">{item.icon}</span>
+                  <span className="truncate">{item.label}</span>
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    )}
+
     {/* Fixed Mobile & Tablet Bottom App Bar (Thumb Zone < 1024px) */}
     <div
       className="fixed bottom-0 inset-x-0 z-40 lg:hidden bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-4px_20px_rgba(15,23,42,0.08)]"
@@ -1162,6 +1186,7 @@ export default function Navbar({ portalOverride }: NavbarProps) {
             <Link
               key={link.to + link.shortLabel}
               to={link.to}
+              onClick={() => setMobileMoreOpen(false)}
               onTouchStart={() => prefetchRouteChunk(link.to)}
               className={`flex-1 min-w-0 min-h-[44px] flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold py-1 px-1 rounded-xl transition-colors ${
                 isActive ? activePillClass : 'text-slate-600 hover:text-slate-900'
@@ -1172,6 +1197,18 @@ export default function Navbar({ portalOverride }: NavbarProps) {
             </Link>
           );
         })}
+        {mobileMoreItems.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setMobileMoreOpen((prev) => !prev)}
+            className={`flex-1 min-w-0 min-h-[44px] flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold py-1 px-1 rounded-xl transition-colors cursor-pointer ${
+              mobileMoreOpen || hasActiveMobileMore ? activePillClass : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <LayoutGrid className="w-4 h-4" />
+            <span className="truncate max-w-full text-center leading-tight">More</span>
+          </button>
+        )}
       </nav>
     </div>
 
