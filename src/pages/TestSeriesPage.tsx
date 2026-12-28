@@ -1383,243 +1383,287 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
       {/* Main Content Area */}
       <main className="flex-1 min-w-0 max-w-6xl w-full mx-auto p-3 sm:p-5 space-y-3.5 sm:space-y-4 overflow-x-hidden">
         {/* Filter & Search Bar */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-3 shadow-xs flex flex-col md:flex-row items-center justify-between gap-2.5">
-          <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
-            {/* Exam Badge / Toggle */}
-            <div className="flex flex-wrap items-center bg-slate-100 p-1 rounded-xl border border-slate-200 gap-1">
-              {isAcademics ? (
-                <div className="px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-600 text-white shadow-xs flex items-center gap-1.5">
-                  <BookOpen className="w-3.5 h-3.5" />
-                  <span>Class 8th–12th &amp; B.Tech Exams</span>
+        {(() => {
+          const categoryOptions = !isAcademics
+            ? [
+                { id: 'ALL', label: `All (${categoryCounts.ALL})`, desktopLabel: `All Series (${categoryCounts.ALL})`, count: categoryCounts.ALL },
+                {
+                  id: 'FULL_MOCK',
+                  label: `Full Mocks (${categoryCounts.FULL_MOCK})`,
+                  desktopLabel: `${
+                    examFilter === 'JEE_MAINS'
+                      ? 'Full Mocks'
+                      : examFilter === 'IIT_JAM'
+                      ? 'Full Mocks (60 Qs)'
+                      : 'Full Mocks (65 Qs)'
+                  } (${categoryCounts.FULL_MOCK})`,
+                  count: categoryCounts.FULL_MOCK,
+                },
+                {
+                  id: 'SUBJECT_PACK',
+                  label: `${examFilter === 'JEE_MAINS' ? 'Sectional' : 'Subject Packs'} (${categoryCounts.SUBJECT_PACK})`,
+                  desktopLabel: `${examFilter === 'JEE_MAINS' ? 'Sectional Mocks' : 'Subject Packs'} (${categoryCounts.SUBJECT_PACK})`,
+                  count: categoryCounts.SUBJECT_PACK,
+                },
+                {
+                  id: 'TOPIC_TEST',
+                  label: `${examFilter === 'JEE_MAINS' ? 'Chapter Tests' : 'Topic Tests'} (${categoryCounts.TOPIC_TEST})`,
+                  desktopLabel: `${examFilter === 'JEE_MAINS' ? 'Chapter Tests' : 'Topic Tests'} (${categoryCounts.TOPIC_TEST})`,
+                  count: categoryCounts.TOPIC_TEST,
+                },
+                ...(examFilter === 'GATE' && (isTeacherOrAdmin || hasRankPushAccess(user))
+                  ? [{ id: 'RANK_PUSH', label: `🔥 Rank Push (${categoryCounts.RANK_PUSH})`, desktopLabel: `🔥 Rank Push (${categoryCounts.RANK_PUSH})`, count: categoryCounts.RANK_PUSH }]
+                  : []),
+              ].filter((cat) => cat.id === 'ALL' || cat.count > 0 || selectedCategory === cat.id)
+            : [];
+
+          const handleCategorySelect = (catId: string) => {
+            setSelectedCategory(catId);
+            setGateSectionTab('ALL');
+            setMathSubjectTab('ALL');
+            setCoreSubjectTab('ALL');
+            setStreamSubjectTab('ALL');
+            setJeeClassTab('ALL');
+          };
+
+          const handleExamSelect = (nextExam: 'GATE' | 'IIT_JAM' | 'JEE_MAINS' | 'ALL') => {
+            setExamFilter(nextExam);
+            if (!user && examQueryParam && nextExam !== 'ALL') {
+              const next = new URLSearchParams(searchParams);
+              next.set('exam', nextExam);
+              setSearchParams(next, { replace: true });
+            }
+          };
+
+          return (
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-2.5 sm:p-3 shadow-xs space-y-2 md:space-y-0">
+              {/* Mobile Compact Controls (< md): Zero wasted whitespace */}
+              <div className="flex flex-col gap-2 md:hidden">
+                {(isTeacherOrAdmin || !user || isAcademics) && (
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {isAcademics ? (
+                      <div className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-600 text-white flex items-center gap-1.5">
+                        <BookOpen className="w-3.5 h-3.5" />
+                        <span>Class 8th–12th &amp; B.Tech</span>
+                      </div>
+                    ) : (
+                      <select
+                        aria-label="Select Exam"
+                        value={examFilter}
+                        onChange={(e) => handleExamSelect(e.target.value as 'GATE' | 'IIT_JAM' | 'JEE_MAINS' | 'ALL')}
+                        className="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      >
+                        <option value="GATE">🎓 GATE</option>
+                        <option value="IIT_JAM">IIT JAM</option>
+                        <option value="JEE_MAINS">⚛️ JEE Mains</option>
+                        {isTeacherOrAdmin && <option value="ALL">All Competitive</option>}
+                      </select>
+                    )}
+
+                    {examFilter === 'GATE' && (isTeacherOrAdmin || !user) && (
+                      <select
+                        aria-label="Select GATE Paper"
+                        value={gateBranchFilter}
+                        onChange={(e) => setGateBranchFilter(e.target.value as 'ALL' | 'DA' | 'AE' | 'CE')}
+                        className="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      >
+                        <option value="ALL">All Papers</option>
+                        <option value="DA">🤖 DA</option>
+                        <option value="AE">🚀 AE</option>
+                        <option value="CE">🏗️ CE</option>
+                      </select>
+                    )}
+
+                    {isTeacherOrAdmin && (testsWithPendingCount > 0 || onlyPendingGrading) && (
+                      <button
+                        type="button"
+                        onClick={() => setPendingGradingFilter(!onlyPendingGrading)}
+                        className={`ml-auto px-2.5 py-1.5 rounded-xl text-[11px] font-black transition flex items-center gap-1 cursor-pointer whitespace-nowrap border ${
+                          onlyPendingGrading
+                            ? 'bg-amber-500 text-slate-950 border-amber-500 shadow-xs'
+                            : 'bg-amber-50 text-amber-800 border-amber-200'
+                        }`}
+                      >
+                        <span>Needs Grading</span>
+                        <span className="px-1.5 py-0.2 rounded-full text-[10px] font-black bg-slate-950/10">
+                          {testsWithPendingCount} &bull; {totalPendingSheetsCount}
+                        </span>
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {/* Single-row Search + Category Dropdown on Mobile */}
+                <div className="flex items-center gap-2 w-full">
+                  <div className="relative flex-1 min-w-0">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      placeholder="Search tests or subjects..."
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      className="w-full pl-8 pr-2.5 py-1.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-slate-50 focus:bg-white"
+                    />
+                  </div>
+                  {!isAcademics && categoryOptions.length > 1 && (
+                    <select
+                      aria-label="Filter by category"
+                      value={selectedCategory}
+                      onChange={(e) => handleCategorySelect(e.target.value)}
+                      className="shrink-0 max-w-[44%] px-2.5 py-1.5 rounded-xl border border-indigo-200 bg-indigo-50/70 text-xs font-bold text-indigo-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    >
+                      {categoryOptions.map((cat) => (
+                        <option key={cat.id} value={cat.id}>
+                          {cat.label}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                 </div>
-              ) : (
-                <>
-                  {/* GATE Toggle: shown if faculty/admin, signed-out visitor, or student enrolled in GATE */}
-                  {(isTeacherOrAdmin || !user || user.targetExam === 'GATE') && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setExamFilter('GATE');
-                        if (!user && examQueryParam) {
-                          const next = new URLSearchParams(searchParams);
-                          next.set('exam', 'GATE');
-                          setSearchParams(next, { replace: true });
-                        }
-                      }}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
-                        examFilter === 'GATE' ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
-                      }`}
-                    >
-                      <GraduationCap className="w-3.5 h-3.5" />
-                      <span>GATE</span>
-                    </button>
+              </div>
+
+              {/* Desktop / Tablet Controls (md+): Fast 1-click pills + Search */}
+              <div className="hidden md:flex flex-row items-center justify-between gap-2.5">
+                <div className="flex flex-wrap items-center gap-2 min-w-0">
+                  {isAcademics ? (
+                    <div className="px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-600 text-white shadow-xs flex items-center gap-1.5">
+                      <BookOpen className="w-3.5 h-3.5" />
+                      <span>Class 8th–12th &amp; B.Tech Exams</span>
+                    </div>
+                  ) : (isTeacherOrAdmin || !user) ? (
+                    <div className="flex flex-wrap items-center bg-slate-100 p-1 rounded-xl border border-slate-200 gap-1">
+                      <button
+                        type="button"
+                        onClick={() => handleExamSelect('GATE')}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                          examFilter === 'GATE' ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        <GraduationCap className="w-3.5 h-3.5" />
+                        <span>GATE</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleExamSelect('IIT_JAM')}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                          examFilter === 'IIT_JAM' ? 'bg-violet-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        <span>IIT JAM</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleExamSelect('JEE_MAINS')}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                          examFilter === 'JEE_MAINS' ? 'bg-cyan-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        <Atom className="w-3.5 h-3.5" />
+                        <span>JEE Mains</span>
+                      </button>
+                      {isTeacherOrAdmin && (
+                        <button
+                          type="button"
+                          onClick={() => handleExamSelect('ALL')}
+                          className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer ${
+                            examFilter === 'ALL' ? 'bg-slate-800 text-white shadow-xs' : 'text-slate-500 hover:text-slate-900'
+                          }`}
+                        >
+                          <span>All Competitive</span>
+                        </button>
+                      )}
+                    </div>
+                  ) : null}
+
+                  {examFilter === 'GATE' && (
+                    isTeacherOrAdmin || !user ? (
+                      <div className="flex flex-wrap items-center bg-slate-100 p-1 rounded-xl border border-slate-200 gap-1">
+                        {(['ALL', 'DA', 'AE', 'CE'] as const).map((branch) => (
+                          <button
+                            key={branch}
+                            type="button"
+                            onClick={() => setGateBranchFilter(branch)}
+                            className={`px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
+                              gateBranchFilter === branch ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                            }`}
+                          >
+                            {branch === 'ALL' ? 'All Papers' : branch === 'DA' ? '🤖 DA' : branch === 'AE' ? '🚀 AE' : '🏗️ CE'}
+                          </button>
+                        ))}
+                      </div>
+                    ) : user?.gateSubject ? (
+                      <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                        <span className="font-extrabold">{getGatePaperBadge(user.gateSubject).emoji} {getGatePaperBadge(user.gateSubject).label}</span>
+                      </div>
+                    ) : null
                   )}
 
-                  {/* IIT JAM Toggle */}
-                  {(isTeacherOrAdmin || !user || user.targetExam === 'IIT_JAM') && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setExamFilter('IIT_JAM');
-                        if (!user && examQueryParam) {
-                          const next = new URLSearchParams(searchParams);
-                          next.set('exam', 'IIT_JAM');
-                          setSearchParams(next, { replace: true });
-                        }
-                      }}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
-                        examFilter === 'IIT_JAM' ? 'bg-violet-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
-                      }`}
-                    >
-                      <span>IIT JAM</span>
-                    </button>
+                  {!isAcademics && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {categoryOptions.map((cat) => (
+                        <button
+                          key={cat.id}
+                          onClick={() => handleCategorySelect(cat.id)}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                            selectedCategory === cat.id
+                              ? 'bg-indigo-600 text-white shadow-xs'
+                              : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                          }`}
+                        >
+                          {cat.desktopLabel}
+                        </button>
+                      ))}
+                    </div>
                   )}
 
-                  {/* JEE Mains Toggle: shown if faculty/admin, signed-out visitor, or student enrolled in JEE Mains */}
-                  {(isTeacherOrAdmin || !user || user.targetExam === 'JEE_MAINS') && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setExamFilter('JEE_MAINS');
-                        if (!user && examQueryParam) {
-                          const next = new URLSearchParams(searchParams);
-                          next.set('exam', 'JEE_MAINS');
-                          setSearchParams(next, { replace: true });
-                        }
-                      }}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
-                        examFilter === 'JEE_MAINS' ? 'bg-cyan-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
-                      }`}
-                    >
-                      <Atom className="w-3.5 h-3.5" />
-                      <span>JEE Mains</span>
-                    </button>
+                  {isTeacherOrAdmin && (testsWithPendingCount > 0 || onlyPendingGrading) && (
+                    <div className="flex flex-wrap items-center bg-slate-100 p-1 rounded-xl border border-slate-200 gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setPendingGradingFilter(true)}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-black transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                          onlyPendingGrading
+                            ? 'bg-amber-500 text-slate-950 shadow-xs'
+                            : 'text-slate-700 hover:bg-amber-50 hover:text-amber-900'
+                        }`}
+                      >
+                        <span>Needs Grading</span>
+                        <span
+                          className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
+                            onlyPendingGrading ? 'bg-slate-950/15 text-slate-950' : 'bg-amber-500 text-slate-950'
+                          }`}
+                        >
+                          {testsWithPendingCount} &bull; {totalPendingSheetsCount}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPendingGradingFilter(false)}
+                        className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                          !onlyPendingGrading ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        All Tests
+                      </button>
+                    </div>
                   )}
+                </div>
 
-                  {/* All Competitive Series option: faculty and admin only */}
-                  {isTeacherOrAdmin && (
-                    <button
-                      type="button"
-                      onClick={() => setExamFilter('ALL')}
-                      className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer ${
-                        examFilter === 'ALL' ? 'bg-slate-800 text-white shadow-xs' : 'text-slate-500 hover:text-slate-900'
-                      }`}
-                    >
-                      <span>All Competitive</span>
-                    </button>
-                  )}
-                </>
-              )}
+                {/* Desktop Search Input */}
+                <div className="relative w-64 lg:w-72 shrink-0">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    placeholder="Search by test name or subject..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="w-full pl-9 pr-3 py-1.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-slate-50 focus:bg-white"
+                  />
+                </div>
+              </div>
             </div>
-
-            {/* GATE Branch Indicator or Guest/Teacher Filter */}
-            {examFilter === 'GATE' && (
-              isTeacherOrAdmin || !user ? (
-                <div className="flex flex-wrap items-center bg-slate-100 p-1 rounded-xl border border-slate-200 gap-1 max-w-full">
-                  <button
-                    type="button"
-                    onClick={() => setGateBranchFilter('ALL')}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
-                      gateBranchFilter === 'ALL' ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    All Papers
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setGateBranchFilter('DA')}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer ${
-                      gateBranchFilter === 'DA' ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    <span>🤖 DA</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setGateBranchFilter('AE')}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer ${
-                      gateBranchFilter === 'AE' ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    <span>🚀 AE</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setGateBranchFilter('CE')}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer ${
-                      gateBranchFilter === 'CE' ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    <span>🏗️ CE</span>
-                  </button>
-                </div>
-              ) : user?.gateSubject ? (
-                <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
-                  <span>Enrolled Paper:</span>
-                  <span className="font-extrabold">{getGatePaperBadge(user.gateSubject).emoji} {getGatePaperBadge(user.gateSubject).label}</span>
-                </div>
-              ) : null
-            )}
-
-            {/* Category Tabs (Competitive Exam portal only — School & College has no category filters) */}
-            {!isAcademics && (
-              <div className="flex flex-wrap items-center gap-1.5">
-                {[
-                  { id: 'ALL', label: `All Series (${categoryCounts.ALL})` },
-                  {
-                    id: 'FULL_MOCK',
-                    label: `${
-                      examFilter === 'JEE_MAINS'
-                        ? 'Full Mocks'
-                        : examFilter === 'IIT_JAM'
-                        ? 'Full Mocks (60 Qs)'
-                        : 'Full Mocks (65 Qs)'
-                    } (${categoryCounts.FULL_MOCK})`,
-                  },
-                  {
-                    id: 'SUBJECT_PACK',
-                    label: `${
-                      examFilter === 'JEE_MAINS' ? 'Sectional Mocks' : 'Subject Packs'
-                    } (${categoryCounts.SUBJECT_PACK})`,
-                  },
-                  {
-                    id: 'TOPIC_TEST',
-                    label: `${
-                      examFilter === 'JEE_MAINS' ? 'Chapter Tests' : 'Topic Tests'
-                    } (${categoryCounts.TOPIC_TEST})`,
-                  },
-                  ...(examFilter === 'GATE' && (isTeacherOrAdmin || hasRankPushAccess(user))
-                    ? [{ id: 'RANK_PUSH', label: `🔥 Rank Push (${categoryCounts.RANK_PUSH})` }]
-                    : []),
-                ].map((cat) => (
-                  <button
-                    key={cat.id}
-                    onClick={() => {
-                      setSelectedCategory(cat.id);
-                      setGateSectionTab('ALL');
-                      setMathSubjectTab('ALL');
-                      setCoreSubjectTab('ALL');
-                      setStreamSubjectTab('ALL');
-                      setJeeClassTab('ALL');
-                    }}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                      selectedCategory === cat.id
-                        ? 'bg-indigo-600 text-white shadow-xs'
-                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                    }`}
-                  >
-                    {cat.label}
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {/* Faculty / Admin: Multi-Test Needs Grading Filter Toggle */}
-            {isTeacherOrAdmin && (testsWithPendingCount > 0 || onlyPendingGrading) && (
-              <div className="flex flex-wrap items-center bg-slate-100 p-1 rounded-xl border border-slate-200 gap-1 max-w-full">
-                <button
-                  type="button"
-                  onClick={() => setPendingGradingFilter(true)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-black transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-                    onlyPendingGrading
-                      ? 'bg-amber-500 text-slate-950 shadow-xs'
-                      : 'text-slate-700 hover:bg-amber-50 hover:text-amber-900'
-                  }`}
-                >
-                  <span>Needs Grading</span>
-                  <span
-                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
-                      onlyPendingGrading ? 'bg-slate-950/15 text-slate-950' : 'bg-amber-500 text-slate-950'
-                    }`}
-                  >
-                    {testsWithPendingCount} &bull; {totalPendingSheetsCount}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPendingGradingFilter(false)}
-                  className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${
-                    !onlyPendingGrading ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  All Tests
-                </button>
-              </div>
-            )}
-          </div>
-
-          {/* Search Input */}
-          <div className="relative w-full md:w-72">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              placeholder="Search by test name or subject..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-3 py-1.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-slate-50 focus:bg-white"
-            />
-          </div>
-        </div>
+          );
+        })()}
 
         {/* Active Pending Grading Queue Summary Banner */}
         {isTeacherOrAdmin && onlyPendingGrading && !loading && (
@@ -2136,20 +2180,25 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
               const progressFillClass = isEmerald ? 'bg-emerald-500' : 'bg-indigo-600';
 
               return (
-                <section className="space-y-4 min-w-0">
-                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-slate-200">
-                    <div className="min-w-0">
-                      <h2 className="text-base sm:text-xl font-extrabold text-slate-900 flex items-center gap-2">
-                        <span>{opts.emoji}</span>
-                        <span>{opts.title}</span>
-                      </h2>
-                      <p className="text-xs text-slate-500 mt-0.5">{opts.subtitle}</p>
+                <section className="space-y-3 min-w-0">
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-2 border-b border-slate-200">
+                    <div className="flex items-center justify-between gap-2 min-w-0">
+                      <div className="min-w-0">
+                        <h2 className="text-sm sm:text-lg font-extrabold text-slate-900 flex items-center gap-1.5 truncate">
+                          <span>{opts.emoji}</span>
+                          <span className="truncate">{opts.title}</span>
+                        </h2>
+                        <p className="hidden sm:block text-xs text-slate-500 mt-0.5">{opts.subtitle}</p>
+                      </div>
+                      <span className={`sm:hidden shrink-0 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${badgeClass}`}>
+                        {opts.visibleTests.length} {opts.visibleTests.length === 1 ? 'Test' : 'Tests'}
+                      </span>
                     </div>
-                    <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto shrink-0">
+                    <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
                       {!isTeacherOrAdmin && user && opts.visibleTests.length > 0 && (
-                        <div className="flex items-center gap-2.5 w-full sm:w-auto px-3 py-1.5 sm:py-1 rounded-xl sm:rounded-full bg-white border border-slate-200 text-[11px] font-bold text-slate-700">
+                        <div className="flex items-center gap-2 flex-1 sm:flex-initial px-2.5 py-1 rounded-xl sm:rounded-full bg-white border border-slate-200 text-[11px] font-bold text-slate-700">
                           <span className="shrink-0">{opts.doneCount} / {opts.visibleTests.length} Done</span>
-                          <div className="flex-1 sm:w-20 h-2 sm:h-1.5 rounded-full bg-slate-100 overflow-hidden min-w-[60px]">
+                          <div className="flex-1 sm:w-20 h-1.5 rounded-full bg-slate-100 overflow-hidden min-w-[60px]">
                             <div
                               className={`h-full ${progressFillClass} rounded-full transition-all`}
                               style={{ width: `${Math.round((opts.doneCount / opts.visibleTests.length) * 100)}%` }}
@@ -2160,18 +2209,18 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                           </span>
                         </div>
                       )}
-                      <span className={`self-start sm:self-auto px-3 py-1 rounded-full text-xs font-bold border ${badgeClass}`}>
+                      <span className={`hidden sm:inline-flex px-3 py-1 rounded-full text-xs font-bold border ${badgeClass}`}>
                         {opts.visibleTests.length} {opts.visibleTests.length === 1 ? 'Test' : 'Tests'}
                       </span>
                     </div>
                   </div>
 
                   {opts.subjects.length > 1 && (
-                    <div className="flex flex-wrap items-center gap-1.5 pb-1">
+                    <div className="flex items-center gap-1.5 overflow-x-auto sm:flex-wrap pb-0.5">
                       <button
                         type="button"
                         onClick={() => opts.onSelectSubject('ALL')}
-                        className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                        className={`shrink-0 px-2.5 py-1 rounded-xl text-xs font-bold border transition cursor-pointer ${
                           opts.activeSubject === 'ALL' ? activeChipClass : idleChipClass
                         }`}
                       >
@@ -2182,7 +2231,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                           key={sub.label}
                           type="button"
                           onClick={() => opts.onSelectSubject(sub.label)}
-                          className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                          className={`shrink-0 px-2.5 py-1 rounded-xl text-xs font-bold border transition cursor-pointer ${
                             opts.activeSubject === sub.label ? activeChipClass : idleChipClass
                           }`}
                         >
@@ -2193,11 +2242,11 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                   )}
 
                   {opts.visibleTests.length === 0 ? (
-                    <div className="bg-white rounded-2xl border border-slate-200 p-6 text-center text-xs sm:text-sm text-slate-500">
+                    <div className="bg-white rounded-2xl border border-slate-200 p-5 text-center text-xs sm:text-sm text-slate-500">
                       {opts.emptyMessage}
                     </div>
                   ) : (
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
                       {opts.visibleTests.map(renderTestCard)}
                     </div>
                   )}
@@ -2206,48 +2255,48 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
             };
 
             return (
-              <div className="space-y-8">
+              <div className="space-y-4">
                 {/* Above-the-fold 1-Click Section Switcher */}
-                <div className="bg-white rounded-2xl border border-slate-200/90 p-2.5 sm:p-3 shadow-xs flex flex-wrap items-center justify-between gap-2.5">
-                  <div className="flex flex-wrap items-center gap-2">
+                <div className="bg-white rounded-2xl border border-slate-200/90 p-2 sm:p-2.5 shadow-xs flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <button
                       type="button"
                       onClick={() => setGateSectionTab('MATH')}
-                      className={`px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all flex items-center gap-2 cursor-pointer ${
+                      className={`px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all flex items-center gap-1.5 cursor-pointer ${
                         gateSectionTab === 'MATH'
                           ? 'bg-emerald-600 text-white shadow-sm'
                           : 'bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100'
                       }`}
                     >
                       <span>📐</span>
-                      <span>Engineering Maths &amp; Aptitude ({engMathTests.length})</span>
+                      <span>Engg. Maths &amp; Aptitude ({engMathTests.length})</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => setGateSectionTab('CORE')}
-                      className={`px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all flex items-center gap-2 cursor-pointer ${
+                      className={`px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all flex items-center gap-1.5 cursor-pointer ${
                         gateSectionTab === 'CORE'
                           ? 'bg-indigo-600 text-white shadow-sm'
                           : 'bg-slate-100 text-slate-700 hover:bg-indigo-50 hover:text-indigo-700'
                       }`}
                     >
                       <span>📘</span>
-                      <span>Core Subject ({coreTests.length})</span>
+                      <span>Core ({coreTests.length})</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => setGateSectionTab('ALL')}
-                      className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1 cursor-pointer ${
                         gateSectionTab === 'ALL'
                           ? 'bg-slate-900 text-white shadow-sm'
                           : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                       }`}
                     >
                       <span>✨</span>
-                      <span>View Both</span>
+                      <span>Both</span>
                     </button>
                   </div>
-                  <span className="text-[11px] font-medium text-slate-500 px-1">
+                  <span className="hidden sm:inline text-[11px] font-medium text-slate-500 px-1">
                     Quick section filter
                   </span>
                 </div>
@@ -2337,20 +2386,25 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
               };
 
           return (
-            <div className="space-y-5 min-w-0">
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-slate-200">
-                <div className="min-w-0">
-                  <h2 className="text-base sm:text-xl font-extrabold text-slate-900 flex items-center gap-2">
-                    <span>{streamHeader.emoji}</span>
-                    <span>{streamHeader.title}</span>
-                  </h2>
-                  <p className="text-xs text-slate-500 mt-0.5">{streamHeader.subtitle}</p>
+            <div className="space-y-3 min-w-0">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-2 border-b border-slate-200">
+                <div className="flex items-center justify-between gap-2 min-w-0">
+                  <div className="min-w-0">
+                    <h2 className="text-sm sm:text-lg font-extrabold text-slate-900 flex items-center gap-1.5 truncate">
+                      <span>{streamHeader.emoji}</span>
+                      <span className="truncate">{streamHeader.title}</span>
+                    </h2>
+                    <p className="hidden sm:block text-xs text-slate-500 mt-0.5">{streamHeader.subtitle}</p>
+                  </div>
+                  <span className="sm:hidden shrink-0 px-2.5 py-0.5 rounded-full text-[11px] font-bold border bg-indigo-50 text-indigo-700 border-indigo-200">
+                    {visibleStreamTests.length} {visibleStreamTests.length === 1 ? 'Test' : 'Tests'}
+                  </span>
                 </div>
-                <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto shrink-0">
+                <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
                   {!isTeacherOrAdmin && user && visibleStreamTests.length > 0 && (
-                    <div className="flex items-center gap-2.5 w-full sm:w-auto px-3 py-1.5 sm:py-1 rounded-xl sm:rounded-full bg-white border border-slate-200 text-[11px] font-bold text-slate-700">
+                    <div className="flex items-center gap-2 flex-1 sm:flex-initial px-2.5 py-1 rounded-xl sm:rounded-full bg-white border border-slate-200 text-[11px] font-bold text-slate-700">
                       <span className="shrink-0">{streamDoneCount} / {visibleStreamTests.length} Done</span>
-                      <div className="flex-1 sm:w-20 h-2 sm:h-1.5 rounded-full bg-slate-100 overflow-hidden min-w-[60px]">
+                      <div className="flex-1 sm:w-20 h-1.5 rounded-full bg-slate-100 overflow-hidden min-w-[60px]">
                         <div
                           className="h-full bg-emerald-500 rounded-full transition-all"
                           style={{ width: `${Math.round((streamDoneCount / visibleStreamTests.length) * 100)}%` }}
@@ -2361,14 +2415,14 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                       </span>
                     </div>
                   )}
-                  <span className="self-start sm:self-auto px-3 py-1 rounded-full text-xs font-bold border bg-indigo-50 text-indigo-700 border-indigo-200">
+                  <span className="hidden sm:inline-flex px-3 py-1 rounded-full text-xs font-bold border bg-indigo-50 text-indigo-700 border-indigo-200">
                     {visibleStreamTests.length} {visibleStreamTests.length === 1 ? 'Test' : 'Tests'}
                   </span>
                 </div>
               </div>
 
-              {isJeeView && (jeeClassCounts.CLASS_11 > 0 || jeeClassCounts.CLASS_12 > 0) && (
-                <div className="flex flex-wrap items-center gap-1.5">
+              {isJeeView && jeeClassCounts.CLASS_11 > 0 && jeeClassCounts.CLASS_12 > 0 && (
+                <div className="flex items-center gap-1.5 overflow-x-auto sm:flex-wrap pb-0.5">
                   {[
                     { id: 'ALL' as const, label: `All Classes (${jeeClassCounts.ALL})` },
                     { id: 'CLASS_11' as const, label: `Class 11 (${jeeClassCounts.CLASS_11})` },
@@ -2381,7 +2435,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                         setJeeClassTab(cls.id);
                         setStreamSubjectTab('ALL');
                       }}
-                      className={`px-2.5 sm:px-3 py-1 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                      className={`shrink-0 px-2.5 sm:px-3 py-1 rounded-xl text-xs font-bold border transition cursor-pointer ${
                         jeeClassTab === cls.id
                           ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
                           : 'bg-white text-slate-600 border-slate-200 hover:border-slate-400'
@@ -2394,11 +2448,11 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
               )}
 
               {streamSubjects.length > 1 && (
-                <div className="flex flex-wrap items-center gap-1.5 pb-1">
+                <div className="flex items-center gap-1.5 overflow-x-auto sm:flex-wrap pb-0.5">
                   <button
                     type="button"
                     onClick={() => setStreamSubjectTab('ALL')}
-                    className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                    className={`shrink-0 px-2.5 sm:px-3 py-1 rounded-xl text-xs font-bold border transition cursor-pointer ${
                       activeStreamSubject === 'ALL'
                         ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
                         : 'bg-white text-slate-600 border-slate-200 hover:border-indigo-300 hover:text-indigo-700'
@@ -2411,7 +2465,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                       key={sub.label}
                       type="button"
                       onClick={() => setStreamSubjectTab(sub.label)}
-                      className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                      className={`shrink-0 px-2.5 sm:px-3 py-1 rounded-xl text-xs font-bold border transition cursor-pointer ${
                         activeStreamSubject === sub.label
                           ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
                           : 'bg-white text-slate-600 border-slate-200 hover:border-indigo-300 hover:text-indigo-700'
