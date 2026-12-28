@@ -70,7 +70,11 @@ function checkNAT(question: Question, response: UserResponse): { isCorrect: bool
 }
 
 /** Check if a descriptive / long answer response is attempted */
-function checkDescriptive(response: UserResponse): { isCorrect: boolean; isAttempted: boolean } {
+function checkDescriptive(response: UserResponse, examCategory?: string): { isCorrect: boolean; isAttempted: boolean } {
+  // School & College subjective questions are written on paper and evaluated from the uploaded answer sheet, never auto-scored.
+  if (examCategory === 'OTHER') {
+    return { isCorrect: false, isAttempted: false };
+  }
   const isAttempted = !!(response.textResponse && response.textResponse.trim().length > 0);
   // In CBT practice/mock mode, an attempted descriptive answer is counted towards score for self-evaluation against model solution
   return { isCorrect: isAttempted, isAttempted };
@@ -96,7 +100,7 @@ export function gradeQuestion(
       checkResult = checkNAT(question, response);
       break;
     case 'DESCRIPTIVE':
-      checkResult = checkDescriptive(response);
+      checkResult = checkDescriptive(response, examCategory);
       break;
     default:
       checkResult = { isCorrect: false, isAttempted: false };
@@ -153,7 +157,9 @@ export function gradeQuestion(
 
   // Format user answer string
   let userAnswer: string;
-  if (!checkResult.isAttempted) {
+  if (question.type === 'DESCRIPTIVE' && examCategory === 'OTHER') {
+    userAnswer = 'Written on Answer Sheet';
+  } else if (!checkResult.isAttempted) {
     userAnswer = 'Not Attempted';
   } else if (question.type === 'NAT') {
     userAnswer = response.natInput || '';

@@ -1116,31 +1116,29 @@ export default function TestPage() {
                 </div>
               </div>
 
-              <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                {testData.requiresAnswerSheet || testData.examCategory === 'OTHER'
-                  ? 'Optional Brief Notes / Final Answer / Choice Selection (Optional):'
-                  : 'Type your answer / steps / solution below:'}
-              </label>
-              <textarea
-                rows={testData.requiresAnswerSheet || testData.examCategory === 'OTHER' ? 3 : 6}
-                value={response.textResponse ?? ''}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  updateResponse({
-                    textResponse: val,
-                    status: val.trim() ? 'answered' : 'not-answered',
-                  });
-                }}
-                placeholder={
-                  testData.requiresAnswerSheet || testData.examCategory === 'OTHER'
-                    ? 'Optional: note Choice 1 / Choice 2, final numerical answer, or quick rough points...'
-                    : 'Write your explanation, steps, or answer here...'
-                }
-                className="w-full rounded-xl border border-slate-300 p-3.5 text-sm font-sans focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100 resize-y leading-relaxed"
-              />
-              <p className="text-[11px] text-slate-400">
-                Tip: In the post-test Report Card &amp; Faculty Review, the stepwise model marking scheme appears right alongside your uploaded sheet.
-              </p>
+              {!(testData.requiresAnswerSheet || testData.examCategory === 'OTHER') && (
+                <>
+                  <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                    Type your answer / steps / solution below:
+                  </label>
+                  <textarea
+                    rows={6}
+                    value={response.textResponse ?? ''}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      updateResponse({
+                        textResponse: val,
+                        status: val.trim() ? 'answered' : 'not-answered',
+                      });
+                    }}
+                    placeholder="Write your explanation, steps, or answer here..."
+                    className="w-full rounded-xl border border-slate-300 p-3.5 text-sm font-sans focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100 resize-y leading-relaxed"
+                  />
+                  <p className="text-[11px] text-slate-400">
+                    Tip: In the post-test Report Card &amp; Faculty Review, the stepwise model marking scheme appears right alongside your uploaded sheet.
+                  </p>
+                </>
+              )}
             </div>
           )}
 
