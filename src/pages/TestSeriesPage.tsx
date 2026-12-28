@@ -13,6 +13,9 @@ import {
   updateTestSeriesApi,
   deleteTestSeriesApi,
   toggleOfficialTestAccessApi,
+  uploadTestRevisionNotesApi,
+  deleteTestRevisionNotesApi,
+  fetchTestRevisionNotesBlobUrlApi,
   fetchPricingPlansApi,
   fetchReportCardsApi,
   getCachedOfficialTestSeries,
@@ -79,6 +82,9 @@ interface OfficialTestItem {
   scheduleClosesAt?: string | null;
   isTimeLocked?: boolean;
   pendingGradingCount?: number;
+  hasRevisionNotes?: boolean;
+  revisionNotesFileName?: string | null;
+  revisionNotesSizeBytes?: number | null;
   _count?: {
     answerSheetSubmissions: number;
   };
@@ -373,6 +379,116 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
 
   // Admin access toggling state
   const [togglingAccessId, setTogglingAccessId] = useState<string | null>(null);
+
+  // Revision Notes PDF modal & viewer state
+  const [notesModalTest, setNotesModalTest] = useState<OfficialTestItem | null>(null);
+  const [notesUploading, setNotesUploading] = useState(false);
+  const [notesDeleting, setNotesDeleting] = useState(false);
+  const [notesError, setNotesError] = useState<string | null>(null);
+  const [openingNotesId, setOpeningNotesId] = useState<string | null>(null);
+  const notesFileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleOpenRevisionNotes = async (test: OfficialTestItem, hasAccessForTest: boolean) => {
+    if (!test.hasRevisionNotes) return;
+    if (!isTeacherOrAdmin && !hasAccessForTest) {
+      setIsPaymentModalOpen(true);
+      return;
+    }
+    const newTab = window.open('about:blank', '_blank');
+    setOpeningNotesId(test.id);
+    try {
+      const { blobUrl } = await fetchTestRevisionNotesBlobUrlApi(test.id);
+      if (newTab && !newTab.closed) {
+        newTab.location.href = blobUrl;
+      } else {
+        window.open(blobUrl, '_blank', 'noopener,noreferrer');
+      }
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
+    } catch (err: any) {
+      if (newTab && !newTab.closed) newTab.close();
+      alert(err.message || 'Failed to open revision notes PDF.');
+    } finally {
+      setOpeningNotesId(null);
+    }
+  };
+
+  const handleUploadRevisionNotesFile = async (file: File) => {
+    if (!notesModalTest) return;
+    setNotesError(null);
+    if (!file.name.toLowerCase().endsWith('.pdf') && file.type !== 'application/pdf') {
+      setNotesError('Please select a valid PDF (.pdf) file.');
+      return;
+    }
+    if (file.size > Math.floor(3.2 * 1024 * 1024)) {
+      setNotesError('PDF size must be 3.2 MB or smaller.');
+      return;
+    }
+    setNotesUploading(true);
+    try {
+      const base64 = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('Failed to read PDF file.'));
+        reader.readAsDataURL(file);
+      });
+      const res = await uploadTestRevisionNotesApi(notesModalTest.id, {
+        fileName: file.name,
+        pdfBase64: base64,
+      });
+      setTests((prev) =>
+        prev.map((t) =>
+          t.id === notesModalTest.id
+            ? {
+                ...t,
+                hasRevisionNotes: res.hasRevisionNotes,
+                revisionNotesFileName: res.revisionNotesFileName,
+                revisionNotesSizeBytes: res.revisionNotesSizeBytes,
+              }
+            : t
+        )
+      );
+      setNotesModalTest((prev) =>
+        prev
+          ? {
+              ...prev,
+              hasRevisionNotes: res.hasRevisionNotes,
+              revisionNotesFileName: res.revisionNotesFileName,
+              revisionNotesSizeBytes: res.revisionNotesSizeBytes,
+            }
+          : null
+      );
+      invalidateOfficialTestSeriesCache();
+    } catch (err: any) {
+      setNotesError(err.message || 'Failed to upload revision notes PDF.');
+    } finally {
+      setNotesUploading(false);
+      if (notesFileInputRef.current) notesFileInputRef.current.value = '';
+    }
+  };
+
+  const handleDeleteRevisionNotes = async () => {
+    if (!notesModalTest) return;
+    setNotesError(null);
+    setNotesDeleting(true);
+    try {
+      await deleteTestRevisionNotesApi(notesModalTest.id);
+      setTests((prev) =>
+        prev.map((t) =>
+          t.id === notesModalTest.id
+            ? { ...t, hasRevisionNotes: false, revisionNotesFileName: null, revisionNotesSizeBytes: null }
+            : t
+        )
+      );
+      setNotesModalTest((prev) =>
+        prev ? { ...prev, hasRevisionNotes: false, revisionNotesFileName: null, revisionNotesSizeBytes: null } : null
+      );
+      invalidateOfficialTestSeriesCache();
+    } catch (err: any) {
+      setNotesError(err.message || 'Failed to remove revision notes PDF.');
+    } finally {
+      setNotesDeleting(false);
+    }
+  };
 
   const handleToggleAccess = async (testId: string, currentIsFree: boolean) => {
     try {
@@ -1872,6 +1988,22 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
 
                       <div className="flex items-center gap-1.5 shrink-0">
                         <button
+                          type="button"
+                          onClick={() => {
+                            setNotesError(null);
+                            setNotesModalTest(test);
+                          }}
+                          className={`px-2.5 py-1 rounded-lg transition cursor-pointer flex items-center gap-1 text-[11px] font-bold border whitespace-nowrap shrink-0 ${
+                            test.hasRevisionNotes
+                              ? 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border-emerald-200'
+                              : 'text-slate-500 bg-slate-100 hover:bg-slate-200 hover:text-slate-700 border-slate-200/80'
+                          }`}
+                          title={test.hasRevisionNotes ? `Revision Notes PDF: ${test.revisionNotesFileName || 'Uploaded'}` : 'Upload Revision Notes PDF'}
+                        >
+                          <FileText className={`w-3.5 h-3.5 shrink-0 ${test.hasRevisionNotes ? 'text-emerald-600' : 'text-slate-400'}`} />
+                          <span>Notes</span>
+                        </button>
+                        <button
                           onClick={() => handleOpenDiagramManagerForTest(test.id, test.title)}
                           disabled={loadingDiagramQuestions}
                           className="px-2.5 py-1 text-indigo-700 bg-indigo-50/80 hover:bg-indigo-100 border border-indigo-200/80 rounded-lg transition cursor-pointer flex items-center gap-1 text-[11px] font-bold whitespace-nowrap shrink-0"
@@ -1899,8 +2031,9 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                     </div>
                   )}
 
-                  {/* Full-Width Badges Row (No Wrapping Inside Pills) */}
-                  <div className="flex items-center gap-1.5 flex-wrap">
+                  {/* Full-Width Badges Row + Top-Right Student Notes Button */}
+                  <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-1.5 flex-wrap min-w-0 flex-1">
                     {isNeedsGradingHighlight && (
                       <span className="px-2.5 py-1 rounded-lg text-[11px] font-black border bg-amber-100 text-amber-950 border-amber-300 whitespace-nowrap inline-flex items-center gap-1.5">
                         <span className="w-1.5 h-1.5 rounded-full bg-amber-600 animate-pulse" />
@@ -1959,6 +2092,33 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                         {test.subject || inferSubjectFromTitle(test.title, test.examCategory)}
                       </span>
                     )}
+                  </div>
+                  {!isTeacherOrAdmin && test.hasRevisionNotes && (
+                    <button
+                      type="button"
+                      disabled={openingNotesId === test.id}
+                      onClick={() => handleOpenRevisionNotes(test, canTakeThisTest)}
+                      className={`shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-extrabold border transition cursor-pointer inline-flex items-center gap-1 whitespace-nowrap shadow-2xs ${
+                        !canTakeThisTest && !isTimeLocked
+                          ? 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
+                          : 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100'
+                      }`}
+                      title={
+                        !canTakeThisTest && !isTimeLocked
+                          ? 'Pro Pass required to open Revision Notes PDF'
+                          : `Open Revision Notes PDF${test.revisionNotesFileName ? `: ${test.revisionNotesFileName}` : ''}`
+                      }
+                    >
+                      {openingNotesId === test.id ? (
+                        <Loader2 className="w-3 h-3 animate-spin shrink-0" />
+                      ) : !canTakeThisTest && !isTimeLocked ? (
+                        <Lock className="w-3 h-3 text-amber-600 shrink-0" />
+                      ) : (
+                        <FileText className="w-3 h-3 text-indigo-600 shrink-0" />
+                      )}
+                      <span>Notes</span>
+                    </button>
+                  )}
                   </div>
 
                   {/* Title & Description */}
@@ -3682,6 +3842,118 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
         initialMode={quickStartState?.mode || 'exam'}
         onClose={() => setQuickStartState(null)}
       />
+
+      {/* Teacher / Admin: Revision Notes PDF Upload Modal */}
+      {isTeacherOrAdmin && notesModalTest && (
+        <div className="fixed inset-0 z-[100] bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 border-b border-slate-100">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                  <FileText className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="font-bold text-sm text-slate-900 truncate">Revision Notes (PDF)</h3>
+                  <p className="text-[11px] text-slate-500 truncate">{notesModalTest.title}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setNotesModalTest(null)}
+                className="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-xl transition cursor-pointer shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-4 sm:p-5 space-y-4">
+              {notesModalTest.hasRevisionNotes ? (
+                <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-emerald-900 truncate">
+                      {notesModalTest.revisionNotesFileName || 'revision-notes.pdf'}
+                    </p>
+                    {notesModalTest.revisionNotesSizeBytes ? (
+                      <p className="text-[10px] text-emerald-700 font-medium">
+                        {(notesModalTest.revisionNotesSizeBytes / 1024).toFixed(0)} KB · Live for students
+                      </p>
+                    ) : null}
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      disabled={openingNotesId === notesModalTest.id}
+                      onClick={() => handleOpenRevisionNotes(notesModalTest, true)}
+                      className="px-2.5 py-1.5 rounded-lg bg-white border border-emerald-200 text-emerald-700 hover:bg-emerald-100 text-[11px] font-bold transition cursor-pointer flex items-center gap-1"
+                    >
+                      {openingNotesId === notesModalTest.id ? (
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                      ) : (
+                        <Eye className="w-3 h-3" />
+                      )}
+                      <span>View</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={notesDeleting}
+                      onClick={handleDeleteRevisionNotes}
+                      className="px-2.5 py-1.5 rounded-lg bg-white border border-red-200 text-red-600 hover:bg-red-50 text-[11px] font-bold transition cursor-pointer flex items-center gap-1 disabled:opacity-50"
+                    >
+                      {notesDeleting ? <Loader2 className="w-3 h-3 animate-spin" /> : <Trash2 className="w-3 h-3" />}
+                      <span>Remove</span>
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600">
+                  No revision notes PDF uploaded yet. Students will see the <strong>Notes</strong> button in the top-right corner once uploaded.
+                </div>
+              )}
+
+              <div>
+                <input
+                  ref={notesFileInputRef}
+                  type="file"
+                  accept=".pdf,application/pdf"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) handleUploadRevisionNotesFile(f);
+                  }}
+                />
+                <button
+                  type="button"
+                  disabled={notesUploading}
+                  onClick={() => notesFileInputRef.current?.click()}
+                  className="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-sm transition cursor-pointer disabled:opacity-60"
+                >
+                  {notesUploading ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Uploading PDF...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Upload className="w-4 h-4" />
+                      <span>{notesModalTest.hasRevisionNotes ? 'Replace Revision Notes PDF' : 'Upload Revision Notes PDF'}</span>
+                    </>
+                  )}
+                </button>
+                <p className="text-[10px] text-slate-400 text-center mt-1.5">
+                  PDF only · Max 3.2 MB · Opens in new tab for viewing &amp; download
+                </p>
+              </div>
+
+              {notesError && (
+                <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-medium flex items-center gap-1.5">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{notesError}</span>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       <AuthGateModal
         open={Boolean(pendingAuthLaunch)}

@@ -2171,6 +2171,9 @@ export interface OfficialTestItem {
   opensAt?: string | null;
   isTimeLocked?: boolean;
   pendingGradingCount?: number;
+  hasRevisionNotes?: boolean;
+  revisionNotesFileName?: string | null;
+  revisionNotesSizeBytes?: number | null;
   _count?: { answerSheetSubmissions: number };
   createdAt: string;
   creator?: { name: string; email: string };
@@ -2392,6 +2395,69 @@ export async function deleteTestSeriesApi(id: string): Promise<{ success: boolea
     throw new Error(data.error || 'Failed to delete test series.');
   }
   return data;
+}
+
+export async function uploadTestRevisionNotesApi(
+  testId: string,
+  payload: { fileName: string; pdfBase64: string }
+): Promise<{
+  success: boolean;
+  hasRevisionNotes: boolean;
+  revisionNotesFileName: string | null;
+  revisionNotesSizeBytes: number | null;
+}> {
+  const res = await fetch(`${API_BASE}/test-series/${testId}/revision-notes`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getAuthHeaders(),
+    },
+    credentials: 'include',
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.error || 'Failed to upload revision notes PDF.');
+  }
+  return data;
+}
+
+export async function deleteTestRevisionNotesApi(
+  testId: string
+): Promise<{
+  success: boolean;
+  hasRevisionNotes: boolean;
+  revisionNotesFileName: string | null;
+  revisionNotesSizeBytes: number | null;
+}> {
+  const res = await fetch(`${API_BASE}/test-series/${testId}/revision-notes`, {
+    method: 'DELETE',
+    headers: { ...getAuthHeaders() },
+    credentials: 'include',
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.error || 'Failed to delete revision notes PDF.');
+  }
+  return data;
+}
+
+export async function fetchTestRevisionNotesBlobUrlApi(
+  testId: string
+): Promise<{ blobUrl: string }> {
+  const res = await fetch(`${API_BASE}/test-series/${testId}/revision-notes`, {
+    method: 'GET',
+    headers: { ...getAuthHeaders() },
+    credentials: 'include',
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || 'Failed to open revision notes PDF.');
+  }
+  const blob = await res.blob();
+  return {
+    blobUrl: URL.createObjectURL(blob),
+  };
 }
 
 export interface UploadDiagramPayload {

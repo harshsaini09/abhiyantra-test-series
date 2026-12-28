@@ -308,6 +308,13 @@ router.get('/official', async (req: Request, res: Response): Promise<void> => {
           take: 1,
           select: { closesAt: true },
         },
+        revisionNote: {
+          select: {
+            id: true,
+            fileName: true,
+            sizeBytes: true,
+          },
+        },
         ...(isTeacherOrAdmin
           ? {
               _count: {
@@ -346,7 +353,7 @@ router.get('/official', async (req: Request, res: Response): Promise<void> => {
     const currentMs = Date.now();
     const sanitizedTests = tests.map((t: any) => {
       const annClose = t.academicAnnouncements?.[0]?.closesAt || null;
-      const { academicAnnouncements: _omit, ...rest } = t;
+      const { academicAnnouncements: _omit, revisionNote, ...rest } = t;
       return {
         ...rest,
         opensAt: t.opensAt ? t.opensAt.toISOString() : null,
@@ -354,6 +361,9 @@ router.get('/official', async (req: Request, res: Response): Promise<void> => {
         isTimeLocked: !isTeacherOrAdmin && Boolean(t.opensAt && currentMs < t.opensAt.getTime()),
         pendingGradingCount: isTeacherOrAdmin ? pendingGradingMap.get(t.id) || 0 : 0,
         subject: t.subject || inferSubjectFromTitle(t.title, t.examCategory),
+        hasRevisionNotes: Boolean(revisionNote),
+        revisionNotesFileName: revisionNote?.fileName || null,
+        revisionNotesSizeBytes: revisionNote?.sizeBytes ?? null,
       };
     });
 
@@ -1158,6 +1168,178 @@ router.patch('/:id/access', requireTeacherOrAdmin, async (req: AuthenticatedRequ
   } catch (err: any) {
     console.error('Error updating test access level:', err);
     res.status(500).json({ error: err.message || 'Failed to update test access level.' });
+  }
+});
+
+const MAX_REVISION_NOTE_BYTES = Math.floor(3.2 * 1024 * 1024); // 3.2 MB (fits safely inside Vercel 4.5 MB JSON limit)
+
+function sanitizePdfFileName(raw?: string | null): string {
+  const cleaned = String(raw || 'revision-notes.pdf')
+    .replace(/[^a-zA-Z0-9._\-\s()]/g, '_')
+    .trim();
+  const base = cleaned || 'revision-notes.pdf';
+  return base.toLowerCase().endsWith('.pdf') ? base : `${base}.pdf`;
+}
+
+// GET /api/test-series/:id/revision-notes — Stream PDF inline for viewing & download
+router.get('/:id/revision-notes', async (req: Request, res: Response): Promise<void> => {
+  try {
+    if (!isDbConfigured()) {
+      res.status(500).json({ error: 'Database not connected.' });
+      return;
+    }
+
+    const id = String(req.params.id);
+    const decoded = verifyUserToken(req);
+    const user = await resolveLiveAuthUser(decoded);
+    const isTeacherOrAdmin = isStaffUser(user);
+
+    const test = await prisma.publishedTest.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        isOfficial: true,
+        isFree: true,
+        examCategory: true,
+        category: true,
+        revisionNote: true,
+      },
+    });
+
+    if (!test || !test.revisionNote) {
+      res.status(404).json({ error: 'Revision notes PDF not found for this test.' });
+      return;
+    }
+
+    if (!isTeacherOrAdmin) {
+      const isRankPush = test.category === 'RANK_PUSH';
+      const isOther = test.examCategory === 'OTHER';
+      const allowed = isRankPush
+        ? hasRankPushAccess(user)
+        : isOther || Boolean(test.isFree) || hasExamPassAccess(user, test.examCategory);
+      if (!allowed) {
+        res.status(403).json({ error: 'Pro Pass required to view these revision notes.' });
+        return;
+      }
+    }
+
+    const safeName = sanitizePdfFileName(test.revisionNote.fileName);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="${safeName}"`);
+    res.setHeader('Cache-Control', 'private, max-age=300');
+    res.send(Buffer.from(test.revisionNote.pdfData));
+  } catch (err: any) {
+    console.error('Error fetching revision notes PDF:', err);
+    res.status(500).json({ error: err.message || 'Failed to fetch revision notes PDF.' });
+  }
+});
+
+// POST /api/test-series/:id/revision-notes — Upload or replace revision notes PDF (Teacher/Admin)
+router.post('/:id/revision-notes', requireTeacherOrAdmin, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    if (!isDbConfigured()) {
+      res.status(500).json({ error: 'Database not connected.' });
+      return;
+    }
+
+    const id = String(req.params.id);
+    const user = req.user!;
+    const { fileName, pdfBase64 } = (req.body || {}) as { fileName?: string; pdfBase64?: string };
+
+    if (!pdfBase64 || typeof pdfBase64 !== 'string') {
+      res.status(400).json({ error: 'PDF file payload is required.' });
+      return;
+    }
+
+    const test = await prisma.publishedTest.findUnique({
+      where: { id },
+      select: { id: true, isOfficial: true },
+    });
+    if (!test || !test.isOfficial) {
+      res.status(404).json({ error: 'Official test series not found.' });
+      return;
+    }
+
+    const base64Clean = pdfBase64.replace(/^data:application\/pdf;base64,/i, '').trim();
+    const buf = Buffer.from(base64Clean, 'base64');
+
+    if (buf.length === 0) {
+      res.status(400).json({ error: 'Uploaded PDF file is empty.' });
+      return;
+    }
+    if (buf.length > MAX_REVISION_NOTE_BYTES) {
+      res.status(413).json({ error: 'PDF file is too large. Maximum allowed size is 3.2 MB.' });
+      return;
+    }
+    if (buf.subarray(0, 5).toString('ascii') !== '%PDF-') {
+      res.status(400).json({ error: 'Invalid file format. Please upload a valid PDF (.pdf) file.' });
+      return;
+    }
+
+    const safeName = sanitizePdfFileName(fileName);
+
+    const saved = await prisma.testRevisionNote.upsert({
+      where: { publishedTestId: id },
+      create: {
+        publishedTestId: id,
+        fileName: safeName,
+        mimeType: 'application/pdf',
+        sizeBytes: buf.length,
+        pdfData: buf,
+        uploadedById: user.id,
+      },
+      update: {
+        fileName: safeName,
+        mimeType: 'application/pdf',
+        sizeBytes: buf.length,
+        pdfData: buf,
+        uploadedById: user.id,
+      },
+      select: {
+        id: true,
+        fileName: true,
+        sizeBytes: true,
+      },
+    });
+
+    clearOfficialTestsCache();
+
+    res.json({
+      success: true,
+      hasRevisionNotes: true,
+      revisionNotesFileName: saved.fileName,
+      revisionNotesSizeBytes: saved.sizeBytes,
+    });
+  } catch (err: any) {
+    console.error('Error uploading revision notes PDF:', err);
+    res.status(500).json({ error: err.message || 'Failed to upload revision notes PDF.' });
+  }
+});
+
+// DELETE /api/test-series/:id/revision-notes — Remove revision notes PDF (Teacher/Admin)
+router.delete('/:id/revision-notes', requireTeacherOrAdmin, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    if (!isDbConfigured()) {
+      res.status(500).json({ error: 'Database not connected.' });
+      return;
+    }
+
+    const id = String(req.params.id);
+    await prisma.testRevisionNote.deleteMany({
+      where: { publishedTestId: id },
+    });
+
+    clearOfficialTestsCache();
+
+    res.json({
+      success: true,
+      hasRevisionNotes: false,
+      revisionNotesFileName: null,
+      revisionNotesSizeBytes: null,
+    });
+  } catch (err: any) {
+    console.error('Error deleting revision notes PDF:', err);
+    res.status(500).json({ error: err.message || 'Failed to delete revision notes PDF.' });
   }
 });
 

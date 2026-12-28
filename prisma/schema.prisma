@@ -250,6 +250,7 @@ model PublishedTest {
   answerSheetSubmissions AnswerSheetSubmission[]
   academicAnnouncements AcademicAnnouncement[]
   linkedLessons         CourseLesson[]
+  revisionNote          TestRevisionNote?
 
   @@index([creatorId])
   @@index([isOfficial])
@@ -486,5 +487,18 @@ model ChallengeScore {
   createdAt  DateTime @default(now())
 
   @@index([dayKey, track, score(sort: Desc)])
+}
+
+model TestRevisionNote {
+  id              String        @id @default(cuid())
+  publishedTestId String        @unique
+  publishedTest   PublishedTest @relation(fields: [publishedTestId], references: [id], onDelete: Cascade)
+  fileName        String
+  mimeType        String        @default("application/pdf")
+  sizeBytes       Int
+  pdfData         Bytes
+  uploadedById    String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
 }
 
