@@ -3,7 +3,6 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
   Award,
-  BookOpen,
   Calendar,
   ChevronRight,
   Clock,
@@ -1162,8 +1161,8 @@ export const PersonalizedDashboard: React.FC = () => {
               accent="amber"
             />
 
-            {/* Quick 3 Action Tiles */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            {/* Quick Action Tiles */}
+            <div className="grid grid-cols-2 gap-2">
               <Link
                 to="/academics/test-series"
                 onTouchStart={() => prefetchRouteChunk('/academics/test-series')}
@@ -1172,15 +1171,6 @@ export const PersonalizedDashboard: React.FC = () => {
                 <Layers className="w-4 h-4 text-amber-600" />
                 <p className="text-xs sm:text-sm font-black text-slate-900">Board Tests</p>
                 <p className="text-[11px] text-slate-500 truncate">All unit papers</p>
-              </Link>
-              <Link
-                to="/academics/my-tests"
-                onTouchStart={() => prefetchRouteChunk('/academics/my-tests')}
-                className="p-2.5 sm:p-3 rounded-xl sm:rounded-2xl bg-white border border-slate-200 hover:border-amber-300 transition space-y-0.5 min-h-[64px]"
-              >
-                <BookOpen className="w-4 h-4 text-amber-600" />
-                <p className="text-xs sm:text-sm font-black text-slate-900">My Tests</p>
-                <p className="text-[11px] text-slate-500 truncate">Private practice</p>
               </Link>
               <Link
                 to="/academics/report-cards"
@@ -1646,15 +1636,6 @@ export const PersonalizedDashboard: React.FC = () => {
                 <Wrench className="w-4 h-4 text-indigo-600" />
                 <p className="text-xs sm:text-sm font-black text-slate-900">Builder</p>
                 <p className="text-[11px] text-slate-500 truncate">Custom mock</p>
-              </Link>
-              <Link
-                to="/my-personal-tests"
-                onTouchStart={() => prefetchRouteChunk('/my-personal-tests')}
-                className="p-2.5 sm:p-3 rounded-xl sm:rounded-2xl bg-white border border-slate-200 hover:border-indigo-300 transition space-y-0.5"
-              >
-                <BookOpen className="w-4 h-4 text-indigo-600" />
-                <p className="text-xs sm:text-sm font-black text-slate-900">My Tests</p>
-                <p className="text-[11px] text-slate-500 truncate">Personal sets</p>
               </Link>
               <Link
                 to="/report-cards"

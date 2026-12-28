@@ -170,7 +170,6 @@ export default function Navbar({ portalOverride }: NavbarProps) {
       : []),
     { to: '/test-series', label: 'Test Series', shortLabel: 'Series', icon: <Layers className="w-4 h-4" /> },
     { to: '/announcements', label: 'Schedule', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
-    { to: '/my-personal-tests', label: 'My Tests', shortLabel: 'My Tests', icon: <BookOpen className="w-4 h-4" /> },
     { to: '/store', label: 'Store', shortLabel: 'Store', icon: <ShoppingBag className="w-4 h-4 text-emerald-600" /> },
     ...(!isPassUnlocked
       ? [
@@ -188,6 +187,7 @@ export default function Navbar({ portalOverride }: NavbarProps) {
   const facultyCompetitiveLinks = [
     { to: '/question-bank', label: 'Q-Bank', shortLabel: 'Q-Bank', icon: <Database className="w-4 h-4" /> },
     { to: '/custom-builder', label: 'Builder', shortLabel: 'Builder', icon: <Wrench className="w-4 h-4" /> },
+    { to: '/my-personal-tests', label: 'My Tests', shortLabel: 'My Tests', icon: <BookOpen className="w-4 h-4" /> },
   ];
 
   const customBuilderLink = {
@@ -210,7 +210,9 @@ export default function Navbar({ portalOverride }: NavbarProps) {
     { to: '/academics', label: 'Academics', shortLabel: 'Academics', icon: <School className="w-4 h-4" /> },
     { to: '/academics/test-series', label: 'Tests', shortLabel: 'Tests', icon: <Layers className="w-4 h-4" /> },
     { to: '/announcements', label: 'Schedule', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
-    { to: '/academics/my-tests', label: 'My Tests', shortLabel: 'My Tests', icon: <BookOpen className="w-4 h-4" /> },
+    ...(isTeacherOrAdmin
+      ? [{ to: '/academics/my-tests', label: 'My Tests', shortLabel: 'My Tests', icon: <BookOpen className="w-4 h-4" /> }]
+      : []),
     { to: '/academics/report-cards', label: 'Report Cards', shortLabel: 'Reports', icon: <Award className="w-4 h-4" /> },
   ];
 
@@ -317,7 +319,6 @@ export default function Navbar({ portalOverride }: NavbarProps) {
             { to: '/', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
             { to: '/academics/test-series', shortLabel: 'Tests', icon: <Layers className="w-4 h-4" /> },
             { to: '/announcements', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
-            { to: '/academics/my-tests', shortLabel: 'My Tests', icon: <BookOpen className="w-4 h-4" /> },
             { to: '/academics/report-cards', shortLabel: 'Reports', icon: <Award className="w-4 h-4" /> },
           ]
         : studentTrack === 'SKILLS'
@@ -341,7 +342,6 @@ export default function Navbar({ portalOverride }: NavbarProps) {
               { to: '/', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
               { to: '/test-series', shortLabel: 'Series', icon: <Layers className="w-4 h-4" /> },
               { to: '/announcements', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
-              { to: '/my-personal-tests', shortLabel: 'My Tests', icon: <BookOpen className="w-4 h-4" /> },
               { to: '/report-cards', shortLabel: 'Reports', icon: <Award className="w-4 h-4" /> },
             ]
         : [
@@ -356,7 +356,7 @@ export default function Navbar({ portalOverride }: NavbarProps) {
           { to: '/', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
           { to: '/academics/test-series', shortLabel: 'Tests', icon: <Layers className="w-4 h-4" /> },
           { to: '/announcements', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
-          { to: '/academics/my-tests', shortLabel: 'My Tests', icon: <BookOpen className="w-4 h-4" /> },
+          ...(isTeacherOrAdmin ? [{ to: '/academics/my-tests', shortLabel: 'My Tests', icon: <BookOpen className="w-4 h-4" /> }] : []),
           { to: '/academics/report-cards', shortLabel: 'Reports', icon: <Award className="w-4 h-4" /> },
         ]
       : portal === 'SKILLS'
@@ -379,7 +379,7 @@ export default function Navbar({ portalOverride }: NavbarProps) {
           { to: '/', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
           { to: '/test-series', shortLabel: 'Series', icon: <Layers className="w-4 h-4" /> },
           { to: '/announcements', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
-          { to: '/my-personal-tests', shortLabel: 'My Tests', icon: <BookOpen className="w-4 h-4" /> },
+          ...(isTeacherOrAdmin ? [{ to: '/my-personal-tests', shortLabel: 'My Tests', icon: <BookOpen className="w-4 h-4" /> }] : []),
           { to: '/report-cards', shortLabel: 'Reports', icon: <Award className="w-4 h-4" /> },
         ];
 
@@ -443,7 +443,7 @@ export default function Navbar({ portalOverride }: NavbarProps) {
                 ? [
                     { to: '/test-series', label: 'Test Series', icon: <Layers className="w-4 h-4" /> },
                     { to: '/custom-builder', label: 'Custom Builder', icon: <Wrench className="w-4 h-4" /> },
-                    { to: '/my-personal-tests', label: 'My Tests', icon: <BookOpen className="w-4 h-4" /> },
+                    ...(isTeacherOrAdmin ? [{ to: '/my-personal-tests', label: 'My Tests', icon: <BookOpen className="w-4 h-4" /> }] : []),
                     { to: '/report-cards', label: 'Reports', icon: <Award className="w-4 h-4" /> },
                     ...(!isTeacherOrAdmin
                       ? [
@@ -461,7 +461,9 @@ export default function Navbar({ portalOverride }: NavbarProps) {
               ...(showBoardsMore
                 ? [
                     { to: '/academics/test-series', label: 'Board Tests', icon: <School className="w-4 h-4" /> },
-                    { to: '/academics/my-tests', label: isTeacherOrAdmin ? 'Academic Tests & AI Prompt' : 'My Academic Tests', icon: <BookOpen className="w-4 h-4 text-amber-600" /> },
+                    ...(isTeacherOrAdmin
+                      ? [{ to: '/academics/my-tests', label: 'Academic Tests & AI Prompt', icon: <BookOpen className="w-4 h-4 text-amber-600" /> }]
+                      : []),
                     { to: '/academics/report-cards', label: 'Board Reports', icon: <Award className="w-4 h-4 text-amber-600" /> },
                     ...(!showCompMore
                       ? [{ to: '/challenge', label: '60s Challenge Game', icon: <Gamepad2 className="w-4 h-4 text-indigo-600" />, external: true }]
@@ -978,14 +980,16 @@ export default function Navbar({ portalOverride }: NavbarProps) {
                             <Award className="w-4 h-4 text-amber-600" />
                             Academic Report Cards
                           </Link>
-                          <Link
-                            to="/academics/my-tests"
-                            onClick={() => setDropdownOpen(false)}
-                            className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-amber-50 hover:text-amber-700 transition-colors"
-                          >
-                            <BookOpen className="w-4 h-4 text-amber-600" />
-                            My Academic Tests
-                          </Link>
+                          {isTeacherOrAdmin && (
+                            <Link
+                              to="/academics/my-tests"
+                              onClick={() => setDropdownOpen(false)}
+                              className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-amber-50 hover:text-amber-700 transition-colors"
+                            >
+                              <BookOpen className="w-4 h-4 text-amber-600" />
+                              Academic Tests &amp; AI Prompt
+                            </Link>
+                          )}
                         </>
                       )}
 

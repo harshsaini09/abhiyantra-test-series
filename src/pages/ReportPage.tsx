@@ -1162,27 +1162,27 @@ export default function ReportPage() {
                   </>
                 )}
               </button>
+
+              <button
+                disabled={navLoadingAction !== null}
+                onClick={() => navigateWithLoader('upload-another', isAcademics ? '/academics/my-tests' : '/my-personal-tests')}
+                className={`relative overflow-hidden w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 sm:px-6 py-2.5 sm:py-3 border rounded-xl transition-all font-medium shadow-xs text-xs sm:text-sm cursor-pointer ${
+                  navLoadingAction === 'upload-another'
+                    ? 'bg-slate-900 text-white border-slate-900 cursor-wait'
+                    : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                }`}
+              >
+                {navLoadingAction === 'upload-another' ? (
+                  <ActionButtonLoadingContent tone="indigo" label="Opening..." size="xs" />
+                ) : (
+                  <>
+                    <PlusCircle className="w-4 h-4 sm:w-5 sm:h-5" />
+                    <span>Upload Another Test</span>
+                  </>
+                )}
+              </button>
             </>
           )}
-
-          <button
-            disabled={navLoadingAction !== null}
-            onClick={() => navigateWithLoader('upload-another', isAcademics ? '/academics/my-tests' : '/my-personal-tests')}
-            className={`relative overflow-hidden w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 sm:px-6 py-2.5 sm:py-3 border rounded-xl transition-all font-medium shadow-xs text-xs sm:text-sm cursor-pointer ${
-              navLoadingAction === 'upload-another'
-                ? 'bg-slate-900 text-white border-slate-900 cursor-wait'
-                : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
-            }`}
-          >
-            {navLoadingAction === 'upload-another' ? (
-              <ActionButtonLoadingContent tone="indigo" label="Opening..." size="xs" />
-            ) : (
-              <>
-                <PlusCircle className="w-4 h-4 sm:w-5 sm:h-5" />
-                <span>Upload Another Test</span>
-              </>
-            )}
-          </button>
         </section>
       </main>
       {celebratingBadges.length > 0 && (

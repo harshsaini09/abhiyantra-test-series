@@ -2,6 +2,7 @@ import { Component, Suspense, lazy, useEffect, useLayoutEffect, useState, type E
 import { Link, Navigate, Routes, Route, useLocation } from 'react-router-dom';
 import ExamOnboardingModal from './components/ExamOnboardingModal';
 import { RequireAuthView } from './components/AuthGate';
+import { useAuth } from './context/AuthContext';
 import { isLowBandwidthOrSaveData } from './utils/networkCache';
 import { syncLocalReportCardsToCloud } from './utils/api';
 
@@ -71,6 +72,21 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, { hasError: bo
     }
     return this.props.children;
   }
+}
+
+function RequireStaffView({ redirectTo, children }: { redirectTo: string; children: ReactNode }) {
+  const { user, loading } = useAuth();
+  if (loading) return null;
+  const isStaff = Boolean(
+    user &&
+      (user.role === 'ADMIN' ||
+        user.role === 'TEACHER' ||
+        ['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes((user.email || '').toLowerCase()))
+  );
+  if (!isStaff) {
+    return <Navigate to={redirectTo} replace />;
+  }
+  return <>{children}</>;
 }
 
 function NotFoundView() {
@@ -223,8 +239,10 @@ export default function App() {
           <Route
             path="/academics/my-tests"
             element={
-              <RequireAuthView title="Sign in to Access My Academic Tests" backTo="/academics" backLabel="Back to Academics Hub">
-                <MyPersonalTestsPage portalMode="ACADEMICS" />
+              <RequireAuthView title="Sign in to Access Academic Tests" backTo="/academics" backLabel="Back to Academics Hub">
+                <RequireStaffView redirectTo="/academics/test-series">
+                  <MyPersonalTestsPage portalMode="ACADEMICS" />
+                </RequireStaffView>
               </RequireAuthView>
             }
           />
@@ -363,8 +381,10 @@ export default function App() {
           <Route
             path="/my-personal-tests"
             element={
-              <RequireAuthView title="Sign in to Access My Personal Tests" backTo="/" backLabel="Back to Home">
-                <MyPersonalTestsPage portalMode="COMPETITIVE" />
+              <RequireAuthView title="Sign in to Access Tests" backTo="/" backLabel="Back to Home">
+                <RequireStaffView redirectTo="/test-series">
+                  <MyPersonalTestsPage portalMode="COMPETITIVE" />
+                </RequireStaffView>
               </RequireAuthView>
             }
           />
