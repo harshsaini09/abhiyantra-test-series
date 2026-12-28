@@ -28,6 +28,40 @@ function ScrollToTop() {
   return null;
 }
 
+const CHUNK_RELOAD_KEY = 'abhiyantra_chunk_reload_ts';
+
+function isChunkLoadError(error: unknown): boolean {
+  const msg = error instanceof Error ? error.message : String(error ?? '');
+  return (
+    msg.includes('Failed to fetch dynamically imported module') ||
+    msg.includes('Importing a module script failed') ||
+    msg.includes('Loading chunk') ||
+    msg.includes('ChunkLoadError')
+  );
+}
+
+function tryOneTimeChunkReload(): boolean {
+  try {
+    const last = Number(sessionStorage.getItem(CHUNK_RELOAD_KEY) || '0');
+    const now = Date.now();
+    if (!Number.isFinite(last) || now - last > 15_000) {
+      sessionStorage.setItem(CHUNK_RELOAD_KEY, String(now));
+      window.location.reload();
+      return true;
+    }
+  } catch {
+    // Ignore storage errors in private mode
+  }
+  return false;
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('vite:preloadError', (event) => {
+    event.preventDefault();
+    tryOneTimeChunkReload();
+  });
+}
+
 class AppErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean; errorMessage: string }> {
   constructor(props: { children: ReactNode }) {
     super(props);
@@ -40,6 +74,9 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, { hasError: bo
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error('Application boundary caught error:', error, info);
+    if (isChunkLoadError(error)) {
+      tryOneTimeChunkReload();
+    }
   }
 
   render() {

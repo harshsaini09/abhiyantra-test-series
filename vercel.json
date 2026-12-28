@@ -64,7 +64,7 @@
       "destination": "/games/gate-maths/index.html"
     },
     {
-      "source": "/(.*)",
+      "source": "/((?!assets/|students/|diagrams/|api/).*)",
       "destination": "/index.html"
     }
   ]
