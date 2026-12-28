@@ -333,7 +333,7 @@ export default function Navbar({ portalOverride }: NavbarProps) {
         ]
       : [
           { to: '/test-series', shortLabel: 'Series', icon: <Layers className="w-4 h-4" /> },
-          { to: '/custom-builder', shortLabel: 'Builder', icon: <Wrench className="w-4 h-4" /> },
+          { to: '/bloomscroll', shortLabel: 'Bloomscroll', icon: <Flame className="w-4 h-4 text-rose-500" /> },
           { to: '/announcements', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
           { to: '/report-cards', shortLabel: 'Reports', icon: <Award className="w-4 h-4" /> },
         ];
