@@ -2442,6 +2442,10 @@ export async function deleteTestRevisionNotesApi(
   return data;
 }
 
+export function getTestRevisionNotesUrl(testId: string): string {
+  return `${API_BASE}/test-series/${encodeURIComponent(testId)}/revision-notes`;
+}
+
 export async function fetchTestRevisionNotesBlobUrlApi(
   testId: string
 ): Promise<{ blobUrl: string }> {

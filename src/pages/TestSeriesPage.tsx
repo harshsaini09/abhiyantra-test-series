@@ -15,7 +15,7 @@ import {
   toggleOfficialTestAccessApi,
   uploadTestRevisionNotesApi,
   deleteTestRevisionNotesApi,
-  fetchTestRevisionNotesBlobUrlApi,
+  getTestRevisionNotesUrl,
   fetchPricingPlansApi,
   fetchReportCardsApi,
   getCachedOfficialTestSeries,
@@ -385,31 +385,16 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
   const [notesUploading, setNotesUploading] = useState(false);
   const [notesDeleting, setNotesDeleting] = useState(false);
   const [notesError, setNotesError] = useState<string | null>(null);
-  const [openingNotesId, setOpeningNotesId] = useState<string | null>(null);
   const notesFileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const handleOpenRevisionNotes = async (test: OfficialTestItem, hasAccessForTest: boolean) => {
+  const handleOpenRevisionNotes = (test: OfficialTestItem, hasAccessForTest: boolean) => {
     if (!test.hasRevisionNotes) return;
     if (!isTeacherOrAdmin && !hasAccessForTest) {
       setIsPaymentModalOpen(true);
       return;
     }
-    const newTab = window.open('about:blank', '_blank');
-    setOpeningNotesId(test.id);
-    try {
-      const { blobUrl } = await fetchTestRevisionNotesBlobUrlApi(test.id);
-      if (newTab && !newTab.closed) {
-        newTab.location.href = blobUrl;
-      } else {
-        window.open(blobUrl, '_blank', 'noopener,noreferrer');
-      }
-      setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
-    } catch (err: any) {
-      if (newTab && !newTab.closed) newTab.close();
-      alert(err.message || 'Failed to open revision notes PDF.');
-    } finally {
-      setOpeningNotesId(null);
-    }
+    const url = getTestRevisionNotesUrl(test.id);
+    window.open(url, '_blank', 'noopener,noreferrer');
   };
 
   const handleUploadRevisionNotesFile = async (file: File) => {
@@ -2096,7 +2081,6 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                   {!isTeacherOrAdmin && test.hasRevisionNotes && (
                     <button
                       type="button"
-                      disabled={openingNotesId === test.id}
                       onClick={() => handleOpenRevisionNotes(test, canTakeThisTest)}
                       className={`shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-extrabold border transition cursor-pointer inline-flex items-center gap-1 whitespace-nowrap shadow-2xs ${
                         !canTakeThisTest && !isTimeLocked
@@ -2109,9 +2093,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                           : `Open Revision Notes PDF${test.revisionNotesFileName ? `: ${test.revisionNotesFileName}` : ''}`
                       }
                     >
-                      {openingNotesId === test.id ? (
-                        <Loader2 className="w-3 h-3 animate-spin shrink-0" />
-                      ) : !canTakeThisTest && !isTimeLocked ? (
+                      {!canTakeThisTest && !isTimeLocked ? (
                         <Lock className="w-3 h-3 text-amber-600 shrink-0" />
                       ) : (
                         <FileText className="w-3 h-3 text-indigo-600 shrink-0" />
@@ -3882,15 +3864,10 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                   <div className="flex items-center gap-1.5 shrink-0">
                     <button
                       type="button"
-                      disabled={openingNotesId === notesModalTest.id}
                       onClick={() => handleOpenRevisionNotes(notesModalTest, true)}
                       className="px-2.5 py-1.5 rounded-lg bg-white border border-emerald-200 text-emerald-700 hover:bg-emerald-100 text-[11px] font-bold transition cursor-pointer flex items-center gap-1"
                     >
-                      {openingNotesId === notesModalTest.id ? (
-                        <Loader2 className="w-3 h-3 animate-spin" />
-                      ) : (
-                        <Eye className="w-3 h-3" />
-                      )}
+                      <Eye className="w-3 h-3" />
                       <span>View</span>
                     </button>
                     <button

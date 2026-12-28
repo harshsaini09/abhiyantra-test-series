@@ -1184,14 +1184,19 @@ function sanitizePdfFileName(raw?: string | null): string {
 // GET /api/test-series/:id/revision-notes — Stream PDF inline for viewing & download
 router.get('/:id/revision-notes', async (req: Request, res: Response): Promise<void> => {
   try {
-    if (!isDbConfigured()) {
+    if (!isDbConfigured || !prisma) {
       res.status(500).json({ error: 'Database not connected.' });
       return;
     }
 
     const id = String(req.params.id);
-    const decoded = verifyUserToken(req);
-    const user = await resolveLiveAuthUser(decoded);
+    const token =
+      req.cookies?.token ||
+      (req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.slice(7) : null);
+    const user = applyAdminStudentPreview(
+      await resolveLiveAuthUser(token ? verifyUserToken(token) : null),
+      req
+    );
     const isTeacherOrAdmin = isStaffUser(user);
 
     const test = await prisma.publishedTest.findUnique({
@@ -1237,7 +1242,7 @@ router.get('/:id/revision-notes', async (req: Request, res: Response): Promise<v
 // POST /api/test-series/:id/revision-notes — Upload or replace revision notes PDF (Teacher/Admin)
 router.post('/:id/revision-notes', requireTeacherOrAdmin, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
-    if (!isDbConfigured()) {
+    if (!isDbConfigured || !prisma) {
       res.status(500).json({ error: 'Database not connected.' });
       return;
     }
@@ -1319,7 +1324,7 @@ router.post('/:id/revision-notes', requireTeacherOrAdmin, async (req: Authentica
 // DELETE /api/test-series/:id/revision-notes — Remove revision notes PDF (Teacher/Admin)
 router.delete('/:id/revision-notes', requireTeacherOrAdmin, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
-    if (!isDbConfigured()) {
+    if (!isDbConfigured || !prisma) {
       res.status(500).json({ error: 'Database not connected.' });
       return;
     }
