@@ -32,7 +32,6 @@ import {
   Sparkles,
   Clock,
   ShieldCheck,
-  Award,
   Upload,
   Play,
   Trash2,
@@ -1300,37 +1299,37 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
           );
         })()}
 
-      {/* Hero Header */}
-      <section className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white py-5 sm:py-10 px-4 sm:px-6 lg:px-8 border-b border-indigo-900/50 relative overflow-hidden">
+      {/* Compact Hero Header */}
+      <section className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white py-3.5 sm:py-5 px-4 sm:px-6 border-b border-indigo-900/50 relative overflow-hidden">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_30%,rgba(99,102,241,0.2),transparent_60%)] pointer-events-none" />
 
-        <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4 sm:gap-6 relative z-10">
-          <div className="space-y-2 sm:space-y-3 text-center md:text-left max-w-2xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">
+        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-5 relative z-10">
+          <div className="space-y-1 text-center sm:text-left max-w-2xl">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">
               {examFilter === 'JEE_MAINS' ? (
                 <>
-                  <Atom className="w-3.5 h-3.5 text-cyan-400" />
-                  <span>Teacher-Curated JEE Mains 2026/2027 Papers</span>
+                  <Atom className="w-3 h-3 text-cyan-400" />
+                  <span>JEE Mains 2026/2027 · +4 / -1 NTA Pattern</span>
                 </>
               ) : examFilter === 'IIT_JAM' ? (
                 <>
-                  <Sparkles className="w-3.5 h-3.5 text-violet-400" />
-                  <span>Teacher-Curated IIT JAM 2026/2027 Papers</span>
+                  <Sparkles className="w-3 h-3 text-violet-400" />
+                  <span>IIT JAM 2026/2027 · MCQ · MSQ · NAT</span>
                 </>
               ) : examFilter === 'OTHER' ? (
                 <>
-                  <BookOpen className="w-3.5 h-3.5 text-amber-400" />
-                  <span>Class 8th–12th, B.Tech & Custom Exams</span>
+                  <BookOpen className="w-3 h-3 text-amber-400" />
+                  <span>Class 8th–12th, B.Tech &amp; Custom Exams</span>
                 </>
               ) : (
                 <>
-                  <GraduationCap className="w-3.5 h-3.5 text-indigo-400" />
-                  <span>Teacher-Curated GATE 2026/2027 Papers</span>
+                  <GraduationCap className="w-3 h-3 text-indigo-400" />
+                  <span>GATE 2026/2027 · TCS-iON CBT Pattern</span>
                 </>
               )}
             </div>
 
-            <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-white">
+            <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white">
               {examFilter === 'JEE_MAINS'
                 ? 'Official JEE Mains Test Series'
                 : examFilter === 'IIT_JAM'
@@ -1340,69 +1339,40 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                 : 'Official GATE Test Series'}
             </h1>
 
-            <p className="hidden sm:block text-sm sm:text-base text-slate-300 leading-relaxed">
+            <p className="hidden sm:block text-xs sm:text-sm text-slate-300 line-clamp-1">
               {examFilter === 'JEE_MAINS'
-                ? 'Full 75-question mock simulations and subject packs (Physics, Chemistry, Mathematics). Modeled strictly after the NTA CBT interface with +4 / -1 marking and section-wise analysis.'
+                ? 'Authentic NTA CBT mocks, sectional packs, and Class 11–12 chapter tests with detailed solutions.'
                 : examFilter === 'IIT_JAM'
-                ? 'Full 60-question IIT JAM mock simulations (MCQ, MSQ & NAT) and subject packs. Modeled after the official IIT JAM CBT interface with real-time rank and topic-wise analytics.'
+                ? 'Authentic 60-question IIT JAM mocks and subject packs with real-time rank and topic analytics.'
                 : examFilter === 'OTHER'
-                ? 'Dynamic test papers with teacher-defined questions, custom marks per question (1m, 2m, 3m, 5m, 10m), multiple sections, and zero negative marking.'
-                : 'Full-length 65-question mocks and sectional subject packs crafted strictly by IIT & GATE faculty. Experience the identical TCS-iON CBT screen, official marking scheme, and real-time percentile analysis.'}
+                ? 'Dynamic teacher-curated papers with custom marking, multiple sections, and instant feedback.'
+                : 'Authentic 65-question GATE mocks, subject packs, and topic drills with step-by-step solutions.'}
             </p>
-
-            <div className="hidden sm:flex flex-wrap items-center justify-center md:justify-start gap-4 pt-1 text-xs text-slate-300 font-medium">
-              <span className="flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                {examFilter === 'JEE_MAINS'
-                  ? 'Authentic NTA JEE Pattern'
-                  : examFilter === 'IIT_JAM'
-                  ? 'Authentic IIT JAM Pattern'
-                  : examFilter === 'OTHER'
-                  ? 'Dynamic Sectional Pattern'
-                  : 'Authentic GATE IIT Pattern'}
-              </span>
-              <span className="flex items-center gap-1.5">
-                <Clock className="w-4 h-4 text-amber-400" />
-                {examFilter === 'OTHER' ? 'Custom Timer per Paper' : '180-Minute Full Timer'}
-              </span>
-              <span className="flex items-center gap-1.5">
-                <Award className="w-4 h-4 text-indigo-400" />
-                {examFilter === 'JEE_MAINS'
-                  ? 'Physics · Chemistry · Maths'
-                  : examFilter === 'IIT_JAM'
-                  ? 'MCQ · MSQ · NAT Sections'
-                  : examFilter === 'OTHER'
-                  ? 'Board & University Subjects'
-                  : 'DA / AE / CE · Aptitude / Math'}
-              </span>
-            </div>
           </div>
 
           {/* Action CTAs on Hero */}
-          <div className="flex flex-col sm:flex-row md:flex-col gap-3 w-full sm:w-auto shrink-0">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto shrink-0 justify-center">
             {isTeacherOrAdmin && (
               <button
                 onClick={() => setIsUploadModalOpen(true)}
-                className="px-6 py-3.5 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-bold rounded-2xl text-xs sm:text-sm shadow-lg shadow-emerald-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-95"
+                className="px-4 py-2 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-bold rounded-xl text-xs shadow-md shadow-emerald-500/20 transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
               >
-                <Upload className="w-4 h-4" />
-                <span>Upload Test Series (.json)</span>
+                <Upload className="w-3.5 h-3.5" />
+                <span>Upload JSON</span>
               </button>
             )}
-
-
 
             {!isAcademics && (!hasAccess ? (
               <button
                 onClick={() => setIsPaymentModalOpen(true)}
-                className="px-6 py-3.5 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-bold rounded-2xl text-xs sm:text-sm shadow-lg shadow-amber-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-95"
+                className="px-4 py-2 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-bold rounded-xl text-xs shadow-md shadow-amber-500/20 transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
               >
-                <Sparkles className="w-4 h-4" />
+                <Sparkles className="w-3.5 h-3.5" />
                 <span>{examFilter === 'IIT_JAM' ? 'Unlock IIT JAM (₹99 / ₹299)' : 'Unlock All Papers (₹299)'}</span>
               </button>
             ) : (
-              <div className="px-4 py-3 bg-emerald-950/60 border border-emerald-500/30 rounded-2xl text-emerald-300 text-xs font-semibold flex items-center gap-2">
-                <CheckCircle className="w-4 h-4 text-emerald-400" />
+              <div className="px-3 py-1.5 bg-emerald-950/60 border border-emerald-500/30 rounded-xl text-emerald-300 text-xs font-semibold flex items-center gap-1.5">
+                <CheckCircle className="w-3.5 h-3.5 text-emerald-400" />
                 <span>All Official Series Unlocked</span>
               </div>
             ))}
@@ -1411,10 +1381,10 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
       </section>
 
       {/* Main Content Area */}
-      <main className="flex-1 min-w-0 max-w-6xl w-full mx-auto p-3.5 sm:p-6 lg:p-8 space-y-5 sm:space-y-8 overflow-x-hidden">
+      <main className="flex-1 min-w-0 max-w-6xl w-full mx-auto p-3 sm:p-5 space-y-3.5 sm:space-y-4 overflow-x-hidden">
         {/* Filter & Search Bar */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs flex flex-col md:flex-row items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-3 shadow-xs flex flex-col md:flex-row items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
             {/* Exam Badge / Toggle */}
             <div className="flex flex-wrap items-center bg-slate-100 p-1 rounded-xl border border-slate-200 gap-1">
               {isAcademics ? (
@@ -1813,7 +1783,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
               <div
                 id={`test-card-${test.id}`}
                 key={test.id}
-                className={`bg-white rounded-3xl border p-5 sm:p-6 shadow-xs hover:shadow-xl hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between gap-4 relative overflow-hidden ${
+                className={`bg-white rounded-2xl border p-3.5 sm:p-4 shadow-xs hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between gap-2.5 relative overflow-hidden ${
                   isHighlighted
                     ? 'border-emerald-500 ring-2 ring-emerald-500/70 shadow-lg'
                     : isNeedsGradingHighlight
@@ -1823,10 +1793,10 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                     : 'border-slate-200 bg-slate-50/40'
                 }`}
               >
-                <div className="space-y-3.5">
+                <div className="space-y-2">
                   {/* Admin / Faculty Management Toolbar (Dedicated Full-Width Row) */}
                   {isTeacherOrAdmin && (
-                    <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5 pb-2 border-b border-slate-100">
                       <button
                         onClick={() => handleToggleAccess(test.id, Boolean(test.isFree))}
                         disabled={togglingAccessId === test.id}
@@ -1943,36 +1913,27 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
 
                   {/* Title & Description */}
                   <div>
-                    <h3 className="font-bold text-[15px] sm:text-base text-slate-900 tracking-tight leading-snug line-clamp-2">
+                    <h3 className="font-bold text-sm sm:text-[15px] text-slate-900 tracking-tight leading-snug line-clamp-2">
                       {test.title}
                     </h3>
-                    <p className="text-xs text-slate-500 line-clamp-2 mt-1.5 leading-relaxed">
-                      {test.description || `Teacher-prepared official mock paper for All-India ${test.examCategory === 'JEE_MAINS' ? 'JEE Mains' : test.examCategory === 'IIT_JAM' ? 'IIT JAM' : 'GATE'} preparation.`}
+                    <p className="text-[11px] text-slate-500 line-clamp-1 mt-1">
+                      {test.description || `Official mock paper for ${test.examCategory === 'JEE_MAINS' ? 'JEE Mains' : test.examCategory === 'IIT_JAM' ? 'IIT JAM' : 'GATE'} preparation.`}
                     </p>
                   </div>
 
-                  {/* Teacher Info */}
-                  <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-600">
-                    <GraduationCap className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-                    <span className="whitespace-nowrap">Faculty Paper</span>
-                    {test.creator?.name && (
-                      <span className="text-slate-400 truncate">· {test.creator.name}</span>
-                    )}
-                  </div>
-
                   {/* Test Metrics Grid */}
-                  <div className="grid grid-cols-3 divide-x divide-slate-200/80 py-2.5 px-2 bg-slate-50/80 rounded-2xl border border-slate-200/60 text-center">
+                  <div className="grid grid-cols-3 divide-x divide-slate-200/80 py-1.5 px-2 bg-slate-50/80 rounded-xl border border-slate-200/60 text-center">
                     <div className="px-1">
-                      <span className="block text-[10px] text-slate-400 font-semibold uppercase tracking-wider">Questions</span>
-                      <span className="font-bold text-xs sm:text-sm text-slate-800 mt-0.5 block">{test.totalQuestions}</span>
+                      <span className="block text-[9px] text-slate-400 font-semibold uppercase tracking-wider">Questions</span>
+                      <span className="font-bold text-xs text-slate-800 block">{test.totalQuestions}</span>
                     </div>
                     <div className="px-1">
-                      <span className="block text-[10px] text-slate-400 font-semibold uppercase tracking-wider">Total Marks</span>
-                      <span className="font-bold text-xs sm:text-sm text-slate-800 mt-0.5 block">{test.totalMarks}</span>
+                      <span className="block text-[9px] text-slate-400 font-semibold uppercase tracking-wider">Marks</span>
+                      <span className="font-bold text-xs text-slate-800 block">{test.totalMarks}</span>
                     </div>
                     <div className="px-1">
-                      <span className="block text-[10px] text-slate-400 font-semibold uppercase tracking-wider">Duration</span>
-                      <span className="font-bold text-xs sm:text-sm text-slate-800 mt-0.5 block">{test.durationMinutes}m</span>
+                      <span className="block text-[9px] text-slate-400 font-semibold uppercase tracking-wider">Duration</span>
+                      <span className="font-bold text-xs text-slate-800 block">{test.durationMinutes}m</span>
                     </div>
                   </div>
                 </div>
@@ -2045,7 +2006,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                         <button
                           disabled={launchingId === test.id}
                           onClick={() => handleLaunchOfficialTest(test.id, 'exam')}
-                          className={`relative overflow-hidden flex-1 min-w-[130px] py-2.5 sm:py-3 px-4 rounded-2xl text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md shadow-indigo-600/20 transition cursor-pointer disabled:opacity-60 whitespace-nowrap ${
+                          className={`relative overflow-hidden flex-1 min-w-[120px] py-2 px-3.5 rounded-xl text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm shadow-indigo-600/20 transition cursor-pointer disabled:opacity-60 whitespace-nowrap ${
                             launchingAction?.testId === test.id && launchingAction.mode === 'exam'
                               ? 'bg-slate-900 cursor-wait scale-[0.98]'
                               : 'bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800'
@@ -2068,7 +2029,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                                 `${test.examCategory === 'OTHER' ? '/academics/report-cards' : '/report-cards'}?reportId=${encodeURIComponent(matchedReport.id)}`
                               )
                             }
-                            className="py-2.5 sm:py-3 px-3.5 rounded-2xl font-bold text-xs flex items-center justify-center gap-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 transition cursor-pointer whitespace-nowrap"
+                            className="py-2 px-3 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 transition cursor-pointer whitespace-nowrap"
                           >
                             <Eye className="w-3.5 h-3.5 shrink-0" />
                             <span>Inspect</span>
@@ -2077,7 +2038,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                         <button
                           disabled={launchingId === test.id}
                           onClick={() => handleLaunchOfficialTest(test.id, 'practice')}
-                          className={`relative overflow-hidden py-2.5 sm:py-3 px-4 rounded-2xl font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-60 whitespace-nowrap ${
+                          className={`relative overflow-hidden py-2 px-3.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-60 whitespace-nowrap ${
                             launchingAction?.testId === test.id && launchingAction.mode === 'practice'
                               ? 'bg-slate-800 text-white cursor-wait scale-[0.98]'
                               : 'bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-700'
@@ -2462,7 +2423,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                 </div>
               )}
 
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
                 {visibleStreamTests.map(renderTestCard)}
               </div>
             </div>
