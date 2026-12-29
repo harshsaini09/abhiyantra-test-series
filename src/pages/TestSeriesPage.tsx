@@ -226,9 +226,15 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
     setSearchParams(next, { replace: true });
   };
   const examQueryParam = searchParams.get('exam');
-  // Strict portal isolation: Academics only ever uses 'OTHER'; Competitive only uses 'GATE' | 'JEE_MAINS' | 'IIT_JAM' | 'ALL'
+  const hasBothTracks =
+    !isTeacherOrAdmin &&
+    Boolean(user?.academicClass) &&
+    Boolean(user?.targetExam && (user.targetExam === 'GATE' || user.targetExam === 'JEE_MAINS' || user.targetExam === 'IIT_JAM'));
+  // Strict portal isolation: Academics only ever uses 'OTHER'; Competitive uses 'GATE' | 'JEE_MAINS' | 'IIT_JAM' | 'ALL' (plus 'OTHER' for Dual-Track students)
   const [examFilter, setExamFilter] = useState<'GATE' | 'JEE_MAINS' | 'IIT_JAM' | 'OTHER' | 'ALL'>(
     isAcademics
+      ? 'OTHER'
+      : hasBothTracks && examQueryParam === 'OTHER'
       ? 'OTHER'
       : examQueryParam === 'IIT_JAM'
       ? 'IIT_JAM'
@@ -240,28 +246,34 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
       ? 'IIT_JAM'
       : 'GATE'
   );
+  const effectiveAcademics = isAcademics || examFilter === 'OTHER';
   const hasAccess =
     isTeacherOrAdmin ||
+    effectiveAcademics ||
     hasExamPassAccess(user, examFilter === 'ALL' ? (targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : targetExam === 'IIT_JAM' ? 'IIT_JAM' : 'GATE') : examFilter);
 
   useEffect(() => {
     if (isAcademics) {
+      setExamFilter('OTHER');
+    } else if (hasBothTracks && examQueryParam === 'OTHER') {
       setExamFilter('OTHER');
     } else if (examQueryParam === 'IIT_JAM' || examQueryParam === 'JEE_MAINS' || examQueryParam === 'GATE') {
       setExamFilter(examQueryParam);
     } else {
       setExamFilter(targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : targetExam === 'IIT_JAM' ? 'IIT_JAM' : 'GATE');
     }
-  }, [targetExam, isAcademics, examQueryParam]);
+  }, [targetExam, isAcademics, hasBothTracks, examQueryParam]);
 
-  // Guard: If logged-in student is in Competitive portal, lock strictly to their competitive track
+  // Guard: If logged-in student is in Competitive portal, lock strictly to their competitive track (or OTHER for Dual-Track)
   useEffect(() => {
     if (isAcademics) {
       if (examFilter !== 'OTHER') setExamFilter('OTHER');
       return;
     }
     if (examFilter === 'OTHER') {
-      setExamFilter(user?.targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : user?.targetExam === 'IIT_JAM' ? 'IIT_JAM' : 'GATE');
+      if (!hasBothTracks) {
+        setExamFilter(user?.targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : user?.targetExam === 'IIT_JAM' ? 'IIT_JAM' : 'GATE');
+      }
       return;
     }
     if (!isTeacherOrAdmin && user?.targetExam && (user.targetExam === 'GATE' || user.targetExam === 'JEE_MAINS' || user.targetExam === 'IIT_JAM')) {
@@ -269,7 +281,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
         setExamFilter(user.targetExam);
       }
     }
-  }, [examFilter, user, isTeacherOrAdmin, isAcademics]);
+  }, [examFilter, user, isTeacherOrAdmin, isAcademics, hasBothTracks]);
 
   // Tests & loading states (instant SWR hydration from localStorage)
   const [tests, setTests] = useState<OfficialTestItem[]>(() => getCachedOfficialTestSeries(examFilter) || []);
@@ -285,7 +297,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
   const [uploadNowMs, setUploadNowMs] = useState(() => Date.now());
 
   useEffect(() => {
-    if (!user || isTeacherOrAdmin || !isAcademics) {
+    if (!user || isTeacherOrAdmin || (!isAcademics && !hasBothTracks)) {
       setPendingUploadCard(null);
       return;
     }
@@ -743,9 +755,9 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
 
   // Fetch official tests with Stale-While-Revalidate caching
   const loadOfficialTests = async (forceRefresh = false) => {
-    const queryFilter = isAcademics ? 'OTHER' : examFilter === 'ALL' ? 'COMPETITIVE' : examFilter;
+    const queryFilter = effectiveAcademics ? 'OTHER' : examFilter === 'ALL' ? 'COMPETITIVE' : examFilter;
     const queryGatePaper =
-      !isAcademics && examFilter === 'GATE'
+      !effectiveAcademics && examFilter === 'GATE'
         ? isTeacherOrAdmin || !user
           ? gateBranchFilter !== 'ALL'
             ? gateBranchFilter
@@ -794,8 +806,8 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
       return;
     }
     let active = true;
-    const reportCategory = isAcademics ? 'OTHER' : examFilter === 'ALL' ? user.targetExam || 'GATE' : examFilter;
-    const reportScope = isAcademics ? 'ACADEMICS' : 'COMPETITIVE';
+    const reportCategory = effectiveAcademics ? 'OTHER' : examFilter === 'ALL' ? user.targetExam || 'GATE' : examFilter;
+    const reportScope = effectiveAcademics ? 'ACADEMICS' : 'COMPETITIVE';
     fetchReportCardsApi(undefined, reportCategory, reportScope)
       .then((cards) => {
         if (!active || !Array.isArray(cards)) return;
@@ -817,7 +829,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
     return () => {
       active = false;
     };
-  }, [user, isTeacherOrAdmin, isAcademics, examFilter]);
+  }, [user, isTeacherOrAdmin, effectiveAcademics, examFilter]);
 
   useEffect(() => {
     if (!highlightedTestId || loading || tests.length === 0) return;
@@ -1240,7 +1252,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
       const res = await fetchOfficialTestByIdApi(testId);
       if (res && res.test) {
         if (mode === 'practice') {
-          navigate('/test', { state: { testData: res.test, mode: 'practice', portalMode } });
+          navigate('/test', { state: { testData: res.test, mode: 'practice', portalMode: effectiveAcademics ? 'ACADEMICS' : portalMode } });
         } else {
           setQuickStartState({ testData: res.test, mode });
         }
@@ -1270,7 +1282,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
   };
 
   const portalScopedTests = tests.filter((t) =>
-    isAcademics ? t.examCategory === 'OTHER' : t.examCategory !== 'OTHER'
+    effectiveAcademics ? t.examCategory === 'OTHER' : t.examCategory !== 'OTHER'
   );
   const testsWithPendingCount = isTeacherOrAdmin
     ? portalScopedTests.filter((t) => (t.pendingGradingCount || 0) > 0).length
@@ -1284,7 +1296,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
     if (onlyPendingGrading && (t.pendingGradingCount || 0) <= 0) {
       return false;
     }
-    if (isAcademics) {
+    if (effectiveAcademics) {
       if (t.examCategory !== 'OTHER') return false;
       if (!isTeacherOrAdmin && user?.role === 'STUDENT' && user.academicClass) {
         if (t.academicClass && t.academicClass !== 'ALL' && t.academicClass !== user.academicClass) {
@@ -1344,7 +1356,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
 
   // Filtered test items — strictly isolated per portal
   const filteredTests = baseScopedTests
-    .filter((t) => isAcademics || selectedCategory === 'ALL' || t.category === selectedCategory)
+    .filter((t) => effectiveAcademics || selectedCategory === 'ALL' || t.category === selectedCategory)
     .sort((a, b) => {
       if (onlyPendingGrading) {
         return (b.pendingGradingCount || 0) - (a.pendingGradingCount || 0);
@@ -1352,7 +1364,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
       if (a.isFree !== b.isFree) {
         return a.isFree ? -1 : 1;
       }
-      if (isAcademics) {
+      if (effectiveAcademics) {
         const dayMatchA = a.title.match(/\bDay\s+(\d+)\b/i);
         const dayMatchB = b.title.match(/\bDay\s+(\d+)\b/i);
         if (dayMatchA && dayMatchB) {
@@ -1390,7 +1402,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                 </div>
                 <button
                   type="button"
-                  onClick={() => navigate('/academics/report-cards')}
+                  onClick={() => navigate(hasBothTracks ? '/report-cards' : '/academics/report-cards')}
                   className="px-4 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold cursor-pointer shadow-xs"
                 >
                   Resume Answer Sheet Upload &rarr;
@@ -1463,7 +1475,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
               </button>
             )}
 
-            {!isAcademics && (!hasAccess ? (
+            {!effectiveAcademics && (!hasAccess ? (
               <button
                 onClick={() => setIsPaymentModalOpen(true)}
                 className="px-4 py-2 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-bold rounded-xl text-xs shadow-md shadow-amber-500/20 transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
@@ -1485,7 +1497,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
       <main className="flex-1 min-w-0 max-w-6xl w-full mx-auto p-3 sm:p-5 space-y-3.5 sm:space-y-4 overflow-x-hidden">
         {/* Filter & Search Bar */}
         {(() => {
-          const categoryOptions = !isAcademics
+          const categoryOptions = !effectiveAcademics
             ? [
                 { id: 'ALL', label: `All (${categoryCounts.ALL})`, desktopLabel: `All Series (${categoryCounts.ALL})`, count: categoryCounts.ALL },
                 {
@@ -1527,19 +1539,53 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
             setJeeClassTab('ALL');
           };
 
-          const handleExamSelect = (nextExam: 'GATE' | 'IIT_JAM' | 'JEE_MAINS' | 'ALL') => {
+          const handleExamSelect = (nextExam: 'GATE' | 'IIT_JAM' | 'JEE_MAINS' | 'OTHER' | 'ALL') => {
             setExamFilter(nextExam);
-            if (!user && examQueryParam && nextExam !== 'ALL') {
+            if ((!user || hasBothTracks) && examQueryParam && nextExam !== 'ALL') {
               const next = new URLSearchParams(searchParams);
               next.set('exam', nextExam);
               setSearchParams(next, { replace: true });
             }
           };
 
+          const dualCompExam =
+            user?.targetExam === 'IIT_JAM'
+              ? ('IIT_JAM' as const)
+              : user?.targetExam === 'JEE_MAINS'
+              ? ('JEE_MAINS' as const)
+              : ('GATE' as const);
+          const dualCompLabel =
+            dualCompExam === 'IIT_JAM' ? '🔬 IIT JAM' : dualCompExam === 'JEE_MAINS' ? '⚛️ JEE Mains' : '🎓 GATE';
+          const dualBoardLabel = user?.academicClass
+            ? `📚 ${formatAcademicClassLabel(user.academicClass)} Boards`
+            : '📚 Board Tests';
+
           return (
             <div className="bg-white rounded-2xl border border-slate-200/80 p-2.5 sm:p-3 shadow-xs space-y-2 md:space-y-0">
               {/* Mobile Compact Controls (< md): Zero wasted whitespace */}
               <div className="flex flex-col gap-2 md:hidden">
+                {!isAcademics && hasBothTracks && (
+                  <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200 gap-1">
+                    <button
+                      type="button"
+                      onClick={() => handleExamSelect(dualCompExam)}
+                      className={`flex-1 px-2.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                        examFilter !== 'OTHER' ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {dualCompLabel}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleExamSelect('OTHER')}
+                      className={`flex-1 px-2.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                        examFilter === 'OTHER' ? 'bg-amber-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {dualBoardLabel}
+                    </button>
+                  </div>
+                )}
                 {(isTeacherOrAdmin || !user || isAcademics) && (
                   <div className="flex items-center gap-1.5 flex-wrap">
                     {isAcademics ? (
@@ -1606,7 +1652,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                       className="w-full pl-8 pr-2.5 py-1.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-slate-50 focus:bg-white"
                     />
                   </div>
-                  {!isAcademics && categoryOptions.length > 1 && (
+                  {!effectiveAcademics && categoryOptions.length > 1 && (
                     <select
                       aria-label="Filter by category"
                       value={selectedCategory}
@@ -1626,6 +1672,28 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
               {/* Desktop / Tablet Controls (md+): Fast 1-click pills + Search */}
               <div className="hidden md:flex flex-row items-center justify-between gap-2.5">
                 <div className="flex flex-wrap items-center gap-2 min-w-0">
+                  {!isAcademics && hasBothTracks && (
+                    <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200 gap-1">
+                      <button
+                        type="button"
+                        onClick={() => handleExamSelect(dualCompExam)}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                          examFilter !== 'OTHER' ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        {dualCompLabel}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleExamSelect('OTHER')}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                          examFilter === 'OTHER' ? 'bg-amber-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        {dualBoardLabel}
+                      </button>
+                    </div>
+                  )}
                   {isAcademics ? (
                     <div className="px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-600 text-white shadow-xs flex items-center gap-1.5">
                       <BookOpen className="w-3.5 h-3.5" />
@@ -1699,7 +1767,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                     ) : null
                   )}
 
-                  {!isAcademics && (
+                  {!effectiveAcademics && (
                     <div className="flex flex-wrap items-center gap-1.5">
                       {categoryOptions.map((cat) => (
                         <button
@@ -2484,7 +2552,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
             );
           }
 
-          const isJeeView = !isAcademics && examFilter === 'JEE_MAINS';
+          const isJeeView = !effectiveAcademics && examFilter === 'JEE_MAINS';
           const jeeClassCounts = {
             ALL: filteredTests.length,
             CLASS_11: filteredTests.filter((t) => t.academicClass === 'CLASS_11').length,
@@ -2509,7 +2577,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                   (t) => (t.subject || inferSubjectFromTitle(t.title, t.examCategory) || 'General').trim() === activeStreamSubject
                 );
           const streamDoneCount = visibleStreamTests.filter((t) => Boolean(getMatchedReport(t))).length;
-          const streamHeader = isAcademics
+          const streamHeader = effectiveAcademics
             ? {
                 emoji: '📚',
                 title: user?.academicClass ? `${formatAcademicClassLabel(user.academicClass)} Test Series` : 'School & College Test Series',
@@ -3820,7 +3888,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
       <QuickStartSheet
         isOpen={Boolean(quickStartState)}
         testData={quickStartState?.testData || null}
-        portalMode={portalMode}
+        portalMode={effectiveAcademics ? 'ACADEMICS' : portalMode}
         initialMode={quickStartState?.mode || 'exam'}
         onClose={() => setQuickStartState(null)}
       />

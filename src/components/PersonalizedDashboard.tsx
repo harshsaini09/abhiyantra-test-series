@@ -1072,11 +1072,11 @@ export const PersonalizedDashboard: React.FC = () => {
             <NearMissNudges
               gamification={data.gamification}
               leaderboard={leaderboardState}
-              quickPracticePath={tracks.includes('COMPETITIVE') ? '/test-series' : '/academics/tests'}
+              quickPracticePath={tracks.includes('COMPETITIVE') ? '/test-series' : '/academics/test-series'}
             />
             <GamificationStrip
               summary={data.gamification}
-              quickPracticePath={tracks.includes('COMPETITIVE') ? '/test-series' : '/academics/tests'}
+              quickPracticePath={tracks.includes('COMPETITIVE') ? '/test-series' : '/academics/test-series'}
               onUpdated={(next) => setData((prev) => (prev ? { ...prev, gamification: next } : prev))}
             />
             <CountdownAndLeaderboard
@@ -1154,7 +1154,7 @@ export const PersonalizedDashboard: React.FC = () => {
               items={data.boards.announcements}
               nowMs={nowMs}
               isStaff={data.isStaff}
-              testSeriesPath="/academics/test-series"
+              testSeriesPath={shouldShowComp ? '/test-series?exam=OTHER' : '/academics/test-series'}
               browseLabel="Browse Board Tests"
               emptyDescription="There is no scheduled test today or upcoming right now. Practice any past unit test or board mock anytime in Board Tests."
               hasPastAnnouncements={data.boards.hasPastAnnouncements}
@@ -1164,8 +1164,8 @@ export const PersonalizedDashboard: React.FC = () => {
             {/* Quick Action Tiles */}
             <div className="grid grid-cols-2 gap-2">
               <Link
-                to="/academics/test-series"
-                onTouchStart={() => prefetchRouteChunk('/academics/test-series')}
+                to={shouldShowComp ? '/test-series?exam=OTHER' : '/academics/test-series'}
+                onTouchStart={() => prefetchRouteChunk('/test-series')}
                 className="p-2.5 sm:p-3 rounded-xl sm:rounded-2xl bg-white border border-slate-200 hover:border-amber-300 transition space-y-0.5 min-h-[64px]"
               >
                 <Layers className="w-4 h-4 text-amber-600" />
@@ -1173,8 +1173,8 @@ export const PersonalizedDashboard: React.FC = () => {
                 <p className="text-[11px] text-slate-500 truncate">All unit papers</p>
               </Link>
               <Link
-                to="/academics/report-cards"
-                onTouchStart={() => prefetchRouteChunk('/academics/report-cards')}
+                to={shouldShowComp ? '/report-cards' : '/academics/report-cards'}
+                onTouchStart={() => prefetchRouteChunk('/report-cards')}
                 className="p-2.5 sm:p-3 rounded-xl sm:rounded-2xl bg-white border border-slate-200 hover:border-amber-300 transition space-y-0.5 min-h-[64px]"
               >
                 <Award className="w-4 h-4 text-amber-600" />

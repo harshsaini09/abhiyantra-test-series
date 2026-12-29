@@ -42,6 +42,14 @@ import BadgeUnlockCelebrationModal from './BadgeUnlockCelebrationModal';
 import { acknowledgeBadgesApi, fetchGamificationSummaryApi } from '../utils/api';
 import type { BadgeStatus } from '../types';
 
+type NavLinkItem = {
+  to: string;
+  label: string;
+  shortLabel: string;
+  icon: React.ReactNode;
+  external?: boolean;
+};
+
 interface NavbarProps {
   portalOverride?: PortalMode;
 }
@@ -228,32 +236,23 @@ export default function Navbar({ portalOverride }: NavbarProps) {
               ]),
         ];
 
-  const skillsLinks = [
+  const skillsLinks: NavLinkItem[] = [
     { to: '/skills', label: 'Skill Courses', shortLabel: 'Courses', icon: <Code2 className="w-4 h-4 text-emerald-600" /> },
     { to: '/skills/dashboard', label: 'Coding Hub', shortLabel: 'Coding', icon: <FolderGit2 className="w-4 h-4 text-teal-600" /> },
     { to: '/skills/playground', label: 'Python IDE', shortLabel: 'IDE', icon: <Terminal className="w-4 h-4 text-violet-600" /> },
     { to: '/announcements', label: 'Schedule', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4 text-sky-600" /> },
   ];
 
-  const academicsLinks = [
+  const academicsLinks: NavLinkItem[] = [
     { to: '/academics/test-series', label: 'Tests', shortLabel: 'Tests', icon: <Layers className="w-4 h-4 text-indigo-600" /> },
-    { to: '/academics', label: 'Boards', shortLabel: 'Boards', icon: <School className="w-4 h-4 text-amber-600" /> },
     { to: '/announcements', label: 'Schedule', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4 text-sky-600" /> },
     { to: '/academics/report-cards', label: 'Reports', shortLabel: 'Reports', icon: <Award className="w-4 h-4 text-amber-500" /> },
-    ...(isTeacherOrAdmin
-      ? [{ to: '/academics/my-tests', label: 'My Tests', shortLabel: 'My Tests', icon: <BookOpen className="w-4 h-4 text-teal-600" /> }]
-      : []),
+    { to: '/challenge', label: '60s Game', shortLabel: '60s Game', icon: <Gamepad2 className="w-4 h-4 text-violet-600" />, external: true },
   ];
 
-  const teacherBoardsLink = {
-    to: '/academics',
-    label: 'Boards',
-    shortLabel: 'Boards',
-    icon: <School className="w-4 h-4 text-amber-600" />,
-  };
-  const teacherAdminLinks = [
+  const teacherAdminLinks: NavLinkItem[] = [
     { to: '/test-series', label: 'Test Series', shortLabel: 'Series', icon: <Layers className="w-4 h-4 text-indigo-600" /> },
-    teacherBoardsLink,
+    { to: '/academics/test-series', label: 'Board Tests', shortLabel: 'Boards', icon: <School className="w-4 h-4 text-amber-600" /> },
     { to: '/announcements', label: 'Schedule', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4 text-sky-600" /> },
     { to: '/report-cards', label: 'Reports', shortLabel: 'Reports', icon: <Award className="w-4 h-4 text-amber-500" /> },
     { to: '/question-bank', label: 'Question Bank', shortLabel: 'Q-Bank', icon: <Database className="w-4 h-4 text-emerald-600" /> },
@@ -268,11 +267,6 @@ export default function Navbar({ portalOverride }: NavbarProps) {
       ? [{ to: '/admin/payments', label: 'Payments & Users', shortLabel: 'Payments', icon: <ShieldCheck className="w-4 h-4 text-sky-600" /> }]
       : []),
   ];
-  const competitiveNavLinks = isTeacherOrAdmin
-    ? teacherAdminLinks
-    : !user
-    ? guestCompetitiveLinks
-    : competitiveStudentLinks;
 
   const studentNeedsOnboarding = Boolean(
     user && !isTeacherOrAdmin && user.role === 'STUDENT' && !user.hasCompletedTrackOnboarding
@@ -280,45 +274,24 @@ export default function Navbar({ portalOverride }: NavbarProps) {
   const studentTrack = user && !isTeacherOrAdmin ? user.targetExam ?? null : null;
   const studentHasBoards = Boolean(user && !isTeacherOrAdmin && (user.academicClass || studentTrack === 'OTHER'));
   const studentHasComp = Boolean(studentTrack === 'GATE' || studentTrack === 'JEE_MAINS' || studentTrack === 'IIT_JAM');
+  const isSchoolOnly = Boolean(user && !isTeacherOrAdmin && !studentHasComp && (studentTrack === 'OTHER' || studentHasBoards));
+  const isSkillsOnly = Boolean(user && !isTeacherOrAdmin && studentTrack === 'SKILLS');
+  const isDualTrack = Boolean(studentHasBoards && studentHasComp);
 
-  const links =
-    portal === 'HUB'
-      ? isTeacherOrAdmin
-        ? teacherAdminLinks
-        : !user
-        ? guestCompetitiveLinks
-        : studentNeedsOnboarding
-        ? []
-        : studentHasBoards && studentHasComp
-        ? [
-            { to: '/academics/test-series', label: 'Board Tests', shortLabel: 'Boards', icon: <School className="w-4 h-4 text-amber-600" /> },
-            { to: '/test-series', label: competitiveExam === 'JEE_MAINS' ? 'JEE Mocks' : competitiveExam === 'IIT_JAM' ? 'JAM Mocks' : 'GATE Mocks', shortLabel: competitiveExam === 'JEE_MAINS' ? 'JEE' : competitiveExam === 'IIT_JAM' ? 'JAM' : 'GATE', icon: <GraduationCap className="w-4 h-4 text-indigo-600" /> },
-            { to: '/announcements', label: 'Schedule', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4 text-sky-600" /> },
-            { to: '/report-cards', label: 'Reports', shortLabel: 'Reports', icon: <Award className="w-4 h-4 text-amber-500" /> },
-            { to: '/bloomscroll', label: 'Bloomscroll', shortLabel: 'Bloomscroll', icon: <Flame className="w-4 h-4 text-rose-500" /> },
-            ...(competitiveExam === 'IIT_JAM'
-              ? [{ to: '/jam/lectures', label: 'Lectures', shortLabel: 'Lectures', icon: <Video className="w-4 h-4 text-violet-600" /> }]
-              : []),
-            ...(isProPassHolder ? [customBuilderLink] : []),
-            ...(!isPassUnlocked
-              ? [
-                  { to: '/store', label: 'Store', shortLabel: 'Store', icon: <ShoppingBag className="w-4 h-4 text-emerald-600" /> },
-                  passLink,
-                ]
-              : []),
-          ]
-        : studentTrack === 'OTHER' || studentHasBoards
-        ? academicsLinks
-        : studentTrack === 'SKILLS'
-        ? skillsLinks
-        : studentHasComp
-        ? competitiveNavLinks
-        : guestCompetitiveLinks
-      : portal === 'SKILLS'
-      ? skillsLinks
-      : portal === 'ACADEMICS'
-      ? academicsLinks
-      : competitiveNavLinks;
+  // Constant user-locked navbar: never mutates across routes or portalOverride
+  const links: NavLinkItem[] = isTeacherOrAdmin
+    ? teacherAdminLinks
+    : !user
+    ? guestCompetitiveLinks
+    : studentNeedsOnboarding
+    ? []
+    : isSchoolOnly
+    ? academicsLinks
+    : isSkillsOnly
+    ? skillsLinks
+    : studentHasComp
+    ? competitiveStudentLinks
+    : guestCompetitiveLinks;
 
   const isLinkActive = (to: string) => {
     if (to.includes('?')) return `${location.pathname}${location.search}` === to;
@@ -330,10 +303,17 @@ export default function Navbar({ portalOverride }: NavbarProps) {
     if (to === '/academics/test-series' && location.pathname === '/academics/test-series') return true;
     if (to === '/academics/report-cards' && location.pathname === '/academics/report-cards') return true;
     if (to === '/academics/my-tests' && location.pathname === '/academics/my-tests') return true;
+    if (to === '/test-series') {
+      return (
+        location.pathname === '/test-series' ||
+        (isDualTrack && location.pathname === '/academics/test-series')
+      );
+    }
     if (to === '/report-cards') {
       return (
         (location.pathname === '/report-cards' && !location.search) ||
-        (location.pathname === '/report' && portal === 'COMPETITIVE')
+        (isDualTrack && location.pathname === '/academics/report-cards' && !location.search) ||
+        location.pathname === '/report'
       );
     }
     if (location.pathname === to) return true;
@@ -344,25 +324,23 @@ export default function Navbar({ portalOverride }: NavbarProps) {
   const canSwitchCompetitiveTrack =
     portal === 'COMPETITIVE' && (isTeacherOrAdmin || !user);
 
-  const activePillClass =
-    portal === 'SKILLS'
-      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/80 shadow-2xs'
-      : portal === 'ACADEMICS'
-      ? 'bg-amber-50 text-amber-800 border border-amber-200/80 shadow-2xs'
-      : 'bg-indigo-50 text-indigo-700 border border-indigo-200/80 shadow-2xs';
+  const activePillClass = isSkillsOnly
+    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/80 shadow-2xs'
+    : isSchoolOnly
+    ? 'bg-amber-50 text-amber-800 border border-amber-200/80 shadow-2xs'
+    : 'bg-indigo-50 text-indigo-700 border border-indigo-200/80 shadow-2xs';
 
   useEffect(() => {
     setMobileMoreOpen(false);
   }, [location.pathname, location.search]);
 
-  const mobileSourceLinks = links.length > 0 ? links : guestCompetitiveLinks;
-  const mobileBottomLinks: Array<{ to: string; shortLabel: string; icon: React.ReactNode }> =
-    mobileSourceLinks.slice(0, 4);
+  const mobileSourceLinks: NavLinkItem[] = links.length > 0 ? links : guestCompetitiveLinks;
+  const mobileBottomLinks: NavLinkItem[] = mobileSourceLinks.slice(0, 4);
   const mobileOverflowLinks = mobileSourceLinks.slice(4);
 
-  const showCompMore = isTeacherOrAdmin || !user || studentHasComp || portal === 'COMPETITIVE';
-  const showBoardsMore = isTeacherOrAdmin || studentHasBoards || portal === 'ACADEMICS';
-  const showSkillsMore = isTeacherOrAdmin || studentTrack === 'SKILLS' || portal === 'SKILLS';
+  const showCompMore = isTeacherOrAdmin || !user || studentHasComp;
+  const showBoardsMore = isTeacherOrAdmin;
+  const showSkillsMore = isTeacherOrAdmin || isSkillsOnly;
   const showJamMore = isTeacherOrAdmin || (studentHasComp && competitiveExam === 'IIT_JAM');
   const showStoreMore =
     isTeacherOrAdmin ||
@@ -390,17 +368,17 @@ export default function Navbar({ portalOverride }: NavbarProps) {
             : []),
         ]
       : []),
+    ...(isSchoolOnly
+      ? [
+          { to: '/academics/report-cards?tab=mistakes', label: 'Mistake Notebook', icon: <Sparkles className="w-4 h-4 text-rose-500" /> },
+          { to: '/academics/report-cards?tab=bookmarks', label: 'Bookmarks', icon: <BookOpen className="w-4 h-4 text-amber-500" /> },
+        ]
+      : []),
     ...(showBoardsMore
       ? [
-          { to: '/academics/test-series', label: 'Board Tests', icon: <School className="w-4 h-4 text-indigo-600" /> },
-          { to: '/academics', label: 'Boards Hub', icon: <School className="w-4 h-4 text-amber-600" /> },
-          ...(isTeacherOrAdmin
-            ? [{ to: '/academics/my-tests', label: 'Academic Tests & AI Prompt', icon: <BookOpen className="w-4 h-4 text-amber-600" /> }]
-            : []),
+          { to: '/academics/test-series', label: 'Board Tests', icon: <School className="w-4 h-4 text-amber-600" /> },
+          { to: '/academics/my-tests', label: 'Academic Tests & AI Prompt', icon: <BookOpen className="w-4 h-4 text-amber-600" /> },
           { to: '/academics/report-cards', label: 'Board Reports', icon: <Award className="w-4 h-4 text-amber-600" /> },
-          ...(!showCompMore
-            ? [{ to: '/challenge', label: '60s Challenge Game', icon: <Gamepad2 className="w-4 h-4 text-indigo-600" />, external: true }]
-            : []),
         ]
       : []),
     ...(showJamMore
@@ -484,7 +462,20 @@ export default function Navbar({ portalOverride }: NavbarProps) {
                 className="hidden lg:flex flex-1 items-center justify-center gap-1 xl:gap-1.5 min-w-0 px-2"
               >
                 {visibleLinks.map((link) => {
-                  const isActive = isLinkActive(link.to);
+                  const isActive = !link.external && isLinkActive(link.to);
+                  if (link.external) {
+                    return (
+                      <a
+                        key={link.to}
+                        href={link.to}
+                        className="inline-flex items-center gap-1.5 px-2.5 xl:px-3 py-1.5 rounded-xl text-[13px] xl:text-sm font-semibold transition-all whitespace-nowrap shrink-0 border border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100/80"
+                      >
+                        {link.icon}
+                        <span className="xl:hidden">{link.shortLabel}</span>
+                        <span className="hidden xl:inline">{link.label}</span>
+                      </a>
+                    );
+                  }
                   return (
                     <Link
                       key={link.to}
@@ -877,14 +868,16 @@ export default function Navbar({ portalOverride }: NavbarProps) {
                             <Award className="w-4 h-4 text-indigo-600" />
                             My Saved Report Cards
                           </Link>
-                          <Link
-                            to="/my-personal-tests"
-                            onClick={() => setDropdownOpen(false)}
-                            className="flex items-center gap-2.5 px-4 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-50 transition-colors"
-                          >
-                            <Layers className="w-4 h-4 text-indigo-600" />
-                            My Personal Tests
-                          </Link>
+                          {isTeacherOrAdmin && (
+                            <Link
+                              to="/my-personal-tests"
+                              onClick={() => setDropdownOpen(false)}
+                              className="flex items-center gap-2.5 px-4 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-50 transition-colors"
+                            >
+                              <Layers className="w-4 h-4 text-indigo-600" />
+                              My Personal Tests
+                            </Link>
+                          )}
                           {(isTeacherOrAdmin || isProPassHolder) && (
                             <Link
                               to="/custom-builder"
@@ -929,14 +922,6 @@ export default function Navbar({ portalOverride }: NavbarProps) {
 
                       {portal === 'ACADEMICS' && (
                         <>
-                          <Link
-                            to="/academics"
-                            onClick={() => setDropdownOpen(false)}
-                            className="flex items-center gap-2.5 px-4 py-2 text-xs font-semibold text-amber-700 hover:bg-amber-50 transition-colors"
-                          >
-                            <School className="w-4 h-4 text-amber-600" />
-                            School &amp; College Hub
-                          </Link>
                           <Link
                             to="/academics/test-series"
                             onClick={() => setDropdownOpen(false)}
@@ -1190,7 +1175,20 @@ export default function Navbar({ portalOverride }: NavbarProps) {
     >
       <nav aria-label="Mobile Primary Navigation" className="flex items-center justify-between px-1 py-1.5 w-full max-w-full">
         {mobileBottomLinks.map((link) => {
-          const isActive = isLinkActive(link.to);
+          const isActive = !link.external && isLinkActive(link.to);
+          if (link.external) {
+            return (
+              <a
+                key={link.to + link.shortLabel}
+                href={link.to}
+                onClick={() => setMobileMoreOpen(false)}
+                className="flex-1 min-w-0 min-h-[44px] flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold py-1 px-1 rounded-xl transition-colors text-slate-600 hover:text-slate-900"
+              >
+                {link.icon}
+                <span className="truncate max-w-full text-center leading-tight">{link.shortLabel}</span>
+              </a>
+            );
+          }
           return (
             <Link
               key={link.to + link.shortLabel}

@@ -139,8 +139,8 @@ function NotFoundView() {
           <Link to="/" className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700">
             Home
           </Link>
-          <Link to="/academics" className="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-50">
-            Academics
+          <Link to="/academics/test-series" className="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-50">
+            Board Tests
           </Link>
           <Link to="/skills" className="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-50">
             Skill Courses

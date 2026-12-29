@@ -117,15 +117,35 @@ export default function MobileQuickFinder({
     };
   }, [isOpen, isTeacherOrAdmin, user?.id, user?.targetExam, user?.gateSubject, onClose, quickStartData]);
 
+  const isSchoolOnly = !isTeacherOrAdmin && user?.role === 'STUDENT' && user?.targetExam === 'OTHER';
+  const isSkillsOnly = !isTeacherOrAdmin && user?.role === 'STUDENT' && user?.targetExam === 'SKILLS';
+  const hasDualTrack =
+    !isTeacherOrAdmin &&
+    user?.role === 'STUDENT' &&
+    Boolean(user.academicClass) &&
+    Boolean(user.targetExam && user.targetExam !== 'OTHER' && user.targetExam !== 'SKILLS');
+
   const pageShortcuts: QuickDestination[] = useMemo(() => {
     const base: QuickDestination[] = [
-      {
-        title: 'Board & College Tests',
-        subtitle: 'Class 8th–12th & B.Tech unit & full papers',
-        to: '/academics/test-series',
-        badge: 'Academics',
-        kind: 'PAGE',
-      },
+      ...(!hasDualTrack
+        ? [
+            {
+              title: 'Board & College Tests',
+              subtitle: 'Class 8th–12th & B.Tech unit & full papers',
+              to: '/academics/test-series',
+              badge: 'Academics',
+              kind: 'PAGE' as const,
+            },
+          ]
+        : [
+            {
+              title: 'Board & Class Tests',
+              subtitle: 'Switch to Board Tests tab in Test Series',
+              to: '/test-series?exam=OTHER',
+              badge: 'Competitive',
+              kind: 'PAGE' as const,
+            },
+          ]),
       {
         title: 'Upcoming Test Schedule & Notices',
         subtitle: 'Daily test timetable & direct launch',
@@ -134,8 +154,8 @@ export default function MobileQuickFinder({
         kind: 'PAGE',
       },
       {
-        title: 'GATE & JEE Mock Test Series',
-        subtitle: 'Full-length national exam papers',
+        title: hasDualTrack ? 'All Test Series (Mocks + Boards)' : 'GATE & JEE Mock Test Series',
+        subtitle: hasDualTrack ? 'Unified Competitive & Board papers' : 'Full-length national exam papers',
         to: '/test-series',
         badge: 'Competitive',
         kind: 'PAGE',
@@ -155,26 +175,31 @@ export default function MobileQuickFinder({
         kind: 'PAGE',
       },
       {
-        title: 'My Academic Report Cards & Sheet Upload',
+        title: isSchoolOnly ? 'My Academic Report Cards & Sheet Upload' : 'My Report Cards & Sheet Upload',
         subtitle: 'Scores, solutions & 10m answer sheet upload',
-        to: '/academics/report-cards',
+        to: isSchoolOnly ? '/academics/report-cards' : '/report-cards',
         badge: 'Reports',
         kind: 'PAGE',
       },
-      {
-        title: 'Mistake Retest Notebook',
-        subtitle: '1-tap revision of your wrong questions',
-        to: '/report-cards?tab=mistakes',
-        badge: 'Revision',
-        kind: 'PAGE',
-      },
-      {
-        title: 'Competitive Report Cards',
-        subtitle: 'GATE & JEE percentile & analytics',
-        to: '/report-cards',
-        badge: 'Reports',
-        kind: 'PAGE',
-      },
+      ...(isSchoolOnly
+        ? [
+            {
+              title: 'Mistake Retest Notebook',
+              subtitle: '1-tap revision of your wrong questions',
+              to: '/academics/report-cards?tab=mistakes',
+              badge: 'Academics',
+              kind: 'PAGE' as const,
+            },
+          ]
+        : [
+            {
+              title: 'Mistake Retest Notebook',
+              subtitle: '1-tap revision of your wrong questions',
+              to: '/report-cards?tab=mistakes',
+              badge: 'Revision',
+              kind: 'PAGE' as const,
+            },
+          ]),
     ];
     if (isTeacherOrAdmin) {
       base.unshift({
@@ -186,7 +211,7 @@ export default function MobileQuickFinder({
       });
     }
     return base;
-  }, [isTeacherOrAdmin]);
+  }, [isTeacherOrAdmin, isSchoolOnly, hasDualTrack]);
 
   const visibleTests = useMemo(() => {
     return tests.filter((t) => {
@@ -259,17 +284,26 @@ export default function MobileQuickFinder({
   const normalizedQ = query.trim().toLowerCase();
 
   const filteredPages = useMemo(() => {
-    const courseEntries: QuickDestination[] = courses.map((c) => ({
+    const scopedCourses = courses.filter((c) => {
+      if (isTeacherOrAdmin) return true;
+      if (isSchoolOnly) return c.track === 'SCHOOL_COLLEGE';
+      if (isSkillsOnly) return c.track === 'SKILL';
+      return true;
+    });
+    const courseEntries: QuickDestination[] = scopedCourses.map((c) => ({
       title: c.title,
       subtitle: `${c.moduleCount} Modules • ${c.lessonCount} Lessons (${c.category})`,
       to: c.track === 'SCHOOL_COLLEGE' ? `/academics/course/${c.slug}` : `/skills/course/${c.slug}`,
       badge: 'Course',
       kind: 'COURSE',
     }));
-    const scopedPages =
-      !isTeacherOrAdmin && user?.targetExam === 'OTHER'
-        ? pageShortcuts.filter((p) => p.badge !== 'Competitive' && p.badge !== 'Quick Play')
-        : pageShortcuts;
+    const scopedPages = isSchoolOnly
+      ? pageShortcuts.filter((p) => p.badge === 'Academics' || p.badge === 'Schedule' || p.badge === 'Reports')
+      : isSkillsOnly
+      ? pageShortcuts.filter((p) => p.badge === 'Python IDE' || p.badge === 'Schedule')
+      : !isTeacherOrAdmin && !hasDualTrack
+      ? pageShortcuts.filter((p) => p.badge !== 'Academics')
+      : pageShortcuts;
     const merged = [...courseEntries, ...scopedPages];
     if (!normalizedQ) return merged.slice(0, 6);
     return merged.filter(
@@ -278,7 +312,7 @@ export default function MobileQuickFinder({
         p.subtitle.toLowerCase().includes(normalizedQ) ||
         p.badge.toLowerCase().includes(normalizedQ)
     );
-  }, [courses, pageShortcuts, normalizedQ, isTeacherOrAdmin, user?.targetExam]);
+  }, [courses, pageShortcuts, normalizedQ, isTeacherOrAdmin, isSchoolOnly, isSkillsOnly, hasDualTrack]);
 
   const filteredTests = useMemo(() => {
     const list = visibleTests.filter((t) => {
