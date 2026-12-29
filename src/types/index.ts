@@ -261,6 +261,9 @@ export interface PlatformUser {
   subscriptionUntil?: string | null;
   rankPushAccess?: boolean;
   rankPushUntil?: string | null;
+  utmSource?: string | null;
+  utmMedium?: string | null;
+  utmCampaign?: string | null;
   createdAt: string;
   _count?: {
     reportCards: number;
@@ -282,6 +285,9 @@ export interface PaymentRecord {
   adminNote?: string | null;
   createdAt: string;
   verifiedAt?: string | null;
+  utmSource?: string | null;
+  utmMedium?: string | null;
+  utmCampaign?: string | null;
   user?: {
     id: string;
     name: string;
@@ -289,6 +295,9 @@ export interface PaymentRecord {
     avatarUrl?: string | null;
     isSubscribed?: boolean;
     subscriptionUntil?: string | null;
+    utmSource?: string | null;
+    utmMedium?: string | null;
+    utmCampaign?: string | null;
   };
 }
 

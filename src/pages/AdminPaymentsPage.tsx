@@ -16,6 +16,7 @@ import {
   Loader2,
   GraduationCap,
   Sparkles,
+  Megaphone,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -30,7 +31,7 @@ export const AdminPaymentsPage: React.FC = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
 
-  const [activeTab, setActiveTab] = useState<'PAYMENTS' | 'USERS'>('PAYMENTS');
+  const [activeTab, setActiveTab] = useState<'PAYMENTS' | 'USERS' | 'CAMPAIGNS'>('PAYMENTS');
 
   // Payments State
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
@@ -102,7 +103,7 @@ export const AdminPaymentsPage: React.FC = () => {
   }, [isMasterAdmin]);
 
   useEffect(() => {
-    if (isMasterAdmin && activeTab === 'USERS' && usersList.length === 0 && !loadingUsers) {
+    if (isMasterAdmin && (activeTab === 'USERS' || activeTab === 'CAMPAIGNS') && usersList.length === 0 && !loadingUsers) {
       loadUsers();
     }
   }, [isMasterAdmin, activeTab]);
@@ -131,6 +132,51 @@ export const AdminPaymentsPage: React.FC = () => {
       setUpdatingUserId(null);
     }
   };
+
+  const utmCampaignStats = React.useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        key: string;
+        source: string;
+        medium: string;
+        campaign: string;
+        signups: number;
+        purchases: number;
+        revenue: number;
+      }
+    >();
+    const getOrInit = (src?: string | null, med?: string | null, cmp?: string | null) => {
+      const source = (src || '').trim() || '(direct / none)';
+      const medium = (med || '').trim() || '-';
+      const campaign = (cmp || '').trim() || '-';
+      const key = `${source}||${medium}||${campaign}`;
+      let row = map.get(key);
+      if (!row) {
+        row = { key, source, medium, campaign, signups: 0, purchases: 0, revenue: 0 };
+        map.set(key, row);
+      }
+      return row;
+    };
+
+    for (const u of usersList) {
+      if (u.utmSource || u.utmMedium || u.utmCampaign) {
+        getOrInit(u.utmSource, u.utmMedium, u.utmCampaign).signups += 1;
+      }
+    }
+    for (const p of payments) {
+      if (p.status !== 'VERIFIED') continue;
+      const src = p.utmSource || p.user?.utmSource;
+      const med = p.utmMedium || p.user?.utmMedium;
+      const cmp = p.utmCampaign || p.user?.utmCampaign;
+      if (src || med || cmp) {
+        const row = getOrInit(src, med, cmp);
+        row.purchases += 1;
+        row.revenue += p.amount || 0;
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => b.revenue - a.revenue || b.purchases - a.purchases || b.signups - a.signups);
+  }, [usersList, payments]);
 
   if (!isMasterAdmin) {
     return (
@@ -229,12 +275,27 @@ export const AdminPaymentsPage: React.FC = () => {
               }`}
             >
               <Users className="w-3.5 h-3.5" />
-              <span>Users & Roles ({usersList.length})</span>
+              <span>Users &amp; Roles ({usersList.length})</span>
+            </button>
+            <button
+              onClick={() => setActiveTab('CAMPAIGNS')}
+              className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 ${
+                activeTab === 'CAMPAIGNS'
+                  ? 'bg-indigo-600 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+              }`}
+            >
+              <Megaphone className="w-3.5 h-3.5" />
+              <span>UTM Campaigns ({utmCampaignStats.length})</span>
             </button>
             <button
               onClick={() => {
                 if (activeTab === 'PAYMENTS') loadPayments();
-                else loadUsers();
+                else if (activeTab === 'USERS') loadUsers();
+                else {
+                  loadPayments();
+                  loadUsers();
+                }
               }}
               disabled={loading || loadingUsers || isSyncing}
               className="p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-50 rounded-lg transition-all"
@@ -364,6 +425,13 @@ export const AdminPaymentsPage: React.FC = () => {
                                 <div>
                                   <p className="font-bold text-slate-900">{p.user?.name || 'Student'}</p>
                                   <p className="text-[11px] text-slate-500">{p.user?.email || 'N/A'}</p>
+                                  {(p.utmSource || p.user?.utmSource) && (
+                                    <span className="inline-block mt-0.5 px-1.5 py-0.2 rounded bg-indigo-50 border border-indigo-200 text-[10px] font-bold text-indigo-700">
+                                      {p.utmSource || p.user?.utmSource}
+                                      {p.utmMedium || p.user?.utmMedium ? ` / ${p.utmMedium || p.user?.utmMedium}` : ''}
+                                      {p.utmCampaign || p.user?.utmCampaign ? ` (${p.utmCampaign || p.user?.utmCampaign})` : ''}
+                                    </span>
+                                  )}
                                 </div>
                               </div>
                             </td>
@@ -533,6 +601,11 @@ export const AdminPaymentsPage: React.FC = () => {
                                     )}
                                   </p>
                                   <p className="text-[11px] text-slate-500 font-mono">{u.email}</p>
+                                  {u.utmSource && (
+                                    <span className="inline-block mt-0.5 px-1.5 py-0.2 rounded bg-indigo-50 border border-indigo-200 text-[10px] font-bold text-indigo-700">
+                                      UTM: {u.utmSource}{u.utmMedium ? ` / ${u.utmMedium}` : ''}{u.utmCampaign ? ` · ${u.utmCampaign}` : ''}
+                                    </span>
+                                  )}
                                 </div>
                               </div>
                             </td>
@@ -607,6 +680,86 @@ export const AdminPaymentsPage: React.FC = () => {
                           </tr>
                         );
                       })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+        {/* ═══════════ TAB 3: UTM CAMPAIGN ATTRIBUTION ═══════════ */}
+        {activeTab === 'CAMPAIGNS' && (
+          <div className="space-y-6 animate-in fade-in duration-150">
+            <div className="bg-white p-5 rounded-2xl border border-indigo-200 shadow-sm space-y-3">
+              <h2 className="text-sm font-black text-slate-900 flex items-center gap-2">
+                <Megaphone className="w-4 h-4 text-indigo-600" />
+                Ready-to-Use Ad &amp; Reel UTM Offer Links
+              </h2>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                {[
+                  {
+                    label: 'Instagram Reel / Bio Link',
+                    url: 'https://abhiyantra.in/offer?utm_source=instagram&utm_medium=reel&utm_campaign=allaccess_499',
+                  },
+                  {
+                    label: 'YouTube Video / Shorts Link',
+                    url: 'https://abhiyantra.in/offer?utm_source=youtube&utm_medium=video&utm_campaign=allaccess_499',
+                  },
+                ].map((linkItem) => (
+                  <div key={linkItem.label} className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-bold text-slate-800">{linkItem.label}</p>
+                      <p className="text-[11px] font-mono text-indigo-700 truncate">{linkItem.url}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleCopyId(linkItem.url)}
+                      className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 hover:border-indigo-500 text-xs font-bold text-slate-700 shrink-0 cursor-pointer"
+                    >
+                      {copiedId === linkItem.url ? 'Copied!' : 'Copy'}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+              {loadingUsers || loading ? (
+                <div className="text-center py-14 text-slate-400 flex items-center justify-center gap-2">
+                  <Loader2 className="w-5 h-5 animate-spin text-indigo-600" />
+                  <span>Loading campaign attribution...</span>
+                </div>
+              ) : utmCampaignStats.length === 0 ? (
+                <div className="text-center py-14 px-4 space-y-1.5">
+                  <p className="text-sm font-bold text-slate-700">No UTM signups or purchases recorded yet</p>
+                  <p className="text-xs text-slate-500">
+                    Share links with ?utm_source=...&amp;utm_medium=...&amp;utm_campaign=... to track signups and Razorpay conversions here.
+                  </p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs text-slate-600">
+                    <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                      <tr>
+                        <th className="py-3 px-4">Source</th>
+                        <th className="py-3 px-4">Medium</th>
+                        <th className="py-3 px-4">Campaign</th>
+                        <th className="py-3 px-4">Signups</th>
+                        <th className="py-3 px-4">Verified Purchases</th>
+                        <th className="py-3 px-4">Revenue</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {utmCampaignStats.map((row) => (
+                        <tr key={row.key} className="hover:bg-slate-50/80 transition-colors">
+                          <td className="py-3.5 px-4 font-bold text-slate-900">{row.source}</td>
+                          <td className="py-3.5 px-4 font-medium text-slate-700">{row.medium}</td>
+                          <td className="py-3.5 px-4 font-mono text-indigo-700">{row.campaign}</td>
+                          <td className="py-3.5 px-4 font-bold text-slate-800">{row.signups}</td>
+                          <td className="py-3.5 px-4 font-bold text-emerald-700">{row.purchases}</td>
+                          <td className="py-3.5 px-4 font-black text-slate-900">₹{row.revenue.toLocaleString('en-IN')}</td>
+                        </tr>
+                      ))}
                     </tbody>
                   </table>
                 </div>

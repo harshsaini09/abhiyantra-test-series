@@ -359,7 +359,11 @@ export async function requireTeacherOrAdmin(req: AuthenticatedRequest, res: Resp
 // ─── 1. Google OAuth Sign-In / Token Verification ───
 router.post('/google', async (req: Request, res: Response): Promise<void> => {
   try {
-    const { credential } = req.body;
+    const { credential, utmSource, utmMedium, utmCampaign } = req.body || {};
+    const cleanUtm = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 100) : null);
+    const reqUtmSource = cleanUtm(utmSource);
+    const reqUtmMedium = cleanUtm(utmMedium);
+    const reqUtmCampaign = cleanUtm(utmCampaign);
     if (!credential) {
       res.status(400).json({ error: 'Missing Google credential.' });
       return;
@@ -406,6 +410,13 @@ router.post('/google', async (req: Request, res: Response): Promise<void> => {
 
     if (isDbConfigured && prisma) {
       try {
+        const existingUtm = await prisma.user.findUnique({
+          where: { email },
+          select: { utmSource: true, utmMedium: true, utmCampaign: true },
+        });
+        const shouldBackfillUtm = Boolean(
+          existingUtm && !existingUtm.utmSource && (reqUtmSource || reqUtmMedium || reqUtmCampaign)
+        );
         const dbUser = await prisma.user.upsert({
           where: { email },
           update: {
@@ -413,6 +424,13 @@ router.post('/google', async (req: Request, res: Response): Promise<void> => {
             avatarUrl,
             googleId,
             ...(isAdminUser ? { role: 'ADMIN' } : {}),
+            ...(shouldBackfillUtm
+              ? {
+                  utmSource: reqUtmSource,
+                  utmMedium: reqUtmMedium,
+                  utmCampaign: reqUtmCampaign,
+                }
+              : {}),
           },
           create: {
             googleId,
@@ -420,6 +438,9 @@ router.post('/google', async (req: Request, res: Response): Promise<void> => {
             name,
             avatarUrl,
             role: isAdminUser ? 'ADMIN' : 'STUDENT',
+            utmSource: reqUtmSource,
+            utmMedium: reqUtmMedium,
+            utmCampaign: reqUtmCampaign,
           },
         });
         const isSubActive = Boolean(
@@ -924,6 +945,9 @@ router.get('/admin/users', requireAdmin, async (_req: AuthenticatedRequest, res:
         isSubscribed: true,
         subscriptionTier: true,
         subscriptionUntil: true,
+        utmSource: true,
+        utmMedium: true,
+        utmCampaign: true,
         createdAt: true,
         _count: {
           select: {

@@ -19,6 +19,7 @@ import {
   verifyRazorpayPaymentApi,
 } from '../utils/api';
 import { getTierExamScope, hasExamPassAccess, hasJamLecturesAccess } from '../utils/passAccess';
+import { getStoredUtm } from '../utils/utm';
 import type { PricingPlan } from '../types';
 
 function loadRazorpayCheckoutScript(): Promise<void> {
@@ -202,10 +203,12 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
       }
 
       // 2. Call backend order creation endpoint
+      const utm = getStoredUtm();
       const orderData = await createRazorpayOrderApi(amountInPaise, `rcpt_${Date.now()}`, {
         planId: plan.id,
         planName: plan.name,
         userEmail: user.email,
+        ...(utm || {}),
       });
 
       const keyId =
@@ -246,6 +249,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
               amount: plan.price,
               userEmail: user.email,
               userName: user.name,
+              ...(utm || {}),
             });
 
             setVerifiedPaymentId(response.razorpay_payment_id || verifyRes.payment_id || '');

@@ -181,7 +181,11 @@ export async function handleVerifyPayment(req: AuthenticatedRequest, res: Respon
       razorpay_payment_id,
       razorpay_signature,
       planId,
+      utmSource,
+      utmMedium,
+      utmCampaign,
     } = req.body || {};
+    const cleanUtm = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 100) : null);
 
     // Check missing required fields
     if (
@@ -336,11 +340,22 @@ export async function handleVerifyPayment(req: AuthenticatedRequest, res: Respon
         subscriptionUntilIso = refreshedUser?.subscriptionUntil?.toISOString();
       }
 
+      const dbUserUtm = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { utmSource: true, utmMedium: true, utmCampaign: true },
+      });
+      const resolvedUtmSource = cleanUtm(utmSource) || cleanUtm(pDetails.notes?.utmSource) || dbUserUtm?.utmSource || null;
+      const resolvedUtmMedium = cleanUtm(utmMedium) || cleanUtm(pDetails.notes?.utmMedium) || dbUserUtm?.utmMedium || null;
+      const resolvedUtmCampaign = cleanUtm(utmCampaign) || cleanUtm(pDetails.notes?.utmCampaign) || dbUserUtm?.utmCampaign || null;
+
       await prisma.paymentRecord.upsert({
         where: { utrNumber: razorpay_payment_id },
         update: {
           status: 'VERIFIED',
           verifiedAt: new Date(),
+          ...(resolvedUtmSource ? { utmSource: resolvedUtmSource } : {}),
+          ...(resolvedUtmMedium ? { utmMedium: resolvedUtmMedium } : {}),
+          ...(resolvedUtmCampaign ? { utmCampaign: resolvedUtmCampaign } : {}),
         },
         create: {
           userId,
@@ -352,6 +367,9 @@ export async function handleVerifyPayment(req: AuthenticatedRequest, res: Respon
           status: 'VERIFIED',
           verifiedAt: new Date(),
           adminNote: `Order: ${razorpay_order_id}`,
+          utmSource: resolvedUtmSource,
+          utmMedium: resolvedUtmMedium,
+          utmCampaign: resolvedUtmCampaign,
         },
       });
     }
@@ -438,6 +456,9 @@ export async function handleSyncRazorpay(req: AuthenticatedRequest, res: Respons
         const userId = await ensureUserAndActivateSub(email, name, planId);
 
         if (userId) {
+          const syncUtmSource = typeof p.notes?.utmSource === 'string' && p.notes.utmSource.trim() ? p.notes.utmSource.trim().slice(0, 100) : null;
+          const syncUtmMedium = typeof p.notes?.utmMedium === 'string' && p.notes.utmMedium.trim() ? p.notes.utmMedium.trim().slice(0, 100) : null;
+          const syncUtmCampaign = typeof p.notes?.utmCampaign === 'string' && p.notes.utmCampaign.trim() ? p.notes.utmCampaign.trim().slice(0, 100) : null;
           await prisma.paymentRecord.upsert({
             where: { utrNumber: paymentId },
             update: {
@@ -454,6 +475,9 @@ export async function handleSyncRazorpay(req: AuthenticatedRequest, res: Respons
               status: 'VERIFIED',
               verifiedAt: new Date((p.created_at || Date.now() / 1000) * 1000),
               adminNote: `Order: ${p.order_id || 'N/A'} (Auto-Synced)`,
+              utmSource: syncUtmSource,
+              utmMedium: syncUtmMedium,
+              utmCampaign: syncUtmCampaign,
             },
           });
 

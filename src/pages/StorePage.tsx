@@ -32,7 +32,7 @@ interface StoreCatalogItem {
   openLabel: string;
 }
 
-export default function StorePage() {
+export default function StorePage({ highlightOffer = false }: { highlightOffer?: boolean }) {
   const { user, refreshUser } = useAuth();
   const [selectedPlan, setSelectedPlan] = useState<PricingPlan | null>(null);
   const [isPaymentOpen, setIsPaymentOpen] = useState(false);
@@ -55,8 +55,8 @@ export default function StorePage() {
         id: 'complete-pro-pass',
         name: 'All-Access Complete Pro Pass (All Exams)',
         price: 499,
-        originalPrice: 1999,
-        discountBadge: '75% OFF · Best Value',
+        originalPrice: 1499,
+        discountBadge: '80% OFF · Best Value',
         durationDays: 365,
         popular: true,
         features: [
@@ -258,8 +258,64 @@ export default function StorePage() {
       <Navbar />
 
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-8">
+        {/* All-Access Offer Banner (Synced with Ad Copy: ₹499, ₹1,499 Anchor, 80% OFF) */}
+        <section className="rounded-3xl bg-gradient-to-r from-indigo-700 via-purple-700 to-rose-600 text-white p-5 sm:p-7 shadow-xl border border-indigo-400/30 relative overflow-hidden">
+          <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-6">
+            <div className="space-y-2 max-w-2xl">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400 text-slate-950 text-[11px] font-black uppercase tracking-wider shadow-xs">
+                  <Sparkles className="w-3.5 h-3.5" />
+                  80% OFF · Limited Time Offer
+                </span>
+                {highlightOffer && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/15 border border-white/25 text-[11px] font-bold text-white">
+                    Official Reel Offer
+                  </span>
+                )}
+              </div>
+              <h2 className="text-xl sm:text-3xl font-black tracking-tight leading-tight">
+                All-Access Pro Pass at{' '}
+                <span className="text-amber-300">₹499</span>{' '}
+                <span className="text-base sm:text-xl font-bold text-white/70 line-through">₹1,499</span>
+              </h2>
+              <p className="text-xs sm:text-sm text-indigo-100 leading-relaxed font-medium">
+                1 Year All-Access across GATE, JEE Main &amp; Adv, IIT JAM, Class 12 PCM &amp; Class 10 +{' '}
+                <strong className="text-white">FREE Daily Practice Tests &amp; Revision Games</strong>.
+              </p>
+            </div>
+
+            <div className="flex flex-col sm:flex-row md:flex-col gap-2.5 shrink-0 w-full md:w-auto">
+              {ownsAllAccess ? (
+                <Link
+                  to="/test-series"
+                  className="w-full md:min-w-[220px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs sm:text-sm font-black shadow-lg transition"
+                >
+                  <span>Open All-Access Portal</span>
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => handleBuy(items[0].plan)}
+                  className="w-full md:min-w-[220px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs sm:text-sm font-black shadow-lg transition cursor-pointer active:scale-[0.98]"
+                >
+                  <span>Unlock All-Access — ₹499</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              )}
+              <Link
+                to="/test-series"
+                className="w-full md:min-w-[220px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-bold transition"
+              >
+                <span>Try FREE Daily Practice &amp; Games</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+          </div>
+        </section>
+
         {/* Hero */}
-        <section className="rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-6 sm:p-10 shadow-xl relative overflow-hidden">
+        <section className="rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-5 sm:p-8 shadow-lg relative overflow-hidden">
           <div className="relative z-10 max-w-2xl space-y-3">
             <div className="flex flex-wrap items-center gap-2">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-extrabold uppercase tracking-wider text-amber-300">

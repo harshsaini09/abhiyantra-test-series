@@ -25,6 +25,7 @@ import {
   invalidateMemoryCachePrefix,
   removeLocalSwrPrefix,
 } from './networkCache';
+import { getStoredUtm } from './utm';
 
 const API_BASE = '/api';
 const LOCAL_STORAGE_KEY = 'abhiyantra-local-question-bank';
@@ -728,11 +729,15 @@ export async function fetchCurrentUser(): Promise<UserProfile | null> {
 
 export async function loginWithGoogleApi(credential: string): Promise<UserProfile | null> {
   try {
+    const utm = getStoredUtm();
     const res = await fetch(`${API_BASE}/auth/google`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
-      body: JSON.stringify({ credential }),
+      body: JSON.stringify({
+        credential,
+        ...(utm || {}),
+      }),
     });
 
     if (res.ok) {
@@ -1789,8 +1794,8 @@ export async function fetchPricingPlansApi(examCategory?: 'GATE' | 'JEE_MAINS' |
           id: 'complete-pro-pass',
           name: 'All-Access Complete Pro Pass (All Exams)',
           price: 499,
-          originalPrice: 1999,
-          discountBadge: '75% OFF · Best Value',
+          originalPrice: 1499,
+          discountBadge: '80% OFF · Best Value',
           durationDays: 365,
           popular: true,
           features: [

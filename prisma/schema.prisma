@@ -31,6 +31,9 @@ model User {
   rankPushAccess    Boolean         @default(false)
   rankPushUntil     DateTime?
   githubStudentRepo String?         // Organized private repo slug in GITHUB_STUDENTS_ORG (e.g. "rahul-sharma-a8f2")
+  utmSource         String?
+  utmMedium         String?
+  utmCampaign       String?
   payments          PaymentRecord[]
   reportCards ReportCard[]
   mistakes    MistakeEntry[]
@@ -82,10 +85,14 @@ model PaymentRecord {
   adminNote       String?
   createdAt       DateTime  @default(now())
   verifiedAt      DateTime?
+  utmSource       String?
+  utmMedium       String?
+  utmCampaign     String?
 
   @@index([userId])
   @@index([utrNumber])
   @@index([status])
+  @@index([utmSource])
 }
 
 model ReportCard {

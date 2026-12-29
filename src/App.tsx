@@ -5,6 +5,15 @@ import { RequireAuthView } from './components/AuthGate';
 import { useAuth } from './context/AuthContext';
 import { isLowBandwidthOrSaveData } from './utils/networkCache';
 import { syncLocalReportCardsToCloud } from './utils/api';
+import { captureUtmFromUrl } from './utils/utm';
+
+function UtmTracker() {
+  const { search, pathname } = useLocation();
+  useEffect(() => {
+    captureUtmFromUrl(search, pathname);
+  }, [search, pathname]);
+  return null;
+}
 
 function ScrollToTop() {
   const { pathname, hash } = useLocation();
@@ -197,7 +206,7 @@ export function prefetchRouteChunk(path: string) {
   else if (path.startsWith('/custom-builder') || path === '/builder') void import('./pages/CustomTestBuilderPage');
   else if (path.startsWith('/report-cards')) void import('./pages/ReportCardsPage');
   else if (path.startsWith('/pricing')) void import('./pages/PricingPage');
-  else if (path.startsWith('/store')) void import('./pages/StorePage');
+  else if (path.startsWith('/store') || path.startsWith('/offer')) void import('./pages/StorePage');
   else if (path.startsWith('/ranks')) void import('./pages/RankJourneyPage');
   else if (path.startsWith('/settings')) void import('./pages/SettingsPage');
 }
@@ -252,6 +261,7 @@ export default function App() {
   return (
     <div className="min-h-screen bg-slate-50 w-full max-w-full overflow-x-clip">
       <ScrollToTop />
+      <UtmTracker />
       <NetworkResilienceBar />
       <AppErrorBoundary>
         <ExamOnboardingModal />
@@ -397,6 +407,7 @@ export default function App() {
           />
           <Route path="/pricing" element={<PricingPage />} />
           <Route path="/store" element={<StorePage />} />
+          <Route path="/offer" element={<StorePage highlightOffer />} />
           <Route path="/ranks" element={<RankJourneyPage />} />
           <Route
             path="/settings"

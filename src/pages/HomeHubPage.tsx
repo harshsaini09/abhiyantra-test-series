@@ -370,7 +370,49 @@ export default function HomeHubPage() {
       </section>
 
       {/* 3 Core Vertical Sections */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-3.5 sm:px-6 py-5 sm:py-8 space-y-6 sm:space-y-8">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-3.5 sm:px-6 py-5 sm:py-8 space-y-5 sm:space-y-7">
+        {/* All-Access Offer Banner (Synced with Ad Copy: ₹499, ₹1,499 Anchor, 80% OFF) */}
+        <section className="rounded-2xl sm:rounded-3xl bg-gradient-to-r from-indigo-700 via-purple-700 to-rose-600 text-white p-4 sm:p-6 shadow-md border border-indigo-400/30">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-5">
+            <div className="space-y-1.5 min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] sm:text-[11px] font-black uppercase tracking-wider">
+                  <Sparkles className="w-3 h-3" />
+                  80% OFF · All-Access Offer
+                </span>
+                <span className="text-[11px] font-bold text-indigo-100">
+                  + FREE Daily Practice &amp; Games
+                </span>
+              </div>
+              <h2 className="text-lg sm:text-2xl font-black tracking-tight">
+                All-Access Pro Pass at <span className="text-amber-300">₹499</span>{' '}
+                <span className="text-sm sm:text-base font-bold text-white/70 line-through">₹1,499</span>
+              </h2>
+              <p className="text-xs text-indigo-100/95">
+                Unlock GATE, JEE Main + Adv, IIT JAM &amp; Class 10/12 Boards for 1 Full Year.
+              </p>
+            </div>
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
+              <Link
+                to="/offer"
+                onMouseEnter={() => prefetchRouteChunk('/offer')}
+                onTouchStart={() => prefetchRouteChunk('/offer')}
+                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-4 sm:px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs sm:text-sm font-black shadow-sm transition whitespace-nowrap"
+              >
+                <span>Grab ₹499 Offer</span>
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+              <Link
+                to="/test-series"
+                onMouseEnter={() => prefetchRouteChunk('/test-series')}
+                className="inline-flex items-center justify-center gap-1 px-3.5 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-bold transition whitespace-nowrap"
+              >
+                <span>Free Practice</span>
+              </Link>
+            </div>
+          </div>
+        </section>
+
         <GamesForExamSection />
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-5 items-stretch">
           {/* PILLAR 1: Competitive Exams / Test Series */}
