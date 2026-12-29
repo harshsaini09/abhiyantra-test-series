@@ -147,13 +147,11 @@ export default function Navbar({ portalOverride }: NavbarProps) {
     const updateCapacity = () => {
       const w = el.clientWidth;
       if (w <= 0) return;
-      // Reserve ~104px for "More" button when overflowing; keep iPad (< 1280px) to max 4 front links + More
+      // Reserve ~104px for "More" button (always present via Settings/extras); keep iPad (< 1280px) to max 4 front links + More
       const isXl = window.innerWidth >= 1280;
       const slotPx = isXl ? 126 : 118;
-      const capacityWithoutMore = Math.floor(w / slotPx);
       const capacityWithMore = Math.max(2, Math.floor((w - 104) / slotPx));
-      const rawMax = capacityWithoutMore >= 7 ? capacityWithoutMore : capacityWithMore;
-      setMaxNavLinks(isXl ? rawMax : Math.min(4, rawMax));
+      setMaxNavLinks(isXl ? capacityWithMore : Math.min(4, capacityWithMore));
     };
     updateCapacity();
     if (typeof ResizeObserver !== 'undefined') {
@@ -201,7 +199,12 @@ export default function Navbar({ portalOverride }: NavbarProps) {
           { to: '/report-cards', label: 'Reports', shortLabel: 'Reports', icon: <Award className="w-4 h-4 text-amber-500" /> },
           { to: '/bloomscroll', label: 'Bloomscroll', shortLabel: 'Bloomscroll', icon: <Flame className="w-4 h-4 text-rose-500" /> },
           ...(isProPassHolder
-            ? [customBuilderLink]
+            ? [
+                customBuilderLink,
+                ...(!hasJamCombo
+                  ? [{ to: '/store', label: 'Store', shortLabel: 'Store', icon: <ShoppingBag className="w-4 h-4 text-emerald-600" /> }]
+                  : []),
+              ]
             : [
                 { to: '/store', label: 'Store', shortLabel: 'Store', icon: <ShoppingBag className="w-4 h-4 text-emerald-600" /> },
                 ...(!isPassUnlocked ? [passLink] : []),
@@ -248,21 +251,25 @@ export default function Navbar({ portalOverride }: NavbarProps) {
     shortLabel: 'Boards',
     icon: <School className="w-4 h-4 text-amber-600" />,
   };
+  const teacherAdminLinks = [
+    { to: '/test-series', label: 'Test Series', shortLabel: 'Series', icon: <Layers className="w-4 h-4 text-indigo-600" /> },
+    teacherBoardsLink,
+    { to: '/announcements', label: 'Schedule', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4 text-sky-600" /> },
+    { to: '/report-cards', label: 'Reports', shortLabel: 'Reports', icon: <Award className="w-4 h-4 text-amber-500" /> },
+    { to: '/question-bank', label: 'Question Bank', shortLabel: 'Q-Bank', icon: <Database className="w-4 h-4 text-emerald-600" /> },
+    { to: '/my-personal-tests', label: 'My Tests', shortLabel: 'My Tests', icon: <BookOpen className="w-4 h-4 text-teal-600" /> },
+    { to: '/custom-builder', label: 'Builder', shortLabel: 'Builder', icon: <Wrench className="w-4 h-4 text-violet-600" /> },
+    ...(competitiveExam === 'IIT_JAM'
+      ? [{ to: '/jam/lectures', label: 'Lectures', shortLabel: 'Lectures', icon: <Video className="w-4 h-4 text-violet-600" /> }]
+      : []),
+    { to: '/bloomscroll', label: 'Bloomscroll', shortLabel: 'Bloomscroll', icon: <Flame className="w-4 h-4 text-rose-500" /> },
+    { to: '/store', label: 'Store', shortLabel: 'Store', icon: <ShoppingBag className="w-4 h-4 text-emerald-600" /> },
+    ...(isMasterAdmin
+      ? [{ to: '/admin/payments', label: 'Payments & Users', shortLabel: 'Payments', icon: <ShieldCheck className="w-4 h-4 text-sky-600" /> }]
+      : []),
+  ];
   const competitiveNavLinks = isTeacherOrAdmin
-    ? [
-        { to: '/test-series', label: 'Test Series', shortLabel: 'Series', icon: <Layers className="w-4 h-4 text-indigo-600" /> },
-        teacherBoardsLink,
-        { to: '/announcements', label: 'Schedule', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4 text-sky-600" /> },
-        { to: '/report-cards', label: 'Reports', shortLabel: 'Reports', icon: <Award className="w-4 h-4 text-amber-500" /> },
-        { to: '/question-bank', label: 'Question Bank', shortLabel: 'Q-Bank', icon: <Database className="w-4 h-4 text-emerald-600" /> },
-        { to: '/my-personal-tests', label: 'My Tests', shortLabel: 'My Tests', icon: <BookOpen className="w-4 h-4 text-teal-600" /> },
-        { to: '/custom-builder', label: 'Builder', shortLabel: 'Builder', icon: <Wrench className="w-4 h-4 text-violet-600" /> },
-        ...(competitiveExam === 'IIT_JAM'
-          ? [{ to: '/jam/lectures', label: 'Lectures', shortLabel: 'Lectures', icon: <Video className="w-4 h-4 text-violet-600" /> }]
-          : []),
-        { to: '/bloomscroll', label: 'Bloomscroll', shortLabel: 'Bloomscroll', icon: <Flame className="w-4 h-4 text-rose-500" /> },
-        { to: '/store', label: 'Store', shortLabel: 'Store', icon: <ShoppingBag className="w-4 h-4 text-emerald-600" /> },
-      ]
+    ? teacherAdminLinks
     : !user
     ? guestCompetitiveLinks
     : competitiveStudentLinks;
@@ -274,24 +281,12 @@ export default function Navbar({ portalOverride }: NavbarProps) {
   const studentHasBoards = Boolean(user && !isTeacherOrAdmin && (user.academicClass || studentTrack === 'OTHER'));
   const studentHasComp = Boolean(studentTrack === 'GATE' || studentTrack === 'JEE_MAINS' || studentTrack === 'IIT_JAM');
 
-  const staffHubLinks = [
-    { to: '/test-series', label: 'Test Series', shortLabel: 'Series', icon: <Layers className="w-4 h-4 text-indigo-600" /> },
-    { to: '/academics', label: 'Boards', shortLabel: 'Boards', icon: <School className="w-4 h-4 text-amber-600" /> },
-    { to: '/announcements', label: 'Schedule', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4 text-sky-600" /> },
-    { to: '/report-cards', label: 'Reports', shortLabel: 'Reports', icon: <Award className="w-4 h-4 text-amber-500" /> },
-    { to: '/question-bank', label: 'Question Bank', shortLabel: 'Q-Bank', icon: <Database className="w-4 h-4 text-emerald-600" /> },
-    { to: '/my-personal-tests', label: 'My Tests', shortLabel: 'My Tests', icon: <BookOpen className="w-4 h-4 text-teal-600" /> },
-    { to: '/custom-builder', label: 'Builder', shortLabel: 'Builder', icon: <Wrench className="w-4 h-4 text-violet-600" /> },
-    { to: '/bloomscroll', label: 'Bloomscroll', shortLabel: 'Bloomscroll', icon: <Flame className="w-4 h-4 text-rose-500" /> },
-    ...(isMasterAdmin
-      ? [{ to: '/admin/payments', label: 'Payments & Users', shortLabel: 'Payments', icon: <ShieldCheck className="w-4 h-4 text-sky-600" /> }]
-      : []),
-  ];
-
   const links =
     portal === 'HUB'
       ? isTeacherOrAdmin
-        ? staffHubLinks
+        ? teacherAdminLinks
+        : !user
+        ? guestCompetitiveLinks
         : studentNeedsOnboarding
         ? []
         : studentHasBoards && studentHasComp
@@ -318,7 +313,7 @@ export default function Navbar({ portalOverride }: NavbarProps) {
         ? skillsLinks
         : studentHasComp
         ? competitiveNavLinks
-        : []
+        : guestCompetitiveLinks
       : portal === 'SKILLS'
       ? skillsLinks
       : portal === 'ACADEMICS'
@@ -326,6 +321,7 @@ export default function Navbar({ portalOverride }: NavbarProps) {
       : competitiveNavLinks;
 
   const isLinkActive = (to: string) => {
+    if (to.includes('?')) return `${location.pathname}${location.search}` === to;
     if (to === '/jam/lectures' && location.pathname.startsWith('/jam/lectures')) return true;
     if (to === '/skills' && location.pathname === '/skills') return true;
     if (to === '/skills/dashboard' && location.pathname.startsWith('/skills/dashboard')) return true;
@@ -334,9 +330,14 @@ export default function Navbar({ portalOverride }: NavbarProps) {
     if (to === '/academics/test-series' && location.pathname === '/academics/test-series') return true;
     if (to === '/academics/report-cards' && location.pathname === '/academics/report-cards') return true;
     if (to === '/academics/my-tests' && location.pathname === '/academics/my-tests') return true;
+    if (to === '/report-cards') {
+      return (
+        (location.pathname === '/report-cards' && !location.search) ||
+        (location.pathname === '/report' && portal === 'COMPETITIVE')
+      );
+    }
     if (location.pathname === to) return true;
     if (to === '/announcements' && (location.pathname === '/announcements' || location.pathname === '/academics/announcements')) return true;
-    if (to === '/report-cards' && location.pathname === '/report' && portal === 'COMPETITIVE') return true;
     return false;
   };
 
@@ -366,7 +367,8 @@ export default function Navbar({ portalOverride }: NavbarProps) {
   const showStoreMore =
     isTeacherOrAdmin ||
     !isPassUnlocked ||
-    (studentHasComp && competitiveExam === 'GATE' && !user?.rankPushAccess);
+    (studentHasComp && competitiveExam === 'GATE' && !user?.rankPushAccess) ||
+    (studentHasComp && competitiveExam === 'IIT_JAM' && !hasJamCombo);
 
   const allExtraPages: Array<{ to: string; label: string; icon: React.ReactNode; external?: boolean }> = [
     ...(showCompMore
@@ -391,6 +393,7 @@ export default function Navbar({ portalOverride }: NavbarProps) {
     ...(showBoardsMore
       ? [
           { to: '/academics/test-series', label: 'Board Tests', icon: <School className="w-4 h-4 text-indigo-600" /> },
+          { to: '/academics', label: 'Boards Hub', icon: <School className="w-4 h-4 text-amber-600" /> },
           ...(isTeacherOrAdmin
             ? [{ to: '/academics/my-tests', label: 'Academic Tests & AI Prompt', icon: <BookOpen className="w-4 h-4 text-amber-600" /> }]
             : []),
