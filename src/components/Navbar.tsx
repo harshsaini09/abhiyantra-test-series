@@ -172,6 +172,7 @@ export default function Navbar({ portalOverride }: NavbarProps) {
       ? [{ to: '/jam/lectures', label: 'Lectures', shortLabel: 'Lectures', icon: <Video className="w-4 h-4 text-violet-600" /> }]
       : []),
     { to: '/test-series', label: 'Test Series', shortLabel: 'Series', icon: <Layers className="w-4 h-4" /> },
+    { to: '/bloomscroll', label: 'Bloomscroll', shortLabel: 'Bloomscroll', icon: <Flame className="w-4 h-4 text-rose-500" /> },
     { to: '/announcements', label: 'Schedule', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
     { to: '/store', label: 'Store', shortLabel: 'Store', icon: <ShoppingBag className="w-4 h-4 text-emerald-600" /> },
     ...(!isPassUnlocked
@@ -442,11 +443,13 @@ export default function Navbar({ portalOverride }: NavbarProps) {
           {links.length > 0 && (() => {
             const getLinkPriority = (to: string): number => {
               if (to === '/test-series' || to === '/academics/test-series' || to === '/skills') return 1;
-              if (to === '/custom-builder' || to === '/skills/dashboard' || to === '/question-bank') return 2;
+              if (to === '/bloomscroll') return isTeacherOrAdmin ? 7 : 2;
+              if (to === '/skills/dashboard' || to === '/question-bank') return 2;
               if (to === '/announcements') return 3;
               if (to === '/report-cards' || to === '/academics/report-cards' || to === '/skills/playground') return 4;
               if (to === '/my-personal-tests' || to === '/academics/my-tests') return 5;
               if (to === '/store') return 6;
+              if (to === '/custom-builder') return 7;
               if (to === '/') return 9; // Logo already navigates Home
               return 8;
             };
