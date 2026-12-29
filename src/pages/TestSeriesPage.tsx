@@ -1557,7 +1557,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
           const dualCompLabel =
             dualCompExam === 'IIT_JAM' ? '🔬 IIT JAM' : dualCompExam === 'JEE_MAINS' ? '⚛️ JEE Mains' : '🎓 GATE';
           const dualBoardLabel = user?.academicClass
-            ? `📚 ${formatAcademicClassLabel(user.academicClass)} Boards`
+            ? `📚 ${formatAcademicClassLabel(user.academicClass)}`
             : '📚 Board Tests';
 
           return (
