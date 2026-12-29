@@ -345,6 +345,34 @@ export interface CheckedAnswerSheetMeta {
   uploadedByName?: string | null;
 }
 
+export interface ReportGradingBreakdown {
+  objectiveScore: number;
+  objectiveMaxMarks: number;
+  objectiveCorrect: number;
+  objectiveIncorrect: number;
+  objectiveAttempted: number;
+  objectiveAccuracy: number;
+  descriptiveCount: number;
+  descriptiveMaxMarks: number;
+  writtenScore: number | null;
+  totalScore: number;
+  maxMarks: number;
+  hasObjective: boolean;
+  hasDescriptive: boolean;
+}
+
+export interface FacultyGradingMeta {
+  mode: 'SPLIT_MCQ_PLUS_WRITTEN' | 'TOTAL_OVERRIDE';
+  objectiveScore: number;
+  objectiveMaxMarks: number;
+  writtenScore: number;
+  descriptiveMaxMarks: number;
+  totalScore: number;
+  maxMarks: number;
+  awardedWrittenXp?: number;
+  reviewedAt?: string | null;
+}
+
 export interface AnswerSheetSubmissionSummary {
   id: string;
   reportCardId?: string;
@@ -487,6 +515,7 @@ export interface SavedReportCard {
   timeTakenSeconds: number;
   allocatedSeconds: number;
   breakdownJson?: Record<string, unknown>;
+  facultyGrading?: FacultyGradingMeta | null;
   detailedReviewJson?: QuestionResult[];
   submittedAt: string;
   answerSheetSubmission?: AnswerSheetSubmissionSummary | null;

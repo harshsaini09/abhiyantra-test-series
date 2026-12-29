@@ -36,6 +36,8 @@ import type {
   AnswerSheetQuestionRef,
   AnswerSheetSubmissionSummary,
   CheckedAnswerSheetMeta,
+  FacultyGradingMeta,
+  ReportGradingBreakdown,
 } from '../types';
 import RichContent from './RichContent';
 import CheckedSheetViewerModal from './CheckedSheetViewerModal';
@@ -53,7 +55,12 @@ interface AnswerSheetReviewModalProps {
   singleStudentEmail?: string;
   singleMaxMarks?: number;
   singleScore?: number;
-  onReviewSaved?: (submissionId: string, teacherScore: number | null, teacherRemarks: string | null) => void;
+  onReviewSaved?: (
+    submissionId: string,
+    teacherScore: number | null,
+    teacherRemarks: string | null,
+    updatedReport?: { score: number; accuracy: number; facultyGrading: FacultyGradingMeta | null } | null
+  ) => void;
 }
 
 type QueueFilter = 'ALL' | 'PENDING_REVIEW' | 'EVALUATED' | 'MISSING' | 'FLAGGED';
@@ -78,6 +85,7 @@ export default function AnswerSheetReviewModal({
   const [testMeta, setTestMeta] = useState<{ title: string; totalMarks: number; uploadWindowMinutes: number } | null>(null);
   const [referenceQuestions, setReferenceQuestions] = useState<AnswerSheetQuestionRef[]>([]);
   const [singleDetailedFiles, setSingleDetailedFiles] = useState<AnswerSheetFileMeta[] | null>(null);
+  const [singleGradingBreakdown, setSingleGradingBreakdown] = useState<ReportGradingBreakdown | null>(null);
   const [expandedSolutions, setExpandedSolutions] = useState<Record<number, boolean>>({});
   const [items, setItems] = useState<TestAnswerSheetQueueItem[]>([]);
   const [filter, setFilter] = useState<QueueFilter>('ALL');
@@ -155,6 +163,7 @@ export default function AnswerSheetReviewModal({
   useEffect(() => {
     if (!isOpen || isBatchMode || !singleSubmission?.id) {
       setSingleDetailedFiles(null);
+      setSingleGradingBreakdown(null);
       return;
     }
     let mounted = true;
@@ -172,6 +181,9 @@ export default function AnswerSheetReviewModal({
         }
         if (Array.isArray(res.submission.files)) {
           setSingleDetailedFiles(res.submission.files);
+        }
+        if (res.submission.reportCard?.gradingBreakdown) {
+          setSingleGradingBreakdown(res.submission.reportCard.gradingBreakdown);
         }
       })
       .catch(() => {
@@ -247,6 +259,10 @@ export default function AnswerSheetReviewModal({
     : null;
 
   const activeSub = activeItem?.submission || null;
+  const activeBreakdown: ReportGradingBreakdown | null = isBatchMode
+    ? activeItem?.gradingBreakdown || null
+    : singleGradingBreakdown;
+  const isSplitWrittenMode = Boolean(activeBreakdown && activeBreakdown.hasDescriptive);
   const activeFiles: AnswerSheetFileMeta[] = useMemo(() => {
     if (!activeSub) return [];
     const baseList =
@@ -282,22 +298,30 @@ export default function AnswerSheetReviewModal({
     (f) => typeof f.questionNumber === 'number' && f.questionNumber >= 1
   );
 
-  // Populate grading draft whenever active student changes
+  // Populate grading draft whenever active student or breakdown changes
   useEffect(() => {
     setSaveNotice(null);
     setFileError(null);
     if (activeSub) {
-      setScoreDraft(
-        activeSub.teacherScore !== undefined && activeSub.teacherScore !== null
-          ? String(activeSub.teacherScore)
-          : ''
-      );
+      if (activeSub.teacherScore !== undefined && activeSub.teacherScore !== null) {
+        if (isSplitWrittenMode && activeBreakdown) {
+          const w =
+            activeBreakdown.writtenScore !== null && activeBreakdown.writtenScore !== undefined
+              ? activeBreakdown.writtenScore
+              : Math.max(0, Math.round((activeSub.teacherScore - activeBreakdown.objectiveScore) * 100) / 100);
+          setScoreDraft(String(w));
+        } else {
+          setScoreDraft(String(activeSub.teacherScore));
+        }
+      } else {
+        setScoreDraft('');
+      }
       setRemarksDraft(activeSub.teacherRemarks || '');
     } else {
       setScoreDraft('');
       setRemarksDraft('');
     }
-  }, [activeSub?.id]);
+  }, [activeSub?.id, activeBreakdown?.objectiveScore, activeBreakdown?.writtenScore, isSplitWrittenMode]);
 
   // Automatically fetch blob URLs for active submission's files
   useEffect(() => {
@@ -452,24 +476,57 @@ export default function AnswerSheetReviewModal({
       alert('Please enter a valid non-negative score.');
       return;
     }
+    if (numericScore !== null && isSplitWrittenMode && activeBreakdown) {
+      if (numericScore > activeBreakdown.descriptiveMaxMarks + 0.001) {
+        alert(`Written marks cannot exceed ${activeBreakdown.descriptiveMaxMarks}.`);
+        return;
+      }
+    } else if (numericScore !== null && activeItem.maxMarks > 0 && numericScore > activeItem.maxMarks + 0.001) {
+      alert(`Total marks cannot exceed ${activeItem.maxMarks}.`);
+      return;
+    }
 
     try {
       setSavingReview(true);
       setSaveNotice(null);
-      const res = await saveAnswerSheetReviewApi(activeSub.id, {
-        teacherScore: numericScore,
-        teacherRemarks: remarksDraft.trim(),
-      });
+      const res = await saveAnswerSheetReviewApi(
+        activeSub.id,
+        isSplitWrittenMode
+          ? { writtenScore: numericScore, teacherRemarks: remarksDraft.trim() }
+          : { teacherScore: numericScore, teacherRemarks: remarksDraft.trim() }
+      );
 
       const savedScore = res.submission.teacherScore ?? null;
       const savedRemarks = res.submission.teacherRemarks ?? null;
       const savedReviewedAt = res.submission.reviewedAt ?? null;
+      const savedReport = res.reportCard ?? null;
+
+      if (!isBatchMode && savedReport) {
+        setSingleGradingBreakdown((prev) =>
+          prev
+            ? {
+                ...prev,
+                writtenScore: savedReport.facultyGrading ? savedReport.facultyGrading.writtenScore : null,
+                totalScore: savedReport.score,
+              }
+            : prev
+        );
+      }
 
       setItems((prev) =>
         prev.map((it) =>
           it.submission && it.submission.id === activeSub.id
             ? {
                 ...it,
+                score: savedReport ? savedReport.score : it.score,
+                accuracy: savedReport ? savedReport.accuracy : it.accuracy,
+                gradingBreakdown: it.gradingBreakdown
+                  ? {
+                      ...it.gradingBreakdown,
+                      writtenScore: savedReport?.facultyGrading ? savedReport.facultyGrading.writtenScore : null,
+                      totalScore: savedReport ? savedReport.score : it.gradingBreakdown.totalScore,
+                    }
+                  : it.gradingBreakdown,
                 submission: {
                   ...it.submission,
                   teacherScore: savedScore,
@@ -480,7 +537,7 @@ export default function AnswerSheetReviewModal({
             : it
         )
       );
-      onReviewSaved?.(activeSub.id, savedScore, savedRemarks);
+      onReviewSaved?.(activeSub.id, savedScore, savedRemarks, savedReport);
       setSaveNotice('Saved!');
 
       if (goNext && isBatchMode) {
@@ -1273,18 +1330,47 @@ export default function AnswerSheetReviewModal({
                       )}
                     </div>
 
+                    {isSplitWrittenMode && activeBreakdown && (
+                      <div className="mb-2 flex flex-wrap items-center gap-1.5 text-[11px]">
+                        {activeBreakdown.hasObjective && (
+                          <span className="px-2 py-0.5 rounded-lg bg-indigo-50 text-indigo-800 border border-indigo-200 font-bold tabular-nums">
+                            Auto MCQ: {activeBreakdown.objectiveScore} / {activeBreakdown.objectiveMaxMarks}
+                          </span>
+                        )}
+                        <span className="px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 font-extrabold tabular-nums">
+                          Final Total:{' '}
+                          {scoreDraft.trim() !== '' && Number.isFinite(Number(scoreDraft))
+                            ? Math.round((activeBreakdown.objectiveScore + Number(scoreDraft)) * 100) / 100
+                            : activeBreakdown.totalScore}{' '}
+                          / {activeBreakdown.maxMarks}
+                        </span>
+                      </div>
+                    )}
+
                     <div className="flex flex-col md:flex-row items-stretch md:items-end gap-2 sm:gap-3">
                       <div className="flex items-end gap-2 flex-1">
-                        <div className="w-28 sm:w-36 shrink-0">
+                        <div className="w-32 sm:w-40 shrink-0">
                           <label className="block text-[10px] sm:text-[11px] font-bold text-slate-600 mb-0.5 sm:mb-1">
-                            Marks (/ {activeItem.maxMarks})
+                            {isSplitWrittenMode && activeBreakdown
+                              ? `Written Marks (/ ${activeBreakdown.descriptiveMaxMarks})`
+                              : `Marks (/ ${activeItem.maxMarks})`}
                           </label>
                           <input
                             type="number"
                             step="0.5"
+                            min={0}
+                            max={
+                              isSplitWrittenMode && activeBreakdown
+                                ? activeBreakdown.descriptiveMaxMarks
+                                : activeItem.maxMarks || undefined
+                            }
                             value={scoreDraft}
                             onChange={(e) => setScoreDraft(e.target.value)}
-                            placeholder="e.g. 42"
+                            placeholder={
+                              isSplitWrittenMode && activeBreakdown
+                                ? `0 - ${activeBreakdown.descriptiveMaxMarks}`
+                                : 'e.g. 42'
+                            }
                             className="w-full px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl border border-slate-300 text-xs font-extrabold focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
                           />
                         </div>

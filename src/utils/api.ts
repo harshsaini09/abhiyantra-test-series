@@ -2569,6 +2569,7 @@ export interface TestAnswerSheetQueueItem {
   maxMarks: number;
   accuracy: number;
   submittedAt: string;
+  gradingBreakdown?: import('../types').ReportGradingBreakdown | null;
   student: {
     id: string;
     name: string;
@@ -2707,6 +2708,15 @@ export async function inspectAnswerSheetApi(
   submission: AnswerSheetSubmissionSummary & {
     files: AnswerSheetFileMeta[];
     questions?: AnswerSheetQuestionRef[];
+    reportCard?: {
+      id: string;
+      testTitle: string;
+      score: number;
+      maxMarks: number;
+      accuracy: number;
+      submittedAt: string;
+      gradingBreakdown?: import('../types').ReportGradingBreakdown | null;
+    } | null;
   };
 }> {
   const res = await fetch(`${API_BASE}/answer-sheets/${encodeURIComponent(submissionId)}/inspect`, {
@@ -2741,8 +2751,12 @@ export async function fetchAnswerSheetBlobUrlApi(
 
 export async function saveAnswerSheetReviewApi(
   submissionId: string,
-  payload: { teacherScore: number | null; teacherRemarks: string }
-): Promise<{ success: boolean; submission: Partial<AnswerSheetSubmissionSummary> }> {
+  payload: { writtenScore?: number | null; teacherScore?: number | null; teacherRemarks: string }
+): Promise<{
+  success: boolean;
+  submission: Partial<AnswerSheetSubmissionSummary>;
+  reportCard?: { id: string; score: number; accuracy: number; facultyGrading: import('../types').FacultyGradingMeta | null } | null;
+}> {
   const res = await fetch(`${API_BASE}/answer-sheets/${submissionId}/review`, {
     method: 'PATCH',
     headers: getAuthHeaders(),

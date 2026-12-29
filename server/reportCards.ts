@@ -740,6 +740,7 @@ router.get('/', async (req: AuthenticatedRequest, res: Response): Promise<void> 
         timeTakenSeconds: true,
         allocatedSeconds: true,
         submittedAt: true,
+        breakdownJson: true,
         answerSheetSubmission: {
           select: {
             id: true,
@@ -762,8 +763,13 @@ router.get('/', async (req: AuthenticatedRequest, res: Response): Promise<void> 
 
     const nowMs = Date.now();
     const deduplicated = deduplicateReportCards(reportCards).map((rc: any) => {
-      if (!rc.answerSheetSubmission) return rc;
-      const { checkedFileJson, ...restSub } = rc.answerSheetSubmission;
+      const { breakdownJson, ...restRc } = rc;
+      const facultyGrading =
+        breakdownJson && typeof breakdownJson === 'object' ? (breakdownJson as any).facultyGrading ?? null : null;
+      if (!restRc.answerSheetSubmission) {
+        return { ...restRc, facultyGrading };
+      }
+      const { checkedFileJson, ...restSub } = restRc.answerSheetSubmission;
       const effectiveStatus =
         restSub.status === 'PENDING' &&
         restSub.uploadDeadlineAt &&
@@ -771,7 +777,8 @@ router.get('/', async (req: AuthenticatedRequest, res: Response): Promise<void> 
           ? 'EXPIRED'
           : restSub.status;
       return {
-        ...rc,
+        ...restRc,
+        facultyGrading,
         answerSheetSubmission: {
           ...restSub,
           status: effectiveStatus,

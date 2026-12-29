@@ -1208,7 +1208,11 @@ export const PersonalizedDashboard: React.FC = () => {
                         <p className="text-[11px] text-slate-500 truncate">
                           Score: {rep.totalScore}/{rep.maxScore}
                           {rep.answerSheet?.reviewedAt
-                            ? ` • Faculty Checked (${rep.answerSheet.teacherScore ?? '-'})`
+                            ? rep.answerSheet.teacherScore !== null &&
+                              rep.answerSheet.teacherScore !== undefined &&
+                              Math.abs(rep.answerSheet.teacherScore - rep.totalScore) > 0.01
+                              ? ` • Faculty Checked (${rep.answerSheet.teacherScore})`
+                              : ' • Faculty Checked ✓'
                             : rep.answerSheet
                             ? ` • Sheet ${rep.answerSheet.status}`
                             : ''}

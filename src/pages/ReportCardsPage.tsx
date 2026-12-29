@@ -1556,6 +1556,11 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
                               <span className="text-red-600 font-bold">{rc.incorrectCount} Incorrect</span>
                               <span className="text-slate-300">/</span>
                               <span className="text-slate-500">{rc.unattemptedCount} Unattempted</span>
+                              {rc.facultyGrading && rc.facultyGrading.objectiveMaxMarks > 0 && rc.facultyGrading.descriptiveMaxMarks > 0 && (
+                                <span className="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-extrabold">
+                                  MCQ: {rc.facultyGrading.objectiveScore}/{rc.facultyGrading.objectiveMaxMarks} + Written: {rc.facultyGrading.writtenScore}/{rc.facultyGrading.descriptiveMaxMarks}
+                                </span>
+                              )}
                             </div>
                           </div>
 
@@ -2527,12 +2532,15 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
             singleStudentEmail={selectedStudent?.email || ''}
             singleScore={inspectSheetCard.score}
             singleMaxMarks={inspectSheetCard.maxMarks}
-            onReviewSaved={(subId, teacherScore, teacherRemarks) => {
+            onReviewSaved={(subId, teacherScore, teacherRemarks, updatedReport) => {
               setReportCards((prev) =>
                 prev.map((item) =>
                   item.answerSheetSubmission?.id === subId
                     ? {
                         ...item,
+                        score: updatedReport ? updatedReport.score : item.score,
+                        accuracy: updatedReport ? updatedReport.accuracy : item.accuracy,
+                        facultyGrading: updatedReport ? updatedReport.facultyGrading : item.facultyGrading,
                         answerSheetSubmission: {
                           ...item.answerSheetSubmission,
                           teacherScore,
@@ -2547,6 +2555,9 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
                 prev && prev.answerSheetSubmission?.id === subId
                   ? {
                       ...prev,
+                      score: updatedReport ? updatedReport.score : prev.score,
+                      accuracy: updatedReport ? updatedReport.accuracy : prev.accuracy,
+                      facultyGrading: updatedReport ? updatedReport.facultyGrading : prev.facultyGrading,
                       answerSheetSubmission: {
                         ...prev.answerSheetSubmission,
                         teacherScore,

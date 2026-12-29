@@ -13,6 +13,12 @@ import {
   AuthenticatedRequest,
 } from './auth.js';
 import { clearOfficialTestsCache } from './testSeries.js';
+import { invalidateLeaderboardCache } from './lib/gamification.js';
+import {
+  computeReportGradingBreakdown,
+  computePostFacultyReviewMetrics,
+  roundScore,
+} from './lib/testScoringBreakdown.js';
 
 const router = Router();
 
@@ -1039,7 +1045,7 @@ router.get('/test/:publishedTestId', requireTeacherOrAdmin, async (req: Authenti
 
     const referenceQuestions = extractQuestionsForAnswerSheet(test.questionsJson, null, true);
 
-    // Fetch all STUDENT report cards matching this test (omitting bulky detailedReviewJson/breakdownJson)
+    // Fetch all STUDENT report cards matching this test (using detailedReviewJson/breakdownJson only server-side for split calculation)
     const reportCards = await prisma.reportCard.findMany({
       where: {
         user: { role: 'STUDENT' },
@@ -1052,11 +1058,14 @@ router.get('/test/:publishedTestId', requireTeacherOrAdmin, async (req: Authenti
       select: {
         id: true,
         testTitle: true,
+        examCategory: true,
         mode: true,
         score: true,
         maxMarks: true,
         accuracy: true,
         submittedAt: true,
+        breakdownJson: true,
+        detailedReviewJson: true,
         user: {
           select: {
             id: true,
@@ -1078,6 +1087,14 @@ router.get('/test/:publishedTestId', requireTeacherOrAdmin, async (req: Authenti
         status = 'EXPIRED';
       }
       const files = sub && Array.isArray(sub.filesJson) ? (sub.filesJson as any[]) : [];
+      const gradingBreakdown = computeReportGradingBreakdown({
+        detailedReviewJson: rc.detailedReviewJson,
+        breakdownJson: rc.breakdownJson,
+        maxMarks: rc.maxMarks,
+        score: rc.score,
+        examCategory: rc.examCategory || test.examCategory,
+        teacherScore: sub?.teacherScore ?? null,
+      });
       return {
         reportCardId: rc.id,
         testTitle: rc.testTitle,
@@ -1086,6 +1103,7 @@ router.get('/test/:publishedTestId', requireTeacherOrAdmin, async (req: Authenti
         maxMarks: rc.maxMarks,
         accuracy: rc.accuracy,
         submittedAt: rc.submittedAt.toISOString(),
+        gradingBreakdown,
         student: rc.user,
         submission: sub
           ? {
@@ -1146,7 +1164,7 @@ router.get('/:id/inspect', requireTeacherOrAdmin, async (req: AuthenticatedReque
       include: {
         user: { select: { id: true, name: true, email: true, targetExam: true, gateSubject: true } },
         publishedTest: { select: { questionsJson: true } },
-        reportCard: { select: { id: true, testTitle: true, score: true, maxMarks: true, accuracy: true, submittedAt: true, detailedReviewJson: true } },
+        reportCard: { select: { id: true, testTitle: true, examCategory: true, score: true, maxMarks: true, accuracy: true, submittedAt: true, breakdownJson: true, detailedReviewJson: true } },
       },
     });
     if (!sub) {
@@ -1193,6 +1211,14 @@ router.get('/:id/inspect', requireTeacherOrAdmin, async (req: AuthenticatedReque
               maxMarks: sub.reportCard.maxMarks,
               accuracy: sub.reportCard.accuracy,
               submittedAt: sub.reportCard.submittedAt,
+              gradingBreakdown: computeReportGradingBreakdown({
+                detailedReviewJson: sub.reportCard.detailedReviewJson,
+                breakdownJson: sub.reportCard.breakdownJson,
+                maxMarks: sub.reportCard.maxMarks,
+                score: sub.reportCard.score,
+                examCategory: sub.reportCard.examCategory,
+                teacherScore: sub.teacherScore,
+              }),
             }
           : null,
         questions,
@@ -1277,38 +1303,177 @@ router.patch('/:id/review', requireTeacherOrAdmin, async (req: AuthenticatedRequ
   try {
     const reviewer = req.user!;
     const subId = String(req.params.id || '').trim();
-    const { teacherScore, teacherRemarks } = req.body;
-    const sub = await prisma.answerSheetSubmission.findUnique({ where: { id: subId } });
+    const { teacherScore, writtenScore, teacherRemarks } = req.body || {};
+    const sub = await prisma.answerSheetSubmission.findUnique({
+      where: { id: subId },
+      include: {
+        reportCard: {
+          select: {
+            id: true,
+            userId: true,
+            maxMarks: true,
+            score: true,
+            accuracy: true,
+            examCategory: true,
+            breakdownJson: true,
+            detailedReviewJson: true,
+          },
+        },
+      },
+    });
     if (!sub) {
       res.status(404).json({ error: 'Submission not found.' });
       return;
     }
 
-    const parsedScore = teacherScore !== undefined && teacherScore !== null && teacherScore !== '' ? Number(teacherScore) : null;
-    if (parsedScore !== null && (!Number.isFinite(parsedScore) || parsedScore < 0 || parsedScore > 1000)) {
-      res.status(400).json({ error: 'Invalid numeric score (must be between 0 and 1000).' });
-      return;
+    const rc = sub.reportCard;
+    const hasWrittenInput = writtenScore !== undefined;
+    const rawInput = hasWrittenInput ? writtenScore : teacherScore;
+    const isClearing = rawInput === undefined || rawInput === null || rawInput === '';
+    const parsedInput = isClearing ? null : Number(rawInput);
+
+    const breakdown = rc
+      ? computeReportGradingBreakdown({
+          detailedReviewJson: rc.detailedReviewJson,
+          breakdownJson: rc.breakdownJson,
+          maxMarks: rc.maxMarks,
+          score: rc.score,
+          examCategory: rc.examCategory,
+          teacherScore: sub.teacherScore,
+        })
+      : null;
+
+    if (parsedInput !== null) {
+      if (!Number.isFinite(parsedInput) || parsedInput < 0) {
+        res.status(400).json({ error: 'Invalid numeric score (must be non-negative).' });
+        return;
+      }
+      if (hasWrittenInput && breakdown) {
+        if (parsedInput > breakdown.descriptiveMaxMarks + 0.001) {
+          res.status(400).json({
+            error: `Written marks (${parsedInput}) cannot exceed descriptive max marks (${breakdown.descriptiveMaxMarks}).`,
+          });
+          return;
+        }
+      } else if (rc && rc.maxMarks > 0 && parsedInput > rc.maxMarks + 0.001) {
+        res.status(400).json({
+          error: `Total marks (${parsedInput}) cannot exceed test max marks (${rc.maxMarks}).`,
+        });
+        return;
+      } else if (parsedInput > 1000) {
+        res.status(400).json({ error: 'Invalid numeric score (must be between 0 and 1000).' });
+        return;
+      }
     }
 
-    const updated = await prisma.answerSheetSubmission.update({
-      where: { id: sub.id },
-      data: {
-        teacherScore: parsedScore,
-        teacherRemarks: teacherRemarks !== undefined ? String(teacherRemarks).trim().slice(0, 1000) || null : sub.teacherRemarks,
-        reviewedById: reviewer.id,
-        reviewedAt: new Date(),
-      },
+    const cleanRemarks =
+      teacherRemarks !== undefined ? String(teacherRemarks).trim().slice(0, 1000) || null : sub.teacherRemarks;
+
+    const result = await prisma.$transaction(async (tx) => {
+      let nextTeacherScore: number | null = parsedInput !== null ? roundScore(parsedInput) : null;
+      let updatedReportCard: { id: string; score: number; accuracy: number; facultyGrading: any } | null = null;
+
+      if (rc && breakdown) {
+        const existingBj =
+          rc.breakdownJson && typeof rc.breakdownJson === 'object'
+            ? { ...(rc.breakdownJson as Record<string, any>) }
+            : {};
+        const prevAwardedWrittenXp = Number(existingBj.facultyGrading?.awardedWrittenXp) || 0;
+
+        if (parsedInput === null) {
+          delete existingBj.facultyGrading;
+          const restoredScore = breakdown.hasObjective ? breakdown.objectiveScore : 0;
+          const restoredAccuracy = breakdown.hasObjective ? breakdown.objectiveAccuracy : 0;
+
+          await tx.reportCard.update({
+            where: { id: rc.id },
+            data: {
+              score: restoredScore,
+              accuracy: restoredAccuracy,
+              breakdownJson: existingBj as any,
+            },
+          });
+
+          if (prevAwardedWrittenXp > 0) {
+            const owner = await tx.user.findUnique({ where: { id: rc.userId }, select: { totalXp: true } });
+            if (owner) {
+              await tx.user.update({
+                where: { id: rc.userId },
+                data: { totalXp: Math.max(0, owner.totalXp - prevAwardedWrittenXp) },
+              });
+            }
+          }
+
+          updatedReportCard = {
+            id: rc.id,
+            score: restoredScore,
+            accuracy: restoredAccuracy,
+            facultyGrading: null,
+          };
+        } else {
+          const reviewed = computePostFacultyReviewMetrics({
+            breakdown,
+            writtenScore: hasWrittenInput ? parsedInput : undefined,
+            teacherScore: hasWrittenInput ? undefined : parsedInput,
+            hasWrittenInput,
+          });
+          nextTeacherScore = reviewed.totalScore;
+          existingBj.facultyGrading = reviewed.facultyGrading;
+
+          await tx.reportCard.update({
+            where: { id: rc.id },
+            data: {
+              score: reviewed.totalScore,
+              accuracy: reviewed.updatedAccuracy,
+              breakdownJson: existingBj as any,
+            },
+          });
+
+          const xpDelta = reviewed.awardedWrittenXp - prevAwardedWrittenXp;
+          if (xpDelta !== 0) {
+            const owner = await tx.user.findUnique({ where: { id: rc.userId }, select: { totalXp: true } });
+            if (owner) {
+              await tx.user.update({
+                where: { id: rc.userId },
+                data: { totalXp: Math.max(0, owner.totalXp + xpDelta) },
+              });
+            }
+          }
+
+          updatedReportCard = {
+            id: rc.id,
+            score: reviewed.totalScore,
+            accuracy: reviewed.updatedAccuracy,
+            facultyGrading: reviewed.facultyGrading,
+          };
+        }
+      }
+
+      const updatedSub = await tx.answerSheetSubmission.update({
+        where: { id: sub.id },
+        data: {
+          teacherScore: nextTeacherScore,
+          teacherRemarks: cleanRemarks,
+          reviewedById: reviewer.id,
+          reviewedAt: new Date(),
+        },
+      });
+
+      return { updatedSub, updatedReportCard };
     });
+
     clearOfficialTestsCache();
+    invalidateLeaderboardCache();
 
     res.json({
       success: true,
       submission: {
-        id: updated.id,
-        teacherScore: updated.teacherScore,
-        teacherRemarks: updated.teacherRemarks,
-        reviewedAt: updated.reviewedAt?.toISOString() || null,
+        id: result.updatedSub.id,
+        teacherScore: result.updatedSub.teacherScore,
+        teacherRemarks: result.updatedSub.teacherRemarks,
+        reviewedAt: result.updatedSub.reviewedAt?.toISOString() || null,
       },
+      reportCard: result.updatedReportCard,
     });
   } catch (err) {
     console.error('Error saving faculty review:', err);

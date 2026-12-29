@@ -742,6 +742,10 @@ export async function getExamCountdownAndSyllabus(
 const leaderboardCache = new Map<string, { ranked: Array<{ uid: string; rank: number; firstName: string; xp: number; totalScore: number; totalMaxMarks: number; perfScore: number; testsCount: number; avgAccuracy: number }>; ts: number }>();
 const LEADERBOARD_TTL_MS = 60_000;
 
+export function invalidateLeaderboardCache(): void {
+  leaderboardCache.clear();
+}
+
 export async function getLeaderboardForUser(
   userId: string,
   period: 'daily' | 'weekly',
@@ -807,6 +811,8 @@ export async function getLeaderboardForUser(
         accuracy: true,
         totalQuestions: true,
         maxMarks: true,
+        breakdownJson: true,
+        answerSheetSubmission: { select: { teacherScore: true } },
         user: { select: { name: true } },
       },
     });
@@ -819,7 +825,21 @@ export async function getLeaderboardForUser(
     for (const c of cards) {
       const firstName = (c.user?.name || 'Student').trim().split(/\s+/)[0] || 'Student';
       const isFull = c.totalQuestions >= 60 && c.maxMarks >= 100;
-      const earned = Math.max(0, c.correctCount) * 10 + (isFull ? 50 : 25);
+      const bj = c.breakdownJson && typeof c.breakdownJson === 'object' ? (c.breakdownJson as Record<string, any>) : null;
+      const fg = bj?.facultyGrading && typeof bj.facultyGrading === 'object' ? bj.facultyGrading : null;
+      const writtenXp = Number(fg?.awardedWrittenXp) || 0;
+      const earned = Math.max(0, c.correctCount) * 10 + (isFull ? 50 : 25) + Math.max(0, writtenXp);
+      const rawScore = Number(c.score) || 0;
+      const rawTeacherScore =
+        c.answerSheetSubmission?.teacherScore !== null && c.answerSheetSubmission?.teacherScore !== undefined
+          ? Number(c.answerSheetSubmission.teacherScore)
+          : null;
+      const effectiveScore =
+        fg !== null
+          ? rawScore
+          : rawTeacherScore !== null && Number.isFinite(rawTeacherScore) && rawTeacherScore > 0
+          ? rawTeacherScore
+          : rawScore;
       const prev = byUser.get(c.userId) || {
         firstName,
         xp: 0,
@@ -829,7 +849,7 @@ export async function getLeaderboardForUser(
         accSum: 0,
       };
       prev.xp += earned;
-      prev.totalScore += Math.max(0, Number(c.score) || 0);
+      prev.totalScore += Math.max(0, effectiveScore);
       prev.totalMaxMarks += Math.max(0, Number(c.maxMarks) || 0);
       prev.testsCount += 1;
       prev.accSum += Number(c.accuracy) || 0;
