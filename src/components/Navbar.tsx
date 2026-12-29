@@ -167,7 +167,6 @@ export default function Navbar({ portalOverride }: NavbarProps) {
 
   // Build strictly segregated portal links
   const competitiveBaseLinks = [
-    { to: '/', label: 'Home', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
     ...(competitiveExam === 'IIT_JAM'
       ? [{ to: '/jam/lectures', label: 'Lectures', shortLabel: 'Lectures', icon: <Video className="w-4 h-4 text-violet-600" /> }]
       : []),
@@ -196,7 +195,6 @@ export default function Navbar({ portalOverride }: NavbarProps) {
   };
 
   const skillsLinks = [
-    { to: '/', label: 'Home', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
     { to: '/skills', label: 'Skill Courses', shortLabel: 'Courses', icon: <Code2 className="w-4 h-4" /> },
     { to: '/announcements', label: 'Schedule', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
     { to: '/skills/dashboard', label: 'Coding Hub', shortLabel: 'Dashboard', icon: <FolderGit2 className="w-4 h-4" /> },
@@ -204,7 +202,6 @@ export default function Navbar({ portalOverride }: NavbarProps) {
   ];
 
   const academicsLinks = [
-    { to: '/', label: 'Home', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
     { to: '/academics', label: 'Academics', shortLabel: 'Academics', icon: <School className="w-4 h-4" /> },
     { to: '/academics/test-series', label: 'Tests', shortLabel: 'Tests', icon: <Layers className="w-4 h-4" /> },
     { to: '/announcements', label: 'Schedule', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
@@ -235,13 +232,12 @@ export default function Navbar({ portalOverride }: NavbarProps) {
           : []),
         { to: '/bloomscroll', label: 'Bloomscroll', shortLabel: 'Bloomscroll', icon: <Flame className="w-4 h-4 text-rose-500" /> },
         { to: '/store', label: 'Store', shortLabel: 'Store', icon: <ShoppingBag className="w-4 h-4 text-emerald-600" /> },
-        { to: '/', label: 'Home', shortLabel: 'Home', icon: <Home className="w-4 h-4 text-indigo-500" /> },
       ]
     : isProPassHolder
     ? [
-        ...competitiveBaseLinks.slice(0, 2 + jamOffset),
+        ...competitiveBaseLinks.slice(0, 1 + jamOffset),
         customBuilderLink,
-        ...competitiveBaseLinks.slice(2 + jamOffset),
+        ...competitiveBaseLinks.slice(1 + jamOffset),
       ]
     : competitiveBaseLinks;
 
@@ -274,7 +270,6 @@ export default function Navbar({ portalOverride }: NavbarProps) {
         ? []
         : studentHasBoards && studentHasComp
         ? [
-            { to: '/', label: 'Home', shortLabel: 'Home', icon: <Home className="w-4 h-4" /> },
             { to: '/academics/test-series', label: 'Board Tests', shortLabel: 'Boards', icon: <School className="w-4 h-4" /> },
             { to: '/announcements', label: 'Schedule', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
             { to: '/test-series', label: competitiveExam === 'JEE_MAINS' ? 'JEE Mocks' : competitiveExam === 'IIT_JAM' ? 'JAM Mocks' : 'GATE Mocks', shortLabel: competitiveExam === 'JEE_MAINS' ? 'JEE' : competitiveExam === 'IIT_JAM' ? 'JAM' : 'GATE', icon: <GraduationCap className="w-4 h-4" /> },
@@ -363,7 +358,6 @@ export default function Navbar({ portalOverride }: NavbarProps) {
     (studentHasComp && competitiveExam === 'GATE' && !user?.rankPushAccess);
 
   const allExtraPages: Array<{ to: string; label: string; icon: React.ReactNode; external?: boolean }> = [
-    { to: '/', label: 'Home', icon: <Home className="w-4 h-4 text-indigo-500" /> },
     ...(showCompMore
       ? [
           { to: '/test-series', label: 'Test Series', icon: <Layers className="w-4 h-4 text-indigo-600" /> },
