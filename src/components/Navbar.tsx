@@ -188,12 +188,6 @@ export default function Navbar({ portalOverride }: NavbarProps) {
     { to: '/report-cards', label: 'Reports', shortLabel: 'Reports', icon: <Award className="w-4 h-4" /> },
   ];
 
-  const facultyCompetitiveLinks = [
-    { to: '/question-bank', label: 'Q-Bank', shortLabel: 'Q-Bank', icon: <Database className="w-4 h-4" /> },
-    { to: '/custom-builder', label: 'Builder', shortLabel: 'Builder', icon: <Wrench className="w-4 h-4" /> },
-    { to: '/my-personal-tests', label: 'My Tests', shortLabel: 'My Tests', icon: <BookOpen className="w-4 h-4" /> },
-  ];
-
   const customBuilderLink = {
     to: '/custom-builder',
     label: 'Builder',
@@ -221,11 +215,27 @@ export default function Navbar({ portalOverride }: NavbarProps) {
   ];
 
   const jamOffset = competitiveExam === 'IIT_JAM' ? 1 : 0;
+  const teacherBoardsLink = {
+    to: '/academics',
+    label: 'Boards',
+    shortLabel: 'Boards',
+    icon: <School className="w-4 h-4 text-amber-600" />,
+  };
   const competitiveNavLinks = isTeacherOrAdmin
     ? [
-        ...competitiveBaseLinks.slice(0, 2 + jamOffset),
-        ...facultyCompetitiveLinks,
-        ...competitiveBaseLinks.slice(2 + jamOffset),
+        { to: '/test-series', label: 'Test Series', shortLabel: 'Series', icon: <Layers className="w-4 h-4 text-indigo-600" /> },
+        teacherBoardsLink,
+        { to: '/announcements', label: 'Schedule', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4 text-sky-600" /> },
+        { to: '/report-cards', label: 'Reports', shortLabel: 'Reports', icon: <Award className="w-4 h-4 text-amber-500" /> },
+        { to: '/question-bank', label: 'Question Bank', shortLabel: 'Q-Bank', icon: <Database className="w-4 h-4 text-emerald-600" /> },
+        { to: '/my-personal-tests', label: 'My Tests', shortLabel: 'My Tests', icon: <BookOpen className="w-4 h-4 text-teal-600" /> },
+        { to: '/custom-builder', label: 'Builder', shortLabel: 'Builder', icon: <Wrench className="w-4 h-4 text-violet-600" /> },
+        ...(competitiveExam === 'IIT_JAM'
+          ? [{ to: '/jam/lectures', label: 'Lectures', shortLabel: 'Lectures', icon: <Video className="w-4 h-4 text-violet-600" /> }]
+          : []),
+        { to: '/bloomscroll', label: 'Bloomscroll', shortLabel: 'Bloomscroll', icon: <Flame className="w-4 h-4 text-rose-500" /> },
+        { to: '/store', label: 'Store', shortLabel: 'Store', icon: <ShoppingBag className="w-4 h-4 text-emerald-600" /> },
+        { to: '/', label: 'Home', shortLabel: 'Home', icon: <Home className="w-4 h-4 text-indigo-500" /> },
       ]
     : isProPassHolder
     ? [
@@ -243,12 +253,14 @@ export default function Navbar({ portalOverride }: NavbarProps) {
   const studentHasComp = Boolean(studentTrack === 'GATE' || studentTrack === 'JEE_MAINS' || studentTrack === 'IIT_JAM');
 
   const staffHubLinks = [
-    { to: '/test-series', label: 'Test Series', shortLabel: 'Series', icon: <Layers className="w-4 h-4" /> },
-    { to: '/academics/test-series', label: 'Board Tests', shortLabel: 'Boards', icon: <School className="w-4 h-4" /> },
-    { to: '/question-bank', label: 'Question Bank', shortLabel: 'Q-Bank', icon: <Database className="w-4 h-4" /> },
-    { to: '/announcements', label: 'Schedule', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4" /> },
-    { to: '/custom-builder', label: 'Builder', shortLabel: 'Builder', icon: <Wrench className="w-4 h-4" /> },
-    { to: '/report-cards', label: 'Reports', shortLabel: 'Reports', icon: <Award className="w-4 h-4" /> },
+    { to: '/test-series', label: 'Test Series', shortLabel: 'Series', icon: <Layers className="w-4 h-4 text-indigo-600" /> },
+    { to: '/academics', label: 'Boards', shortLabel: 'Boards', icon: <School className="w-4 h-4 text-amber-600" /> },
+    { to: '/announcements', label: 'Schedule', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4 text-sky-600" /> },
+    { to: '/report-cards', label: 'Reports', shortLabel: 'Reports', icon: <Award className="w-4 h-4 text-amber-500" /> },
+    { to: '/question-bank', label: 'Question Bank', shortLabel: 'Q-Bank', icon: <Database className="w-4 h-4 text-emerald-600" /> },
+    { to: '/my-personal-tests', label: 'My Tests', shortLabel: 'My Tests', icon: <BookOpen className="w-4 h-4 text-teal-600" /> },
+    { to: '/custom-builder', label: 'Builder', shortLabel: 'Builder', icon: <Wrench className="w-4 h-4 text-violet-600" /> },
+    { to: '/bloomscroll', label: 'Bloomscroll', shortLabel: 'Bloomscroll', icon: <Flame className="w-4 h-4 text-rose-500" /> },
     ...(isMasterAdmin
       ? [{ to: '/admin/payments', label: 'Payments & Users', shortLabel: 'Payments', icon: <ShieldCheck className="w-4 h-4 text-sky-600" /> }]
       : []),
@@ -443,13 +455,15 @@ export default function Navbar({ portalOverride }: NavbarProps) {
           {links.length > 0 && (() => {
             const getLinkPriority = (to: string): number => {
               if (to === '/test-series' || to === '/academics/test-series' || to === '/skills') return 1;
-              if (to === '/bloomscroll') return isTeacherOrAdmin ? 7 : 2;
-              if (to === '/skills/dashboard' || to === '/question-bank') return 2;
+              if (to === '/academics' && isTeacherOrAdmin) return 2;
+              if (to === '/bloomscroll') return isTeacherOrAdmin ? 8 : 2;
+              if (to === '/skills/dashboard') return 2;
               if (to === '/announcements') return 3;
               if (to === '/report-cards' || to === '/academics/report-cards' || to === '/skills/playground') return 4;
-              if (to === '/my-personal-tests' || to === '/academics/my-tests') return 5;
-              if (to === '/store') return 6;
+              if (to === '/question-bank') return 5;
+              if (to === '/my-personal-tests' || to === '/academics/my-tests') return 6;
               if (to === '/custom-builder') return 7;
+              if (to === '/store') return 8;
               if (to === '/') return 9; // Logo already navigates Home
               return 8;
             };
