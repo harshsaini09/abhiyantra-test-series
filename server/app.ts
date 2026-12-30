@@ -12,6 +12,7 @@ import bookmarksRouter from './bookmarks.js';
 import analyticsRouter from './analytics.js';
 import paymentsRouter from './payments.js';
 import razorpayRouter from './razorpay.js';
+import promoCodesRouter from './promoCodes.js';
 import testSeriesRouter, { clearOfficialTestsCache } from './testSeries.js';
 import diagramsRouter from './diagrams.js';
 import answerSheetsRouter from './answerSheets.js';
@@ -111,6 +112,8 @@ app.use('/api/analytics', analyticsRouter);
 app.use('/analytics', analyticsRouter);
 app.use('/api/payment', paymentRateLimiter, paymentsRouter);
 app.use('/payment', paymentRateLimiter, paymentsRouter);
+app.use('/api/promo-codes', paymentRateLimiter, promoCodesRouter);
+app.use('/promo-codes', paymentRateLimiter, promoCodesRouter);
 
 // ─── Razorpay Standard Checkout Routes (POST /api/create-order & /api/verify-payment) ───
 app.use('/api/create-order', paymentRateLimiter);

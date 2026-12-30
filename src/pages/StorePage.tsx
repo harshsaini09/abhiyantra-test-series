@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import { PaymentModal } from '../components/PaymentModal';
+import { PromoCodeRedeemCard } from '../components/PromoCodeRedeemCard';
 import { useAuth } from '../context/AuthContext';
 import { hasExamPassAccess, hasJamLecturesAccess, hasRankPushAccess } from '../utils/passAccess';
 import type { PricingPlan } from '../types';
@@ -314,6 +315,9 @@ export default function StorePage({ highlightOffer = false }: { highlightOffer?:
           </div>
         </section>
 
+        {/* Student Promo Code Redemption */}
+        <PromoCodeRedeemCard id="promo" />
+
         {/* Hero */}
         <section className="rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-5 sm:p-8 shadow-lg relative overflow-hidden">
           <div className="relative z-10 max-w-2xl space-y-3">
@@ -396,9 +400,11 @@ export default function StorePage({ highlightOffer = false }: { highlightOffer?:
                     </div>
 
                     <div className="flex items-baseline gap-2.5">
-                      <span className="text-3xl font-black text-slate-900">₹{item.plan.price}</span>
+                      <span className="text-3xl font-black text-slate-900">
+                        ₹{item.plan.price.toLocaleString('en-IN')}
+                      </span>
                       <span className="text-sm font-bold text-slate-400 line-through">
-                        ₹{item.plan.originalPrice}
+                        ₹{item.plan.originalPrice.toLocaleString('en-IN')}
                       </span>
                       <span className="text-xs font-bold text-slate-500">· 365 days</span>
                     </div>

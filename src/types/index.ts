@@ -826,3 +826,75 @@ export interface DashboardHomePayload {
     totalPublishedTests: number;
   };
 }
+
+export interface PromoCodeRecord {
+  id: string;
+  code: string;
+  targetPlanId: string;
+  durationDays: number;
+  maxUses: number;
+  usedCount: number;
+  expiresAt: string | null;
+  isActive: boolean;
+  note: string | null;
+  createdById: string | null;
+  createdAt: string;
+  updatedAt: string;
+  _count?: { redemptions: number };
+}
+
+export interface PromoRedemptionRecord {
+  id: string;
+  promoCodeId: string;
+  userId: string;
+  targetPlanId: string;
+  durationDays: number;
+  grantedUntil: string;
+  redeemedAt: string;
+  promoCode: {
+    code: string;
+    targetPlanId: string;
+    durationDays: number;
+  };
+  user: {
+    id: string;
+    name: string;
+    email: string;
+    createdAt: string;
+    targetExam?: string | null;
+    isSubscribed: boolean;
+    subscriptionTier?: string | null;
+    subscriptionUntil?: string | null;
+    rankPushAccess?: boolean;
+    rankPushUntil?: string | null;
+  };
+}
+
+export interface PromoEligiblePlanOption {
+  id: string;
+  name: string;
+  price: number;
+}
+
+export interface MyPromoStatusResponse {
+  hasRedeemed: boolean;
+  redemption: {
+    code: string;
+    targetPlanId: string;
+    targetPlanName: string;
+    durationDays: number;
+    grantedUntil: string;
+    redeemedAt: string;
+    isActive: boolean;
+  } | null;
+}
+
+export interface RedeemPromoResponse {
+  success: boolean;
+  message: string;
+  code: string;
+  targetPlanId: string;
+  targetPlanName: string;
+  durationDays: number;
+  grantedUntil: string;
+}

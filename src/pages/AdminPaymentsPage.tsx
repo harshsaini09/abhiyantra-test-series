@@ -17,6 +17,10 @@ import {
   GraduationCap,
   Sparkles,
   Megaphone,
+  Tag,
+  Plus,
+  Trash2,
+  Power,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -24,14 +28,24 @@ import {
   fetchAdminUsersApi,
   updateUserRoleApi,
   syncRazorpayPaymentsApi,
+  fetchAdminPromoCodesApi,
+  createAdminPromoCodeApi,
+  updateAdminPromoCodeApi,
+  deleteAdminPromoCodeApi,
 } from '../utils/api';
-import type { PaymentRecord, PlatformUser } from '../types';
+import type {
+  PaymentRecord,
+  PlatformUser,
+  PromoCodeRecord,
+  PromoRedemptionRecord,
+  PromoEligiblePlanOption,
+} from '../types';
 
 export const AdminPaymentsPage: React.FC = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
 
-  const [activeTab, setActiveTab] = useState<'PAYMENTS' | 'USERS' | 'CAMPAIGNS'>('PAYMENTS');
+  const [activeTab, setActiveTab] = useState<'PAYMENTS' | 'USERS' | 'CAMPAIGNS' | 'PROMO'>('PAYMENTS');
 
   // Payments State
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
@@ -47,6 +61,23 @@ export const AdminPaymentsPage: React.FC = () => {
   const [userSearchTerm, setUserSearchTerm] = useState('');
   const [updatingUserId, setUpdatingUserId] = useState<string | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
+
+  // Promo Codes State
+  const [promoCodes, setPromoCodes] = useState<PromoCodeRecord[]>([]);
+  const [promoRedemptions, setPromoRedemptions] = useState<PromoRedemptionRecord[]>([]);
+  const [promoPlans, setPromoPlans] = useState<PromoEligiblePlanOption[]>([]);
+  const [loadingPromos, setLoadingPromos] = useState(false);
+  const [promoSearchTerm, setPromoSearchTerm] = useState('');
+  const [promoFormCode, setPromoFormCode] = useState('');
+  const [promoFormPlan, setPromoFormPlan] = useState('complete-pro-pass');
+  const [promoFormDays, setPromoFormDays] = useState(30);
+  const [promoFormLimitMode, setPromoFormLimitMode] = useState<'SINGLE' | 'LIMITED'>('SINGLE');
+  const [promoFormMaxUses, setPromoFormMaxUses] = useState(25);
+  const [promoFormExpiry, setPromoFormExpiry] = useState('');
+  const [promoFormNote, setPromoFormNote] = useState('');
+  const [creatingPromo, setCreatingPromo] = useState(false);
+  const [promoFormError, setPromoFormError] = useState<string | null>(null);
+  const [togglingPromoId, setTogglingPromoId] = useState<string | null>(null);
 
   const handleSyncRazorpay = async () => {
     setIsSyncing(true);
@@ -94,9 +125,24 @@ export const AdminPaymentsPage: React.FC = () => {
     }
   };
 
+  const loadPromoCodes = async () => {
+    setLoadingPromos(true);
+    try {
+      const data = await fetchAdminPromoCodesApi();
+      setPromoCodes(data.promoCodes || []);
+      setPromoRedemptions(data.redemptions || []);
+      setPromoPlans(data.availablePlans || []);
+    } catch (err) {
+      console.error('Failed to load promo codes:', err);
+    } finally {
+      setLoadingPromos(false);
+    }
+  };
+
   useEffect(() => {
     if (isMasterAdmin) {
       loadPayments();
+      loadPromoCodes();
     } else {
       setLoading(false);
     }
@@ -106,7 +152,72 @@ export const AdminPaymentsPage: React.FC = () => {
     if (isMasterAdmin && (activeTab === 'USERS' || activeTab === 'CAMPAIGNS') && usersList.length === 0 && !loadingUsers) {
       loadUsers();
     }
+    if (isMasterAdmin && activeTab === 'PROMO' && promoCodes.length === 0 && !loadingPromos) {
+      loadPromoCodes();
+    }
   }, [isMasterAdmin, activeTab]);
+
+  const handleGenerateRandomCode = () => {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let suffix = '';
+    for (let i = 0; i < 6; i++) suffix += chars[Math.floor(Math.random() * chars.length)];
+    setPromoFormCode(`ABHY${promoFormDays}-${suffix}`);
+  };
+
+  const handleCreatePromoCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPromoFormError(null);
+    const cleanedCode = promoFormCode.trim().toUpperCase().replace(/\s+/g, '');
+    if (!cleanedCode) {
+      setPromoFormError('Please enter or generate a promo code.');
+      return;
+    }
+    const maxUses = promoFormLimitMode === 'SINGLE' ? 1 : Math.max(1, Number(promoFormMaxUses) || 1);
+    setCreatingPromo(true);
+    try {
+      await createAdminPromoCodeApi({
+        code: cleanedCode,
+        targetPlanId: promoFormPlan,
+        durationDays: Math.max(1, Number(promoFormDays) || 30),
+        maxUses,
+        expiresAt: promoFormExpiry ? new Date(`${promoFormExpiry}T23:59:59`).toISOString() : null,
+        note: promoFormNote.trim() || null,
+      });
+      setPromoFormCode('');
+      setPromoFormNote('');
+      setPromoFormExpiry('');
+      await loadPromoCodes();
+    } catch (err: any) {
+      setPromoFormError(err?.message || 'Failed to create promo code.');
+    } finally {
+      setCreatingPromo(false);
+    }
+  };
+
+  const handleTogglePromoActive = async (promo: PromoCodeRecord) => {
+    setTogglingPromoId(promo.id);
+    try {
+      await updateAdminPromoCodeApi(promo.id, { isActive: !promo.isActive });
+      await loadPromoCodes();
+    } catch (err: any) {
+      alert(err?.message || 'Failed to update promo status.');
+    } finally {
+      setTogglingPromoId(null);
+    }
+  };
+
+  const handleDeletePromo = async (promo: PromoCodeRecord) => {
+    if (!window.confirm(`Delete unused promo code "${promo.code}"?`)) return;
+    setTogglingPromoId(promo.id);
+    try {
+      await deleteAdminPromoCodeApi(promo.id);
+      await loadPromoCodes();
+    } catch (err: any) {
+      alert(err?.message || 'Failed to delete promo code.');
+    } finally {
+      setTogglingPromoId(null);
+    }
+  };
 
   const handleCopyId = async (id: string) => {
     try {
@@ -289,9 +400,21 @@ export const AdminPaymentsPage: React.FC = () => {
               <span>UTM Campaigns ({utmCampaignStats.length})</span>
             </button>
             <button
+              onClick={() => setActiveTab('PROMO')}
+              className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 ${
+                activeTab === 'PROMO'
+                  ? 'bg-emerald-600 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+              }`}
+            >
+              <Tag className="w-3.5 h-3.5" />
+              <span>Promo Codes ({promoCodes.length})</span>
+            </button>
+            <button
               onClick={() => {
                 if (activeTab === 'PAYMENTS') loadPayments();
                 else if (activeTab === 'USERS') loadUsers();
+                else if (activeTab === 'PROMO') loadPromoCodes();
                 else {
                   loadPayments();
                   loadUsers();
@@ -687,6 +810,377 @@ export const AdminPaymentsPage: React.FC = () => {
             </div>
           </div>
         )}
+        {/* ═══════════ TAB 4: PROMO CODES & TRIAL TRACKING ═══════════ */}
+        {activeTab === 'PROMO' && (
+          <div className="space-y-6 animate-in fade-in duration-150">
+            {/* Create Promo Code Card */}
+            <form onSubmit={handleCreatePromoCode} className="bg-white p-5 rounded-2xl border border-emerald-200 shadow-sm space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-black text-slate-900 flex items-center gap-2">
+                    <Tag className="w-4 h-4 text-emerald-600" />
+                    Create Trial / Scholarship Promo Code
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Unlocks ONLY the selected pass for the specified duration (1 redemption per student account).
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleGenerateRandomCode}
+                  className="self-start sm:self-center px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer"
+                >
+                  Auto-Generate Code
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Promo Code *</label>
+                  <input
+                    type="text"
+                    value={promoFormCode}
+                    onChange={(e) => setPromoFormCode(e.target.value.toUpperCase())}
+                    placeholder="e.g. AMAN30FREE"
+                    maxLength={32}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono font-bold uppercase focus:outline-none focus:border-emerald-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Target Pass *</label>
+                  <select
+                    value={promoFormPlan}
+                    onChange={(e) => setPromoFormPlan(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold bg-white focus:outline-none focus:border-emerald-500"
+                  >
+                    {(promoPlans.length > 0
+                      ? promoPlans
+                      : [
+                          { id: 'complete-pro-pass', name: 'All-Access Complete Pro Pass (All Exams)', price: 499 },
+                          { id: 'gate-complete-pass', name: 'GATE CSE & DA Complete Mock Test Series', price: 299 },
+                          { id: 'jee-complete-pass', name: 'JEE Main + Advanced Complete Mock Series', price: 299 },
+                          { id: 'class-12-pcm-pass', name: 'Class 12 PCM Board + CUET Test Series', price: 199 },
+                          { id: 'class-10-pass', name: 'Class 10 Board Foundation Test Series', price: 149 },
+                          { id: 'jam-complete-pass', name: 'IIT JAM Test Series Pass (Tests Only)', price: 99 },
+                          { id: 'jam-lectures-combo-pass', name: 'IIT JAM Complete Combo (Lectures + Tests)', price: 299 },
+                          { id: 'gate-rank-push-pass', name: 'GATE DA Rank Push Series (81 Topic Tests)', price: 129 },
+                        ]
+                    ).map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name} (₹{p.price})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Access Duration (Days) *</label>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="number"
+                      min={1}
+                      max={3650}
+                      value={promoFormDays}
+                      onChange={(e) => setPromoFormDays(Number(e.target.value))}
+                      className="w-24 px-3 py-2 rounded-xl border border-slate-300 font-bold focus:outline-none focus:border-emerald-500"
+                    />
+                    {[7, 14, 30, 90].map((d) => (
+                      <button
+                        key={d}
+                        type="button"
+                        onClick={() => setPromoFormDays(d)}
+                        className={`px-2 py-1.5 rounded-lg text-[11px] font-bold border cursor-pointer ${
+                          promoFormDays === d
+                            ? 'bg-emerald-600 text-white border-emerald-600'
+                            : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                        }`}
+                      >
+                        {d}d
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Redemption Limit *</label>
+                  <div className="flex items-center gap-2">
+                    <select
+                      value={promoFormLimitMode}
+                      onChange={(e) => setPromoFormLimitMode(e.target.value as 'SINGLE' | 'LIMITED')}
+                      className="flex-1 px-3 py-2 rounded-xl border border-slate-300 font-semibold bg-white focus:outline-none focus:border-emerald-500"
+                    >
+                      <option value="SINGLE">Single-Use (1 student)</option>
+                      <option value="LIMITED">Limited Uses (N students)</option>
+                    </select>
+                    {promoFormLimitMode === 'LIMITED' && (
+                      <input
+                        type="number"
+                        min={2}
+                        max={100000}
+                        value={promoFormMaxUses}
+                        onChange={(e) => setPromoFormMaxUses(Number(e.target.value))}
+                        className="w-24 px-3 py-2 rounded-xl border border-slate-300 font-bold focus:outline-none focus:border-emerald-500"
+                      />
+                    )}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Code Expiry Date (Optional)</label>
+                  <input
+                    type="date"
+                    value={promoFormExpiry}
+                    onChange={(e) => setPromoFormExpiry(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold focus:outline-none focus:border-emerald-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Admin Note (Optional)</label>
+                  <input
+                    type="text"
+                    value={promoFormNote}
+                    onChange={(e) => setPromoFormNote(e.target.value)}
+                    placeholder="e.g. Aman sir special batch"
+                    maxLength={160}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:border-emerald-500"
+                  />
+                </div>
+              </div>
+
+              {promoFormError && (
+                <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
+                  {promoFormError}
+                </div>
+              )}
+
+              <div className="flex justify-end">
+                <button
+                  type="submit"
+                  disabled={creatingPromo}
+                  className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-black flex items-center gap-2 transition cursor-pointer"
+                >
+                  {creatingPromo ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
+                  <span>Create Promo Code</span>
+                </button>
+              </div>
+            </form>
+
+            {/* Generated Promo Codes Table */}
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+              <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+                <h3 className="text-xs font-black uppercase tracking-wider text-slate-700">
+                  All Promo Codes ({promoCodes.length})
+                </h3>
+              </div>
+              {loadingPromos ? (
+                <div className="text-center py-10 text-slate-400 flex items-center justify-center gap-2">
+                  <Loader2 className="w-4 h-4 animate-spin text-emerald-600" />
+                  <span className="text-xs">Loading promo codes...</span>
+                </div>
+              ) : promoCodes.length === 0 ? (
+                <div className="text-center py-10 text-xs text-slate-500">
+                  No promo codes created yet. Create one above for trial or scholarship distribution.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs text-slate-600">
+                    <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                      <tr>
+                        <th className="py-3 px-4">Code</th>
+                        <th className="py-3 px-4">Target Pass</th>
+                        <th className="py-3 px-4">Duration</th>
+                        <th className="py-3 px-4">Usage</th>
+                        <th className="py-3 px-4">Code Expiry</th>
+                        <th className="py-3 px-4">Status</th>
+                        <th className="py-3 px-4 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {promoCodes.map((pc) => {
+                        const isExpired = Boolean(pc.expiresAt && new Date(pc.expiresAt).getTime() <= Date.now());
+                        const isExhausted = pc.usedCount >= pc.maxUses;
+                        const planLabel = promoPlans.find((p) => p.id === pc.targetPlanId)?.name || pc.targetPlanId;
+                        return (
+                          <tr key={pc.id} className="hover:bg-slate-50/70">
+                            <td className="py-3 px-4">
+                              <div className="flex items-center gap-1.5">
+                                <span className="font-mono font-black text-slate-900">{pc.code}</span>
+                                <button
+                                  type="button"
+                                  onClick={() => handleCopyId(pc.code)}
+                                  className="text-slate-400 hover:text-indigo-600 cursor-pointer"
+                                  title="Copy code"
+                                >
+                                  {copiedId === pc.code ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                                </button>
+                              </div>
+                              {pc.note && <p className="text-[11px] text-slate-400 mt-0.5">{pc.note}</p>}
+                            </td>
+                            <td className="py-3 px-4 font-semibold text-slate-800">{planLabel}</td>
+                            <td className="py-3 px-4 font-bold">{pc.durationDays} days</td>
+                            <td className="py-3 px-4 font-mono font-bold">
+                              {pc.usedCount} / {pc.maxUses}
+                            </td>
+                            <td className="py-3 px-4 text-[11px]">
+                              {pc.expiresAt ? new Date(pc.expiresAt).toLocaleDateString('en-IN') : 'No Expiry'}
+                            </td>
+                            <td className="py-3 px-4">
+                              {!pc.isActive ? (
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-100 text-slate-600 border border-slate-200">
+                                  Paused
+                                </span>
+                              ) : isExpired ? (
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-50 text-rose-700 border border-rose-200">
+                                  Expired
+                                </span>
+                              ) : isExhausted ? (
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-50 text-amber-700 border border-amber-200">
+                                  Maxed Out
+                                </span>
+                              ) : (
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                  Active
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-3 px-4 text-right">
+                              <div className="inline-flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  disabled={togglingPromoId === pc.id}
+                                  onClick={() => handleTogglePromoActive(pc)}
+                                  className="px-2 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-bold text-slate-700 inline-flex items-center gap-1 cursor-pointer"
+                                  title={pc.isActive ? 'Pause promo code' : 'Activate promo code'}
+                                >
+                                  <Power className="w-3 h-3" />
+                                  <span>{pc.isActive ? 'Pause' : 'Enable'}</span>
+                                </button>
+                                {pc.usedCount === 0 && (
+                                  <button
+                                    type="button"
+                                    disabled={togglingPromoId === pc.id}
+                                    onClick={() => handleDeletePromo(pc)}
+                                    className="p-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 cursor-pointer"
+                                    title="Delete unused code"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+
+            {/* Student Redemptions Tracking Table */}
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+              <div className="px-5 py-3.5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <h3 className="text-xs font-black uppercase tracking-wider text-slate-700">
+                  Student Promo Redemptions ({promoRedemptions.length})
+                </h3>
+                <div className="relative w-full sm:w-64">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={promoSearchTerm}
+                    onChange={(e) => setPromoSearchTerm(e.target.value)}
+                    placeholder="Search student, email or code..."
+                    className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-indigo-500"
+                  />
+                </div>
+              </div>
+              {promoRedemptions.length === 0 ? (
+                <div className="text-center py-10 text-xs text-slate-500">
+                  No students have redeemed a promo code yet.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs text-slate-600">
+                    <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                      <tr>
+                        <th className="py-3 px-4">Student</th>
+                        <th className="py-3 px-4">Signed Up</th>
+                        <th className="py-3 px-4">Code Used</th>
+                        <th className="py-3 px-4">Unlocked Pass</th>
+                        <th className="py-3 px-4">Redeemed On</th>
+                        <th className="py-3 px-4">Pass Expires</th>
+                        <th className="py-3 px-4">Access Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {promoRedemptions
+                        .filter((r) => {
+                          if (!promoSearchTerm.trim()) return true;
+                          const q = promoSearchTerm.trim().toLowerCase();
+                          return (
+                            r.user.name.toLowerCase().includes(q) ||
+                            r.user.email.toLowerCase().includes(q) ||
+                            r.promoCode.code.toLowerCase().includes(q)
+                          );
+                        })
+                        .map((r) => {
+                          const isPassActive = new Date(r.grantedUntil).getTime() > Date.now();
+                          const planLabel = promoPlans.find((p) => p.id === r.targetPlanId)?.name || r.targetPlanId;
+                          return (
+                            <tr key={r.id} className="hover:bg-slate-50/70">
+                              <td className="py-3 px-4">
+                                <p className="font-bold text-slate-900">{r.user.name}</p>
+                                <p className="text-[11px] font-mono text-slate-500">{r.user.email}</p>
+                              </td>
+                              <td className="py-3 px-4 text-[11px]">
+                                {new Date(r.user.createdAt).toLocaleDateString('en-IN', {
+                                  day: '2-digit',
+                                  month: 'short',
+                                  year: 'numeric',
+                                })}
+                              </td>
+                              <td className="py-3 px-4 font-mono font-black text-indigo-700">{r.promoCode.code}</td>
+                              <td className="py-3 px-4 font-semibold text-slate-800">
+                                {planLabel} ({r.durationDays}d)
+                              </td>
+                              <td className="py-3 px-4 text-[11px]">
+                                {new Date(r.redeemedAt).toLocaleDateString('en-IN', {
+                                  day: '2-digit',
+                                  month: 'short',
+                                  year: 'numeric',
+                                })}
+                              </td>
+                              <td className="py-3 px-4 text-[11px] font-semibold">
+                                {new Date(r.grantedUntil).toLocaleDateString('en-IN', {
+                                  day: '2-digit',
+                                  month: 'short',
+                                  year: 'numeric',
+                                })}
+                              </td>
+                              <td className="py-3 px-4">
+                                <span
+                                  className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${
+                                    isPassActive
+                                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                      : 'bg-slate-100 text-slate-600 border-slate-200'
+                                  }`}
+                                >
+                                  {isPassActive ? 'Active' : 'Expired'}
+                                </span>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* ═══════════ TAB 3: UTM CAMPAIGN ATTRIBUTION ═══════════ */}
         {activeTab === 'CAMPAIGNS' && (
           <div className="space-y-6 animate-in fade-in duration-150">

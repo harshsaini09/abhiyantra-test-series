@@ -18,6 +18,7 @@ import {
   createRazorpayOrderApi,
   verifyRazorpayPaymentApi,
 } from '../utils/api';
+import { PromoCodeRedeemCard } from './PromoCodeRedeemCard';
 import { getTierExamScope, hasExamPassAccess, hasJamLecturesAccess } from '../utils/passAccess';
 import { getStoredUtm } from '../utils/utm';
 import type { PricingPlan } from '../types';
@@ -499,6 +500,15 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
                   Zero manual UTR entry needed. Subscription is activated within seconds of successful payment.
                 </div>
               </div>
+
+              {!hasActivePassForPlan && (
+                <PromoCodeRedeemCard
+                  compact
+                  onRedeemed={() => {
+                    onSuccess?.();
+                  }}
+                />
+              )}
             </>
           )}
         </div>

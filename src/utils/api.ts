@@ -2916,5 +2916,90 @@ export function clearDashboardHomeCache(): void {
   }
 }
 
+export async function fetchAdminPromoCodesApi(): Promise<{
+  promoCodes: import('../types').PromoCodeRecord[];
+  redemptions: import('../types').PromoRedemptionRecord[];
+  availablePlans: import('../types').PromoEligiblePlanOption[];
+}> {
+  const res = await fetch(`${API_BASE}/promo-codes/admin`, {
+    headers: getAuthHeaders(),
+    credentials: 'include',
+    cache: 'no-store',
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Failed to load promo codes.');
+  return data;
+}
+
+export async function createAdminPromoCodeApi(payload: {
+  code: string;
+  targetPlanId: string;
+  durationDays: number;
+  maxUses: number;
+  expiresAt?: string | null;
+  note?: string | null;
+}): Promise<{ success: boolean; promoCode: import('../types').PromoCodeRecord }> {
+  const res = await fetch(`${API_BASE}/promo-codes/admin`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+    credentials: 'include',
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Failed to create promo code.');
+  return data;
+}
+
+export async function updateAdminPromoCodeApi(
+  id: string,
+  payload: { isActive?: boolean; maxUses?: number; expiresAt?: string | null }
+): Promise<{ success: boolean; promoCode: import('../types').PromoCodeRecord }> {
+  const res = await fetch(`${API_BASE}/promo-codes/admin/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+    credentials: 'include',
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Failed to update promo code.');
+  return data;
+}
+
+export async function deleteAdminPromoCodeApi(id: string): Promise<{ success: boolean }> {
+  const res = await fetch(`${API_BASE}/promo-codes/admin/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    headers: getAuthHeaders(),
+    credentials: 'include',
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Failed to delete promo code.');
+  return data;
+}
+
+export async function fetchMyPromoStatusApi(): Promise<import('../types').MyPromoStatusResponse> {
+  const res = await fetch(`${API_BASE}/promo-codes/my-status`, {
+    headers: getAuthHeaders(),
+    credentials: 'include',
+    cache: 'no-store',
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Failed to check promo status.');
+  return data;
+}
+
+export async function redeemPromoCodeApi(code: string): Promise<import('../types').RedeemPromoResponse> {
+  const res = await fetch(`${API_BASE}/promo-codes/redeem`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+    credentials: 'include',
+    body: JSON.stringify({ code }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Failed to redeem promo code.');
+  invalidateMemoryCachePrefix('official_tests_');
+  clearDashboardHomeCache();
+  return data;
+}
+
 
 

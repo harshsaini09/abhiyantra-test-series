@@ -1493,15 +1493,26 @@ export const PersonalizedDashboard: React.FC = () => {
                       </p>
                     </div>
                   </div>
-                  <Link
-                    to={compExam === 'IIT_JAM' ? '/pricing?exam=IIT_JAM' : '/pricing'}
-                    onTouchStart={() => prefetchRouteChunk('/pricing')}
-                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black transition shrink-0"
-                  >
-                    <Sparkles className="w-3.5 h-3.5" />
-                    <span>{isJamTestsOnly ? 'Upgrade Combo (₹299)' : compExam === 'IIT_JAM' ? 'View ₹99 / ₹299 Plans' : `Upgrade for ${passPrice}`}</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </Link>
+                  <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
+                    {!user?.isSubscribed && (
+                      <Link
+                        to="/store#promo"
+                        onTouchStart={() => prefetchRouteChunk('/store')}
+                        className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-extrabold transition shrink-0 whitespace-nowrap"
+                      >
+                        <span>Promo Code?</span>
+                      </Link>
+                    )}
+                    <Link
+                      to={compExam === 'IIT_JAM' ? '/pricing?exam=IIT_JAM' : '/pricing'}
+                      onTouchStart={() => prefetchRouteChunk('/pricing')}
+                      className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black transition shrink-0 whitespace-nowrap"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>{isJamTestsOnly ? 'Upgrade Combo (₹299)' : compExam === 'IIT_JAM' ? 'View ₹99 / ₹299 Plans' : `Upgrade for ${passPrice}`}</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
+                  </div>
                 </div>
               );
             })()}

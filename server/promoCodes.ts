@@ -1,0 +1,472 @@
+import { Router, Response } from 'express';
+import { prisma, isDbConfigured } from './db.js';
+import {
+  AuthenticatedRequest,
+  invalidateLiveAuthUserCache,
+  requireAdmin,
+  requireAuth,
+} from './auth.js';
+import { ALL_KNOWN_PLANS } from './payments.js';
+import { getPassExamScope, getPassTierRank } from './lib/passAccess.js';
+
+const router = Router();
+
+export const PROMO_ELIGIBLE_PLANS = ALL_KNOWN_PLANS.filter((p) => !p.id.startsWith('skill-'));
+
+function findEligiblePlan(planId?: string | null) {
+  if (!planId || typeof planId !== 'string') return undefined;
+  return PROMO_ELIGIBLE_PLANS.find((p) => p.id === planId.trim());
+}
+
+function normalizePromoCode(raw?: unknown): string {
+  return String(raw || '')
+    .trim()
+    .toUpperCase()
+    .replace(/\s+/g, '');
+}
+
+// ─── 1. Admin: List Promo Codes, Redemptions Tracking & Eligible Plans ───
+router.get('/admin', requireAdmin, async (_req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    if (!isDbConfigured || !prisma) {
+      res.status(500).json({ error: 'Database not connected.' });
+      return;
+    }
+
+    const [promoCodes, redemptions] = await Promise.all([
+      prisma.promoCode.findMany({
+        orderBy: { createdAt: 'desc' },
+        include: {
+          _count: { select: { redemptions: true } },
+        },
+      }),
+      prisma.promoRedemption.findMany({
+        orderBy: { redeemedAt: 'desc' },
+        take: 250,
+        include: {
+          promoCode: {
+            select: { code: true, targetPlanId: true, durationDays: true },
+          },
+          user: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+              createdAt: true,
+              targetExam: true,
+              isSubscribed: true,
+              subscriptionTier: true,
+              subscriptionUntil: true,
+              rankPushAccess: true,
+              rankPushUntil: true,
+            },
+          },
+        },
+      }),
+    ]);
+
+    res.json({
+      promoCodes,
+      redemptions,
+      availablePlans: PROMO_ELIGIBLE_PLANS.map((p) => ({
+        id: p.id,
+        name: p.name,
+        price: p.price,
+      })),
+    });
+  } catch (err: any) {
+    console.error('Error fetching admin promo codes:', err);
+    res.status(500).json({ error: err.message || 'Failed to load promo codes.' });
+  }
+});
+
+// ─── 2. Admin: Create a New Promo Code ───
+router.post('/admin', requireAdmin, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    if (!isDbConfigured || !prisma) {
+      res.status(500).json({ error: 'Database not connected.' });
+      return;
+    }
+
+    const code = normalizePromoCode(req.body?.code);
+    if (!/^[A-Z0-9_-]{3,32}$/.test(code)) {
+      res.status(400).json({
+        error: 'Promo code must be 3–32 characters using only letters, numbers, - or _.',
+      });
+      return;
+    }
+
+    const plan = findEligiblePlan(req.body?.targetPlanId);
+    if (!plan) {
+      res.status(400).json({ error: 'Please select a valid target pass.' });
+      return;
+    }
+
+    const durationDays = Number(req.body?.durationDays);
+    if (!Number.isInteger(durationDays) || durationDays < 1 || durationDays > 3650) {
+      res.status(400).json({ error: 'Duration must be between 1 and 3650 days.' });
+      return;
+    }
+
+    const maxUses = Number(req.body?.maxUses);
+    if (!Number.isInteger(maxUses) || maxUses < 1 || maxUses > 100000) {
+      res.status(400).json({ error: 'Max uses must be between 1 and 100,000.' });
+      return;
+    }
+
+    let expiresAt: Date | null = null;
+    if (req.body?.expiresAt) {
+      const parsed = new Date(String(req.body.expiresAt));
+      if (Number.isNaN(parsed.getTime())) {
+        res.status(400).json({ error: 'Invalid code expiry date.' });
+        return;
+      }
+      if (parsed.getTime() <= Date.now()) {
+        res.status(400).json({ error: 'Code expiry date must be in the future.' });
+        return;
+      }
+      expiresAt = parsed;
+    }
+
+    const note = typeof req.body?.note === 'string' ? req.body.note.trim().slice(0, 160) || null : null;
+
+    const existing = await prisma.promoCode.findUnique({ where: { code } });
+    if (existing) {
+      res.status(409).json({ error: `Promo code "${code}" already exists.` });
+      return;
+    }
+
+    const created = await prisma.promoCode.create({
+      data: {
+        code,
+        targetPlanId: plan.id,
+        durationDays,
+        maxUses,
+        expiresAt,
+        note,
+        createdById: req.user?.id || null,
+      },
+      include: { _count: { select: { redemptions: true } } },
+    });
+
+    res.status(201).json({ success: true, promoCode: created });
+  } catch (err: any) {
+    console.error('Error creating promo code:', err);
+    res.status(500).json({ error: err.message || 'Failed to create promo code.' });
+  }
+});
+
+// ─── 3. Admin: Toggle Active Status or Update Expiry/Limit ───
+router.patch('/admin/:id', requireAdmin, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    if (!isDbConfigured || !prisma) {
+      res.status(500).json({ error: 'Database not connected.' });
+      return;
+    }
+
+    const id = String(req.params.id);
+    const data: Record<string, any> = {};
+    if (typeof req.body?.isActive === 'boolean') {
+      data.isActive = req.body.isActive;
+    }
+    if (req.body?.maxUses !== undefined) {
+      const m = Number(req.body.maxUses);
+      if (!Number.isInteger(m) || m < 1 || m > 100000) {
+        res.status(400).json({ error: 'Invalid max uses value.' });
+        return;
+      }
+      data.maxUses = m;
+    }
+    if (req.body?.expiresAt !== undefined) {
+      if (!req.body.expiresAt) {
+        data.expiresAt = null;
+      } else {
+        const d = new Date(String(req.body.expiresAt));
+        if (Number.isNaN(d.getTime())) {
+          res.status(400).json({ error: 'Invalid expiry date.' });
+          return;
+        }
+        data.expiresAt = d;
+      }
+    }
+
+    if (Object.keys(data).length === 0) {
+      res.status(400).json({ error: 'No valid update fields provided.' });
+      return;
+    }
+
+    const updated = await prisma.promoCode.update({
+      where: { id },
+      data,
+      include: { _count: { select: { redemptions: true } } },
+    });
+
+    res.json({ success: true, promoCode: updated });
+  } catch (err: any) {
+    console.error('Error updating promo code:', err);
+    res.status(500).json({ error: err.message || 'Failed to update promo code.' });
+  }
+});
+
+// ─── 4. Admin: Delete Unused Promo Code ───
+router.delete('/admin/:id', requireAdmin, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    if (!isDbConfigured || !prisma) {
+      res.status(500).json({ error: 'Database not connected.' });
+      return;
+    }
+
+    const id = String(req.params.id);
+    const existing = await prisma.promoCode.findUnique({
+      where: { id },
+      select: { id: true, usedCount: true },
+    });
+    if (!existing) {
+      res.status(404).json({ error: 'Promo code not found.' });
+      return;
+    }
+    if (existing.usedCount > 0) {
+      res.status(400).json({
+        error: 'Cannot delete a code that has already been redeemed. Disable it instead to keep student tracking.',
+      });
+      return;
+    }
+
+    await prisma.promoCode.delete({ where: { id } });
+    res.json({ success: true });
+  } catch (err: any) {
+    console.error('Error deleting promo code:', err);
+    res.status(500).json({ error: err.message || 'Failed to delete promo code.' });
+  }
+});
+
+// ─── 5. Student: Check My Existing Promo Redemption Status ───
+router.get('/my-status', requireAuth, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    if (!isDbConfigured || !prisma) {
+      res.status(500).json({ error: 'Database not connected.' });
+      return;
+    }
+
+    const redemption = await prisma.promoRedemption.findUnique({
+      where: { userId: req.user!.id },
+      include: {
+        promoCode: { select: { code: true } },
+      },
+    });
+
+    if (!redemption) {
+      res.json({ hasRedeemed: false, redemption: null });
+      return;
+    }
+
+    const plan = findEligiblePlan(redemption.targetPlanId);
+    res.json({
+      hasRedeemed: true,
+      redemption: {
+        code: redemption.promoCode.code,
+        targetPlanId: redemption.targetPlanId,
+        targetPlanName: plan?.name || redemption.targetPlanId,
+        durationDays: redemption.durationDays,
+        grantedUntil: redemption.grantedUntil,
+        redeemedAt: redemption.redeemedAt,
+        isActive: new Date(redemption.grantedUntil).getTime() > Date.now(),
+      },
+    });
+  } catch (err: any) {
+    console.error('Error checking promo status:', err);
+    res.status(500).json({ error: err.message || 'Failed to check promo status.' });
+  }
+});
+
+// ─── 6. Student: Redeem a Promo Code (1 per account, atomic validation) ───
+router.post('/redeem', requireAuth, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    if (!isDbConfigured || !prisma) {
+      res.status(500).json({ error: 'Database not connected.' });
+      return;
+    }
+
+    const userId = req.user!.id;
+    const code = normalizePromoCode(req.body?.code);
+    if (!code) {
+      res.status(400).json({ error: 'Please enter a promo code.' });
+      return;
+    }
+
+    const result = await prisma.$transaction(async (tx) => {
+      const promo = await tx.promoCode.findUnique({ where: { code } });
+      if (!promo) {
+        return { status: 404, error: 'Invalid promo code. Please check the spelling and try again.' };
+      }
+      if (!promo.isActive) {
+        return { status: 400, error: 'This promo code is no longer active.' };
+      }
+      if (promo.expiresAt && new Date(promo.expiresAt).getTime() <= Date.now()) {
+        return { status: 400, error: 'This promo code has expired.' };
+      }
+      if (promo.usedCount >= promo.maxUses) {
+        return { status: 409, error: 'This promo code has already reached its maximum usage limit.' };
+      }
+
+      const priorRedemption = await tx.promoRedemption.findUnique({ where: { userId } });
+      if (priorRedemption) {
+        return {
+          status: 409,
+          error: 'You have already used a promo code on this account. Only one promo trial is allowed per student.',
+        };
+      }
+
+      const plan = findEligiblePlan(promo.targetPlanId);
+      if (!plan) {
+        return { status: 400, error: 'This promo code points to an unavailable pass.' };
+      }
+
+      const dbUser = await tx.user.findUnique({
+        where: { id: userId },
+        select: {
+          id: true,
+          email: true,
+          isSubscribed: true,
+          subscriptionTier: true,
+          subscriptionUntil: true,
+          rankPushAccess: true,
+          rankPushUntil: true,
+        },
+      });
+      if (!dbUser) {
+        return { status: 404, error: 'Student account not found.' };
+      }
+
+      const now = Date.now();
+      const promoExpiry = new Date(now + promo.durationDays * 24 * 60 * 60 * 1000);
+      const isRankPush = plan.id === 'gate-rank-push-pass';
+
+      if (isRankPush) {
+        const activeRankUntil =
+          dbUser.rankPushAccess && dbUser.rankPushUntil && new Date(dbUser.rankPushUntil).getTime() > now
+            ? new Date(dbUser.rankPushUntil)
+            : null;
+        if (activeRankUntil && activeRankUntil.getTime() >= promoExpiry.getTime()) {
+          return {
+            status: 400,
+            error: `Your GATE DA Rank Push Pass is already active until ${activeRankUntil.toLocaleDateString('en-IN')}.`,
+          };
+        }
+      } else {
+        const activeUntil =
+          dbUser.isSubscribed && dbUser.subscriptionUntil && new Date(dbUser.subscriptionUntil).getTime() > now
+            ? new Date(dbUser.subscriptionUntil)
+            : null;
+        const currentScope = getPassExamScope({ subscriptionTier: dbUser.subscriptionTier });
+        const promoScope = getPassExamScope({ subscriptionTier: plan.id });
+        const coversSameOrBroader =
+          dbUser.subscriptionTier === 'complete-pro-pass' ||
+          dbUser.subscriptionTier === plan.id ||
+          (currentScope && promoScope && currentScope === promoScope && getPassTierRank(dbUser.subscriptionTier) >= getPassTierRank(plan.id));
+
+        if (activeUntil && coversSameOrBroader && activeUntil.getTime() >= promoExpiry.getTime()) {
+          return {
+            status: 400,
+            error: `You already have an active pass covering ${plan.name} until ${activeUntil.toLocaleDateString('en-IN')}.`,
+          };
+        }
+      }
+
+      // Atomically claim 1 use
+      const claimed = await tx.promoCode.updateMany({
+        where: {
+          id: promo.id,
+          isActive: true,
+          usedCount: { lt: promo.maxUses },
+        },
+        data: { usedCount: { increment: 1 } },
+      });
+
+      if (claimed.count === 0) {
+        return { status: 409, error: 'This promo code has already reached its maximum usage limit.' };
+      }
+
+      let grantedUntil = promoExpiry;
+
+      if (isRankPush) {
+        await tx.user.update({
+          where: { id: userId },
+          data: {
+            rankPushAccess: true,
+            rankPushUntil: grantedUntil,
+          },
+        });
+      } else {
+        const activeUntil =
+          dbUser.isSubscribed && dbUser.subscriptionUntil && new Date(dbUser.subscriptionUntil).getTime() > now
+            ? new Date(dbUser.subscriptionUntil)
+            : null;
+        const existingScope = getPassExamScope({ subscriptionTier: dbUser.subscriptionTier });
+        const promoScope = getPassExamScope({ subscriptionTier: plan.id });
+        const isDowngradeTier =
+          activeUntil &&
+          existingScope === promoScope &&
+          getPassTierRank(dbUser.subscriptionTier) > getPassTierRank(plan.id);
+
+        grantedUntil =
+          activeUntil && activeUntil.getTime() > promoExpiry.getTime() && isDowngradeTier ? activeUntil : promoExpiry;
+
+        await tx.user.update({
+          where: { id: userId },
+          data: {
+            isSubscribed: true,
+            subscriptionTier: isDowngradeTier ? dbUser.subscriptionTier : plan.id,
+            subscriptionUntil: grantedUntil,
+          },
+        });
+      }
+
+      await tx.promoRedemption.create({
+        data: {
+          promoCodeId: promo.id,
+          userId,
+          targetPlanId: plan.id,
+          durationDays: promo.durationDays,
+          grantedUntil,
+        },
+      });
+
+      return {
+        status: 200,
+        email: dbUser.email,
+        data: {
+          success: true,
+          message: `${plan.name} unlocked for ${promo.durationDays} days!`,
+          code: promo.code,
+          targetPlanId: plan.id,
+          targetPlanName: plan.name,
+          durationDays: promo.durationDays,
+          grantedUntil: grantedUntil.toISOString(),
+        },
+      };
+    });
+
+    if (result.status !== 200) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+
+    if (result.email) {
+      invalidateLiveAuthUserCache(result.email);
+    }
+
+    res.json(result.data);
+  } catch (err: any) {
+    if (err?.code === 'P2002') {
+      res.status(409).json({
+        error: 'You have already used a promo code on this account. Only one promo trial is allowed per student.',
+      });
+      return;
+    }
+    console.error('Error redeeming promo code:', err);
+    res.status(500).json({ error: err.message || 'Failed to redeem promo code.' });
+  }
+});
+
+export default router;

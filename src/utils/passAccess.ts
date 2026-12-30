@@ -15,18 +15,19 @@ export interface PassCheckUser {
   targetExam?: string | null;
 }
 
-export function getTierExamScope(subscriptionTier?: string | null): 'GATE' | 'JEE_MAINS' | 'IIT_JAM' | null {
+export function getTierExamScope(subscriptionTier?: string | null): 'GATE' | 'JEE_MAINS' | 'IIT_JAM' | 'OTHER' | null {
   if (!subscriptionTier) return null;
   const tier = subscriptionTier.toLowerCase().trim();
   if (tier.startsWith('skill-')) return null;
   if (GATE_PASS_TIERS.has(tier) || tier.startsWith('gate-')) return 'GATE';
   if (JEE_PASS_TIERS.has(tier) || tier.startsWith('jee-')) return 'JEE_MAINS';
   if (JAM_PASS_TIERS.has(tier) || tier.startsWith('jam-')) return 'IIT_JAM';
-  if (tier === 'complete-pro-pass' || tier === 'class-12-pcm-pass' || tier === 'class-10-pass') return null;
+  if (tier === 'class-12-pcm-pass' || tier === 'class-10-pass') return 'OTHER';
+  if (tier === 'complete-pro-pass') return null;
   return 'GATE';
 }
 
-export function getPassExamScope(user?: PassCheckUser | null): 'GATE' | 'JEE_MAINS' | 'IIT_JAM' | null {
+export function getPassExamScope(user?: PassCheckUser | null): 'GATE' | 'JEE_MAINS' | 'IIT_JAM' | 'OTHER' | null {
   return getTierExamScope(user?.subscriptionTier);
 }
 

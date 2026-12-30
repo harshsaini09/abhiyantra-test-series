@@ -56,6 +56,7 @@ model User {
   natCorrectCount       Int       @default(0)
   fullMocksCompleted    Int       @default(0)
   badges                UserBadge[]
+  promoRedemption       PromoRedemption?
 
   @@index([role])
 }
@@ -507,5 +508,37 @@ model TestRevisionNote {
   uploadedById    String?
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
+}
+
+model PromoCode {
+  id           String            @id @default(cuid())
+  code         String            @unique
+  targetPlanId String
+  durationDays Int               @default(30)
+  maxUses      Int               @default(1)
+  usedCount    Int               @default(0)
+  expiresAt    DateTime?
+  isActive     Boolean           @default(true)
+  note         String?
+  createdById  String?
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  redemptions  PromoRedemption[]
+
+  @@index([isActive, expiresAt])
+}
+
+model PromoRedemption {
+  id           String    @id @default(cuid())
+  promoCodeId  String
+  promoCode    PromoCode @relation(fields: [promoCodeId], references: [id], onDelete: Cascade)
+  userId       String    @unique
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  targetPlanId String
+  durationDays Int
+  grantedUntil DateTime
+  redeemedAt   DateTime  @default(now())
+
+  @@index([promoCodeId, redeemedAt])
 }
 
