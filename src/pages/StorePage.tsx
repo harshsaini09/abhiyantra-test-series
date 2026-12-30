@@ -19,7 +19,7 @@ import { PaymentModal } from '../components/PaymentModal';
 import { PromoCodeRedeemCard } from '../components/PromoCodeRedeemCard';
 import { useAuth } from '../context/AuthContext';
 import { hasExamPassAccess, hasJamLecturesAccess, hasRankPushAccess } from '../utils/passAccess';
-import type { PricingPlan } from '../types';
+import type { PricingPlan, PromoPreviewResponse } from '../types';
 
 interface StoreCatalogItem {
   plan: PricingPlan;
@@ -37,6 +37,22 @@ export default function StorePage({ highlightOffer = false }: { highlightOffer?:
   const { user, refreshUser } = useAuth();
   const [selectedPlan, setSelectedPlan] = useState<PricingPlan | null>(null);
   const [isPaymentOpen, setIsPaymentOpen] = useState(false);
+  const [activeDiscountPromo, setActiveDiscountPromo] = useState<PromoPreviewResponse | null>(null);
+
+  const getCardDiscountPrice = (plan: PricingPlan) => {
+    if (
+      !activeDiscountPromo ||
+      activeDiscountPromo.promoType !== 'DISCOUNT_PERCENT' ||
+      !activeDiscountPromo.discountPercent
+    ) {
+      return null;
+    }
+    if (activeDiscountPromo.targetPlanId !== 'ALL' && activeDiscountPromo.targetPlanId !== plan.id) {
+      return null;
+    }
+    const finalPrice = Math.max(1, Math.round((plan.price * (100 - activeDiscountPromo.discountPercent)) / 100));
+    return { finalPrice, pct: activeDiscountPromo.discountPercent, code: activeDiscountPromo.code };
+  };
 
   const ownsAllAccess =
     Boolean(user?.isSubscribed) &&
@@ -316,7 +332,11 @@ export default function StorePage({ highlightOffer = false }: { highlightOffer?:
         </section>
 
         {/* Student Promo Code Redemption */}
-        <PromoCodeRedeemCard id="promo" />
+        <PromoCodeRedeemCard
+          id="promo"
+          activeDiscount={activeDiscountPromo}
+          onDiscountSelected={setActiveDiscountPromo}
+        />
 
         {/* Hero */}
         <section className="rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-5 sm:p-8 shadow-lg relative overflow-hidden">
@@ -399,15 +419,27 @@ export default function StorePage({ highlightOffer = false }: { highlightOffer?:
                       )}
                     </div>
 
-                    <div className="flex items-baseline gap-2.5">
-                      <span className="text-3xl font-black text-slate-900">
-                        ₹{item.plan.price.toLocaleString('en-IN')}
-                      </span>
-                      <span className="text-sm font-bold text-slate-400 line-through">
-                        ₹{item.plan.originalPrice.toLocaleString('en-IN')}
-                      </span>
-                      <span className="text-xs font-bold text-slate-500">· 365 days</span>
-                    </div>
+                    {(() => {
+                      const disc = !item.isOwned ? getCardDiscountPrice(item.plan) : null;
+                      return (
+                        <div className="space-y-1">
+                          <div className="flex items-baseline gap-2.5 flex-wrap">
+                            <span className="text-3xl font-black text-slate-900">
+                              ₹{(disc ? disc.finalPrice : item.plan.price).toLocaleString('en-IN')}
+                            </span>
+                            <span className="text-sm font-bold text-slate-400 line-through">
+                              ₹{(disc ? item.plan.price : item.plan.originalPrice).toLocaleString('en-IN')}
+                            </span>
+                            <span className="text-xs font-bold text-slate-500">· 365 days</span>
+                          </div>
+                          {disc && (
+                            <span className="inline-block px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-extrabold">
+                              {disc.pct}% OFF with code {disc.code}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })()}
 
                     <ul className="space-y-2 pt-1">
                       {item.plan.features.map((feat) => (
@@ -435,7 +467,10 @@ export default function StorePage({ highlightOffer = false }: { highlightOffer?:
                       onClick={() => handleBuy(item.plan)}
                       className={`w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-2xl bg-gradient-to-r ${item.accent} text-white text-xs sm:text-sm font-extrabold transition shadow-md hover:opacity-95 cursor-pointer`}
                     >
-                      <span>Unlock Now — ₹{item.plan.price}</span>
+                      <span>
+                        Unlock Now — ₹
+                        {(!item.isOwned && getCardDiscountPrice(item.plan)?.finalPrice || item.plan.price).toLocaleString('en-IN')}
+                      </span>
                       <ArrowRight className="w-4 h-4" />
                     </button>
                   )}
@@ -481,7 +516,9 @@ export default function StorePage({ highlightOffer = false }: { highlightOffer?:
         isOpen={isPaymentOpen}
         onClose={() => setIsPaymentOpen(false)}
         selectedPlan={selectedPlan}
+        initialDiscountPromo={activeDiscountPromo}
         onSuccess={() => {
+          setActiveDiscountPromo(null);
           void refreshUser();
           setIsPaymentOpen(false);
         }}

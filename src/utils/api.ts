@@ -2933,6 +2933,8 @@ export async function fetchAdminPromoCodesApi(): Promise<{
 
 export async function createAdminPromoCodeApi(payload: {
   code: string;
+  promoType: 'FREE_ACCESS' | 'DISCOUNT_PERCENT';
+  discountPercent?: number | null;
   targetPlanId: string;
   durationDays: number;
   maxUses: number;
@@ -2947,6 +2949,21 @@ export async function createAdminPromoCodeApi(payload: {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || 'Failed to create promo code.');
+  return data;
+}
+
+export async function previewPromoCodeApi(
+  code: string,
+  planId?: string
+): Promise<import('../types').PromoPreviewResponse> {
+  const res = await fetch(`${API_BASE}/promo-codes/preview`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+    credentials: 'include',
+    body: JSON.stringify({ code, planId }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Invalid promo code.');
   return data;
 }
 

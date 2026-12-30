@@ -511,33 +511,39 @@ model TestRevisionNote {
 }
 
 model PromoCode {
-  id           String            @id @default(cuid())
-  code         String            @unique
-  targetPlanId String
-  durationDays Int               @default(30)
-  maxUses      Int               @default(1)
-  usedCount    Int               @default(0)
-  expiresAt    DateTime?
-  isActive     Boolean           @default(true)
-  note         String?
-  createdById  String?
-  createdAt    DateTime          @default(now())
-  updatedAt    DateTime          @updatedAt
-  redemptions  PromoRedemption[]
+  id              String            @id @default(cuid())
+  code            String            @unique
+  promoType       String            @default("FREE_ACCESS") // "FREE_ACCESS" | "DISCOUNT_PERCENT"
+  discountPercent Int?              // 1..99 when promoType === "DISCOUNT_PERCENT"
+  targetPlanId    String            // "ALL" (discount codes) or specific planId
+  durationDays    Int               @default(30)
+  maxUses         Int               @default(1)
+  usedCount       Int               @default(0)
+  expiresAt       DateTime?
+  isActive        Boolean           @default(true)
+  note            String?
+  createdById     String?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  redemptions     PromoRedemption[]
 
   @@index([isActive, expiresAt])
 }
 
 model PromoRedemption {
-  id           String    @id @default(cuid())
-  promoCodeId  String
-  promoCode    PromoCode @relation(fields: [promoCodeId], references: [id], onDelete: Cascade)
-  userId       String    @unique
-  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  targetPlanId String
-  durationDays Int
-  grantedUntil DateTime
-  redeemedAt   DateTime  @default(now())
+  id                String    @id @default(cuid())
+  promoCodeId       String
+  promoCode         PromoCode @relation(fields: [promoCodeId], references: [id], onDelete: Cascade)
+  userId            String    @unique
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  promoType         String    @default("FREE_ACCESS")
+  discountPercent   Int?
+  discountAmountInr Float?
+  paidAmountInr     Float?
+  targetPlanId      String
+  durationDays      Int
+  grantedUntil      DateTime
+  redeemedAt        DateTime  @default(now())
 
   @@index([promoCodeId, redeemedAt])
 }

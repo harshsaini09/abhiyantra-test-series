@@ -68,6 +68,8 @@ export const AdminPaymentsPage: React.FC = () => {
   const [promoPlans, setPromoPlans] = useState<PromoEligiblePlanOption[]>([]);
   const [loadingPromos, setLoadingPromos] = useState(false);
   const [promoSearchTerm, setPromoSearchTerm] = useState('');
+  const [promoFormType, setPromoFormType] = useState<'FREE_ACCESS' | 'DISCOUNT_PERCENT'>('FREE_ACCESS');
+  const [promoFormDiscountPct, setPromoFormDiscountPct] = useState(20);
   const [promoFormCode, setPromoFormCode] = useState('');
   const [promoFormPlan, setPromoFormPlan] = useState('complete-pro-pass');
   const [promoFormDays, setPromoFormDays] = useState(30);
@@ -161,7 +163,11 @@ export const AdminPaymentsPage: React.FC = () => {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     let suffix = '';
     for (let i = 0; i < 6; i++) suffix += chars[Math.floor(Math.random() * chars.length)];
-    setPromoFormCode(`ABHY${promoFormDays}-${suffix}`);
+    if (promoFormType === 'DISCOUNT_PERCENT') {
+      setPromoFormCode(`SAVE${promoFormDiscountPct}-${suffix}`);
+    } else {
+      setPromoFormCode(`ABHY${promoFormDays}-${suffix}`);
+    }
   };
 
   const handleCreatePromoCode = async (e: React.FormEvent) => {
@@ -177,8 +183,10 @@ export const AdminPaymentsPage: React.FC = () => {
     try {
       await createAdminPromoCodeApi({
         code: cleanedCode,
+        promoType: promoFormType,
+        discountPercent: promoFormType === 'DISCOUNT_PERCENT' ? Math.max(1, Math.min(99, Number(promoFormDiscountPct) || 10)) : null,
         targetPlanId: promoFormPlan,
-        durationDays: Math.max(1, Number(promoFormDays) || 30),
+        durationDays: promoFormType === 'FREE_ACCESS' ? Math.max(1, Number(promoFormDays) || 30) : 365,
         maxUses,
         expiresAt: promoFormExpiry ? new Date(`${promoFormExpiry}T23:59:59`).toISOString() : null,
         note: promoFormNote.trim() || null,
@@ -819,10 +827,10 @@ export const AdminPaymentsPage: React.FC = () => {
                 <div>
                   <h2 className="text-sm font-black text-slate-900 flex items-center gap-2">
                     <Tag className="w-4 h-4 text-emerald-600" />
-                    Create Trial / Scholarship Promo Code
+                    Create Promo Code (Discount Coupon or Free Subscription)
                   </h2>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Unlocks ONLY the selected pass for the specified duration (1 redemption per student account).
+                    Create either a percentage discount coupon (e.g. 10% / 20% OFF) or a free trial / 1-year (365d) full pass.
                   </p>
                 </div>
                 <button
@@ -834,6 +842,38 @@ export const AdminPaymentsPage: React.FC = () => {
                 </button>
               </div>
 
+              {/* Promo Type Switcher */}
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPromoFormType('FREE_ACCESS');
+                    if (promoFormPlan === 'ALL') setPromoFormPlan('complete-pro-pass');
+                  }}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-extrabold border transition cursor-pointer ${
+                    promoFormType === 'FREE_ACCESS'
+                      ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  Free Subscription (Trial / 1-Year Free)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPromoFormType('DISCOUNT_PERCENT');
+                    setPromoFormPlan('ALL');
+                  }}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-extrabold border transition cursor-pointer ${
+                    promoFormType === 'DISCOUNT_PERCENT'
+                      ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  % Discount Coupon (e.g. 10% / 20% OFF)
+                </button>
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Promo Code *</label>
@@ -841,7 +881,7 @@ export const AdminPaymentsPage: React.FC = () => {
                     type="text"
                     value={promoFormCode}
                     onChange={(e) => setPromoFormCode(e.target.value.toUpperCase())}
-                    placeholder="e.g. AMAN30FREE"
+                    placeholder={promoFormType === 'DISCOUNT_PERCENT' ? 'e.g. SAVE20' : 'e.g. AMAN1YEAR'}
                     maxLength={32}
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono font-bold uppercase focus:outline-none focus:border-emerald-500"
                   />
@@ -854,6 +894,9 @@ export const AdminPaymentsPage: React.FC = () => {
                     onChange={(e) => setPromoFormPlan(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold bg-white focus:outline-none focus:border-emerald-500"
                   >
+                    {promoFormType === 'DISCOUNT_PERCENT' && (
+                      <option value="ALL">All Exam Passes (Any Pass at Checkout)</option>
+                    )}
                     {(promoPlans.length > 0
                       ? promoPlans
                       : [
@@ -874,33 +917,68 @@ export const AdminPaymentsPage: React.FC = () => {
                   </select>
                 </div>
 
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Access Duration (Days) *</label>
-                  <div className="flex items-center gap-1.5">
-                    <input
-                      type="number"
-                      min={1}
-                      max={3650}
-                      value={promoFormDays}
-                      onChange={(e) => setPromoFormDays(Number(e.target.value))}
-                      className="w-24 px-3 py-2 rounded-xl border border-slate-300 font-bold focus:outline-none focus:border-emerald-500"
-                    />
-                    {[7, 14, 30, 90].map((d) => (
-                      <button
-                        key={d}
-                        type="button"
-                        onClick={() => setPromoFormDays(d)}
-                        className={`px-2 py-1.5 rounded-lg text-[11px] font-bold border cursor-pointer ${
-                          promoFormDays === d
-                            ? 'bg-emerald-600 text-white border-emerald-600'
-                            : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
-                        }`}
-                      >
-                        {d}d
-                      </button>
-                    ))}
+                {promoFormType === 'FREE_ACCESS' ? (
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Free Access Duration (Days) *</label>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <input
+                        type="number"
+                        min={1}
+                        max={3650}
+                        value={promoFormDays}
+                        onChange={(e) => setPromoFormDays(Number(e.target.value))}
+                        className="w-20 px-2.5 py-2 rounded-xl border border-slate-300 font-bold focus:outline-none focus:border-emerald-500"
+                      />
+                      {[
+                        { d: 14, label: '14d' },
+                        { d: 30, label: '30d' },
+                        { d: 90, label: '90d' },
+                        { d: 365, label: '1 Yr (365d)' },
+                      ].map((opt) => (
+                        <button
+                          key={opt.d}
+                          type="button"
+                          onClick={() => setPromoFormDays(opt.d)}
+                          className={`px-2 py-1.5 rounded-lg text-[11px] font-bold border cursor-pointer ${
+                            promoFormDays === opt.d
+                              ? 'bg-emerald-600 text-white border-emerald-600'
+                              : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                </div>
+                ) : (
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Discount Percentage (% OFF) *</label>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <input
+                        type="number"
+                        min={1}
+                        max={99}
+                        value={promoFormDiscountPct}
+                        onChange={(e) => setPromoFormDiscountPct(Number(e.target.value))}
+                        className="w-20 px-2.5 py-2 rounded-xl border border-slate-300 font-bold focus:outline-none focus:border-indigo-500"
+                      />
+                      {[10, 20, 30, 50].map((pct) => (
+                        <button
+                          key={pct}
+                          type="button"
+                          onClick={() => setPromoFormDiscountPct(pct)}
+                          className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold border cursor-pointer ${
+                            promoFormDiscountPct === pct
+                              ? 'bg-indigo-600 text-white border-indigo-600'
+                              : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                          }`}
+                        >
+                          {pct}%
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Redemption Limit *</label>
@@ -990,7 +1068,7 @@ export const AdminPaymentsPage: React.FC = () => {
                       <tr>
                         <th className="py-3 px-4">Code</th>
                         <th className="py-3 px-4">Target Pass</th>
-                        <th className="py-3 px-4">Duration</th>
+                        <th className="py-3 px-4">Benefit</th>
                         <th className="py-3 px-4">Usage</th>
                         <th className="py-3 px-4">Code Expiry</th>
                         <th className="py-3 px-4">Status</th>
@@ -1001,7 +1079,11 @@ export const AdminPaymentsPage: React.FC = () => {
                       {promoCodes.map((pc) => {
                         const isExpired = Boolean(pc.expiresAt && new Date(pc.expiresAt).getTime() <= Date.now());
                         const isExhausted = pc.usedCount >= pc.maxUses;
-                        const planLabel = promoPlans.find((p) => p.id === pc.targetPlanId)?.name || pc.targetPlanId;
+                        const planLabel =
+                          pc.targetPlanId === 'ALL'
+                            ? 'All Exam Passes'
+                            : promoPlans.find((p) => p.id === pc.targetPlanId)?.name || pc.targetPlanId;
+                        const isDiscount = pc.promoType === 'DISCOUNT_PERCENT' && pc.discountPercent;
                         return (
                           <tr key={pc.id} className="hover:bg-slate-50/70">
                             <td className="py-3 px-4">
@@ -1019,7 +1101,17 @@ export const AdminPaymentsPage: React.FC = () => {
                               {pc.note && <p className="text-[11px] text-slate-400 mt-0.5">{pc.note}</p>}
                             </td>
                             <td className="py-3 px-4 font-semibold text-slate-800">{planLabel}</td>
-                            <td className="py-3 px-4 font-bold">{pc.durationDays} days</td>
+                            <td className="py-3 px-4">
+                              {isDiscount ? (
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                  {pc.discountPercent}% OFF
+                                </span>
+                              ) : (
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                  {pc.durationDays === 365 ? '1 Year Free (365d)' : `${pc.durationDays}d Free`}
+                                </span>
+                              )}
+                            </td>
                             <td className="py-3 px-4 font-mono font-bold">
                               {pc.usedCount} / {pc.maxUses}
                             </td>
@@ -1143,7 +1235,10 @@ export const AdminPaymentsPage: React.FC = () => {
                               </td>
                               <td className="py-3 px-4 font-mono font-black text-indigo-700">{r.promoCode.code}</td>
                               <td className="py-3 px-4 font-semibold text-slate-800">
-                                {planLabel} ({r.durationDays}d)
+                                {planLabel}{' '}
+                                {r.promoType === 'DISCOUNT_PERCENT'
+                                  ? `(${r.discountPercent}% OFF · Paid ₹${r.paidAmountInr ?? 0})`
+                                  : `(${r.durationDays}d Free)`}
                               </td>
                               <td className="py-3 px-4 text-[11px]">
                                 {new Date(r.redeemedAt).toLocaleDateString('en-IN', {

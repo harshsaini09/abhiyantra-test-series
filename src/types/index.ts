@@ -830,6 +830,8 @@ export interface DashboardHomePayload {
 export interface PromoCodeRecord {
   id: string;
   code: string;
+  promoType: 'FREE_ACCESS' | 'DISCOUNT_PERCENT' | string;
+  discountPercent?: number | null;
   targetPlanId: string;
   durationDays: number;
   maxUses: number;
@@ -847,12 +849,18 @@ export interface PromoRedemptionRecord {
   id: string;
   promoCodeId: string;
   userId: string;
+  promoType: 'FREE_ACCESS' | 'DISCOUNT_PERCENT' | string;
+  discountPercent?: number | null;
+  discountAmountInr?: number | null;
+  paidAmountInr?: number | null;
   targetPlanId: string;
   durationDays: number;
   grantedUntil: string;
   redeemedAt: string;
   promoCode: {
     code: string;
+    promoType?: string;
+    discountPercent?: number | null;
     targetPlanId: string;
     durationDays: number;
   };
@@ -880,6 +888,9 @@ export interface MyPromoStatusResponse {
   hasRedeemed: boolean;
   redemption: {
     code: string;
+    promoType?: string;
+    discountPercent?: number | null;
+    paidAmountInr?: number | null;
     targetPlanId: string;
     targetPlanName: string;
     durationDays: number;
@@ -889,10 +900,24 @@ export interface MyPromoStatusResponse {
   } | null;
 }
 
+export interface PromoPreviewResponse {
+  valid: boolean;
+  promoType: 'FREE_ACCESS' | 'DISCOUNT_PERCENT';
+  code: string;
+  targetPlanId: string;
+  targetPlanName: string;
+  durationDays?: number;
+  discountPercent?: number;
+  originalPrice?: number;
+  finalPrice?: number;
+  savings?: number;
+}
+
 export interface RedeemPromoResponse {
   success: boolean;
   message: string;
   code: string;
+  promoType?: string;
   targetPlanId: string;
   targetPlanName: string;
   durationDays: number;

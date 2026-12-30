@@ -5,6 +5,7 @@ import { prisma, isDbConfigured } from './db.js';
 import { AuthenticatedRequest, invalidateLiveAuthUserCache, requireAdmin, requireAuth, verifyUserToken } from './auth.js';
 import { activateSkillCoursePurchase, ALL_KNOWN_PLANS } from './payments.js';
 import { getPassExamScope, getPassTierRank } from './lib/passAccess.js';
+import { recordDiscountPromoRedemption, validateDiscountPromoForPlan } from './promoCodes.js';
 
 const router = Router();
 
@@ -121,7 +122,36 @@ export async function handleCreateOrder(req: AuthenticatedRequest, res: Response
       return;
     }
 
-    const parsedAmount = Math.round(knownPlan.price * 100);
+    let parsedAmount = Math.round(knownPlan.price * 100);
+    let promoMeta: {
+      promoCodeId: string;
+      promoCode: string;
+      discountPercent: number;
+      discountAmountInr: number;
+      expectedAmountPaise: number;
+    } | null = null;
+
+    const requestedPromoCode = notes?.promoCode || req.body?.promoCode;
+    if (requestedPromoCode && typeof requestedPromoCode === 'string' && requestedPromoCode.trim()) {
+      const check = await validateDiscountPromoForPlan({
+        code: requestedPromoCode,
+        plan: knownPlan,
+        userId: req.user?.id || null,
+      });
+      if (!check.ok) {
+        res.status(check.status).json({ error: check.error });
+        return;
+      }
+      parsedAmount = check.finalAmountPaise;
+      promoMeta = {
+        promoCodeId: check.promoId,
+        promoCode: check.code,
+        discountPercent: check.discountPercent,
+        discountAmountInr: check.savings,
+        expectedAmountPaise: check.finalAmountPaise,
+      };
+    }
+
     if (isNaN(parsedAmount) || parsedAmount < 100) {
       res.status(400).json({
         error: 'Invalid plan amount. Minimum amount must be at least 100 paise (₹1).',
@@ -148,6 +178,15 @@ export async function handleCreateOrder(req: AuthenticatedRequest, res: Response
         planName: knownPlan.name,
         userId: req.user?.id || '',
         userEmail: req.user?.email || '',
+        ...(promoMeta
+          ? {
+              promoCodeId: promoMeta.promoCodeId,
+              promoCode: promoMeta.promoCode,
+              discountPercent: String(promoMeta.discountPercent),
+              discountAmountInr: String(promoMeta.discountAmountInr),
+              expectedAmountPaise: String(promoMeta.expectedAmountPaise),
+            }
+          : {}),
       },
     };
 
@@ -283,7 +322,18 @@ export async function handleVerifyPayment(req: AuthenticatedRequest, res: Respon
       return;
     }
 
-    if (typeof pDetails.amount !== 'number' || pDetails.amount < Math.round(resolvedPlan.price * 100)) {
+    const notePromoCodeId = pDetails.notes?.promoCodeId ? String(pDetails.notes.promoCodeId) : null;
+    const notePromoCode = pDetails.notes?.promoCode ? String(pDetails.notes.promoCode) : null;
+    const noteDiscountPercent = pDetails.notes?.discountPercent ? Number(pDetails.notes.discountPercent) : 0;
+    const noteDiscountInr = pDetails.notes?.discountAmountInr ? Number(pDetails.notes.discountAmountInr) : 0;
+    const noteExpectedPaise = pDetails.notes?.expectedAmountPaise ? Number(pDetails.notes.expectedAmountPaise) : 0;
+
+    const minRequiredPaise =
+      notePromoCodeId && Number.isFinite(noteExpectedPaise) && noteExpectedPaise >= 100
+        ? Math.round(noteExpectedPaise)
+        : Math.round(resolvedPlan.price * 100);
+
+    if (typeof pDetails.amount !== 'number' || pDetails.amount < minRequiredPaise) {
       res.status(400).json({
         success: false,
         error: 'Paid amount is less than the selected plan price.',
@@ -366,12 +416,28 @@ export async function handleVerifyPayment(req: AuthenticatedRequest, res: Respon
           upiIdUsed: 'Razorpay Live Checkout',
           status: 'VERIFIED',
           verifiedAt: new Date(),
-          adminNote: `Order: ${razorpay_order_id}`,
+          adminNote: notePromoCode
+            ? `Order: ${razorpay_order_id} | Promo: ${notePromoCode} (${noteDiscountPercent}% OFF)`
+            : `Order: ${razorpay_order_id}`,
           utmSource: resolvedUtmSource,
           utmMedium: resolvedUtmMedium,
           utmCampaign: resolvedUtmCampaign,
         },
       });
+
+      if (notePromoCodeId && noteDiscountPercent > 0) {
+        const defaultExpiry = new Date(Date.now() + resolvedPlan.durationDays * 24 * 60 * 60 * 1000);
+        await recordDiscountPromoRedemption({
+          promoCodeId: notePromoCodeId,
+          userId,
+          planId: resolvedPlan.id,
+          durationDays: resolvedPlan.durationDays,
+          grantedUntil: subscriptionUntilIso ? new Date(subscriptionUntilIso) : defaultExpiry,
+          discountPercent: noteDiscountPercent,
+          discountAmountInr: noteDiscountInr,
+          paidAmountInr: verifiedAmountInr,
+        });
+      }
     }
 
     res.status(200).json({

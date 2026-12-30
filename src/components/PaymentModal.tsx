@@ -21,7 +21,7 @@ import {
 import { PromoCodeRedeemCard } from './PromoCodeRedeemCard';
 import { getTierExamScope, hasExamPassAccess, hasJamLecturesAccess } from '../utils/passAccess';
 import { getStoredUtm } from '../utils/utm';
-import type { PricingPlan } from '../types';
+import type { PricingPlan, PromoPreviewResponse } from '../types';
 
 function loadRazorpayCheckoutScript(): Promise<void> {
   if (typeof window === 'undefined') return Promise.resolve();
@@ -52,6 +52,7 @@ interface PaymentModalProps {
   isOpen: boolean;
   onClose: () => void;
   selectedPlan?: PricingPlan | null;
+  initialDiscountPromo?: PromoPreviewResponse | null;
   onSuccess?: () => void;
 }
 
@@ -59,6 +60,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
   isOpen,
   onClose,
   selectedPlan,
+  initialDiscountPromo = null,
   onSuccess,
 }) => {
   const navigate = useNavigate();
@@ -161,6 +163,23 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
   const [errorMessage, setErrorMessage] = useState('');
   const [isSuccess, setIsSuccess] = useState(false);
   const [verifiedPaymentId, setVerifiedPaymentId] = useState('');
+  const [appliedDiscount, setAppliedDiscount] = useState<PromoPreviewResponse | null>(initialDiscountPromo);
+
+  useEffect(() => {
+    setAppliedDiscount(initialDiscountPromo);
+  }, [initialDiscountPromo, isOpen]);
+
+  const activeDiscountForPlan =
+    appliedDiscount &&
+    appliedDiscount.promoType === 'DISCOUNT_PERCENT' &&
+    appliedDiscount.discountPercent &&
+    (appliedDiscount.targetPlanId === 'ALL' || appliedDiscount.targetPlanId === plan.id)
+      ? appliedDiscount
+      : null;
+
+  const effectivePrice = activeDiscountForPlan
+    ? Math.max(1, Math.round((plan.price * (100 - (activeDiscountForPlan.discountPercent || 0))) / 100))
+    : plan.price;
 
   useEffect(() => {
     if (!isOpen) {
@@ -198,7 +217,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
       await loadRazorpayCheckoutScript();
 
       // 1. Minimum amount validation (100 paise = ₹1)
-      const amountInPaise = Math.round(plan.price * 100);
+      const amountInPaise = Math.round(effectivePrice * 100);
       if (amountInPaise < 100) {
         throw new Error('Minimum order amount must be at least 100 paise.');
       }
@@ -209,6 +228,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
         planId: plan.id,
         planName: plan.name,
         userEmail: user.email,
+        ...(activeDiscountForPlan ? { promoCode: activeDiscountForPlan.code } : {}),
         ...(utm || {}),
       });
 
@@ -247,7 +267,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
               razorpay_signature: response.razorpay_signature,
               planId: plan.id,
               planName: plan.name,
-              amount: plan.price,
+              amount: effectivePrice,
               userEmail: user.email,
               userName: user.name,
               ...(utm || {}),
@@ -430,9 +450,16 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
                   </div>
                   <p className="text-xs text-slate-500 mt-0.5">Valid for {plan.durationDays} days · All mock tests unlocked</p>
                 </div>
-                <div className="text-right">
-                  <div className="text-xl font-extrabold text-slate-900">₹{plan.price}</div>
-                  <div className="text-xs text-slate-400 line-through">₹{plan.originalPrice}</div>
+                <div className="text-right shrink-0">
+                  <div className="text-xl font-extrabold text-slate-900">₹{effectivePrice}</div>
+                  <div className="text-xs text-slate-400 line-through">
+                    ₹{activeDiscountForPlan ? plan.price : plan.originalPrice}
+                  </div>
+                  {activeDiscountForPlan && (
+                    <div className="text-[10px] font-extrabold text-emerald-700">
+                      {activeDiscountForPlan.discountPercent}% OFF ({activeDiscountForPlan.code})
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -504,6 +531,9 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
               {!hasActivePassForPlan && (
                 <PromoCodeRedeemCard
                   compact
+                  planId={plan.id}
+                  activeDiscount={activeDiscountForPlan}
+                  onDiscountSelected={setAppliedDiscount}
                   onRedeemed={() => {
                     onSuccess?.();
                   }}
@@ -562,7 +592,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
               ) : (
                 <>
                   <ShieldCheck className="w-5 h-5 text-emerald-300 shrink-0" />
-                  <span>Pay ₹{plan.price} &amp; Unlock Instant Pro Access</span>
+                  <span>Pay ₹{effectivePrice} &amp; Unlock Instant Pro Access</span>
                   <ArrowRight className="w-4 h-4 shrink-0" />
                 </>
               )}

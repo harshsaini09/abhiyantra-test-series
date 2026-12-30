@@ -6,23 +6,151 @@ import {
   requireAdmin,
   requireAuth,
 } from './auth.js';
-import { ALL_KNOWN_PLANS } from './payments.js';
+import { ALL_KNOWN_PLANS, PlanDefinition } from './payments.js';
 import { getPassExamScope, getPassTierRank } from './lib/passAccess.js';
 
 const router = Router();
 
 export const PROMO_ELIGIBLE_PLANS = ALL_KNOWN_PLANS.filter((p) => !p.id.startsWith('skill-'));
 
-function findEligiblePlan(planId?: string | null) {
+export function findEligiblePlan(planId?: string | null): PlanDefinition | undefined {
   if (!planId || typeof planId !== 'string') return undefined;
   return PROMO_ELIGIBLE_PLANS.find((p) => p.id === planId.trim());
 }
 
-function normalizePromoCode(raw?: unknown): string {
+export function normalizePromoCode(raw?: unknown): string {
   return String(raw || '')
     .trim()
     .toUpperCase()
     .replace(/\s+/g, '');
+}
+
+export function computeDiscountPricing(basePriceInr: number, discountPercent: number) {
+  const pct = Math.max(1, Math.min(99, Math.round(discountPercent)));
+  const finalPrice = Math.max(1, Math.round((basePriceInr * (100 - pct)) / 100));
+  const savings = Math.max(0, basePriceInr - finalPrice);
+  return {
+    discountPercent: pct,
+    originalPrice: basePriceInr,
+    finalPrice,
+    savings,
+    finalAmountPaise: finalPrice * 100,
+  };
+}
+
+export async function validateDiscountPromoForPlan(params: {
+  code: string;
+  plan: PlanDefinition;
+  userId?: string | null;
+}): Promise<
+  | {
+      ok: true;
+      promoId: string;
+      code: string;
+      discountPercent: number;
+      originalPrice: number;
+      finalPrice: number;
+      savings: number;
+      finalAmountPaise: number;
+    }
+  | { ok: false; status: number; error: string }
+> {
+  if (!isDbConfigured || !prisma) {
+    return { ok: false, status: 500, error: 'Database not connected.' };
+  }
+
+  const normalized = normalizePromoCode(params.code);
+  if (!normalized) {
+    return { ok: false, status: 400, error: 'Please enter a promo code.' };
+  }
+
+  const promo = await prisma.promoCode.findUnique({ where: { code: normalized } });
+  if (!promo) {
+    return { ok: false, status: 404, error: 'Invalid promo code. Please check the spelling and try again.' };
+  }
+  if (promo.promoType !== 'DISCOUNT_PERCENT' || !promo.discountPercent) {
+    return {
+      ok: false,
+      status: 400,
+      error: `"${promo.code}" is a Free Pass code, not a discount coupon. Use Apply Code directly to unlock it for free.`,
+    };
+  }
+  if (!promo.isActive) {
+    return { ok: false, status: 400, error: 'This promo code is no longer active.' };
+  }
+  if (promo.expiresAt && new Date(promo.expiresAt).getTime() <= Date.now()) {
+    return { ok: false, status: 400, error: 'This promo code has expired.' };
+  }
+  if (promo.usedCount >= promo.maxUses) {
+    return { ok: false, status: 409, error: 'This promo code has already reached its maximum usage limit.' };
+  }
+  if (promo.targetPlanId !== 'ALL' && promo.targetPlanId !== params.plan.id) {
+    const target = findEligiblePlan(promo.targetPlanId);
+    return {
+      ok: false,
+      status: 400,
+      error: `This discount code is only valid for ${target?.name || promo.targetPlanId}.`,
+    };
+  }
+
+  if (params.userId) {
+    const prior = await prisma.promoRedemption.findUnique({ where: { userId: params.userId } });
+    if (prior) {
+      return {
+        ok: false,
+        status: 409,
+        error: 'You have already redeemed a promo code on this account (one promo per student).',
+      };
+    }
+  }
+
+  const pricing = computeDiscountPricing(params.plan.price, promo.discountPercent);
+  return {
+    ok: true,
+    promoId: promo.id,
+    code: promo.code,
+    ...pricing,
+  };
+}
+
+export async function recordDiscountPromoRedemption(params: {
+  promoCodeId: string;
+  userId: string;
+  planId: string;
+  durationDays: number;
+  grantedUntil: Date;
+  discountPercent: number;
+  discountAmountInr: number;
+  paidAmountInr: number;
+}): Promise<void> {
+  if (!isDbConfigured || !prisma) return;
+  try {
+    await prisma.$transaction(async (tx) => {
+      const existing = await tx.promoRedemption.findUnique({ where: { userId: params.userId } });
+      if (existing) return;
+
+      await tx.promoCode.updateMany({
+        where: { id: params.promoCodeId, usedCount: { lt: 1000000 } },
+        data: { usedCount: { increment: 1 } },
+      });
+
+      await tx.promoRedemption.create({
+        data: {
+          promoCodeId: params.promoCodeId,
+          userId: params.userId,
+          promoType: 'DISCOUNT_PERCENT',
+          discountPercent: params.discountPercent,
+          discountAmountInr: params.discountAmountInr,
+          paidAmountInr: params.paidAmountInr,
+          targetPlanId: params.planId,
+          durationDays: params.durationDays,
+          grantedUntil: params.grantedUntil,
+        },
+      });
+    });
+  } catch (err) {
+    console.error('Failed to record discount promo redemption:', err);
+  }
 }
 
 // ─── 1. Admin: List Promo Codes, Redemptions Tracking & Eligible Plans ───
@@ -45,7 +173,7 @@ router.get('/admin', requireAdmin, async (_req: AuthenticatedRequest, res: Respo
         take: 250,
         include: {
           promoCode: {
-            select: { code: true, targetPlanId: true, durationDays: true },
+            select: { code: true, promoType: true, discountPercent: true, targetPlanId: true, durationDays: true },
           },
           user: {
             select: {
@@ -80,7 +208,7 @@ router.get('/admin', requireAdmin, async (_req: AuthenticatedRequest, res: Respo
   }
 });
 
-// ─── 2. Admin: Create a New Promo Code ───
+// ─── 2. Admin: Create a New Promo Code (Free Pass or % Discount) ───
 router.post('/admin', requireAdmin, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     if (!isDbConfigured || !prisma) {
@@ -96,16 +224,36 @@ router.post('/admin', requireAdmin, async (req: AuthenticatedRequest, res: Respo
       return;
     }
 
-    const plan = findEligiblePlan(req.body?.targetPlanId);
-    if (!plan) {
-      res.status(400).json({ error: 'Please select a valid target pass.' });
-      return;
-    }
+    const promoType = req.body?.promoType === 'DISCOUNT_PERCENT' ? 'DISCOUNT_PERCENT' : 'FREE_ACCESS';
 
-    const durationDays = Number(req.body?.durationDays);
-    if (!Number.isInteger(durationDays) || durationDays < 1 || durationDays > 3650) {
-      res.status(400).json({ error: 'Duration must be between 1 and 3650 days.' });
-      return;
+    let discountPercent: number | null = null;
+    let durationDays = 30;
+    const rawTarget = String(req.body?.targetPlanId || '').trim();
+
+    if (promoType === 'DISCOUNT_PERCENT') {
+      const pct = Number(req.body?.discountPercent);
+      if (!Number.isInteger(pct) || pct < 1 || pct > 99) {
+        res.status(400).json({ error: 'Discount percentage must be an integer between 1% and 99%.' });
+        return;
+      }
+      discountPercent = pct;
+      if (rawTarget !== 'ALL' && !findEligiblePlan(rawTarget)) {
+        res.status(400).json({ error: 'Please select "All Passes" or a valid target pass.' });
+        return;
+      }
+      durationDays = 365;
+    } else {
+      const plan = findEligiblePlan(rawTarget);
+      if (!plan) {
+        res.status(400).json({ error: 'Please select a valid target pass for free access.' });
+        return;
+      }
+      const d = Number(req.body?.durationDays);
+      if (!Number.isInteger(d) || d < 1 || d > 3650) {
+        res.status(400).json({ error: 'Duration must be between 1 and 3650 days.' });
+        return;
+      }
+      durationDays = d;
     }
 
     const maxUses = Number(req.body?.maxUses);
@@ -139,7 +287,9 @@ router.post('/admin', requireAdmin, async (req: AuthenticatedRequest, res: Respo
     const created = await prisma.promoCode.create({
       data: {
         code,
-        targetPlanId: plan.id,
+        promoType,
+        discountPercent,
+        targetPlanId: rawTarget,
         durationDays,
         maxUses,
         expiresAt,
@@ -240,7 +390,101 @@ router.delete('/admin/:id', requireAdmin, async (req: AuthenticatedRequest, res:
   }
 });
 
-// ─── 5. Student: Check My Existing Promo Redemption Status ───
+// ─── 5. Student: Preview / Validate Promo Code (Free Pass OR % Discount) ───
+router.post('/preview', requireAuth, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    if (!isDbConfigured || !prisma) {
+      res.status(500).json({ error: 'Database not connected.' });
+      return;
+    }
+
+    const code = normalizePromoCode(req.body?.code);
+    if (!code) {
+      res.status(400).json({ error: 'Please enter a promo code.' });
+      return;
+    }
+
+    const promo = await prisma.promoCode.findUnique({ where: { code } });
+    if (!promo) {
+      res.status(404).json({ error: 'Invalid promo code. Please check the spelling and try again.' });
+      return;
+    }
+    if (!promo.isActive) {
+      res.status(400).json({ error: 'This promo code is no longer active.' });
+      return;
+    }
+    if (promo.expiresAt && new Date(promo.expiresAt).getTime() <= Date.now()) {
+      res.status(400).json({ error: 'This promo code has expired.' });
+      return;
+    }
+    if (promo.usedCount >= promo.maxUses) {
+      res.status(409).json({ error: 'This promo code has already reached its maximum usage limit.' });
+      return;
+    }
+
+    const prior = await prisma.promoRedemption.findUnique({ where: { userId: req.user!.id } });
+    if (prior) {
+      res.status(409).json({
+        error: 'You have already used a promo code on this account (one promo per student).',
+      });
+      return;
+    }
+
+    if (promo.promoType === 'DISCOUNT_PERCENT' && promo.discountPercent) {
+      const requestedPlanId = req.body?.planId ? String(req.body.planId).trim() : null;
+      if (requestedPlanId) {
+        const plan = findEligiblePlan(requestedPlanId);
+        if (!plan) {
+          res.status(400).json({ error: 'Selected pass does not support discount promo codes.' });
+          return;
+        }
+        if (promo.targetPlanId !== 'ALL' && promo.targetPlanId !== plan.id) {
+          const allowedPlan = findEligiblePlan(promo.targetPlanId);
+          res.status(400).json({
+            error: `This discount code is valid only on ${allowedPlan?.name || promo.targetPlanId}.`,
+          });
+          return;
+        }
+        const pricing = computeDiscountPricing(plan.price, promo.discountPercent);
+        res.json({
+          valid: true,
+          promoType: 'DISCOUNT_PERCENT',
+          code: promo.code,
+          targetPlanId: promo.targetPlanId,
+          targetPlanName: promo.targetPlanId === 'ALL' ? 'All Passes' : plan.name,
+          ...pricing,
+        });
+        return;
+      }
+
+      const targetPlan = promo.targetPlanId === 'ALL' ? null : findEligiblePlan(promo.targetPlanId);
+      res.json({
+        valid: true,
+        promoType: 'DISCOUNT_PERCENT',
+        code: promo.code,
+        discountPercent: promo.discountPercent,
+        targetPlanId: promo.targetPlanId,
+        targetPlanName: promo.targetPlanId === 'ALL' ? 'All Exam Passes' : targetPlan?.name || promo.targetPlanId,
+      });
+      return;
+    }
+
+    const freePlan = findEligiblePlan(promo.targetPlanId);
+    res.json({
+      valid: true,
+      promoType: 'FREE_ACCESS',
+      code: promo.code,
+      targetPlanId: promo.targetPlanId,
+      targetPlanName: freePlan?.name || promo.targetPlanId,
+      durationDays: promo.durationDays,
+    });
+  } catch (err: any) {
+    console.error('Error previewing promo code:', err);
+    res.status(500).json({ error: err.message || 'Failed to validate promo code.' });
+  }
+});
+
+// ─── 6. Student: Check My Existing Promo Redemption Status ───
 router.get('/my-status', requireAuth, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     if (!isDbConfigured || !prisma) {
@@ -251,7 +495,7 @@ router.get('/my-status', requireAuth, async (req: AuthenticatedRequest, res: Res
     const redemption = await prisma.promoRedemption.findUnique({
       where: { userId: req.user!.id },
       include: {
-        promoCode: { select: { code: true } },
+        promoCode: { select: { code: true, promoType: true, discountPercent: true } },
       },
     });
 
@@ -265,6 +509,9 @@ router.get('/my-status', requireAuth, async (req: AuthenticatedRequest, res: Res
       hasRedeemed: true,
       redemption: {
         code: redemption.promoCode.code,
+        promoType: redemption.promoType,
+        discountPercent: redemption.discountPercent,
+        paidAmountInr: redemption.paidAmountInr,
         targetPlanId: redemption.targetPlanId,
         targetPlanName: plan?.name || redemption.targetPlanId,
         durationDays: redemption.durationDays,
@@ -279,7 +526,7 @@ router.get('/my-status', requireAuth, async (req: AuthenticatedRequest, res: Res
   }
 });
 
-// ─── 6. Student: Redeem a Promo Code (1 per account, atomic validation) ───
+// ─── 7. Student: Redeem Free-Access Promo Code (Trial / 1-Year Free) ───
 router.post('/redeem', requireAuth, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     if (!isDbConfigured || !prisma) {
@@ -307,6 +554,17 @@ router.post('/redeem', requireAuth, async (req: AuthenticatedRequest, res: Respo
       }
       if (promo.usedCount >= promo.maxUses) {
         return { status: 409, error: 'This promo code has already reached its maximum usage limit.' };
+      }
+      if (promo.promoType === 'DISCOUNT_PERCENT') {
+        const target = promo.targetPlanId === 'ALL' ? null : findEligiblePlan(promo.targetPlanId);
+        return {
+          status: 400,
+          isDiscountCode: true,
+          discountPercent: promo.discountPercent,
+          targetPlanId: promo.targetPlanId,
+          targetPlanName: target?.name || 'Any Exam Pass',
+          error: `"${promo.code}" gives ${promo.discountPercent}% OFF at checkout. Select your pass below or click Buy to apply this discount!`,
+        };
       }
 
       const priorRedemption = await tx.promoRedemption.findUnique({ where: { userId } });
@@ -373,7 +631,6 @@ router.post('/redeem', requireAuth, async (req: AuthenticatedRequest, res: Respo
         }
       }
 
-      // Atomically claim 1 use
       const claimed = await tx.promoCode.updateMany({
         where: {
           id: promo.id,
@@ -426,6 +683,7 @@ router.post('/redeem', requireAuth, async (req: AuthenticatedRequest, res: Respo
         data: {
           promoCodeId: promo.id,
           userId,
+          promoType: 'FREE_ACCESS',
           targetPlanId: plan.id,
           durationDays: promo.durationDays,
           grantedUntil,
@@ -439,6 +697,7 @@ router.post('/redeem', requireAuth, async (req: AuthenticatedRequest, res: Respo
           success: true,
           message: `${plan.name} unlocked for ${promo.durationDays} days!`,
           code: promo.code,
+          promoType: 'FREE_ACCESS',
           targetPlanId: plan.id,
           targetPlanName: plan.name,
           durationDays: promo.durationDays,
@@ -448,7 +707,7 @@ router.post('/redeem', requireAuth, async (req: AuthenticatedRequest, res: Respo
     });
 
     if (result.status !== 200) {
-      res.status(result.status).json({ error: result.error });
+      res.status(result.status).json(result);
       return;
     }
 
