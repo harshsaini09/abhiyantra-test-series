@@ -102,6 +102,7 @@ export interface StudentPreviewConfig {
   exam: 'GATE' | 'JEE_MAINS' | 'IIT_JAM' | 'OTHER' | 'SKILLS';
   gatePaper: 'DA' | 'AE' | 'CE';
   academicClass: 'CLASS_8' | 'CLASS_9' | 'CLASS_10' | 'CLASS_11' | 'CLASS_12' | 'BTECH';
+  includeBoardClass?: 'CLASS_11' | 'CLASS_12' | null;
   simulatePro: boolean;
   simulateRankPush: boolean;
 }
@@ -111,6 +112,7 @@ export const DEFAULT_STUDENT_PREVIEW: StudentPreviewConfig = {
   exam: 'GATE',
   gatePaper: 'DA',
   academicClass: 'CLASS_12',
+  includeBoardClass: null,
   simulatePro: false,
   simulateRankPush: false,
 };
@@ -127,6 +129,9 @@ export function getStoredStudentPreview(): StudentPreviewConfig {
       academicClass: ['CLASS_8', 'CLASS_9', 'CLASS_10', 'CLASS_11', 'CLASS_12', 'BTECH'].includes(parsed.academicClass)
         ? parsed.academicClass
         : 'CLASS_12',
+      includeBoardClass: ['CLASS_11', 'CLASS_12'].includes(parsed.includeBoardClass)
+        ? parsed.includeBoardClass
+        : null,
       simulatePro: Boolean(parsed.simulatePro),
       simulateRankPush: Boolean(parsed.simulateRankPush),
     };
@@ -174,7 +179,12 @@ export function getAuthHeaders(extraHeaders: Record<string, string> = {}): Recor
             headers['X-Admin-View-As'] = 'STUDENT';
             headers['X-Preview-Exam'] = preview.exam;
             headers['X-Preview-Gate-Paper'] = preview.gatePaper;
-            headers['X-Preview-Class'] = preview.academicClass;
+            headers['X-Preview-Class'] =
+              preview.exam === 'OTHER'
+                ? preview.academicClass
+                : preview.exam === 'JEE_MAINS' && preview.includeBoardClass
+                ? preview.includeBoardClass
+                : '';
             headers['X-Preview-Pro'] = String(preview.simulatePro);
             headers['X-Preview-Rank-Push'] = String(preview.simulateRankPush);
           }

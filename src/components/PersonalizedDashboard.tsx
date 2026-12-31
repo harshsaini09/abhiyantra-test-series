@@ -589,7 +589,13 @@ export const PersonalizedDashboard: React.FC = () => {
         {/* Loading Skeleton */}
         {loading && (
           <div className="space-y-3.5">
-            <div className="h-44 rounded-2xl bg-slate-200/70 animate-pulse" />
+            <div className="flex items-center justify-center py-1">
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-indigo-200/80 shadow-2xs text-xs font-extrabold text-indigo-700">
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-indigo-600" />
+                <span>Loading your dashboard...</span>
+              </div>
+            </div>
+            <div className="h-40 rounded-2xl bg-slate-200/70 animate-pulse" />
             <div className="grid grid-cols-3 gap-2.5">
               <div className="h-24 rounded-2xl bg-white border border-slate-200 animate-pulse" />
               <div className="h-24 rounded-2xl bg-white border border-slate-200 animate-pulse" />

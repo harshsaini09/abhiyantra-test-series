@@ -281,13 +281,16 @@ export function applyAdminStudentPreview(liveUser: AuthUser | null, req: Request
     const previewPro = String(req.headers['x-preview-pro'] || 'false').toLowerCase() === 'true';
     const previewRankPush = String(req.headers['x-preview-rank-push'] || 'false').toLowerCase() === 'true';
 
+    const dualBoardClass =
+      previewExam === 'JEE_MAINS' && ['CLASS_11', 'CLASS_12'].includes(previewClassRaw) ? previewClassRaw : null;
+
     return {
       ...baseUser,
       role: 'STUDENT',
       email: 'student-preview@abhiyantra.in',
       targetExam: previewExam as AuthUser['targetExam'],
       gateSubject: previewExam === 'GATE' ? previewGatePaper : null,
-      academicClass: previewExam === 'OTHER' ? previewClassRaw : null,
+      academicClass: previewExam === 'OTHER' ? previewClassRaw : dualBoardClass,
       hasCompletedTrackOnboarding: true,
       isSubscribed: previewPro,
       subscriptionTier: !previewPro
@@ -296,6 +299,10 @@ export function applyAdminStudentPreview(liveUser: AuthUser | null, req: Request
         ? 'jam-lectures-combo-pass'
         : previewExam === 'JEE_MAINS'
         ? 'jee-complete-pass'
+        : previewExam === 'OTHER'
+        ? previewClassRaw === 'CLASS_10'
+          ? 'class-10-pass'
+          : 'class-12-pcm-pass'
         : previewExam === 'SKILLS'
         ? 'skill-pro'
         : 'gate-complete-pass',

@@ -1,5 +1,6 @@
 import { Component, Suspense, lazy, useEffect, useLayoutEffect, useState, type ErrorInfo, type ReactNode } from 'react';
 import { Link, Navigate, Routes, Route, useLocation } from 'react-router-dom';
+import { Loader2 } from 'lucide-react';
 import ExamOnboardingModal from './components/ExamOnboardingModal';
 import { RequireAuthView } from './components/AuthGate';
 import { useAuth } from './context/AuthContext';
@@ -214,13 +215,24 @@ export function prefetchRouteChunk(path: string) {
 function PageLoaderFallback() {
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
-      <div className="h-14 sm:h-16 bg-white border-b border-slate-200 animate-pulse" />
+      <div className="h-14 sm:h-16 bg-white border-b border-slate-200 px-4 flex items-center justify-between">
+        <div className="h-6 w-28 rounded-lg bg-slate-200/80 animate-pulse" />
+        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 border border-indigo-100 text-[11px] font-bold text-indigo-700">
+          <Loader2 className="w-3.5 h-3.5 animate-spin text-indigo-600" />
+          <span>Loading page...</span>
+        </div>
+      </div>
       <div className="max-w-6xl w-full mx-auto px-4 py-10 space-y-6">
-        <div className="h-36 rounded-3xl bg-slate-200/70 animate-pulse" />
+        <div className="h-32 rounded-3xl bg-gradient-to-r from-indigo-50 via-slate-100 to-slate-200/60 border border-indigo-100/70 flex items-center justify-center">
+          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-white/95 border border-slate-200 shadow-xs text-xs font-extrabold text-slate-700">
+            <Loader2 className="w-4 h-4 animate-spin text-indigo-600" />
+            <span>Loading Abhiyantra...</span>
+          </div>
+        </div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="h-56 rounded-3xl bg-white border border-slate-200 animate-pulse" />
-          <div className="h-56 rounded-3xl bg-white border border-slate-200 animate-pulse" />
-          <div className="h-56 rounded-3xl bg-white border border-slate-200 animate-pulse" />
+          <div className="h-44 rounded-3xl bg-white border border-slate-200/80 animate-pulse" />
+          <div className="h-44 rounded-3xl bg-white border border-slate-200/80 animate-pulse" />
+          <div className="h-44 rounded-3xl bg-white border border-slate-200/80 animate-pulse" />
         </div>
       </div>
     </div>

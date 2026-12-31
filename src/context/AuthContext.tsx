@@ -311,7 +311,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           email: 'student-preview@abhiyantra.in',
           targetExam: studentPreview.exam,
           gateSubject: studentPreview.exam === 'GATE' ? studentPreview.gatePaper : null,
-          academicClass: studentPreview.exam === 'OTHER' ? studentPreview.academicClass : null,
+          academicClass:
+            studentPreview.exam === 'OTHER'
+              ? studentPreview.academicClass
+              : studentPreview.exam === 'JEE_MAINS' && studentPreview.includeBoardClass
+              ? studentPreview.includeBoardClass
+              : null,
           hasCompletedTrackOnboarding: true,
           isSubscribed: studentPreview.simulatePro,
           subscriptionTier: !studentPreview.simulatePro
@@ -320,6 +325,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             ? 'jam-lectures-combo-pass'
             : studentPreview.exam === 'JEE_MAINS'
             ? 'jee-complete-pass'
+            : studentPreview.exam === 'OTHER'
+            ? studentPreview.academicClass === 'CLASS_10'
+              ? 'class-10-pass'
+              : 'class-12-pcm-pass'
             : studentPreview.exam === 'SKILLS'
             ? 'skill-pro'
             : 'gate-complete-pass',
@@ -331,7 +340,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     (enabled?: boolean) => {
       if (!isRealAdmin) return;
       const nextEnabled = enabled !== undefined ? enabled : !studentPreview.enabled;
-      const next: StudentPreviewConfig = { ...studentPreview, enabled: nextEnabled };
+      const isAcademicsContext =
+        typeof window !== 'undefined' &&
+        (window.location.pathname.startsWith('/academics') ||
+          window.location.pathname.startsWith('/school-college'));
+      const seededExam: StudentPreviewConfig['exam'] = isAcademicsContext
+        ? 'OTHER'
+        : targetExam === 'JEE_MAINS' || targetExam === 'IIT_JAM' || targetExam === 'OTHER' || targetExam === 'SKILLS'
+        ? targetExam
+        : 'GATE';
+      const next: StudentPreviewConfig = nextEnabled
+        ? {
+            ...studentPreview,
+            enabled: true,
+            exam: seededExam,
+            gatePaper: gateSubjectState === 'AE' || gateSubjectState === 'CE' ? gateSubjectState : 'DA',
+            academicClass: isAcademicsContext ? 'CLASS_12' : studentPreview.academicClass,
+            includeBoardClass: null,
+          }
+        : { ...studentPreview, enabled: false };
       setStoredStudentPreview(nextEnabled ? next : null);
       setStudentPreview(next);
       clearUserScopedCaches();
@@ -342,7 +369,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       window.location.reload();
     },
-    [isRealAdmin, studentPreview]
+    [isRealAdmin, studentPreview, targetExam, gateSubjectState]
   );
 
   const updateStudentPreview = useCallback(
