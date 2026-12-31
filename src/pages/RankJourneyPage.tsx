@@ -6,12 +6,15 @@ import {
   Compass,
   Crown,
   Flame,
+  Gem,
   Lock,
   Mountain,
   Rocket,
   Shield,
   Sparkles,
+  Star,
   Swords,
+  Trophy,
   Zap,
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
@@ -26,7 +29,7 @@ interface RankTierDef {
   tagline: string;
   perk: string;
   side: 'left' | 'right';
-  icon: 'compass' | 'zap' | 'swords' | 'shield' | 'flame' | 'crown';
+  icon: 'compass' | 'zap' | 'swords' | 'shield' | 'flame' | 'crown' | 'rocket' | 'trophy' | 'gem' | 'star';
   rimGradient: string;
   cardSurface: string;
   badgeBg: string;
@@ -103,8 +106,8 @@ const RANK_TIERS: RankTierDef[] = [
     level: 6,
     title: 'Grandmaster',
     minXp: 7500,
-    tagline: 'Summit Peak · Elite Top 1% Consistency',
-    perk: 'The Golden Crown — highest prestige on Abhiyantra.',
+    tagline: 'Elite Tier · Top 5% Consistency',
+    perk: 'Golden Crest unlocked — marks sustained high-volume mock mastery.',
     side: 'right',
     icon: 'crown',
     rimGradient: 'from-amber-300 via-orange-500 to-rose-500',
@@ -112,10 +115,66 @@ const RANK_TIERS: RankTierDef[] = [
     badgeBg: 'bg-amber-100 text-amber-800 border-amber-200',
     glowColor: 'shadow-amber-300/70',
   },
+  {
+    level: 7,
+    title: 'Titan',
+    minXp: 12000,
+    tagline: 'Powerhouse · Full Syllabus Command',
+    perk: 'Sustained speed + accuracy across marathon tests & revisions.',
+    side: 'left',
+    icon: 'rocket',
+    rimGradient: 'from-sky-400 via-blue-600 to-indigo-700',
+    cardSurface: 'border-sky-300 bg-gradient-to-br from-sky-50/95 via-white to-blue-50/80',
+    badgeBg: 'bg-sky-100 text-sky-800 border-sky-200',
+    glowColor: 'shadow-sky-300/70',
+  },
+  {
+    level: 8,
+    title: 'Conqueror',
+    minXp: 18000,
+    tagline: 'Leaderboard Dominator · Zero Weak Zones',
+    perk: 'Proven across repeated full mocks, weak-topic drills & streaks.',
+    side: 'right',
+    icon: 'trophy',
+    rimGradient: 'from-rose-400 via-red-500 to-orange-600',
+    cardSurface: 'border-rose-300 bg-gradient-to-br from-rose-50/95 via-white to-orange-50/80',
+    badgeBg: 'bg-rose-100 text-rose-800 border-rose-200',
+    glowColor: 'shadow-rose-300/70',
+  },
+  {
+    level: 9,
+    title: 'Legend',
+    minXp: 26000,
+    tagline: 'Top 1% Contender · Unbreakable Discipline',
+    perk: 'Diamond Emerald Crest — elite exam readiness at peak sharpness.',
+    side: 'left',
+    icon: 'gem',
+    rimGradient: 'from-teal-400 via-emerald-500 to-violet-600',
+    cardSurface: 'border-teal-300 bg-gradient-to-br from-teal-50/95 via-emerald-50/60 to-violet-50/80',
+    badgeBg: 'bg-teal-100 text-teal-800 border-teal-200',
+    glowColor: 'shadow-teal-300/70',
+  },
+  {
+    level: 10,
+    title: 'Immortal',
+    minXp: 36000,
+    tagline: 'Final Summit · Hall of Fame Apex Rank',
+    perk: 'The Prismatic Sovereign Star — absolute highest level on Abhiyantra.',
+    side: 'right',
+    icon: 'star',
+    rimGradient: 'from-amber-200 via-fuchsia-500 to-cyan-400',
+    cardSurface: 'border-amber-300 bg-gradient-to-br from-amber-50/95 via-fuchsia-50/60 to-cyan-50/80',
+    badgeBg: 'bg-fuchsia-100 text-fuchsia-900 border-fuchsia-300',
+    glowColor: 'shadow-fuchsia-300/80',
+  },
 ];
 
 function TierIcon({ icon, size = 'md' }: { icon: RankTierDef['icon']; size?: 'md' | 'lg' }) {
   const cls = size === 'lg' ? 'w-7 h-7 sm:w-8 sm:h-8 text-white drop-shadow' : 'w-5 h-5 text-white drop-shadow-xs';
+  if (icon === 'star') return <Star className={cls} />;
+  if (icon === 'gem') return <Gem className={cls} />;
+  if (icon === 'trophy') return <Trophy className={cls} />;
+  if (icon === 'rocket') return <Rocket className={cls} />;
   if (icon === 'crown') return <Crown className={cls} />;
   if (icon === 'flame') return <Flame className={cls} />;
   if (icon === 'shield') return <Shield className={cls} />;
@@ -287,7 +346,7 @@ export default function RankJourneyPage() {
           Tap any rank crest below to preview its perks &amp; unlock target
         </p>
 
-        {/* Glowing Zig-Zag S-Curve Ladder (Level 1 -> Level 6) */}
+        {/* Glowing Zig-Zag S-Curve Ladder (Level 1 -> Level 10) */}
         <section className="py-1">
           {RANK_TIERS.map((tier, idx) => {
             const isUnlocked = totalXp >= tier.minXp;

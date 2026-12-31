@@ -85,6 +85,10 @@ const LEVELS: Array<{ level: number; title: string; minXp: number }> = [
   { level: 4, title: 'Ranker', minXp: 1500 },
   { level: 5, title: 'Topper', minXp: 3500 },
   { level: 6, title: 'Grandmaster', minXp: 7500 },
+  { level: 7, title: 'Titan', minXp: 12000 },
+  { level: 8, title: 'Conqueror', minXp: 18000 },
+  { level: 9, title: 'Legend', minXp: 26000 },
+  { level: 10, title: 'Immortal', minXp: 36000 },
 ];
 
 export const BADGE_DEFS = [
