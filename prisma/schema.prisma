@@ -548,3 +548,18 @@ model PromoRedemption {
   @@index([promoCodeId, redeemedAt])
 }
 
+model PlanConfig {
+  id            String   @id
+  name          String
+  price         Int
+  originalPrice Int
+  discountBadge String
+  durationDays  Int      @default(365)
+  popular       Boolean  @default(false)
+  featuresJson  String?
+  sortOrder     Int      @default(0)
+  updatedById   String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+

@@ -1,6 +1,6 @@
 import { Router, Response } from 'express';
 import { prisma, isDbConfigured } from './db.js';
-import { requireAuth, AuthenticatedRequest, invalidateLiveAuthUserCache } from './auth.js';
+import { requireAuth, requireAdmin, AuthenticatedRequest, invalidateLiveAuthUserCache } from './auth.js';
 import { getPassExamScope, getPassTierRank } from './lib/passAccess.js';
 
 const router = Router();
@@ -219,6 +219,117 @@ export const SKILL_COURSE_PLANS: PlanDefinition[] = [
 export const PLANS: PlanDefinition[] = COMPREHENSIVE_PLANS;
 export const ALL_KNOWN_PLANS: PlanDefinition[] = [...GATE_PLANS, ...RANK_PUSH_PLANS, ...JEE_PLANS, ...BOARD_PLANS, ...JAM_PLANS, ...COMPREHENSIVE_PLANS, ...SKILL_COURSE_PLANS];
 
+const PLAN_CATEGORY_BY_ID = new Map<string, string>([
+  ...COMPREHENSIVE_PLANS.map((p) => [p.id, 'All-Access'] as const),
+  ...GATE_PLANS.map((p) => [p.id, 'GATE'] as const),
+  ...RANK_PUSH_PLANS.map((p) => [p.id, 'GATE Rank Push'] as const),
+  ...JEE_PLANS.map((p) => [p.id, 'JEE Mains & Adv'] as const),
+  ...BOARD_PLANS.map((p) => [p.id, 'Class 10 & 12 Boards'] as const),
+  ...JAM_PLANS.map((p) => [p.id, 'IIT JAM'] as const),
+  ...SKILL_COURSE_PLANS.map((p) => [p.id, 'Skill Courses'] as const),
+]);
+
+interface LivePlansCacheEntry {
+  list: PlanDefinition[];
+  map: Map<string, PlanDefinition>;
+  overrides: Map<string, { updatedAt: Date; updatedById: string | null }>;
+  ts: number;
+}
+
+const LIVE_PLANS_CACHE_TTL_MS = 15 * 1000;
+let livePlansCache: LivePlansCacheEntry | null = null;
+
+export function clearLivePlansCache(): void {
+  livePlansCache = null;
+}
+
+function mergePlanOverride(
+  base: PlanDefinition,
+  override?: {
+    name: string;
+    price: number;
+    originalPrice: number;
+    discountBadge: string;
+    durationDays: number;
+    popular: boolean;
+    featuresJson: string | null;
+  }
+): PlanDefinition {
+  if (!override) return { ...base };
+  let parsedFeatures = base.features;
+  if (override.featuresJson) {
+    try {
+      const candidate = JSON.parse(override.featuresJson);
+      if (Array.isArray(candidate) && candidate.every((f) => typeof f === 'string')) {
+        parsedFeatures = candidate;
+      }
+    } catch {
+      // ignore invalid JSON featuresJson
+    }
+  }
+  return {
+    ...base,
+    name: override.name,
+    price: override.price,
+    originalPrice: override.originalPrice,
+    discountBadge: override.discountBadge,
+    durationDays: override.durationDays,
+    popular: override.popular,
+    features: parsedFeatures,
+  };
+}
+
+async function loadLivePlansState(): Promise<LivePlansCacheEntry> {
+  if (livePlansCache && Date.now() - livePlansCache.ts < LIVE_PLANS_CACHE_TTL_MS) {
+    return livePlansCache;
+  }
+
+  const overrideMap = new Map<string, any>();
+  if (isDbConfigured && prisma) {
+    try {
+      const rows = await prisma.planConfig.findMany();
+      for (const row of rows) {
+        overrideMap.set(row.id, row);
+      }
+    } catch (err) {
+      console.error('Failed to load PlanConfig overrides, falling back to defaults:', err);
+    }
+  }
+
+  const list: PlanDefinition[] = [];
+  const map = new Map<string, PlanDefinition>();
+  const metaOverrides = new Map<string, { updatedAt: Date; updatedById: string | null }>();
+
+  for (const base of ALL_KNOWN_PLANS) {
+    const ov = overrideMap.get(base.id);
+    const merged = mergePlanOverride(base, ov);
+    list.push(merged);
+    map.set(merged.id, merged);
+    if (ov) {
+      metaOverrides.set(base.id, { updatedAt: ov.updatedAt, updatedById: ov.updatedById });
+    }
+  }
+
+  livePlansCache = {
+    list,
+    map,
+    overrides: metaOverrides,
+    ts: Date.now(),
+  };
+  return livePlansCache;
+}
+
+export async function getLiveKnownPlans(): Promise<PlanDefinition[]> {
+  const state = await loadLivePlansState();
+  return state.list;
+}
+
+export async function getLivePlanById(planId?: string | null): Promise<PlanDefinition | undefined> {
+  if (!planId || typeof planId !== 'string') return undefined;
+  const state = await loadLivePlansState();
+  return state.map.get(planId.trim());
+}
+
 // Helper: generate unique Order ID
 function generateOrderId(planId: string): string {
   const shortPlan = planId.includes('complete') ? 'CMP' : 'BST';
@@ -241,29 +352,34 @@ export function buildUpiUri(upiId: string, payeeName: string, amount: number, or
 }
 
 // ─── 1. Get Available Plans & UPI Config (Public) ───
-router.get('/plans', (req, res: Response) => {
+router.get('/plans', async (req, res: Response) => {
   const exam = (req.query.exam as string) || (req.headers['x-target-exam'] as string);
+  const state = await loadLivePlansState();
+  const mapGroup = (defaults: PlanDefinition[]) => defaults.map((p) => state.map.get(p.id) || p);
+
   const resolvedPlans =
-    exam === 'JEE_MAINS'
-      ? JEE_PLANS
+    exam === 'ALL'
+      ? state.list
+      : exam === 'JEE_MAINS'
+      ? mapGroup(JEE_PLANS)
       : exam === 'IIT_JAM'
-      ? JAM_PLANS
+      ? mapGroup(JAM_PLANS)
       : exam === 'RANK_PUSH'
-      ? RANK_PUSH_PLANS
-      : GATE_PLANS;
+      ? mapGroup(RANK_PUSH_PLANS)
+      : mapGroup(GATE_PLANS);
 
   res.json({
     success: true,
     plans: resolvedPlans,
-    rankPushPlans: RANK_PUSH_PLANS,
+    rankPushPlans: mapGroup(RANK_PUSH_PLANS),
     storeCatalog: {
-      allAccess: COMPREHENSIVE_PLANS,
-      gate: GATE_PLANS,
-      rankPush: RANK_PUSH_PLANS,
-      jee: JEE_PLANS,
-      boards: BOARD_PLANS,
-      jam: JAM_PLANS,
-      skills: SKILL_COURSE_PLANS,
+      allAccess: mapGroup(COMPREHENSIVE_PLANS),
+      gate: mapGroup(GATE_PLANS),
+      rankPush: mapGroup(RANK_PUSH_PLANS),
+      jee: mapGroup(JEE_PLANS),
+      boards: mapGroup(BOARD_PLANS),
+      jam: mapGroup(JAM_PLANS),
+      skills: mapGroup(SKILL_COURSE_PLANS),
     },
     upi: {
       payeeId: UPI_PAYEE_ID,
@@ -273,11 +389,194 @@ router.get('/plans', (req, res: Response) => {
   });
 });
 
+// ─── 1B. Admin: List All Plans with Default Baseline & Override Metadata ───
+router.get('/admin/plans', requireAdmin, async (_req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    clearLivePlansCache();
+    const state = await loadLivePlansState();
+    const plans = ALL_KNOWN_PLANS.map((base, idx) => {
+      const live = state.map.get(base.id) || base;
+      const meta = state.overrides.get(base.id);
+      const discountPercent =
+        live.originalPrice > 0
+          ? Math.max(0, Math.round(((live.originalPrice - live.price) / live.originalPrice) * 100))
+          : 0;
+      return {
+        ...live,
+        category: PLAN_CATEGORY_BY_ID.get(base.id) || 'Other',
+        sortOrder: idx,
+        discountPercent,
+        isCustomized: Boolean(meta),
+        updatedAt: meta?.updatedAt?.toISOString() || null,
+        defaults: {
+          name: base.name,
+          price: base.price,
+          originalPrice: base.originalPrice,
+          discountBadge: base.discountBadge,
+          durationDays: base.durationDays,
+          popular: Boolean(base.popular),
+        },
+      };
+    });
+
+    res.json({ success: true, plans });
+  } catch (error) {
+    console.error('Failed to list admin plans:', error);
+    res.status(500).json({ error: 'Failed to load course pricing configuration.' });
+  }
+});
+
+// ─── 1C. Admin: Update Course/Plan Price, MRP, Discount, Badge & Duration ───
+router.put('/admin/plans/:id', requireAdmin, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    if (!isDbConfigured || !prisma) {
+      res.status(503).json({ error: 'Database not configured.' });
+      return;
+    }
+
+    const planId = String(req.params.id || '').trim();
+    const baseIndex = ALL_KNOWN_PLANS.findIndex((p) => p.id === planId);
+    if (baseIndex === -1) {
+      res.status(404).json({ error: `Unknown course/plan "${planId}".` });
+      return;
+    }
+    const base = ALL_KNOWN_PLANS[baseIndex];
+
+    const name = String(req.body?.name ?? base.name).trim();
+    const originalPrice = Math.round(Number(req.body?.originalPrice));
+    const price = Math.round(Number(req.body?.price));
+    const durationDays = Math.round(Number(req.body?.durationDays ?? base.durationDays));
+    const popular = req.body?.popular !== undefined ? Boolean(req.body.popular) : Boolean(base.popular);
+
+    if (name.length < 3 || name.length > 140) {
+      res.status(400).json({ error: 'Plan name must be between 3 and 140 characters.' });
+      return;
+    }
+    if (!Number.isFinite(originalPrice) || originalPrice < 1 || originalPrice > 1000000) {
+      res.status(400).json({ error: 'MRP (originalPrice) must be between ₹1 and ₹10,00,000.' });
+      return;
+    }
+    if (!Number.isFinite(price) || price < 1 || price > originalPrice) {
+      res.status(400).json({ error: 'Final price must be at least ₹1 and cannot exceed MRP.' });
+      return;
+    }
+    if (!Number.isFinite(durationDays) || durationDays < 1 || durationDays > 3650) {
+      res.status(400).json({ error: 'Duration must be between 1 and 3650 days.' });
+      return;
+    }
+
+    const discountPercent =
+      originalPrice > 0 ? Math.max(0, Math.round(((originalPrice - price) / originalPrice) * 100)) : 0;
+    const rawBadge = typeof req.body?.discountBadge === 'string' ? req.body.discountBadge.trim() : '';
+    const discountBadge = (rawBadge || `${discountPercent}% OFF`).slice(0, 60);
+
+    const saved = await prisma.planConfig.upsert({
+      where: { id: planId },
+      update: {
+        name,
+        price,
+        originalPrice,
+        discountBadge,
+        durationDays,
+        popular,
+        sortOrder: baseIndex,
+        updatedById: req.user?.id || null,
+      },
+      create: {
+        id: planId,
+        name,
+        price,
+        originalPrice,
+        discountBadge,
+        durationDays,
+        popular,
+        sortOrder: baseIndex,
+        updatedById: req.user?.id || null,
+      },
+    });
+
+    clearLivePlansCache();
+    const updatedPlan = mergePlanOverride(base, saved);
+
+    res.json({
+      success: true,
+      plan: {
+        ...updatedPlan,
+        category: PLAN_CATEGORY_BY_ID.get(base.id) || 'Other',
+        sortOrder: baseIndex,
+        discountPercent,
+        isCustomized: true,
+        updatedAt: saved.updatedAt.toISOString(),
+        defaults: {
+          name: base.name,
+          price: base.price,
+          originalPrice: base.originalPrice,
+          discountBadge: base.discountBadge,
+          durationDays: base.durationDays,
+          popular: Boolean(base.popular),
+        },
+      },
+    });
+  } catch (error) {
+    console.error('Failed to update plan pricing:', error);
+    res.status(500).json({ error: 'Failed to save course pricing.' });
+  }
+});
+
+// ─── 1D. Admin: Reset Course/Plan Pricing Back to Built-in Defaults ───
+router.delete('/admin/plans/:id', requireAdmin, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    if (!isDbConfigured || !prisma) {
+      res.status(503).json({ error: 'Database not configured.' });
+      return;
+    }
+
+    const planId = String(req.params.id || '').trim();
+    const baseIndex = ALL_KNOWN_PLANS.findIndex((p) => p.id === planId);
+    if (baseIndex === -1) {
+      res.status(404).json({ error: `Unknown course/plan "${planId}".` });
+      return;
+    }
+    const base = ALL_KNOWN_PLANS[baseIndex];
+
+    await prisma.planConfig.deleteMany({ where: { id: planId } });
+    clearLivePlansCache();
+
+    const discountPercent =
+      base.originalPrice > 0
+        ? Math.max(0, Math.round(((base.originalPrice - base.price) / base.originalPrice) * 100))
+        : 0;
+
+    res.json({
+      success: true,
+      plan: {
+        ...base,
+        category: PLAN_CATEGORY_BY_ID.get(base.id) || 'Other',
+        sortOrder: baseIndex,
+        discountPercent,
+        isCustomized: false,
+        updatedAt: null,
+        defaults: {
+          name: base.name,
+          price: base.price,
+          originalPrice: base.originalPrice,
+          discountBadge: base.discountBadge,
+          durationDays: base.durationDays,
+          popular: Boolean(base.popular),
+        },
+      },
+    });
+  } catch (error) {
+    console.error('Failed to reset plan pricing:', error);
+    res.status(500).json({ error: 'Failed to reset course pricing.' });
+  }
+});
+
 // ─── 2. Create Payment Intent & Generate Dynamic UPI URI / QR (Public or Authenticated) ───
-router.post('/create-intent', (req: AuthenticatedRequest, res: Response): void => {
+router.post('/create-intent', async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     const { planId, userEmail, userName } = req.body || {};
-    const plan = ALL_KNOWN_PLANS.find((p) => p.id === planId);
+    const plan = await getLivePlanById(planId);
     if (!plan) {
       res.status(400).json({ error: 'Valid planId is required.' });
       return;
@@ -332,7 +631,7 @@ router.post('/submit-utr', requireAuth, async (req: AuthenticatedRequest, res: R
       return;
     }
 
-    const plan = ALL_KNOWN_PLANS.find((p) => p.id === planId);
+    const plan = await getLivePlanById(planId);
     if (!plan) {
       res.status(400).json({ error: 'Valid subscription planId is required.' });
       return;
@@ -541,7 +840,8 @@ router.post('/admin/verify', requireAuth, async (req: AuthenticatedRequest, res:
       return;
     }
 
-    const plan = status === 'VERIFIED' ? ALL_KNOWN_PLANS.find((p) => p.id === payment.planId) : undefined;
+    const livePlans = await getLiveKnownPlans();
+    const plan = status === 'VERIFIED' ? livePlans.find((p) => p.id === payment.planId) : undefined;
     if (status === 'VERIFIED' && !plan) {
       res.status(400).json({ error: `Unknown subscription planId "${payment.planId}" on payment record.` });
       return;
@@ -571,7 +871,7 @@ router.post('/admin/verify', requireAuth, async (req: AuthenticatedRequest, res:
 
       const now = Date.now();
       const validRemaining = otherVerified.find((p) => {
-        const remPlan = ALL_KNOWN_PLANS.find((pl) => pl.id === p.planId) || PLANS[0];
+        const remPlan = livePlans.find((pl) => pl.id === p.planId) || PLANS[0];
         const baseMs = (p.verifiedAt || p.createdAt).getTime();
         return baseMs + remPlan.durationDays * 24 * 60 * 60 * 1000 > now;
       });

@@ -54,6 +54,7 @@ import AnswerSheetUploader from '../components/AnswerSheetUploader';
 import RankPredictorCard from '../components/RankPredictorCard';
 import ResultDramaBanner from '../components/ResultDramaBanner';
 import { computeFallbackRankPrediction } from '../utils/rankPredictor';
+import { useLivePlanCatalog } from '../utils/useLivePlans';
 const CheckedSheetViewerModal = lazy(() => import('../components/CheckedSheetViewerModal'));
 import { exitDocumentFullscreen } from '../utils/fullscreen';
 
@@ -76,6 +77,11 @@ export default function ReportPage() {
   const resolvedPortal: 'COMPETITIVE' | 'ACADEMICS' = isAcademics ? 'ACADEMICS' : 'COMPETITIVE';
 
   const { user, login, stagePendingResults } = useAuth();
+  const { planMap } = useLivePlanCatalog();
+  const class10LivePrice = planMap['class-10-pass']?.price ?? 149;
+  const class12LivePrice = planMap['class-12-pcm-pass']?.price ?? 199;
+  const gateLivePrice = planMap['gate-complete-pass']?.price ?? 299;
+  const allAccessLivePrice = planMap['complete-pro-pass']?.price ?? 499;
   const isTeacherOrAdmin = user?.role === 'TEACHER' || user?.role === 'ADMIN' || ['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(user?.email?.toLowerCase() || '');
   const [saveStatus, setSaveStatus] = useState<'saving' | 'saved' | 'idle'>('idle');
   const [answerSheetSub, setAnswerSheetSub] = useState<AnswerSheetSubmissionSummary | null>(
@@ -482,7 +488,7 @@ export default function ReportPage() {
                 Unlock Full Test Series, Mistake Notebook &amp; All-Access Pass
               </p>
               <p className="text-[11px] sm:text-xs text-indigo-100 font-medium">
-                Packs starting at ₹149 (Class 10), ₹199 (Class 12 PCM), ₹299 (GATE / JEE) or ₹499 All-Access.
+                Packs starting at ₹{class10LivePrice} (Class 10), ₹{class12LivePrice} (Class 12 PCM), ₹{gateLivePrice} (GATE / JEE) or ₹{allAccessLivePrice} All-Access.
               </p>
             </div>
             <Link

@@ -3,7 +3,7 @@ import Razorpay from 'razorpay';
 import crypto from 'crypto';
 import { prisma, isDbConfigured } from './db.js';
 import { AuthenticatedRequest, invalidateLiveAuthUserCache, requireAdmin, requireAuth, verifyUserToken } from './auth.js';
-import { activateSkillCoursePurchase, ALL_KNOWN_PLANS } from './payments.js';
+import { activateSkillCoursePurchase, getLiveKnownPlans, getLivePlanById } from './payments.js';
 import { getPassExamScope, getPassTierRank } from './lib/passAccess.js';
 import { recordDiscountPromoRedemption, validateDiscountPromoForPlan } from './promoCodes.js';
 
@@ -12,9 +12,8 @@ const router = Router();
 const RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID || process.env.VITE_RAZORPAY_KEY_ID || '';
 const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || '';
 
-function resolveKnownPlan(planId?: string | null) {
-  if (!planId || typeof planId !== 'string') return undefined;
-  return ALL_KNOWN_PLANS.find((p) => p.id === planId);
+async function resolveKnownPlan(planId?: string | null) {
+  return getLivePlanById(planId);
 }
 
 // Initialize Razorpay client
@@ -35,7 +34,8 @@ async function ensureUserAndActivateSub(
 
   const normalizedEmail = email.toLowerCase().trim();
   const userName = name || normalizedEmail.split('@')[0];
-  const resolvedPlan = resolveKnownPlan(planId) || ALL_KNOWN_PLANS[0];
+  const livePlans = await getLiveKnownPlans();
+  const resolvedPlan = (await resolveKnownPlan(planId)) || livePlans[0];
   const newExpiry = new Date(Date.now() + resolvedPlan.durationDays * 24 * 60 * 60 * 1000);
 
   let user = await prisma.user.findUnique({ where: { email: normalizedEmail } });
@@ -113,7 +113,7 @@ export async function handleCreateOrder(req: AuthenticatedRequest, res: Response
     }
 
     const requestedPlanId = notes?.planId || req.body?.planId;
-    const knownPlan = resolveKnownPlan(requestedPlanId);
+    const knownPlan = await resolveKnownPlan(requestedPlanId);
 
     if (!knownPlan) {
       res.status(400).json({
@@ -261,7 +261,7 @@ export async function handleVerifyPayment(req: AuthenticatedRequest, res: Respon
     }
 
     const userId = authUser.id;
-    let resolvedPlan = resolveKnownPlan(planId);
+    let resolvedPlan = await resolveKnownPlan(planId);
     let verifiedAmountInr = resolvedPlan ? resolvedPlan.price : 0;
 
     // Fetch Razorpay payment details from Razorpay API — fail closed on error or uncaptured/mismatch
@@ -310,7 +310,7 @@ export async function handleVerifyPayment(req: AuthenticatedRequest, res: Respon
       return;
     }
 
-    const notePlan = resolveKnownPlan(pDetails.notes?.planId);
+    const notePlan = await resolveKnownPlan(pDetails.notes?.planId);
     if (notePlan) {
       resolvedPlan = notePlan;
     }
@@ -500,13 +500,13 @@ export async function handleSyncRazorpay(req: AuthenticatedRequest, res: Respons
       const amountPaise = typeof p.amount === 'number' ? p.amount : 0;
       const amount = amountPaise / 100;
       const inferredPlan =
-        resolveKnownPlan(p.notes?.planId) ||
+        (await resolveKnownPlan(p.notes?.planId)) ||
         (amountPaise >= 29900
-          ? resolveKnownPlan('jam-lectures-combo-pass')
+          ? await resolveKnownPlan('jam-lectures-combo-pass')
           : amountPaise >= 9900
-          ? resolveKnownPlan('jam-complete-pass')
+          ? await resolveKnownPlan('jam-complete-pass')
           : amountPaise >= 5900
-          ? resolveKnownPlan('gate-complete-pass')
+          ? await resolveKnownPlan('gate-complete-pass')
           : undefined);
       if (!inferredPlan || amountPaise < Math.round(inferredPlan.price * 100)) continue;
       const planId = inferredPlan.id;
@@ -601,13 +601,13 @@ export async function handleRazorpayWebhook(req: Request, res: Response): Promis
       const currencyOk = String(payment.currency || 'INR').toUpperCase() === 'INR';
       const amountPaise = typeof payment.amount === 'number' ? payment.amount : 0;
       const inferredPlan =
-        resolveKnownPlan(payment.notes?.planId) ||
+        (await resolveKnownPlan(payment.notes?.planId)) ||
         (amountPaise >= 29900
-          ? resolveKnownPlan('jam-lectures-combo-pass')
+          ? await resolveKnownPlan('jam-lectures-combo-pass')
           : amountPaise >= 9900
-          ? resolveKnownPlan('jam-complete-pass')
+          ? await resolveKnownPlan('jam-complete-pass')
           : amountPaise >= 5900
-          ? resolveKnownPlan('gate-complete-pass')
+          ? await resolveKnownPlan('gate-complete-pass')
           : undefined);
 
       if (currencyOk && inferredPlan && amountPaise >= Math.round(inferredPlan.price * 100) && email && isDbConfigured && prisma) {

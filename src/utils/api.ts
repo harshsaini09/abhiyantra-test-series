@@ -1707,7 +1707,24 @@ export async function clearPlatformDataApi(target: 'all' | 'questions' | 'report
 const pricingPlansCache = new Map<string, { data: any; ts: number }>();
 const PRICING_CACHE_TTL_MS = 5 * 60 * 1000;
 
-export async function fetchPricingPlansApi(examCategory?: 'GATE' | 'JEE_MAINS' | string): Promise<{ plans: any[]; upi: { payeeId: string; payeeName: string; qrImageUrl?: string } }> {
+export function clearPricingPlansCache(): void {
+  pricingPlansCache.clear();
+}
+
+export async function fetchPricingPlansApi(examCategory?: 'GATE' | 'JEE_MAINS' | 'IIT_JAM' | 'ALL' | string): Promise<{
+  plans: any[];
+  rankPushPlans?: any[];
+  storeCatalog?: {
+    allAccess?: any[];
+    gate?: any[];
+    rankPush?: any[];
+    jee?: any[];
+    boards?: any[];
+    jam?: any[];
+    skills?: any[];
+  };
+  upi: { payeeId: string; payeeName: string; qrImageUrl?: string };
+}> {
   const cacheKey = examCategory || 'DEFAULT';
   const memCached = pricingPlansCache.get(cacheKey);
   if (memCached && Date.now() - memCached.ts < PRICING_CACHE_TTL_MS) {
@@ -3025,6 +3042,54 @@ export async function redeemPromoCodeApi(code: string): Promise<import('../types
   if (!res.ok) throw new Error(data.error || 'Failed to redeem promo code.');
   invalidateMemoryCachePrefix('official_tests_');
   clearDashboardHomeCache();
+  return data;
+}
+
+// ─── Admin Course & Plan Pricing APIs ───
+
+export async function fetchAdminPlanPricingApi(): Promise<{ success: boolean; plans: import('../types').AdminPlanConfig[] }> {
+  const res = await fetch(`${API_BASE}/payment/admin/plans`, {
+    headers: getAuthHeaders(),
+    credentials: 'include',
+    cache: 'no-store',
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Failed to load course pricing.');
+  return data;
+}
+
+export async function updateAdminPlanPricingApi(
+  planId: string,
+  payload: {
+    name: string;
+    originalPrice: number;
+    price: number;
+    discountBadge: string;
+    durationDays: number;
+    popular?: boolean;
+  }
+): Promise<{ success: boolean; plan: import('../types').AdminPlanConfig }> {
+  const res = await fetch(`${API_BASE}/payment/admin/plans/${encodeURIComponent(planId)}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+    credentials: 'include',
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Failed to update course pricing.');
+  clearPricingPlansCache();
+  return data;
+}
+
+export async function resetAdminPlanPricingApi(planId: string): Promise<{ success: boolean; plan: import('../types').AdminPlanConfig }> {
+  const res = await fetch(`${API_BASE}/payment/admin/plans/${encodeURIComponent(planId)}`, {
+    method: 'DELETE',
+    headers: getAuthHeaders(),
+    credentials: 'include',
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Failed to reset course pricing.');
+  clearPricingPlansCache();
   return data;
 }
 

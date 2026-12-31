@@ -17,6 +17,7 @@ import { hasInProgressTest } from '../utils/storage';
 import { useAuth } from '../context/AuthContext';
 import { hasExamPassAccess } from '../utils/passAccess';
 import { prefetchRouteChunk } from '../App';
+import { useLivePlanCatalog } from '../utils/useLivePlans';
 
 const PaymentModal = lazy(() =>
   import('../components/PaymentModal').then((m) => ({ default: m.PaymentModal }))
@@ -27,6 +28,12 @@ export default function LandingPage() {
   const { user, targetExam } = useAuth();
   const activeLandingExam = targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : targetExam === 'IIT_JAM' ? 'IIT_JAM' : 'GATE';
   const hasActivePassForLanding = Boolean(user && hasExamPassAccess(user, activeLandingExam));
+  const { planMap } = useLivePlanCatalog();
+  const jamTestsLivePrice = planMap['jam-complete-pass']?.price ?? 99;
+  const landingPassPrice =
+    activeLandingExam === 'JEE_MAINS'
+      ? planMap['jee-complete-pass']?.price ?? 299
+      : planMap['gate-complete-pass']?.price ?? 299;
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showResumeBanner, setShowResumeBanner] = useState(false);
@@ -156,7 +163,7 @@ export default function LandingPage() {
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:from-amber-500 hover:to-amber-700 text-slate-950 text-sm font-black rounded-xl shadow-lg hover:shadow-amber-500/25 transition-all cursor-pointer"
               >
                 <Sparkles className="w-4 h-4 text-slate-950 fill-current" />
-                {activeLandingExam === 'IIT_JAM' ? 'Get IIT JAM Pass (From ₹99)' : 'Get Full Pass (₹299)'}
+                {activeLandingExam === 'IIT_JAM' ? `Get IIT JAM Pass (From ₹${jamTestsLivePrice})` : `Get Full Pass (₹${landingPassPrice})`}
               </button>
             )}
             <button

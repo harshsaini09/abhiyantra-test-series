@@ -40,6 +40,7 @@ import { resolvePortalFromRoute, type PortalMode } from '../utils/portalContext'
 import MobileQuickFinder from './MobileQuickFinder';
 import BadgeUnlockCelebrationModal from './BadgeUnlockCelebrationModal';
 import { acknowledgeBadgesApi, fetchGamificationSummaryApi } from '../utils/api';
+import { useLivePlanCatalog } from '../utils/useLivePlans';
 import type { BadgeStatus } from '../types';
 
 type NavLinkItem = {
@@ -107,6 +108,9 @@ export default function Navbar({ portalOverride }: NavbarProps) {
     : Boolean(user?.isSubscribed);
   const isPassUnlocked = isTeacherOrAdmin || isProPassHolder;
   const hasJamCombo = Boolean(user && hasJamLecturesAccess(user));
+  const { planMap } = useLivePlanCatalog();
+  const jamTestsLivePrice = planMap['jam-complete-pass']?.price ?? 99;
+  const jamComboLivePrice = planMap['jam-lectures-combo-pass']?.price ?? 299;
 
   useEffect(() => {
     document.body.classList.add('has-mobile-bottom-nav');
@@ -855,8 +859,8 @@ export default function Navbar({ portalOverride }: NavbarProps) {
                                 ? 'JEE Mains Passes'
                                 : competitiveExam === 'IIT_JAM'
                                 ? isPassUnlocked
-                                  ? 'Upgrade JAM Lectures (₹299)'
-                                  : 'IIT JAM Passes (₹99 / ₹299)'
+                                  ? `Upgrade JAM Lectures (₹${jamComboLivePrice})`
+                                  : `IIT JAM Passes (₹${jamTestsLivePrice} / ₹${jamComboLivePrice})`
                                 : 'GATE Test Series Passes'}
                             </Link>
                           )}

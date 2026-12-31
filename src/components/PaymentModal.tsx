@@ -21,6 +21,7 @@ import {
 import { PromoCodeRedeemCard } from './PromoCodeRedeemCard';
 import { getTierExamScope, hasExamPassAccess, hasJamLecturesAccess } from '../utils/passAccess';
 import { getStoredUtm } from '../utils/utm';
+import { useLivePlanCatalog } from '../utils/useLivePlans';
 import type { PricingPlan, PromoPreviewResponse } from '../types';
 
 function loadRazorpayCheckoutScript(): Promise<void> {
@@ -132,6 +133,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
     ],
   };
 
+  const { getPlan } = useLivePlanCatalog();
   const [jamChoice, setJamChoice] = useState<'jam-complete-pass' | 'jam-lectures-combo-pass'>('jam-complete-pass');
   useEffect(() => {
     if (!isOpen) return;
@@ -147,9 +149,12 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
   const showJamSwitch = Boolean(
     !selectedPlan && isEnrolledJam && !hasJamLecturesAccess(user)
   );
-  const plan: PricingPlan = showJamSwitch
+  const rawPlan: PricingPlan = showJamSwitch
     ? (jamChoice === 'jam-lectures-combo-pass' ? jamComboPlan : defaultPlan)
     : (selectedPlan || defaultPlan);
+  const plan: PricingPlan = getPlan(rawPlan.id, rawPlan);
+  const jamTestsLivePlan = getPlan('jam-complete-pass');
+  const jamComboLivePlan = getPlan('jam-lectures-combo-pass', jamComboPlan);
   const isSkillPlan = plan.id.startsWith('skill-');
   const isJamComboPlan = plan.id === 'jam-lectures-combo-pass';
   const planScope = getTierExamScope(plan.id) || (isEnrolledJee ? 'JEE_MAINS' : isEnrolledJam ? 'IIT_JAM' : 'GATE');
@@ -421,7 +426,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
-                    <p className="text-[11px] font-black">Test Series Only · ₹99</p>
+                    <p className="text-[11px] font-black">Test Series Only · ₹{jamTestsLivePlan.price}</p>
                     <p className="text-[10px] text-slate-500">All IIT JAM Mock Tests</p>
                   </button>
                   <button
@@ -433,7 +438,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
-                    <p className="text-[11px] font-black">Lectures + Tests · ₹299</p>
+                    <p className="text-[11px] font-black">Lectures + Tests · ₹{jamComboLivePlan.price}</p>
                     <p className="text-[10px] text-violet-700 font-semibold">Complete Video Combo</p>
                   </button>
                 </div>

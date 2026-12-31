@@ -46,6 +46,7 @@ import {
   fetchDashboardHomeApi,
   getCachedDashboardHome,
 } from '../utils/api';
+import { useLivePlanCatalog } from '../utils/useLivePlans';
 import type { AcademicClassCode, DashboardHomePayload, DashboardTrack, LeaderboardPayload, TargetExamTrack } from '../types';
 
 function formatCountdown(targetIso: string, nowMs: number): string {
@@ -353,6 +354,7 @@ function AnnouncementScheduleGrid({
 export const PersonalizedDashboard: React.FC = () => {
   const navigate = useNavigate();
   const { user, targetExam, saveOnboarding } = useAuth();
+  const { planMap } = useLivePlanCatalog();
   const cacheKeySuffix = user
     ? `${user.id || user.email}_${user.hasCompletedTrackOnboarding ? 'on' : 'off'}_${user.targetExam || 'NONE'}_${user.gateSubject || 'NONE'}_${user.academicClass || 'NONE'}`
     : 'me';
@@ -1473,7 +1475,15 @@ export const PersonalizedDashboard: React.FC = () => {
               const compExam = data.competitive!.examCategory;
               const examName = compExam === 'JEE_MAINS' ? 'JEE Mains' : compExam === 'IIT_JAM' ? 'IIT JAM' : 'GATE';
               const isJamTestsOnly = compExam === 'IIT_JAM' && hasExamPassAccess(user, 'IIT_JAM') && !hasJamLecturesAccess(user);
-              const passPrice = isJamTestsOnly ? '₹299' : compExam === 'IIT_JAM' ? '₹99 / ₹299' : '₹299';
+              const jamTestsPrice = planMap['jam-complete-pass']?.price ?? 99;
+              const jamComboPrice = planMap['jam-lectures-combo-pass']?.price ?? 299;
+              const compPassPrice =
+                compExam === 'JEE_MAINS'
+                  ? planMap['jee-complete-pass']?.price ?? 299
+                  : compExam === 'IIT_JAM'
+                  ? jamTestsPrice
+                  : planMap['gate-complete-pass']?.price ?? 299;
+              const passPrice = isJamTestsOnly ? `₹${jamComboPrice}` : compExam === 'IIT_JAM' ? `₹${jamTestsPrice} / ₹${jamComboPrice}` : `₹${compPassPrice}`;
               return (
                 <div className="p-3 sm:p-3.5 rounded-xl sm:rounded-2xl bg-gradient-to-r from-amber-50 via-white to-indigo-50 border border-amber-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                   <div className="flex items-start gap-3 min-w-0">
@@ -1483,18 +1493,18 @@ export const PersonalizedDashboard: React.FC = () => {
                     <div className="min-w-0">
                       <p className="text-xs sm:text-sm font-black text-slate-900">
                         {isJamTestsOnly
-                          ? 'Upgrade to IIT JAM Video Lectures + Tests Combo (₹299)'
+                          ? `Upgrade to IIT JAM Video Lectures + Tests Combo (₹${jamComboPrice})`
                           : compExam === 'IIT_JAM'
-                          ? 'Unlock IIT JAM Test Series (₹99) or Complete Combo (₹299)'
+                          ? `Unlock IIT JAM Test Series (₹${jamTestsPrice}) or Complete Combo (₹${jamComboPrice})`
                           : `Unlock ${examName} Pro Pass (${passPrice})`}
                       </p>
                       <p className="text-[11px] text-slate-600 mt-0.5">
                         {isJamTestsOnly
-                          ? 'Your ₹99 IIT JAM Test Series Pass is active. Upgrade to the ₹299 Combo Pass for all upcoming & live video lectures.'
+                          ? `Your ₹${jamTestsPrice} IIT JAM Test Series Pass is active. Upgrade to the ₹${jamComboPrice} Combo Pass for all upcoming & live video lectures.`
                           : user?.isSubscribed
                           ? `Your ${formatPassScopeLabel(user)} remains preserved. Unlocking ${examName} paid access requires its separate pass.`
                           : compExam === 'IIT_JAM'
-                          ? 'Choose ₹99 for Test Series only, or ₹299 for Video Lectures + Test Series Combo.'
+                          ? `Choose ₹${jamTestsPrice} for Test Series only, or ₹${jamComboPrice} for Video Lectures + Test Series Combo.`
                           : `Get full access to all ${examName} mock tests, AI weak-topic diagnosis, and custom builder.`}
                       </p>
                     </div>
@@ -1515,7 +1525,7 @@ export const PersonalizedDashboard: React.FC = () => {
                       className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black transition shrink-0 whitespace-nowrap"
                     >
                       <Sparkles className="w-3.5 h-3.5" />
-                      <span>{isJamTestsOnly ? 'Upgrade Combo (₹299)' : compExam === 'IIT_JAM' ? 'View ₹99 / ₹299 Plans' : `Upgrade for ${passPrice}`}</span>
+                      <span>{isJamTestsOnly ? `Upgrade Combo (₹${jamComboPrice})` : compExam === 'IIT_JAM' ? `View ₹${jamTestsPrice} / ₹${jamComboPrice} Plans` : `Upgrade for ${passPrice}`}</span>
                       <ArrowRight className="w-3.5 h-3.5" />
                     </Link>
                   </div>

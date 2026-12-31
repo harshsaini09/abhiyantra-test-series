@@ -21,6 +21,7 @@ import { PythonWorkspaceIDE } from '../components/PythonWorkspaceIDE';
 import { LessonQuizCard } from '../components/LessonQuizCard';
 import { PaymentModal } from '../components/PaymentModal';
 import { useAuth } from '../context/AuthContext';
+import { useLivePlanCatalog } from '../utils/useLivePlans';
 import {
   createProjectApi,
   enrollInCourseApi,
@@ -51,6 +52,10 @@ export default function CourseWorkspacePage() {
   const { user, login } = useAuth();
   const isAcademicsCourse = location.pathname.startsWith('/academics');
   const isJamRoute = location.pathname.startsWith('/jam/lectures');
+  const { planMap, getPlan } = useLivePlanCatalog();
+  const jamTestsLivePrice = planMap['jam-complete-pass']?.price ?? 99;
+  const jamComboLivePrice = planMap['jam-lectures-combo-pass']?.price ?? 299;
+  const skillCourseLivePrice = planMap['skill-python-basic']?.price ?? 299;
 
   const isCourseMode = Boolean(slug);
   const isProjectMode = Boolean(projectId);
@@ -476,8 +481,8 @@ export default function CourseWorkspacePage() {
                     <span className="inline-block px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-extrabold uppercase tracking-wider">
                       {requiresSubscription
                         ? isJamCourse
-                          ? '₹299 IIT JAM Lectures + Tests Combo Required'
-                          : '₹299 Skill Course • Paywall'
+                          ? `₹${jamComboLivePrice} IIT JAM Lectures + Tests Combo Required`
+                          : `₹${skillCourseLivePrice} Skill Course • Paywall`
                         : course.isFree
                         ? 'Free Course • Enrollment Required'
                         : 'Enrollment Required'}
@@ -485,15 +490,15 @@ export default function CourseWorkspacePage() {
                     <h2 className="text-lg font-black text-slate-900">
                       {requiresSubscription
                         ? isJamCourse
-                          ? 'Unlock IIT JAM Lectures + Tests Combo (₹299)'
-                          : 'Unlock Python Course & Coding Lab (₹299)'
+                          ? `Unlock IIT JAM Lectures + Tests Combo (₹${jamComboLivePrice})`
+                          : `Unlock Python Course & Coding Lab (₹${skillCourseLivePrice})`
                         : 'Enroll to Unlock Video Lectures & Coding Lab'}
                     </h2>
                     <p className="text-xs sm:text-sm text-slate-600 max-w-md mx-auto">
                       {requiresSubscription
                         ? isJamCourse
-                          ? 'Get all IIT JAM Video Lectures (live & upcoming) plus every official IIT JAM mock test series for 1 full year with the ₹299 Combo Pass. (Note: ₹99 pass covers Test Series only.)'
-                          : 'You can preview the full syllabus below. Purchase the ₹299 Python Skill Course pass to unlock all video lectures, quizzes, and cloud workspaces.'
+                          ? `Get all IIT JAM Video Lectures (live & upcoming) plus every official IIT JAM mock test series for 1 full year with the ₹${jamComboLivePrice} Combo Pass. (Note: ₹${jamTestsLivePrice} pass covers Test Series only.)`
+                          : `You can preview the full syllabus below. Purchase the ₹${skillCourseLivePrice} Python Skill Course pass to unlock all video lectures, quizzes, and cloud workspaces.`
                         : 'Enroll in this course to unlock video streams, lesson quizzes, starter code, and cloud progress tracking.'}
                     </p>
                   </div>
@@ -510,8 +515,8 @@ export default function CourseWorkspacePage() {
                           ? 'Enrolling...'
                           : requiresSubscription
                           ? isJamCourse
-                            ? 'Unlock Combo (₹299)'
-                            : 'Unlock Course for ₹299'
+                            ? `Unlock Combo (₹${jamComboLivePrice})`
+                            : `Unlock Course for ₹${skillCourseLivePrice}`
                           : 'Enroll Now to Unlock'}
                       </span>
                     </button>
@@ -835,7 +840,8 @@ export default function CourseWorkspacePage() {
       <PaymentModal
         isOpen={showCoursePaymentModal}
         onClose={() => setShowCoursePaymentModal(false)}
-        selectedPlan={
+        selectedPlan={getPlan(
+          isJamCourse ? 'jam-lectures-combo-pass' : 'skill-python-basic',
           isJamCourse
             ? {
                 id: 'jam-lectures-combo-pass',
@@ -867,7 +873,7 @@ export default function CourseWorkspacePage() {
                   '1 Full Year Unlimited Access',
                 ],
               }
-        }
+        )}
         onSuccess={() => {
           setShowCoursePaymentModal(false);
           if (slug) {

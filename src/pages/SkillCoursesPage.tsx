@@ -20,6 +20,7 @@ import Navbar from '../components/Navbar';
 import { CourseCardsSkeleton } from '../components/MobileSkeletons';
 import { DirectYoutubeUploadButton, YoutubeChannelBanner } from '../components/DirectYoutubeUploader';
 import { useAuth } from '../context/AuthContext';
+import { useLivePlanCatalog } from '../utils/useLivePlans';
 import {
   createCourseApi,
   createLessonApi,
@@ -63,6 +64,8 @@ export default function SkillCoursesPage() {
   const location = useLocation();
   const [ytConnected, setYtConnected] = useState(false);
   const [courses, setCourses] = useState<CourseSummary[]>(() => getCachedCourses('SKILL') || []);
+  const { planMap } = useLivePlanCatalog();
+  const skillCoursePrice = planMap['skill-python-basic']?.price ?? 299;
   const [loading, setLoading] = useState(() => !(getCachedCourses('SKILL')?.length));
   const [showBuilder, setShowBuilder] = useState(false);
   const [builderMode, setBuilderMode] = useState<'create' | 'edit'>('create');
@@ -1088,7 +1091,7 @@ export default function SkillCoursesPage() {
                           <span className="font-bold text-emerald-700">Free</span>
                         ) : (
                           <span className="px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 font-black text-[11px]">
-                            ₹299 &bull; Pro
+                            ₹{skillCoursePrice} &bull; Pro
                           </span>
                         )}
                       </div>
@@ -1107,7 +1110,7 @@ export default function SkillCoursesPage() {
                             {course.enrolled
                               ? 'Continue Course'
                               : !course.isFree
-                              ? 'Unlock for ₹299'
+                              ? `Unlock for ₹${skillCoursePrice}`
                               : 'Start Learning'}
                           </span>
                         </Link>

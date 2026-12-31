@@ -32,6 +32,7 @@ import { useAuth } from '../context/AuthContext';
 import { hasInProgressTest } from '../utils/storage';
 import { prefetchRouteChunk } from '../App';
 import { fetchAnnouncementsApi, type AcademicAnnouncementItem } from '../utils/announcementsApi';
+import { useLivePlanCatalog } from '../utils/useLivePlans';
 
 export default function HomeHubPage() {
   const navigate = useNavigate();
@@ -39,6 +40,7 @@ export default function HomeHubPage() {
 
   const [showResumeBanner, setShowResumeBanner] = useState(false);
   const [nextAnnouncement, setNextAnnouncement] = useState<AcademicAnnouncementItem | null>(null);
+  const { planMap } = useLivePlanCatalog();
 
   useEffect(() => {
     setShowResumeBanner(hasInProgressTest());
@@ -63,16 +65,24 @@ export default function HomeHubPage() {
     return <PersonalizedDashboard />;
   }
 
+  const allAccessLive = planMap['complete-pro-pass'];
+  const allAccessPct =
+    allAccessLive && allAccessLive.originalPrice > 0
+      ? Math.max(0, Math.round(((allAccessLive.originalPrice - allAccessLive.price) / allAccessLive.originalPrice) * 100))
+      : 80;
+  const jamTestsLivePrice = planMap['jam-complete-pass']?.price ?? 99;
+  const jamComboLivePrice = planMap['jam-lectures-combo-pass']?.price ?? 299;
+
   const competitiveSubsections = [
     {
       title: 'Official Mock Test Series',
-      subtitle: 'GATE, IIT JAM (₹99) & JEE Mains CBT mock papers',
+      subtitle: `GATE, IIT JAM (₹${jamTestsLivePrice}) & JEE Mains CBT mock papers`,
       to: '/test-series',
       icon: <Layers className="w-4 h-4 text-indigo-600" />,
     },
     {
       title: 'IIT JAM Video Lectures & Combo',
-      subtitle: 'Topic video lectures + linked mock tests (Combo ₹299)',
+      subtitle: `Topic video lectures + linked mock tests (Combo ₹${jamComboLivePrice})`,
       to: '/jam/lectures',
       icon: <Video className="w-4 h-4 text-violet-600" />,
       badge: 'JAM',
@@ -378,15 +388,20 @@ export default function HomeHubPage() {
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] sm:text-[11px] font-black uppercase tracking-wider">
                   <Sparkles className="w-3 h-3" />
-                  80% OFF · All-Access Offer
+                  {allAccessPct}% OFF · All-Access Offer
                 </span>
                 <span className="text-[11px] font-bold text-indigo-100">
                   + FREE Daily Practice &amp; Games
                 </span>
               </div>
               <h2 className="text-lg sm:text-2xl font-black tracking-tight">
-                All-Access Pro Pass at <span className="text-amber-300">₹499</span>{' '}
-                <span className="text-sm sm:text-base font-bold text-white/70 line-through">₹1,499</span>
+                {allAccessLive.name.split('(')[0].trim()} at{' '}
+                <span className="text-amber-300">₹{allAccessLive.price.toLocaleString('en-IN')}</span>{' '}
+                {allAccessLive.originalPrice > allAccessLive.price && (
+                  <span className="text-sm sm:text-base font-bold text-white/70 line-through">
+                    ₹{allAccessLive.originalPrice.toLocaleString('en-IN')}
+                  </span>
+                )}
               </h2>
               <p className="text-xs text-indigo-100/95">
                 Unlock GATE, JEE Main + Adv, IIT JAM &amp; Class 10/12 Boards for 1 Full Year.
@@ -399,7 +414,7 @@ export default function HomeHubPage() {
                 onTouchStart={() => prefetchRouteChunk('/offer')}
                 className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-4 sm:px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs sm:text-sm font-black shadow-sm transition whitespace-nowrap"
               >
-                <span>Grab ₹499 Offer</span>
+                <span>Grab ₹{allAccessLive.price.toLocaleString('en-IN')} Offer</span>
                 <ArrowRight className="w-4 h-4" />
               </Link>
               <Link
@@ -444,7 +459,7 @@ export default function HomeHubPage() {
                   onMouseEnter={() => prefetchRouteChunk('/test-series')}
                   className="px-2.5 py-1 rounded-lg bg-violet-500/30 hover:bg-violet-500/45 border border-violet-300/30 text-[11px] font-extrabold text-violet-100 transition"
                 >
-                  IIT JAM (₹99 / ₹299)
+                  IIT JAM (₹{jamTestsLivePrice} / ₹{jamComboLivePrice})
                 </Link>
                 <Link
                   to="/test-series?exam=JEE_MAINS"

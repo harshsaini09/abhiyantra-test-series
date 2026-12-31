@@ -6,16 +6,20 @@ import {
   requireAdmin,
   requireAuth,
 } from './auth.js';
-import { ALL_KNOWN_PLANS, PlanDefinition } from './payments.js';
+import { getLiveKnownPlans, PlanDefinition } from './payments.js';
 import { getPassExamScope, getPassTierRank } from './lib/passAccess.js';
 
 const router = Router();
 
-export const PROMO_ELIGIBLE_PLANS = ALL_KNOWN_PLANS.filter((p) => !p.id.startsWith('skill-'));
+export async function getPromoEligiblePlans(): Promise<PlanDefinition[]> {
+  const plans = await getLiveKnownPlans();
+  return plans.filter((p) => !p.id.startsWith('skill-'));
+}
 
-export function findEligiblePlan(planId?: string | null): PlanDefinition | undefined {
+export async function findEligiblePlan(planId?: string | null): Promise<PlanDefinition | undefined> {
   if (!planId || typeof planId !== 'string') return undefined;
-  return PROMO_ELIGIBLE_PLANS.find((p) => p.id === planId.trim());
+  const plans = await getPromoEligiblePlans();
+  return plans.find((p) => p.id === planId.trim());
 }
 
 export function normalizePromoCode(raw?: unknown): string {
@@ -85,7 +89,7 @@ export async function validateDiscountPromoForPlan(params: {
     return { ok: false, status: 409, error: 'This promo code has already reached its maximum usage limit.' };
   }
   if (promo.targetPlanId !== 'ALL' && promo.targetPlanId !== params.plan.id) {
-    const target = findEligiblePlan(promo.targetPlanId);
+    const target = await findEligiblePlan(promo.targetPlanId);
     return {
       ok: false,
       status: 400,
@@ -193,10 +197,11 @@ router.get('/admin', requireAdmin, async (_req: AuthenticatedRequest, res: Respo
       }),
     ]);
 
+    const eligiblePlans = await getPromoEligiblePlans();
     res.json({
       promoCodes,
       redemptions,
-      availablePlans: PROMO_ELIGIBLE_PLANS.map((p) => ({
+      availablePlans: eligiblePlans.map((p) => ({
         id: p.id,
         name: p.name,
         price: p.price,
@@ -237,13 +242,13 @@ router.post('/admin', requireAdmin, async (req: AuthenticatedRequest, res: Respo
         return;
       }
       discountPercent = pct;
-      if (rawTarget !== 'ALL' && !findEligiblePlan(rawTarget)) {
+      if (rawTarget !== 'ALL' && !(await findEligiblePlan(rawTarget))) {
         res.status(400).json({ error: 'Please select "All Passes" or a valid target pass.' });
         return;
       }
       durationDays = 365;
     } else {
-      const plan = findEligiblePlan(rawTarget);
+      const plan = await findEligiblePlan(rawTarget);
       if (!plan) {
         res.status(400).json({ error: 'Please select a valid target pass for free access.' });
         return;
@@ -433,13 +438,13 @@ router.post('/preview', requireAuth, async (req: AuthenticatedRequest, res: Resp
     if (promo.promoType === 'DISCOUNT_PERCENT' && promo.discountPercent) {
       const requestedPlanId = req.body?.planId ? String(req.body.planId).trim() : null;
       if (requestedPlanId) {
-        const plan = findEligiblePlan(requestedPlanId);
+        const plan = await findEligiblePlan(requestedPlanId);
         if (!plan) {
           res.status(400).json({ error: 'Selected pass does not support discount promo codes.' });
           return;
         }
         if (promo.targetPlanId !== 'ALL' && promo.targetPlanId !== plan.id) {
-          const allowedPlan = findEligiblePlan(promo.targetPlanId);
+          const allowedPlan = await findEligiblePlan(promo.targetPlanId);
           res.status(400).json({
             error: `This discount code is valid only on ${allowedPlan?.name || promo.targetPlanId}.`,
           });
@@ -457,7 +462,7 @@ router.post('/preview', requireAuth, async (req: AuthenticatedRequest, res: Resp
         return;
       }
 
-      const targetPlan = promo.targetPlanId === 'ALL' ? null : findEligiblePlan(promo.targetPlanId);
+      const targetPlan = promo.targetPlanId === 'ALL' ? null : await findEligiblePlan(promo.targetPlanId);
       res.json({
         valid: true,
         promoType: 'DISCOUNT_PERCENT',
@@ -469,7 +474,7 @@ router.post('/preview', requireAuth, async (req: AuthenticatedRequest, res: Resp
       return;
     }
 
-    const freePlan = findEligiblePlan(promo.targetPlanId);
+    const freePlan = await findEligiblePlan(promo.targetPlanId);
     res.json({
       valid: true,
       promoType: 'FREE_ACCESS',
@@ -504,7 +509,7 @@ router.get('/my-status', requireAuth, async (req: AuthenticatedRequest, res: Res
       return;
     }
 
-    const plan = findEligiblePlan(redemption.targetPlanId);
+    const plan = await findEligiblePlan(redemption.targetPlanId);
     res.json({
       hasRedeemed: true,
       redemption: {
@@ -556,7 +561,7 @@ router.post('/redeem', requireAuth, async (req: AuthenticatedRequest, res: Respo
         return { status: 409, error: 'This promo code has already reached its maximum usage limit.' };
       }
       if (promo.promoType === 'DISCOUNT_PERCENT') {
-        const target = promo.targetPlanId === 'ALL' ? null : findEligiblePlan(promo.targetPlanId);
+        const target = promo.targetPlanId === 'ALL' ? null : await findEligiblePlan(promo.targetPlanId);
         return {
           status: 400,
           isDiscountCode: true,
@@ -575,7 +580,7 @@ router.post('/redeem', requireAuth, async (req: AuthenticatedRequest, res: Respo
         };
       }
 
-      const plan = findEligiblePlan(promo.targetPlanId);
+      const plan = await findEligiblePlan(promo.targetPlanId);
       if (!plan) {
         return { status: 400, error: 'This promo code points to an unavailable pass.' };
       }

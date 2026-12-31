@@ -923,3 +923,27 @@ export interface RedeemPromoResponse {
   durationDays: number;
   grantedUntil: string;
 }
+
+export interface AdminPlanConfig {
+  id: string;
+  name: string;
+  price: number;
+  originalPrice: number;
+  discountBadge: string;
+  durationDays: number;
+  popular?: boolean;
+  features: string[];
+  category: string;
+  sortOrder: number;
+  discountPercent: number;
+  isCustomized: boolean;
+  updatedAt: string | null;
+  defaults: {
+    name: string;
+    price: number;
+    originalPrice: number;
+    discountBadge: string;
+    durationDays: number;
+    popular: boolean;
+  };
+}

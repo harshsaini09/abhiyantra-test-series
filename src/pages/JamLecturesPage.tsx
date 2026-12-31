@@ -24,6 +24,7 @@ import { CourseCardsSkeleton } from '../components/MobileSkeletons';
 import { DirectYoutubeUploadButton, YoutubeChannelBanner } from '../components/DirectYoutubeUploader';
 import { useAuth } from '../context/AuthContext';
 import { hasExamPassAccess, hasJamLecturesAccess } from '../utils/passAccess';
+import { useLivePlanCatalog } from '../utils/useLivePlans';
 
 const PaymentModal = lazy(() =>
   import('../components/PaymentModal').then((m) => ({ default: m.PaymentModal }))
@@ -111,6 +112,9 @@ export default function JamLecturesPage() {
   const [newCategory, setNewCategory] = useState('Mathematics (IIT JAM)');
   const [newIsFree, setNewIsFree] = useState(true);
   const [creatingCourse, setCreatingCourse] = useState(false);
+  const { planMap, getPlan } = useLivePlanCatalog();
+  const jamTestsLivePrice = planMap['jam-complete-pass']?.price ?? 99;
+  const jamComboLivePrice = planMap['jam-lectures-combo-pass']?.price ?? 299;
 
   // Edit Existing Course State (pre-filled)
   const [managedCourse, setManagedCourse] = useState<FullCourseDetail | null>(null);
@@ -533,15 +537,15 @@ export default function JamLecturesPage() {
             <div className="space-y-1">
               <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-violet-100 text-violet-800 text-[10px] font-extrabold uppercase tracking-wider">
                 <Sparkles className="w-3 h-3" />
-                {hasJamTestsOnly ? '₹99 Test Series Active • Upgrade Option' : 'IIT JAM Dual Pass Options'}
+                {hasJamTestsOnly ? `₹${jamTestsLivePrice} Test Series Active • Upgrade Option` : 'IIT JAM Dual Pass Options'}
               </span>
               <h2 className="text-sm sm:text-base font-black text-slate-900">
-                IIT JAM Video Lectures + Test Series Combo (<span className="text-violet-700">₹299</span>) · or Test Series Only (<span className="text-indigo-700">₹99</span>)
+                IIT JAM Video Lectures + Test Series Combo (<span className="text-violet-700">₹{jamComboLivePrice}</span>) · or Test Series Only (<span className="text-indigo-700">₹{jamTestsLivePrice}</span>)
               </h2>
               <p className="text-xs text-slate-600 max-w-2xl">
                 {hasJamTestsOnly
-                  ? 'Aapke paas abhi ₹99 Test Series Pass hai. Live aur upcoming IIT JAM video lectures unlock karne ke liye ₹299 Complete Combo par upgrade karein.'
-                  : 'Sirf mock tests ke liye ₹99 Test Series Pass lein, ya Video Lectures (live + upcoming) + saare mock tests ek saath lene ke liye ₹299 Combo Pass choose karein.'}
+                  ? `Aapke paas abhi ₹${jamTestsLivePrice} Test Series Pass hai. Live aur upcoming IIT JAM video lectures unlock karne ke liye ₹${jamComboLivePrice} Complete Combo par upgrade karein.`
+                  : `Sirf mock tests ke liye ₹${jamTestsLivePrice} Test Series Pass lein, ya Video Lectures (live + upcoming) + saare mock tests ek saath lene ke liye ₹${jamComboLivePrice} Combo Pass choose karein.`}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -552,7 +556,7 @@ export default function JamLecturesPage() {
                   className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-black shadow-md shadow-violet-600/20 cursor-pointer transition"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
-                  <span>{hasJamTestsOnly ? 'Upgrade to Combo (₹299)' : 'Unlock Lectures + Tests (₹299)'}</span>
+                  <span>{hasJamTestsOnly ? `Upgrade to Combo (₹${jamComboLivePrice})` : `Unlock Lectures + Tests (₹${jamComboLivePrice})`}</span>
                 </button>
               ) : (
                 <Link
@@ -560,7 +564,7 @@ export default function JamLecturesPage() {
                   className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-black shadow-md shadow-violet-600/20 transition"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
-                  <span>View ₹99 / ₹299 Plans</span>
+                  <span>View ₹{jamTestsLivePrice} / ₹{jamComboLivePrice} Plans</span>
                 </Link>
               )}
               {!hasJamTestsOnly && (
@@ -568,7 +572,7 @@ export default function JamLecturesPage() {
                   to="/test-series?exam=IIT_JAM"
                   className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 text-xs font-bold transition"
                 >
-                  <span>Tests Only (₹99)</span>
+                  <span>Tests Only (₹{jamTestsLivePrice})</span>
                 </Link>
               )}
             </div>
@@ -1404,7 +1408,7 @@ export default function JamLecturesPage() {
           <PaymentModal
             isOpen={showComboModal}
             onClose={() => setShowComboModal(false)}
-            selectedPlan={{
+            selectedPlan={getPlan('jam-lectures-combo-pass', {
               id: 'jam-lectures-combo-pass',
               name: 'IIT JAM Complete Combo — Video Lectures + Test Series',
               price: 299,
@@ -1418,7 +1422,7 @@ export default function JamLecturesPage() {
                 'Custom Test Builder & Mistake Notebook Included',
                 '1 Full Year Unlimited Access',
               ],
-            }}
+            })}
             onSuccess={() => {
               void loadCourses();
             }}

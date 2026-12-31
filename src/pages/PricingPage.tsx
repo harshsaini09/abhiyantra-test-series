@@ -123,7 +123,7 @@ export const PricingPage: React.FC = () => {
           {isEnrolledJee
             ? 'Practice authentic 75-question JEE Mains NTA CBT mock papers (+4 / -1 marking), master weak concepts with the Mistake Notebook, and track your all-India percentile.'
             : isEnrolledJam
-            ? 'Choose the ₹99 Test Series Only pass or upgrade to the ₹299 Complete Combo (Video Lectures + Test Series) — valid for 1 full year.'
+            ? `Choose the ₹${plans.find((pl) => pl.id === 'jam-complete-pass')?.price ?? 99} Test Series Only pass or upgrade to the ₹${plans.find((pl) => pl.id === 'jam-lectures-combo-pass')?.price ?? 299} Complete Combo (Video Lectures + Test Series) — valid for 1 full year.`
             : 'Practice authentic 65-question GATE CBT mock papers, master weak concepts with the Mistake Notebook, and track your all-India percentile.'}
         </p>
 
@@ -187,7 +187,7 @@ export const PricingPage: React.FC = () => {
                   {isEnrolledJam
                     ? hasJamCombo
                       ? 'Your IIT JAM Complete Combo (Video Lectures + Test Series) is Active!'
-                      : 'Your IIT JAM Test Series Pass (₹99) is Active! Upgrade below for Video Lectures (₹299).'
+                      : `Your IIT JAM Test Series Pass (₹${plans.find((pl) => pl.id === 'jam-complete-pass')?.price ?? 99}) is Active! Upgrade below for Video Lectures (₹${plans.find((pl) => pl.id === 'jam-lectures-combo-pass')?.price ?? 299}).`
                     : `Your ${isEnrolledJee ? 'JEE Mains' : 'GATE'} Pass is Currently Active!`}
                 </p>
                 <p className="text-xs text-emerald-800">
@@ -284,7 +284,7 @@ export const PricingPage: React.FC = () => {
                       <CheckCircle2 className="w-5 h-5 text-emerald-600" />
                       <span>
                         {p.id === 'jam-complete-pass' && hasJamCombo
-                          ? 'Included in Your ₹299 Combo'
+                          ? `Included in Your ₹${plans.find((pl) => pl.id === 'jam-lectures-combo-pass')?.price ?? 299} Combo`
                           : isEnrolledJee
                           ? 'JEE Mains Pro Pass Active'
                           : isEnrolledJam

@@ -19,6 +19,7 @@ import { PaymentModal } from '../components/PaymentModal';
 import { PromoCodeRedeemCard } from '../components/PromoCodeRedeemCard';
 import { useAuth } from '../context/AuthContext';
 import { hasExamPassAccess, hasJamLecturesAccess, hasRankPushAccess } from '../utils/passAccess';
+import { useLivePlanCatalog } from '../utils/useLivePlans';
 import type { PricingPlan, PromoPreviewResponse } from '../types';
 
 interface StoreCatalogItem {
@@ -38,6 +39,8 @@ export default function StorePage({ highlightOffer = false }: { highlightOffer?:
   const [selectedPlan, setSelectedPlan] = useState<PricingPlan | null>(null);
   const [isPaymentOpen, setIsPaymentOpen] = useState(false);
   const [activeDiscountPromo, setActiveDiscountPromo] = useState<PromoPreviewResponse | null>(null);
+  const { planMap, getPlan } = useLivePlanCatalog();
+  const jamTestsLivePrice = planMap['jam-complete-pass']?.price ?? 99;
 
   const getCardDiscountPrice = (plan: PricingPlan) => {
     if (
@@ -66,7 +69,7 @@ export default function StorePage({ highlightOffer = false }: { highlightOffer?:
   const ownsClass12 = Boolean(user?.isSubscribed) && ['complete-pro-pass', 'class-12-pcm-pass'].includes((user?.subscriptionTier || '').toLowerCase().trim());
   const ownsClass10 = Boolean(user?.isSubscribed) && ['complete-pro-pass', 'class-10-pass'].includes((user?.subscriptionTier || '').toLowerCase().trim());
 
-  const items: StoreCatalogItem[] = [
+  const rawItems: StoreCatalogItem[] = [
     {
       plan: {
         id: 'complete-pro-pass',
@@ -226,7 +229,7 @@ export default function StorePage({ highlightOffer = false }: { highlightOffer?:
         popular: true,
         features: [
           'Full Access to All IIT JAM Video Lectures (Live & Upcoming)',
-          'All 33 Authentic IIT JAM CBT Mock & Topic Tests (₹99 Pass Included)',
+          `All 33 Authentic IIT JAM CBT Mock & Topic Tests (₹${jamTestsLivePrice} Pass Included)`,
           'Custom Test Builder, Mistake Notebook & Rank Predictor',
           'Valid for 1 Full Year (Through IIT JAM 2027)',
         ],
@@ -265,6 +268,17 @@ export default function StorePage({ highlightOffer = false }: { highlightOffer?:
     },
   ];
 
+  const items: StoreCatalogItem[] = rawItems.map((entry) => ({
+    ...entry,
+    plan: getPlan(entry.plan.id, entry.plan),
+  }));
+
+  const allAccessBannerPlan = items[0].plan;
+  const allAccessDiscountPct =
+    allAccessBannerPlan.originalPrice > 0
+      ? Math.max(0, Math.round(((allAccessBannerPlan.originalPrice - allAccessBannerPlan.price) / allAccessBannerPlan.originalPrice) * 100))
+      : 80;
+
   const handleBuy = (plan: PricingPlan) => {
     setSelectedPlan(plan);
     setIsPaymentOpen(true);
@@ -282,7 +296,7 @@ export default function StorePage({ highlightOffer = false }: { highlightOffer?:
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400 text-slate-950 text-[11px] font-black uppercase tracking-wider shadow-xs">
                   <Sparkles className="w-3.5 h-3.5" />
-                  80% OFF · Limited Time Offer
+                  {allAccessDiscountPct}% OFF · Limited Time Offer
                 </span>
                 {highlightOffer && (
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/15 border border-white/25 text-[11px] font-bold text-white">
@@ -291,9 +305,13 @@ export default function StorePage({ highlightOffer = false }: { highlightOffer?:
                 )}
               </div>
               <h2 className="text-xl sm:text-3xl font-black tracking-tight leading-tight">
-                All-Access Pro Pass at{' '}
-                <span className="text-amber-300">₹499</span>{' '}
-                <span className="text-base sm:text-xl font-bold text-white/70 line-through">₹1,499</span>
+                {allAccessBannerPlan.name.split('(')[0].trim()} at{' '}
+                <span className="text-amber-300">₹{allAccessBannerPlan.price.toLocaleString('en-IN')}</span>{' '}
+                {allAccessBannerPlan.originalPrice > allAccessBannerPlan.price && (
+                  <span className="text-base sm:text-xl font-bold text-white/70 line-through">
+                    ₹{allAccessBannerPlan.originalPrice.toLocaleString('en-IN')}
+                  </span>
+                )}
               </h2>
               <p className="text-xs sm:text-sm text-indigo-100 leading-relaxed font-medium">
                 1 Year All-Access across GATE, JEE Main &amp; Adv, IIT JAM, Class 12 PCM &amp; Class 10 +{' '}
@@ -316,7 +334,7 @@ export default function StorePage({ highlightOffer = false }: { highlightOffer?:
                   onClick={() => handleBuy(items[0].plan)}
                   className="w-full md:min-w-[220px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs sm:text-sm font-black shadow-lg transition cursor-pointer active:scale-[0.98]"
                 >
-                  <span>Unlock All-Access — ₹499</span>
+                  <span>Unlock All-Access — ₹{allAccessBannerPlan.price.toLocaleString('en-IN')}</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               )}

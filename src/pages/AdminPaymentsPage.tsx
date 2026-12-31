@@ -21,6 +21,9 @@ import {
   Plus,
   Trash2,
   Power,
+  BadgePercent,
+  RotateCcw,
+  Save,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -32,6 +35,9 @@ import {
   createAdminPromoCodeApi,
   updateAdminPromoCodeApi,
   deleteAdminPromoCodeApi,
+  fetchAdminPlanPricingApi,
+  updateAdminPlanPricingApi,
+  resetAdminPlanPricingApi,
 } from '../utils/api';
 import type {
   PaymentRecord,
@@ -39,13 +45,32 @@ import type {
   PromoCodeRecord,
   PromoRedemptionRecord,
   PromoEligiblePlanOption,
+  AdminPlanConfig,
 } from '../types';
+
+interface PlanDraft {
+  name: string;
+  originalPrice: number;
+  discountPercent: number;
+  price: number;
+  discountBadge: string;
+  durationDays: number;
+  popular: boolean;
+}
+
+function syncBadgePrefix(currentBadge: string, newPct: number): string {
+  const trimmed = currentBadge.trim();
+  if (/^\d{1,2}%\s*OFF/i.test(trimmed)) {
+    return trimmed.replace(/^\d{1,2}%\s*OFF/i, `${newPct}% OFF`);
+  }
+  return trimmed || `${newPct}% OFF`;
+}
 
 export const AdminPaymentsPage: React.FC = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
 
-  const [activeTab, setActiveTab] = useState<'PAYMENTS' | 'USERS' | 'CAMPAIGNS' | 'PROMO'>('PAYMENTS');
+  const [activeTab, setActiveTab] = useState<'PAYMENTS' | 'PRICING' | 'USERS' | 'CAMPAIGNS' | 'PROMO'>('PAYMENTS');
 
   // Payments State
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
@@ -80,6 +105,16 @@ export const AdminPaymentsPage: React.FC = () => {
   const [creatingPromo, setCreatingPromo] = useState(false);
   const [promoFormError, setPromoFormError] = useState<string | null>(null);
   const [togglingPromoId, setTogglingPromoId] = useState<string | null>(null);
+
+  // Course & Plan Pricing State
+  const [planConfigs, setPlanConfigs] = useState<AdminPlanConfig[]>([]);
+  const [planDrafts, setPlanDrafts] = useState<Record<string, PlanDraft>>({});
+  const [loadingPlans, setLoadingPlans] = useState(false);
+  const [planSearchTerm, setPlanSearchTerm] = useState('');
+  const [planCategoryFilter, setPlanCategoryFilter] = useState<string>('ALL');
+  const [savingPlanId, setSavingPlanId] = useState<string | null>(null);
+  const [savedPlanId, setSavedPlanId] = useState<string | null>(null);
+  const [planFeedback, setPlanFeedback] = useState<Record<string, { type: 'ok' | 'err'; msg: string }>>({});
 
   const handleSyncRazorpay = async () => {
     setIsSyncing(true);
@@ -141,10 +176,41 @@ export const AdminPaymentsPage: React.FC = () => {
     }
   };
 
+  const buildDraftMap = (plans: AdminPlanConfig[]): Record<string, PlanDraft> => {
+    const next: Record<string, PlanDraft> = {};
+    for (const p of plans) {
+      next[p.id] = {
+        name: p.name,
+        originalPrice: p.originalPrice,
+        discountPercent: p.discountPercent,
+        price: p.price,
+        discountBadge: p.discountBadge,
+        durationDays: p.durationDays,
+        popular: Boolean(p.popular),
+      };
+    }
+    return next;
+  };
+
+  const loadPlanConfigs = async () => {
+    setLoadingPlans(true);
+    try {
+      const data = await fetchAdminPlanPricingApi();
+      const loaded = data.plans || [];
+      setPlanConfigs(loaded);
+      setPlanDrafts(buildDraftMap(loaded));
+    } catch (err) {
+      console.error('Failed to load course pricing:', err);
+    } finally {
+      setLoadingPlans(false);
+    }
+  };
+
   useEffect(() => {
     if (isMasterAdmin) {
       loadPayments();
       loadPromoCodes();
+      loadPlanConfigs();
     } else {
       setLoading(false);
     }
@@ -157,7 +223,145 @@ export const AdminPaymentsPage: React.FC = () => {
     if (isMasterAdmin && activeTab === 'PROMO' && promoCodes.length === 0 && !loadingPromos) {
       loadPromoCodes();
     }
+    if (isMasterAdmin && activeTab === 'PRICING' && planConfigs.length === 0 && !loadingPlans) {
+      loadPlanConfigs();
+    }
   }, [isMasterAdmin, activeTab]);
+
+  const handlePlanMrpChange = (planId: string, rawVal: string) => {
+    const mrp = Math.max(1, Math.min(1000000, Math.round(Number(rawVal) || 0)));
+    setPlanDrafts((prev) => {
+      const cur = prev[planId];
+      if (!cur) return prev;
+      const safePrice = Math.min(cur.price, mrp);
+      const pct = mrp > 0 ? Math.max(0, Math.min(99, Math.round(((mrp - safePrice) / mrp) * 100))) : 0;
+      return {
+        ...prev,
+        [planId]: {
+          ...cur,
+          originalPrice: mrp,
+          price: safePrice,
+          discountPercent: pct,
+          discountBadge: syncBadgePrefix(cur.discountBadge, pct),
+        },
+      };
+    });
+  };
+
+  const handlePlanDiscountChange = (planId: string, rawVal: string) => {
+    const pct = Math.max(0, Math.min(99, Math.round(Number(rawVal) || 0)));
+    setPlanDrafts((prev) => {
+      const cur = prev[planId];
+      if (!cur) return prev;
+      const computedPrice = Math.max(1, Math.min(cur.originalPrice, Math.round((cur.originalPrice * (100 - pct)) / 100)));
+      return {
+        ...prev,
+        [planId]: {
+          ...cur,
+          discountPercent: pct,
+          price: computedPrice,
+          discountBadge: syncBadgePrefix(cur.discountBadge, pct),
+        },
+      };
+    });
+  };
+
+  const handlePlanPriceChange = (planId: string, rawVal: string) => {
+    const numeric = Math.max(1, Math.round(Number(rawVal) || 0));
+    setPlanDrafts((prev) => {
+      const cur = prev[planId];
+      if (!cur) return prev;
+      const adjustedMrp = Math.max(cur.originalPrice, numeric);
+      const pct = adjustedMrp > 0 ? Math.max(0, Math.min(99, Math.round(((adjustedMrp - numeric) / adjustedMrp) * 100))) : 0;
+      return {
+        ...prev,
+        [planId]: {
+          ...cur,
+          originalPrice: adjustedMrp,
+          price: numeric,
+          discountPercent: pct,
+          discountBadge: syncBadgePrefix(cur.discountBadge, pct),
+        },
+      };
+    });
+  };
+
+  const handleSavePlanPricing = async (planId: string) => {
+    const draft = planDrafts[planId];
+    if (!draft) return;
+    setSavingPlanId(planId);
+    setPlanFeedback((prev) => {
+      const copy = { ...prev };
+      delete copy[planId];
+      return copy;
+    });
+    try {
+      const res = await updateAdminPlanPricingApi(planId, {
+        name: draft.name,
+        originalPrice: draft.originalPrice,
+        price: draft.price,
+        discountBadge: draft.discountBadge,
+        durationDays: draft.durationDays,
+        popular: draft.popular,
+      });
+      setPlanConfigs((prev) => prev.map((p) => (p.id === planId ? res.plan : p)));
+      setPlanDrafts((prev) => ({
+        ...prev,
+        [planId]: {
+          name: res.plan.name,
+          originalPrice: res.plan.originalPrice,
+          discountPercent: res.plan.discountPercent,
+          price: res.plan.price,
+          discountBadge: res.plan.discountBadge,
+          durationDays: res.plan.durationDays,
+          popular: Boolean(res.plan.popular),
+        },
+      }));
+      setSavedPlanId(planId);
+      setTimeout(() => setSavedPlanId((cur) => (cur === planId ? null : cur)), 2500);
+      loadPromoCodes();
+    } catch (err: any) {
+      setPlanFeedback((prev) => ({
+        ...prev,
+        [planId]: { type: 'err', msg: err?.message || 'Failed to save pricing.' },
+      }));
+    } finally {
+      setSavingPlanId(null);
+    }
+  };
+
+  const handleResetPlanPricing = async (planId: string) => {
+    if (!window.confirm('Reset this course/pass back to its default MRP, discount & final price?')) return;
+    setSavingPlanId(planId);
+    try {
+      const res = await resetAdminPlanPricingApi(planId);
+      setPlanConfigs((prev) => prev.map((p) => (p.id === planId ? res.plan : p)));
+      setPlanDrafts((prev) => ({
+        ...prev,
+        [planId]: {
+          name: res.plan.name,
+          originalPrice: res.plan.originalPrice,
+          discountPercent: res.plan.discountPercent,
+          price: res.plan.price,
+          discountBadge: res.plan.discountBadge,
+          durationDays: res.plan.durationDays,
+          popular: Boolean(res.plan.popular),
+        },
+      }));
+      setPlanFeedback((prev) => ({
+        ...prev,
+        [planId]: { type: 'ok', msg: 'Reset to built-in default pricing.' },
+      }));
+      loadPromoCodes();
+    } catch (err: any) {
+      setPlanFeedback((prev) => ({
+        ...prev,
+        [planId]: { type: 'err', msg: err?.message || 'Failed to reset pricing.' },
+      }));
+    } finally {
+      setSavingPlanId(null);
+    }
+  };
 
   const handleGenerateRandomCode = () => {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -372,55 +576,67 @@ export const AdminPaymentsPage: React.FC = () => {
             </p>
           </div>
 
-          {/* Primary Nav Switcher (Payments vs Users) */}
-          <div className="flex flex-wrap items-center gap-2 bg-white p-1.5 rounded-xl border border-slate-200 shadow-xs w-full sm:w-auto">
+          {/* Primary Nav Switcher (Responsive Flex across Mobile, Tablet, Desktop) */}
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 bg-white p-1.5 rounded-xl border border-slate-200 shadow-xs w-full lg:w-auto">
             <button
               onClick={() => setActiveTab('PAYMENTS')}
-              className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 ${
+              className={`px-3 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
                 activeTab === 'PAYMENTS'
                   ? 'bg-slate-900 text-white shadow-xs'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
               }`}
             >
-              <IndianRupee className="w-3.5 h-3.5" />
+              <IndianRupee className="w-3.5 h-3.5 shrink-0" />
               <span>Payments ({payments.length})</span>
             </button>
             <button
+              onClick={() => setActiveTab('PRICING')}
+              className={`px-3 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                activeTab === 'PRICING'
+                  ? 'bg-amber-600 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+              }`}
+            >
+              <BadgePercent className="w-3.5 h-3.5 shrink-0" />
+              <span>Pricing ({planConfigs.length})</span>
+            </button>
+            <button
               onClick={() => setActiveTab('USERS')}
-              className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 ${
+              className={`px-3 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
                 activeTab === 'USERS'
                   ? 'bg-slate-900 text-white shadow-xs'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
               }`}
             >
-              <Users className="w-3.5 h-3.5" />
-              <span>Users &amp; Roles ({usersList.length})</span>
+              <Users className="w-3.5 h-3.5 shrink-0" />
+              <span>Users ({usersList.length})</span>
             </button>
             <button
               onClick={() => setActiveTab('CAMPAIGNS')}
-              className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 ${
+              className={`px-3 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
                 activeTab === 'CAMPAIGNS'
                   ? 'bg-indigo-600 text-white shadow-xs'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
               }`}
             >
-              <Megaphone className="w-3.5 h-3.5" />
-              <span>UTM Campaigns ({utmCampaignStats.length})</span>
+              <Megaphone className="w-3.5 h-3.5 shrink-0" />
+              <span>UTM ({utmCampaignStats.length})</span>
             </button>
             <button
               onClick={() => setActiveTab('PROMO')}
-              className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 ${
+              className={`px-3 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
                 activeTab === 'PROMO'
                   ? 'bg-emerald-600 text-white shadow-xs'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
               }`}
             >
-              <Tag className="w-3.5 h-3.5" />
-              <span>Promo Codes ({promoCodes.length})</span>
+              <Tag className="w-3.5 h-3.5 shrink-0" />
+              <span>Promo ({promoCodes.length})</span>
             </button>
             <button
               onClick={() => {
                 if (activeTab === 'PAYMENTS') loadPayments();
+                else if (activeTab === 'PRICING') loadPlanConfigs();
                 else if (activeTab === 'USERS') loadUsers();
                 else if (activeTab === 'PROMO') loadPromoCodes();
                 else {
@@ -428,11 +644,11 @@ export const AdminPaymentsPage: React.FC = () => {
                   loadUsers();
                 }
               }}
-              disabled={loading || loadingUsers || isSyncing}
-              className="p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-50 rounded-lg transition-all"
+              disabled={loading || loadingUsers || loadingPlans || isSyncing}
+              className="p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-50 rounded-lg transition-all cursor-pointer"
               title="Refresh local database records"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${loading || loadingUsers ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`w-3.5 h-3.5 ${loading || loadingUsers || loadingPlans ? 'animate-spin' : ''}`} />
             </button>
             <button
               onClick={handleSyncRazorpay}
@@ -445,6 +661,350 @@ export const AdminPaymentsPage: React.FC = () => {
             </button>
           </div>
         </div>
+
+        {/* ═══════════ TAB 2: COURSE & PLAN PRICING MANAGEMENT ═══════════ */}
+        {activeTab === 'PRICING' && (
+          <div className="space-y-5 animate-in fade-in duration-150">
+            <div className="bg-white p-4 sm:p-5 rounded-2xl border border-amber-200 shadow-sm space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <h2 className="text-sm sm:text-base font-black text-slate-900 flex items-center gap-2">
+                    <BadgePercent className="w-4 h-4 text-amber-600 shrink-0" />
+                    <span>Live Course &amp; Pass Pricing Manager</span>
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Edit MRP, Discount %, Final Price, Offer Badge &amp; Validity for every course/pass. Changes update Store, Home Banner, Pricing Page &amp; Razorpay Checkout instantly.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={loadPlanConfigs}
+                  disabled={loadingPlans}
+                  className="self-start sm:self-center px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer shrink-0"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${loadingPlans ? 'animate-spin' : ''}`} />
+                  <span>Refresh</span>
+                </button>
+              </div>
+
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div className="relative flex-1 min-w-0">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={planSearchTerm}
+                    onChange={(e) => setPlanSearchTerm(e.target.value)}
+                    placeholder="Search course/pass name, ID or category..."
+                    className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-800 focus:outline-none focus:border-amber-500"
+                  />
+                </div>
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
+                  {['ALL', 'All-Access', 'GATE', 'JEE Mains & Adv', 'Class 10 & 12 Boards', 'IIT JAM', 'Skill Courses'].map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setPlanCategoryFilter(cat)}
+                      className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold whitespace-nowrap transition cursor-pointer ${
+                        planCategoryFilter === cat
+                          ? 'bg-amber-600 text-white shadow-xs'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      }`}
+                    >
+                      {cat === 'ALL' ? 'All Courses' : cat}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {loadingPlans && planConfigs.length === 0 ? (
+              <div className="bg-white rounded-2xl border border-slate-200 py-14 text-center text-slate-400 flex items-center justify-center gap-2">
+                <Loader2 className="w-5 h-5 animate-spin text-amber-600" />
+                <span className="text-sm font-medium">Loading live course pricing...</span>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                {planConfigs
+                  .filter((p) => {
+                    if (planCategoryFilter !== 'ALL' && p.category !== planCategoryFilter) return false;
+                    if (!planSearchTerm.trim()) return true;
+                    const q = planSearchTerm.toLowerCase();
+                    return (
+                      p.name.toLowerCase().includes(q) ||
+                      p.id.toLowerCase().includes(q) ||
+                      p.category.toLowerCase().includes(q)
+                    );
+                  })
+                  .map((plan) => {
+                    const draft = planDrafts[plan.id] || {
+                      name: plan.name,
+                      originalPrice: plan.originalPrice,
+                      discountPercent: plan.discountPercent,
+                      price: plan.price,
+                      discountBadge: plan.discountBadge,
+                      durationDays: plan.durationDays,
+                      popular: Boolean(plan.popular),
+                    };
+                    const isDirty =
+                      draft.name !== plan.name ||
+                      draft.originalPrice !== plan.originalPrice ||
+                      draft.price !== plan.price ||
+                      draft.discountBadge !== plan.discountBadge ||
+                      draft.durationDays !== plan.durationDays ||
+                      draft.popular !== Boolean(plan.popular);
+                    const isSaving = savingPlanId === plan.id;
+                    const justSaved = savedPlanId === plan.id;
+                    const fb = planFeedback[plan.id];
+                    const savings = Math.max(0, draft.originalPrice - draft.price);
+
+                    return (
+                      <div
+                        key={plan.id}
+                        className={`bg-white rounded-2xl border p-4 sm:p-5 shadow-xs space-y-4 transition-all ${
+                          isDirty
+                            ? 'border-amber-400 ring-2 ring-amber-100'
+                            : plan.isCustomized
+                            ? 'border-indigo-200'
+                            : 'border-slate-200'
+                        }`}
+                      >
+                        {/* Card Header */}
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[10px] font-black uppercase tracking-wider">
+                                {plan.category}
+                              </span>
+                              {plan.isCustomized ? (
+                                <span className="px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-700 text-[10px] font-black uppercase tracking-wider">
+                                  Custom Override
+                                </span>
+                              ) : (
+                                <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-[10px] font-bold">
+                                  Default
+                                </span>
+                              )}
+                              {isDirty && (
+                                <span className="px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 text-[10px] font-black">
+                                  Unsaved
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[11px] font-mono text-slate-400 break-all">{plan.id}</p>
+                          </div>
+
+                          <label className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-600 cursor-pointer shrink-0 select-none">
+                            <input
+                              type="checkbox"
+                              checked={draft.popular}
+                              onChange={(e) =>
+                                setPlanDrafts((prev) => ({
+                                  ...prev,
+                                  [plan.id]: { ...draft, popular: e.target.checked },
+                                }))
+                              }
+                              className="w-3.5 h-3.5 rounded border-slate-300 text-indigo-600"
+                            />
+                            <span>Highlight Popular</span>
+                          </label>
+                        </div>
+
+                        {/* Plan Title */}
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">
+                            Course / Pass Title
+                          </label>
+                          <input
+                            type="text"
+                            value={draft.name}
+                            maxLength={140}
+                            onChange={(e) =>
+                              setPlanDrafts((prev) => ({
+                                ...prev,
+                                [plan.id]: { ...draft, name: e.target.value },
+                              }))
+                            }
+                            className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:border-amber-500"
+                          />
+                        </div>
+
+                        {/* Responsive 3-Column Math Grid: MRP | Discount % | Final Price */}
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                          <div>
+                            <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">
+                              MRP (₹)
+                            </label>
+                            <div className="relative">
+                              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">₹</span>
+                              <input
+                                type="number"
+                                min={1}
+                                max={1000000}
+                                value={draft.originalPrice}
+                                onChange={(e) => handlePlanMrpChange(plan.id, e.target.value)}
+                                className="w-full pl-7 pr-2.5 py-2 rounded-xl border border-slate-200 text-sm font-bold text-slate-700 focus:outline-none focus:border-amber-500"
+                              />
+                            </div>
+                          </div>
+
+                          <div>
+                            <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">
+                              Discount (%)
+                            </label>
+                            <div className="relative">
+                              <input
+                                type="number"
+                                min={0}
+                                max={99}
+                                value={draft.discountPercent}
+                                onChange={(e) => handlePlanDiscountChange(plan.id, e.target.value)}
+                                className="w-full pl-3 pr-7 py-2 rounded-xl border border-amber-200 bg-amber-50/40 text-sm font-black text-amber-700 focus:outline-none focus:border-amber-500"
+                              />
+                              <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-black text-amber-600">%</span>
+                            </div>
+                          </div>
+
+                          <div>
+                            <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">
+                              Final Price (₹)
+                            </label>
+                            <div className="relative">
+                              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-black text-emerald-600">₹</span>
+                              <input
+                                type="number"
+                                min={1}
+                                max={1000000}
+                                value={draft.price}
+                                onChange={(e) => handlePlanPriceChange(plan.id, e.target.value)}
+                                className="w-full pl-7 pr-2.5 py-2 rounded-xl border border-emerald-300 bg-emerald-50/40 text-sm font-black text-emerald-800 focus:outline-none focus:border-emerald-500"
+                              />
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Offer Badge & Validity Days */}
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                          <div className="sm:col-span-2">
+                            <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">
+                              Offer Badge Text
+                            </label>
+                            <input
+                              type="text"
+                              value={draft.discountBadge}
+                              maxLength={60}
+                              onChange={(e) =>
+                                setPlanDrafts((prev) => ({
+                                  ...prev,
+                                  [plan.id]: { ...draft, discountBadge: e.target.value },
+                                }))
+                              }
+                              placeholder="e.g. 80% OFF · Best Value"
+                              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-800 focus:outline-none focus:border-amber-500"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">
+                              Validity (Days)
+                            </label>
+                            <input
+                              type="number"
+                              min={1}
+                              max={3650}
+                              value={draft.durationDays}
+                              onChange={(e) =>
+                                setPlanDrafts((prev) => ({
+                                  ...prev,
+                                  [plan.id]: {
+                                    ...draft,
+                                    durationDays: Math.max(1, Math.min(3650, Math.round(Number(e.target.value) || 365))),
+                                  },
+                                }))
+                              }
+                              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-800 focus:outline-none focus:border-amber-500"
+                            />
+                          </div>
+                        </div>
+
+                        {/* Live Preview Strip */}
+                        <div className="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Preview:</span>
+                            <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-black text-[10px]">
+                              {draft.discountBadge || `${draft.discountPercent}% OFF`}
+                            </span>
+                            <span className="text-base font-black text-slate-900">₹{draft.price.toLocaleString('en-IN')}</span>
+                            {draft.originalPrice > draft.price && (
+                              <span className="text-xs text-slate-400 line-through font-semibold">
+                                ₹{draft.originalPrice.toLocaleString('en-IN')}
+                              </span>
+                            )}
+                          </div>
+                          <span className="text-[11px] font-bold text-emerald-700">
+                            Save ₹{savings.toLocaleString('en-IN')} ({draft.discountPercent}% OFF) · {draft.durationDays}d
+                          </span>
+                        </div>
+
+                        {fb && (
+                          <div
+                            className={`text-xs font-semibold px-3 py-2 rounded-xl border ${
+                              fb.type === 'err'
+                                ? 'bg-rose-50 border-rose-200 text-rose-700'
+                                : 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                            }`}
+                          >
+                            {fb.msg}
+                          </div>
+                        )}
+
+                        {/* Actions */}
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100">
+                          <button
+                            type="button"
+                            disabled={isSaving || !plan.isCustomized}
+                            onClick={() => handleResetPlanPricing(plan.id)}
+                            className="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 text-slate-600 text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer disabled:cursor-not-allowed"
+                            title={`Default: ₹${plan.defaults.price} (MRP ₹${plan.defaults.originalPrice})`}
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                            <span>Reset (₹{plan.defaults.price})</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={isSaving || (!isDirty && plan.isCustomized && !justSaved)}
+                            onClick={() => handleSavePlanPricing(plan.id)}
+                            className={`px-4 py-2 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                              justSaved
+                                ? 'bg-emerald-600 text-white'
+                                : 'bg-slate-900 hover:bg-amber-600 text-white'
+                            }`}
+                          >
+                            {isSaving ? (
+                              <>
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                <span>Saving...</span>
+                              </>
+                            ) : justSaved ? (
+                              <>
+                                <Check className="w-3.5 h-3.5" />
+                                <span>Saved Live!</span>
+                              </>
+                            ) : (
+                              <>
+                                <Save className="w-3.5 h-3.5" />
+                                <span>Save Pricing</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* ═══════════ TAB 1: PAYMENTS ═══════════ */}
         {activeTab === 'PAYMENTS' && (
