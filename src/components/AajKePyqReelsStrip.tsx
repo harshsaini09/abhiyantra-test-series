@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Film, Play, Pin } from 'lucide-react';
 import { fetchPyqReelsApi } from '../utils/api';
-import { formatReelExamLabel } from '../pages/PyqReelsPage';
+import { formatReelExamLabel } from '../utils/reels';
 import type { PyqReelItem } from '../types';
 
 export default function AajKePyqReelsStrip() {

@@ -1,5 +1,5 @@
-const SHELL_CACHE = 'abhiyantra-shell-v3';
-const CATALOG_CACHE = 'abhiyantra-catalog-v3';
+const SHELL_CACHE = 'abhiyantra-shell-v4';
+const CATALOG_CACHE = 'abhiyantra-catalog-v4';
 
 const CORE_PRECACHE = ['/logo.avif', '/favicon.svg', '/manifest.webmanifest'];
 
@@ -42,7 +42,7 @@ function isStaticImmutableAsset(pathname) {
 function isPublicCatalogApi(pathname) {
   return (
     pathname === '/api/announcements' ||
-    pathname === '/api/pricing/plans' ||
+    pathname === '/api/payment/plans' ||
     pathname.startsWith('/diagrams/')
   );
 }
@@ -66,18 +66,15 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 1. Page navigations: Network-first (no-store) with offline fallback so stale HTML never points to deleted chunks
+  // 1. Page navigations: Always network-first (no-store) and NEVER cache stale index.html across deploys
   if (req.mode === 'navigate') {
     event.respondWith(
-      fetch(req, { cache: 'no-store' })
-        .then((res) => {
-          if (res && res.status === 200) {
-            const copy = res.clone();
-            caches.open(SHELL_CACHE).then((c) => c.put('/', copy)).catch(() => {});
-          }
-          return res;
-        })
-        .catch(() => caches.match('/'))
+      fetch(req, { cache: 'no-store' }).catch(() => {
+        return new Response(
+          '<!doctype html><html><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Abhiyantra — Offline</title><style>body{font-family:system-ui,sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0;background:#f8fafc;color:#0f172a;padding:24px;text-align:center}.card{max-width:360px;background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:24px;box-shadow:0 8px 24px rgba(15,23,42,.06)}button{margin-top:16px;background:#4f46e5;color:#fff;border:0;border-radius:10px;padding:10px 18px;font-weight:600;cursor:pointer}</style></head><body><div class="card"><h2>Connection lost</h2><p>Unable to load the latest version of Abhiyantra right now. Check your internet and tap reload.</p><button onclick="location.reload()">Reload</button></div></body></html>',
+          { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } }
+        );
+      })
     );
     return;
   }
@@ -88,7 +85,11 @@ self.addEventListener('fetch', (event) => {
       caches.match(req).then((cached) => {
         if (cached) return cached;
         return fetch(req).then((res) => {
-          if (res && res.status === 200) {
+          const contentType = (res && res.headers && res.headers.get('content-type')) || '';
+          const isBadHtmlFallback =
+            (url.pathname.endsWith('.js') || url.pathname.endsWith('.css')) &&
+            contentType.includes('text/html');
+          if (res && res.status === 200 && !isBadHtmlFallback) {
             const copy = res.clone();
             caches.open(SHELL_CACHE).then((c) => c.put(req, copy)).catch(() => {});
           }

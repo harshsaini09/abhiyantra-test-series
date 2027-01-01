@@ -31,6 +31,9 @@ import {
 import { hasExamPassAccess } from '../utils/passAccess';
 import type { PyqReelItem } from '../types';
 
+import { formatReelExamLabel } from '../utils/reels';
+export { formatReelExamLabel };
+
 const EXAM_FILTER_CHIPS: Array<{ key: string; label: string }> = [
   { key: 'ALL', label: 'Sab' },
   { key: 'JEE', label: 'JEE' },
@@ -39,25 +42,6 @@ const EXAM_FILTER_CHIPS: Array<{ key: string; label: string }> = [
   { key: 'CLASS_12', label: 'Class 12' },
   { key: 'CLASS_10', label: 'Class 10' },
 ];
-
-export function formatReelExamLabel(exam: string): string {
-  switch (exam) {
-    case 'JEE_MAIN':
-      return 'JEE Main';
-    case 'JEE_ADVANCED':
-      return 'JEE Adv';
-    case 'GATE':
-      return 'GATE';
-    case 'IIT_JAM':
-      return 'IIT JAM';
-    case 'CLASS_12':
-      return 'Class 12';
-    case 'CLASS_10':
-      return 'Class 10';
-    default:
-      return exam || 'PYQ';
-  }
-}
 
 function getLinkedTestPath(reel: PyqReelItem): string {
   if (reel.linkedTest) {

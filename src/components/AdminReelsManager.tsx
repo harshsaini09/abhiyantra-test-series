@@ -31,7 +31,7 @@ import {
   reorderPyqReelsApi,
   updatePyqReelApi,
 } from '../utils/api';
-import { formatReelExamLabel } from '../pages/PyqReelsPage';
+import { formatReelExamLabel } from '../utils/reels';
 import type { PyqReelAdminItem, PyqReelLinkableTest } from '../types';
 
 const EXAM_OPTIONS = [
