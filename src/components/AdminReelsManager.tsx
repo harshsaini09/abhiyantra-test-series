@@ -374,11 +374,11 @@ export const AdminReelsManager: React.FC<AdminReelsManagerProps> = ({ onCountCha
                 </button>
               )}
               <Link
-                to="/reels"
+                to="/reels?view=student"
                 target="_blank"
                 className="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold inline-flex items-center gap-1"
               >
-                <span>Open /reels</span>
+                <span>Preview Feed</span>
                 <ExternalLink className="w-3 h-3" />
               </Link>
             </div>
@@ -811,12 +811,12 @@ export const AdminReelsManager: React.FC<AdminReelsManagerProps> = ({ onCountCha
                 {/* Action Buttons */}
                 <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                   <Link
-                    to={`/reels?video=${encodeURIComponent(r.slug)}`}
+                    to={`/reels?view=student&video=${encodeURIComponent(r.slug)}`}
                     target="_blank"
                     className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold inline-flex items-center gap-1"
                   >
                     <ExternalLink className="w-3.5 h-3.5" />
-                    <span>Open</span>
+                    <span>Preview</span>
                   </Link>
                   <button
                     type="button"

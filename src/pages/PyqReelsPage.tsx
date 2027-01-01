@@ -21,6 +21,8 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import Navbar from '../components/Navbar';
+import { AdminReelsManager } from '../components/AdminReelsManager';
 import {
   fetchPyqReelsApi,
   getTestRevisionNotesUrl,
@@ -87,6 +89,8 @@ export default function PyqReelsPage() {
     ['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(user?.email?.toLowerCase() || '');
   const isTeacher = user?.role === 'TEACHER';
   const isStaff = isMasterAdmin || isTeacher;
+  const forceStudentPreview = searchParams.get('view') === 'student';
+  const showStaffStudio = isStaff && !forceStudentPreview;
 
   const initialExamParam = (searchParams.get('exam') || 'ALL').toUpperCase();
   const initialChip = EXAM_FILTER_CHIPS.some((c) => c.key === initialExamParam) ? initialExamParam : 'ALL';
@@ -143,6 +147,7 @@ export default function PyqReelsPage() {
 
   // Load initial feed (or when filter changes)
   useEffect(() => {
+    if (showStaffStudio) return;
     let active = true;
     setLoading(true);
     setError(null);
@@ -179,7 +184,7 @@ export default function PyqReelsPage() {
     return () => {
       active = false;
     };
-  }, [selectedExam, deepVideoSlug]);
+  }, [selectedExam, deepVideoSlug, showStaffStudio]);
 
   // Load more pages as student scrolls near the end (§5)
   const loadNextPage = useCallback(async () => {
@@ -306,6 +311,7 @@ export default function PyqReelsPage() {
 
   // Desktop keyboard controls: ArrowUp / ArrowDown / Space / M (§4.2)
   useEffect(() => {
+    if (showStaffStudio) return;
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName?.toLowerCase();
       if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
@@ -325,7 +331,7 @@ export default function PyqReelsPage() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeIndex, scrollToIndex, handleTogglePause, handleToggleMute]);
+  }, [activeIndex, scrollToIndex, handleTogglePause, handleToggleMute, showStaffStudio]);
 
   const handleSelectExamChip = (chipKey: string) => {
     setSelectedExam(chipKey);
@@ -407,6 +413,49 @@ export default function PyqReelsPage() {
     return canAccess ? 'Revision Notes PDF' : 'Unlock Revision Notes';
   }, [activeReel, isStaff, user]);
 
+  // Direct Teacher & Admin Post/Manage Reels Studio (no Admin-only panel needed, no default student swipe mode)
+  if (showStaffStudio) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex flex-col">
+        <Navbar />
+        <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-5 border-b border-slate-200">
+            <div>
+              <div className="flex items-center gap-2 mb-1">
+                <button
+                  type="button"
+                  onClick={() => navigate('/')}
+                  className="text-xs font-semibold text-slate-500 hover:text-slate-800 inline-flex items-center gap-1 transition cursor-pointer"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" /> Home
+                </button>
+                <span className="text-slate-300">•</span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-100 text-rose-700 uppercase">
+                  Teacher &amp; Admin Access
+                </span>
+              </div>
+              <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight flex items-center gap-2">
+                <Flame className="w-7 h-7 text-rose-500" />
+                PYQ Reels Studio
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+                Post YouTube Shorts PYQs, link Chapter Tests &amp; Revision Notes, and manage student feed order.
+              </p>
+            </div>
+            <Link
+              to="/reels?view=student"
+              className="self-start sm:self-center inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-indigo-700 text-white text-xs font-extrabold shadow-xs transition shrink-0"
+            >
+              <Play className="w-3.5 h-3.5 fill-current" />
+              <span>Preview Student Feed</span>
+            </Link>
+          </div>
+          <AdminReelsManager />
+        </main>
+      </div>
+    );
+  }
+
   return (
     <div className="h-[100dvh] w-full overflow-hidden bg-gradient-to-br from-slate-50 via-indigo-50/45 to-amber-50/35 flex flex-col lg:flex-row relative">
       {/* Slim Top Overlay Bar + Sticky Filter Chips */}
@@ -452,13 +501,13 @@ export default function PyqReelsPage() {
                 <span>{muted ? 'Tap for sound' : 'Sound On'}</span>
               </button>
 
-              {isMasterAdmin && (
+              {isStaff && (
                 <Link
-                  to="/admin/payments?tab=reels"
+                  to="/reels"
                   className="px-2.5 py-1 rounded-xl bg-slate-900 hover:bg-indigo-700 text-white text-[11px] font-bold inline-flex items-center gap-1 transition"
                 >
                   <SlidersHorizontal className="w-3 h-3" />
-                  <span className="hidden sm:inline">Manage Reels</span>
+                  <span>Back to Studio</span>
                 </Link>
               )}
             </div>
