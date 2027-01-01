@@ -2,7 +2,7 @@ import { Router, Response } from 'express';
 import { prisma, isDbConfigured } from './db.js';
 import { requireAuth, requireTeacherOrAdmin, isTeacherOrAdminUser, AuthenticatedRequest } from './auth.js';
 import { computeContentHash } from './contentHash.js';
-import { hasExamPassAccess, isBoosterOnlyTier } from './lib/passAccess.js';
+import { hasExamPassAccess, hasRankPushAccess, isBoosterOnlyTier } from './lib/passAccess.js';
 import { formatCheckedFileSummary } from './answerSheets.js';
 import { computeRankPrediction } from './lib/rankPredictor.js';
 import { recordTestGamification } from './lib/gamification.js';
@@ -70,8 +70,14 @@ function validateLinkedTestForStudent(
       return 'Access restricted to your enrolled GATE branch.';
     }
   }
-  if (linkedTest.examCategory !== 'OTHER' && !linkedTest.isFree && !hasExamPassAccess(user, linkedTest.examCategory)) {
-    return 'Active subscription required for this test series paper.';
+  if (linkedTest.examCategory !== 'OTHER' && !linkedTest.isFree) {
+    if (linkedTest.category === 'RANK_PUSH') {
+      if (!hasRankPushAccess(user)) {
+        return 'Active Rank Push Pass required for this test series paper.';
+      }
+    } else if (!hasExamPassAccess(user, linkedTest.examCategory)) {
+      return 'Active subscription required for this test series paper.';
+    }
   }
   if (
     linkedTest.examCategory !== 'OTHER' &&
@@ -92,7 +98,7 @@ router.post('/', async (req: AuthenticatedRequest, res: Response): Promise<void>
   }
   try {
     const user = req.user!;
-    if (isTeacherOrAdminUser(user)) {
+    if (isTeacherOrAdminUser(user) || user.isPreview) {
       res.status(200).json({
         success: true,
         skipped: true,
@@ -126,10 +132,10 @@ router.post('/', async (req: AuthenticatedRequest, res: Response): Promise<void>
       return;
     }
 
-    // Ensure User exists in DB before linking ReportCard
+    // Ensure User exists in DB before linking ReportCard (lookup by ID, never ghost preview email)
     let dbUserId = user.id;
     const existingUser = await prisma.user.findUnique({
-      where: { email: user.email },
+      where: { id: user.id },
     });
     if (!existingUser) {
       const createdUser = await prisma.user.create({
@@ -218,6 +224,7 @@ router.post('/', async (req: AuthenticatedRequest, res: Response): Promise<void>
             isFree: true,
             opensAt: true,
             totalMarks: true,
+            totalQuestions: true,
             requiresAnswerSheet: true,
             uploadWindowMinutes: true,
           },
@@ -233,6 +240,7 @@ router.post('/', async (req: AuthenticatedRequest, res: Response): Promise<void>
             isFree: true,
             opensAt: true,
             totalMarks: true,
+            totalQuestions: true,
             requiresAnswerSheet: true,
             uploadWindowMinutes: true,
           },
@@ -255,6 +263,13 @@ router.post('/', async (req: AuthenticatedRequest, res: Response): Promise<void>
       ? normalizeExamCategory(linkedTest.examCategory)
       : sanitizedExamCat;
 
+    const boundedTotalQ = linkedTest?.totalQuestions && linkedTest.totalQuestions > 0 ? Math.min(parsedTotalQ, linkedTest.totalQuestions) : Math.min(parsedTotalQ, 250);
+    const boundedMaxMarks = linkedTest?.totalMarks && linkedTest.totalMarks > 0 ? linkedTest.totalMarks : Math.min(Math.max(0, safeNum(maxMarks, 0)), boundedTotalQ * 10);
+    const boundedCorrect = Math.min(safeInt(correctCount, 0), boundedTotalQ);
+    const boundedIncorrect = Math.min(safeInt(incorrectCount, 0), Math.max(0, boundedTotalQ - boundedCorrect));
+    const boundedUnattempted = Math.max(0, boundedTotalQ - boundedCorrect - boundedIncorrect);
+    const boundedScore = Math.max(-boundedTotalQ * 4, Math.min(boundedMaxMarks || boundedTotalQ * 10, parsedScore));
+
     const reportCard = await prisma.reportCard.create({
       data: {
         userId: dbUserId,
@@ -263,15 +278,15 @@ router.post('/', async (req: AuthenticatedRequest, res: Response): Promise<void>
         examCategory: finalExamCategory,
         gatePaper: linkedTest?.gatePaper ?? null,
         mode: String(mode || 'EXAM').toUpperCase(),
-        totalQuestions: parsedTotalQ,
-        maxMarks: safeNum(maxMarks, linkedTest?.totalMarks || 0),
-        score: parsedScore,
+        totalQuestions: boundedTotalQ,
+        maxMarks: boundedMaxMarks,
+        score: boundedScore,
         accuracy: Math.max(0, Math.min(100, safeNum(accuracy, 0))),
-        correctCount: safeInt(correctCount, 0),
-        incorrectCount: safeInt(incorrectCount, 0),
-        unattemptedCount: safeInt(unattemptedCount, 0),
-        positiveMarks: safeNum(positiveMarks, 0),
-        negativeMarks: safeNum(negativeMarks, 0),
+        correctCount: boundedCorrect,
+        incorrectCount: boundedIncorrect,
+        unattemptedCount: boundedUnattempted,
+        positiveMarks: Math.max(0, Math.min(boundedMaxMarks || boundedTotalQ * 10, safeNum(positiveMarks, 0))),
+        negativeMarks: Math.max(0, Math.min(boundedTotalQ * 4, safeNum(negativeMarks, 0))),
         timeTakenSeconds: safeInt(timeTakenSeconds, 0),
         allocatedSeconds: safeInt(allocatedSeconds, 0),
         breakdownJson: (parsedBreakdown && typeof parsedBreakdown === 'object' ? parsedBreakdown : {}) as any,
@@ -437,7 +452,7 @@ router.post('/sync', async (req: AuthenticatedRequest, res: Response): Promise<v
   }
   try {
     const user = req.user!;
-    if (isTeacherOrAdminUser(user)) {
+    if (isTeacherOrAdminUser(user) || user.isPreview) {
       res.status(200).json({
         success: true,
         skipped: true,
@@ -451,9 +466,14 @@ router.post('/sync', async (req: AuthenticatedRequest, res: Response): Promise<v
       return;
     }
 
+    if (isTeacherOrAdminUser(user) || user.isPreview) {
+      res.json({ success: true, count: 0, skipped: true });
+      return;
+    }
+
     // Ensure user exists in DB
     let dbUserId = user.id;
-    const existingUser = await prisma.user.findUnique({ where: { email: user.email } });
+    const existingUser = await prisma.user.findUnique({ where: { id: user.id } });
     if (!existingUser) {
       const created = await prisma.user.create({
         data: {
@@ -693,7 +713,7 @@ router.get('/', async (req: AuthenticatedRequest, res: Response): Promise<void> 
 
     const whereClause: any = isStaffInspector
       ? { userId: studentId }
-      : { user: { email: user.email } };
+      : { userId: user.id };
 
     if (isStaffInspector || isTeacherOrAdminUser(user)) {
       Object.assign(whereClause, buildPrismaExamCategoryWhere(scope));
@@ -835,7 +855,7 @@ router.get('/:id', async (req: AuthenticatedRequest, res: Response): Promise<voi
     }
 
     // Verify ownership (Students can only view their own; Teachers/Admins can inspect any student's attempt)
-    if (reportCard.user.email !== user.email && !isTeacherOrAdminUser(user)) {
+    if (reportCard.userId !== user.id && !isTeacherOrAdminUser(user)) {
       res.status(403).json({ error: 'Unauthorized to view this report card.' });
       return;
     }

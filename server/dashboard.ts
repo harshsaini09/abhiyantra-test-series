@@ -749,7 +749,7 @@ router.get('/gamification/leaderboard', async (req: AuthenticatedRequest, res: R
     const authUser = req.user!;
     const period = req.query.period === 'daily' ? 'daily' : 'weekly';
     const dbUser = await prisma.user.findUnique({
-      where: { email: authUser.email },
+      where: { id: authUser.id },
       select: { id: true, role: true, targetExam: true, academicClass: true },
     });
     if (!dbUser) {
@@ -777,7 +777,7 @@ router.get('/gamification/leaderboard', async (req: AuthenticatedRequest, res: R
 router.get('/gamification/summary', async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     const authUser = req.user!;
-    const dbUser = await prisma.user.findUnique({ where: { email: authUser.email }, select: { id: true } });
+    const dbUser = await prisma.user.findUnique({ where: { id: authUser.id }, select: { id: true } });
     if (!dbUser) {
       res.status(404).json({ error: 'User not found.' });
       return;
@@ -792,7 +792,7 @@ router.get('/gamification/summary', async (req: AuthenticatedRequest, res: Respo
 router.post('/gamification/freeze', async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     const authUser = req.user!;
-    const dbUser = await prisma.user.findUnique({ where: { email: authUser.email }, select: { id: true } });
+    const dbUser = await prisma.user.findUnique({ where: { id: authUser.id }, select: { id: true } });
     if (!dbUser) {
       res.status(404).json({ error: 'User not found.' });
       return;
@@ -816,7 +816,7 @@ router.patch('/gamification/daily-goal', async (req: AuthenticatedRequest, res: 
       res.status(400).json({ error: 'Daily goal target must be between 5 and 100 questions.' });
       return;
     }
-    const dbUser = await prisma.user.findUnique({ where: { email: authUser.email }, select: { id: true } });
+    const dbUser = await prisma.user.findUnique({ where: { id: authUser.id }, select: { id: true } });
     if (!dbUser) {
       res.status(404).json({ error: 'User not found.' });
       return;
@@ -831,7 +831,7 @@ router.patch('/gamification/daily-goal', async (req: AuthenticatedRequest, res: 
 router.post('/gamification/badges/ack', async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     const authUser = req.user!;
-    const dbUser = await prisma.user.findUnique({ where: { email: authUser.email }, select: { id: true } });
+    const dbUser = await prisma.user.findUnique({ where: { id: authUser.id }, select: { id: true } });
     if (!dbUser) {
       res.status(404).json({ error: 'User not found.' });
       return;

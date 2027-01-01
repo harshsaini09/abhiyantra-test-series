@@ -542,6 +542,13 @@ export const AdminReelsManager: React.FC<AdminReelsManagerProps> = ({ onCountCha
               className="w-full px-3 py-2 rounded-xl border border-indigo-200 bg-white text-xs font-semibold text-slate-800"
             >
               <option value="">-- No Specific Test (Opens Exam Test Series) --</option>
+              {selectedTestObj && !filteredTests.some((ft) => ft.id === selectedTestObj.id) && (
+                <option value={selectedTestObj.id}>
+                  [{selectedTestObj.examCategory}] {selectedTestObj.title} ({selectedTestObj.totalQuestions} Qs ·{' '}
+                  {selectedTestObj.isFree ? 'Free' : 'Pro'}
+                  {selectedTestObj.hasRevisionNotes ? ' · Notes PDF' : ''})
+                </option>
+              )}
               {filteredTests.map((t) => (
                 <option key={t.id} value={t.id}>
                   [{t.examCategory}] {t.title} ({t.totalQuestions} Qs · {t.isFree ? 'Free' : 'Pro'}

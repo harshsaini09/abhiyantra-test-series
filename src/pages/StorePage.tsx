@@ -18,7 +18,7 @@ import Navbar from '../components/Navbar';
 import { PaymentModal } from '../components/PaymentModal';
 import { PromoCodeRedeemCard } from '../components/PromoCodeRedeemCard';
 import { useAuth } from '../context/AuthContext';
-import { hasExamPassAccess, hasJamLecturesAccess, hasRankPushAccess } from '../utils/passAccess';
+import { hasExamPassAccess, hasJamLecturesAccess, hasRankPushAccess, hasSpecificPlanOwnership } from '../utils/passAccess';
 import { useLivePlanCatalog } from '../utils/useLivePlans';
 import type { PricingPlan, PromoPreviewResponse } from '../types';
 
@@ -57,17 +57,14 @@ export default function StorePage({ highlightOffer = false }: { highlightOffer?:
     return { finalPrice, pct: activeDiscountPromo.discountPercent, code: activeDiscountPromo.code };
   };
 
-  const ownsAllAccess =
-    Boolean(user?.isSubscribed) &&
-    (user?.subscriptionTier || '').toLowerCase().trim() === 'complete-pro-pass' &&
-    hasExamPassAccess(user, 'GATE');
+  const ownsAllAccess = hasSpecificPlanOwnership(user, 'complete-pro-pass');
   const ownsRankPush = hasRankPushAccess(user);
   const ownsGate = hasExamPassAccess(user, 'GATE');
   const ownsJamTests = hasExamPassAccess(user, 'IIT_JAM');
   const ownsJamCombo = hasJamLecturesAccess(user);
   const ownsJee = hasExamPassAccess(user, 'JEE_MAINS');
-  const ownsClass12 = Boolean(user?.isSubscribed) && ['complete-pro-pass', 'class-12-pcm-pass'].includes((user?.subscriptionTier || '').toLowerCase().trim());
-  const ownsClass10 = Boolean(user?.isSubscribed) && ['complete-pro-pass', 'class-10-pass'].includes((user?.subscriptionTier || '').toLowerCase().trim());
+  const ownsClass12 = hasSpecificPlanOwnership(user, 'class-12-pcm-pass');
+  const ownsClass10 = hasSpecificPlanOwnership(user, 'class-10-pass');
 
   const rawItems: StoreCatalogItem[] = [
     {

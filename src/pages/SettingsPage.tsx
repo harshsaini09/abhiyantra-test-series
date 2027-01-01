@@ -191,6 +191,7 @@ export default function SettingsPage() {
 
   const handleSaveSchoolClass = async (nextValue: AcademicClassCode | 'NONE') => {
     setClassNotice(null);
+    const prevValue = selectedClass;
     try {
       setSavingClass(true);
       setSelectedClass(nextValue);
@@ -203,6 +204,7 @@ export default function SettingsPage() {
             : `Updated School & College track to ${formatAcademicClassLabel(nextValue)}.`,
       });
     } catch (err: any) {
+      setSelectedClass(prevValue);
       setClassNotice({ type: 'err', text: err?.message || 'Could not update School & College class.' });
     } finally {
       setSavingClass(false);
@@ -555,9 +557,16 @@ export default function SettingsPage() {
                     Pro Pass Safety Guarantee ({formatPassScopeLabel(user)})
                   </p>
                   <p className="text-amber-800 leading-relaxed">
-                    Switching or removing your Competitive Exam <strong>never deletes or expires</strong> your active Pro Pass.
-                    However, passes are strictly exam-specific: a {passScope === 'JEE_MAINS' ? 'JEE Mains' : passScope === 'IIT_JAM' ? 'IIT JAM' : 'GATE'} pass only unlocks{' '}
-                    {passScope === 'JEE_MAINS' ? 'JEE Mains' : passScope === 'IIT_JAM' ? 'IIT JAM' : 'GATE'} paid tests.
+                    Switching or removing your Competitive Exam <strong>never deletes or expires</strong> your active Pro Pass.{' '}
+                    {passScope === null
+                      ? 'Your All-Access Complete Pro Pass unlocks every competitive and board exam automatically.'
+                      : passScope === 'OTHER'
+                      ? 'Your School & Board pass continues unlocking your enrolled board class tests.'
+                      : `However, single-exam passes are exam-specific: a ${
+                          passScope === 'JEE_MAINS' ? 'JEE Mains' : passScope === 'IIT_JAM' ? 'IIT JAM' : 'GATE'
+                        } pass unlocks ${
+                          passScope === 'JEE_MAINS' ? 'JEE Mains' : passScope === 'IIT_JAM' ? 'IIT JAM' : 'GATE'
+                        } paid tests.`}
                   </p>
                 </div>
               )}

@@ -19,7 +19,12 @@ import {
   verifyRazorpayPaymentApi,
 } from '../utils/api';
 import { PromoCodeRedeemCard } from './PromoCodeRedeemCard';
-import { getTierExamScope, hasExamPassAccess, hasJamLecturesAccess } from '../utils/passAccess';
+import {
+  getTierExamScope,
+  hasExamPassAccess,
+  hasJamLecturesAccess,
+  hasSpecificPlanOwnership,
+} from '../utils/passAccess';
 import { getStoredUtm } from '../utils/utm';
 import { useLivePlanCatalog } from '../utils/useLivePlans';
 import type { PricingPlan, PromoPreviewResponse } from '../types';
@@ -157,12 +162,11 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
   const jamComboLivePlan = getPlan('jam-lectures-combo-pass', jamComboPlan);
   const isSkillPlan = plan.id.startsWith('skill-');
   const isJamComboPlan = plan.id === 'jam-lectures-combo-pass';
+  const isBoardPlan = plan.id === 'class-12-pcm-pass' || plan.id === 'class-10-pass';
+  const isAllAccessPlan = plan.id === 'complete-pro-pass';
+  const isRankPushPlan = plan.id === 'gate-rank-push-pass';
   const planScope = getTierExamScope(plan.id) || (isEnrolledJee ? 'JEE_MAINS' : isEnrolledJam ? 'IIT_JAM' : 'GATE');
-  const hasActivePassForPlan = isSkillPlan
-    ? false
-    : isJamComboPlan
-    ? hasJamLecturesAccess(user)
-    : hasExamPassAccess(user, planScope);
+  const hasActivePassForPlan = hasSpecificPlanOwnership(user, plan.id);
 
   const [loadingRazorpay, setLoadingRazorpay] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
@@ -337,7 +341,17 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
 
           <h2 className="text-xl sm:text-2xl font-black tracking-tight flex items-center gap-2">
             Unlock Abhiyantra{' '}
-            {planScope === 'JEE_MAINS'
+            {isAllAccessPlan
+              ? 'All-Access Complete Pro Pass'
+              : isRankPushPlan
+              ? 'GATE DA Rank Push Pass'
+              : plan.id === 'class-12-pcm-pass'
+              ? 'Class 12 PCM Board Pass'
+              : plan.id === 'class-10-pass'
+              ? 'Class 10 Board Pass'
+              : isSkillPlan
+              ? 'Skill Course & Coding Lab'
+              : planScope === 'JEE_MAINS'
               ? 'JEE Mains Pass'
               : isJamComboPlan
               ? 'IIT JAM Lectures + Tests'
@@ -346,7 +360,15 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
               : 'GATE Pass'}
           </h2>
           <p className="text-xs sm:text-sm text-indigo-100 mt-1">
-            {isJamComboPlan
+            {isAllAccessPlan
+              ? 'One pass to unlock GATE, JEE Main + Adv, IIT JAM, Class 10 & Class 12 PCM test series for 1 full year.'
+              : isRankPushPlan
+              ? '81 dedicated medium-hard topic tests for GATE DA rank improvement.'
+              : isBoardPlan
+              ? 'Instant access to full Class chapter tests, daily practice sets, and step-by-step evaluation.'
+              : isSkillPlan
+              ? 'Instant access to guided coding video lessons, lesson quizzes, and the cloud Python IDE.'
+              : isJamComboPlan
               ? 'Instant access to all IIT JAM Video Lectures (live & upcoming) plus every IIT JAM mock test series.'
               : `Instant, automated access to all authentic ${planScope === 'JEE_MAINS' ? 'JEE Mains' : planScope === 'IIT_JAM' ? 'IIT JAM' : 'GATE'} CBT mock tests and mistake revision.`}
           </p>
@@ -540,6 +562,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
                   activeDiscount={activeDiscountForPlan}
                   onDiscountSelected={setAppliedDiscount}
                   onRedeemed={() => {
+                    setIsSuccess(true);
                     onSuccess?.();
                   }}
                 />

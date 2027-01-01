@@ -405,7 +405,69 @@ export const TestInstructionsPage: React.FC = () => {
                 </h3>
               </div>
 
-              {!isJEE ? (
+              {isOther ? (
+                /* Board / School / Custom Marking Scheme */
+                <div className="space-y-3 text-xs">
+                  <div className="p-4 bg-amber-50/70 border border-amber-200 rounded-2xl space-y-1.5">
+                    <div className="font-bold text-amber-900">Board &amp; Custom Paper Marking</div>
+                    <p className="text-slate-600 leading-relaxed text-[11px]">
+                      This paper contains <strong>{analysis.totalQuestions} questions</strong> worth <strong>{analysis.totalMarks} marks</strong> total. Marks per question and any negative marking follow the exact schema configured for each question.
+                    </p>
+                  </div>
+                </div>
+              ) : isJAM ? (
+                /* IIT JAM Pattern Marking Scheme */
+                <div className="space-y-4 text-xs">
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <div className="p-3.5 bg-violet-50/70 border border-violet-200 rounded-2xl space-y-1">
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-violet-900 text-xs">Sec A — MCQ</span>
+                        <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-violet-200 text-violet-900">
+                          {analysis.mcqCount} Qs
+                        </span>
+                      </div>
+                      <ul className="space-y-1 pt-1 font-semibold text-[11px]">
+                        <li className="text-emerald-700">✓ 1-Mark: <strong>+1</strong> | Wrong: <strong className="text-red-600">-1/3</strong></li>
+                        <li className="text-emerald-700">✓ 2-Mark: <strong>+2</strong> | Wrong: <strong className="text-red-600">-2/3</strong></li>
+                      </ul>
+                    </div>
+
+                    <div className="p-3.5 bg-purple-50/70 border border-purple-200 rounded-2xl space-y-1">
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-purple-900 text-xs">Sec B — MSQ</span>
+                        <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-purple-200 text-purple-900">
+                          {analysis.msqCount} Qs
+                        </span>
+                      </div>
+                      <ul className="space-y-1 pt-1 font-semibold text-[11px]">
+                        <li className="text-emerald-700">✓ Full +2 only if ALL correct options chosen</li>
+                        <li className="text-emerald-800 font-bold">✓ Negative Marking: <strong>ZERO (0)</strong></li>
+                      </ul>
+                    </div>
+
+                    <div className="p-3.5 bg-emerald-50/70 border border-emerald-200 rounded-2xl space-y-1">
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-emerald-900 text-xs">Sec C — NAT</span>
+                        <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-200 text-emerald-900">
+                          {analysis.natCount} Qs
+                        </span>
+                      </div>
+                      <ul className="space-y-1 pt-1 font-semibold text-[11px]">
+                        <li className="text-emerald-700">✓ +1 or +2 marks for correct numerical entry</li>
+                        <li className="text-emerald-800 font-bold">✓ Negative Marking: <strong>ZERO (0)</strong></li>
+                      </ul>
+                    </div>
+                  </div>
+                  <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-[11px] text-slate-700 space-y-1">
+                    <strong>Section Structure for IIT JAM Full Mocks (60 Qs · 100 Marks · No General Aptitude):</strong>
+                    <p className="text-slate-600">
+                      • <strong>Section A (30 MCQs):</strong> 10 × 1M + 20 × 2M (50 Marks).<br />
+                      • <strong>Section B (10 MSQs):</strong> 10 × 2M (20 Marks).<br />
+                      • <strong>Section C (20 NATs):</strong> 10 × 1M + 10 × 2M (30 Marks).
+                    </p>
+                  </div>
+                </div>
+              ) : !isJEE ? (
                 /* GATE Pattern Marking Scheme */
                 <div className="space-y-4 text-xs">
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-3">

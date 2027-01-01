@@ -1,7 +1,7 @@
 import { Router, Response } from 'express';
 import { prisma, isDbConfigured } from './db.js';
 import { requireAuth, requireAdmin, AuthenticatedRequest, invalidateLiveAuthUserCache } from './auth.js';
-import { getPassExamScope, getPassTierRank } from './lib/passAccess.js';
+import { getPassTierRank, shouldKeepHigherTier } from './lib/passAccess.js';
 
 const router = Router();
 
@@ -857,51 +857,103 @@ router.post('/admin/verify', requireAuth, async (req: AuthenticatedRequest, res:
       },
     });
 
-    // If rejected or reverted to pending, revoke user subscription unless they have another non-expired VERIFIED competitive payment
+    // If rejected or reverted to pending, recompute effective pass state from all remaining unexpired verified payments & FREE_ACCESS promo redemptions
     if (status === 'REJECTED' || status === 'PENDING') {
-      const otherVerified = await prisma.paymentRecord.findMany({
-        where: {
-          userId: payment.userId,
-          id: { not: paymentId },
-          status: 'VERIFIED',
-          NOT: { planId: { startsWith: 'skill-' } },
-        },
-        orderBy: { verifiedAt: 'desc' },
-      });
-
       const now = Date.now();
-      const validRemaining = otherVerified.find((p) => {
-        const remPlan = livePlans.find((pl) => pl.id === p.planId) || PLANS[0];
-        const baseMs = (p.verifiedAt || p.createdAt).getTime();
-        return baseMs + remPlan.durationDays * 24 * 60 * 60 * 1000 > now;
-      });
-
-      if (payment.planId === 'gate-rank-push-pass') {
-        const remainingRankPush = await prisma.paymentRecord.findFirst({
+      const [otherVerified, activePromo] = await Promise.all([
+        prisma.paymentRecord.findMany({
           where: {
             userId: payment.userId,
             id: { not: paymentId },
             status: 'VERIFIED',
-            planId: 'gate-rank-push-pass',
+            NOT: { planId: { startsWith: 'skill-' } },
           },
           orderBy: { verifiedAt: 'desc' },
-        });
-        if (!remainingRankPush) {
-          await prisma.user.update({
-            where: { id: payment.userId },
-            data: { rankPushAccess: false, rankPushUntil: null },
-          });
-          if (payment.user?.email) invalidateLiveAuthUserCache(payment.user.email);
-        }
-      } else if (!validRemaining && !payment.planId.startsWith('skill-')) {
+        }),
+        prisma.promoRedemption.findUnique({
+          where: { userId: payment.userId },
+          select: { promoType: true, targetPlanId: true, grantedUntil: true },
+        }),
+      ]);
+
+      const activeFreePromo =
+        activePromo &&
+        activePromo.promoType === 'FREE_ACCESS' &&
+        activePromo.grantedUntil &&
+        activePromo.grantedUntil.getTime() > now
+          ? activePromo
+          : null;
+
+      if (payment.planId === 'gate-rank-push-pass') {
+        const remainingRankPush = otherVerified
+          .filter((p) => p.planId === 'gate-rank-push-pass')
+          .map((p) => {
+            const remPlan = livePlans.find((pl) => pl.id === p.planId);
+            const duration = remPlan?.durationDays || 365;
+            const exp = new Date((p.verifiedAt || p.createdAt).getTime() + duration * 24 * 60 * 60 * 1000);
+            return exp.getTime() > now ? exp : null;
+          })
+          .find(Boolean);
+        const promoRankPushExp =
+          activeFreePromo?.targetPlanId === 'gate-rank-push-pass' ? activeFreePromo.grantedUntil : null;
+        const bestRankPushExp =
+          remainingRankPush && promoRankPushExp
+            ? remainingRankPush > promoRankPushExp
+              ? remainingRankPush
+              : promoRankPushExp
+            : remainingRankPush || promoRankPushExp || null;
         await prisma.user.update({
           where: { id: payment.userId },
           data: {
-            isSubscribed: false,
-            subscriptionTier: null,
-            subscriptionUntil: null,
+            rankPushAccess: Boolean(bestRankPushExp),
+            rankPushUntil: bestRankPushExp,
           },
         });
+        if (payment.user?.email) invalidateLiveAuthUserCache(payment.user.email);
+      } else if (!payment.planId.startsWith('skill-')) {
+        const candidates: Array<{ tier: string; until: Date }> = [];
+        for (const p of otherVerified) {
+          if (p.planId === 'gate-rank-push-pass') continue;
+          const remPlan = livePlans.find((pl) => pl.id === p.planId) || PLANS[0];
+          const exp = new Date((p.verifiedAt || p.createdAt).getTime() + remPlan.durationDays * 24 * 60 * 60 * 1000);
+          if (exp.getTime() > now) {
+            candidates.push({ tier: p.planId, until: exp });
+          }
+        }
+        if (
+          activeFreePromo &&
+          activeFreePromo.targetPlanId &&
+          activeFreePromo.targetPlanId !== 'gate-rank-push-pass' &&
+          !activeFreePromo.targetPlanId.startsWith('skill-')
+        ) {
+          candidates.push({ tier: activeFreePromo.targetPlanId, until: activeFreePromo.grantedUntil });
+        }
+
+        if (candidates.length === 0) {
+          await prisma.user.update({
+            where: { id: payment.userId },
+            data: {
+              isSubscribed: false,
+              subscriptionTier: null,
+              subscriptionUntil: null,
+            },
+          });
+        } else {
+          candidates.sort((a, b) => {
+            const rankDiff = getPassTierRank(b.tier) - getPassTierRank(a.tier);
+            return rankDiff !== 0 ? rankDiff : b.until.getTime() - a.until.getTime();
+          });
+          const bestTier = candidates[0].tier;
+          const maxUntil = candidates.reduce((m, c) => (c.until > m ? c.until : m), candidates[0].until);
+          await prisma.user.update({
+            where: { id: payment.userId },
+            data: {
+              isSubscribed: true,
+              subscriptionTier: bestTier,
+              subscriptionUntil: maxUntil,
+            },
+          });
+        }
         if (payment.user?.email) invalidateLiveAuthUserCache(payment.user.email);
       }
     } else if (status === 'VERIFIED' && plan) {
@@ -935,12 +987,7 @@ router.post('/admin/verify', requireAuth, async (req: AuthenticatedRequest, res:
           targetUser?.isSubscribed && targetUser.subscriptionUntil && new Date(targetUser.subscriptionUntil) > new Date()
             ? new Date(targetUser.subscriptionUntil)
             : null;
-        const existingScope = getPassExamScope({ subscriptionTier: targetUser?.subscriptionTier });
-        const newScope = getPassExamScope({ subscriptionTier: plan.id });
-        const keepHigherTier =
-          existingUntil &&
-          existingScope === newScope &&
-          getPassTierRank(targetUser?.subscriptionTier) > getPassTierRank(plan.id);
+        const keepHigherTier = Boolean(existingUntil && shouldKeepHigherTier(targetUser?.subscriptionTier, plan.id));
 
         await prisma.user.update({
           where: { id: payment.userId },

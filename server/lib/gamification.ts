@@ -809,7 +809,10 @@ export async function getLeaderboardForUser(
           : {}),
       },
       select: {
+        id: true,
         userId: true,
+        publishedTestId: true,
+        testTitle: true,
         score: true,
         correctCount: true,
         accuracy: true,
@@ -821,12 +824,22 @@ export async function getLeaderboardForUser(
       },
     });
 
+    // Deduplicate repeat attempts of the same test per user within the leaderboard window (keep best score attempt)
+    const bestCardPerUserTest = new Map<string, (typeof cards)[number]>();
+    for (const c of cards) {
+      const testKey = `${c.userId}::${c.publishedTestId || String(c.testTitle || '').trim().toLowerCase()}`;
+      const prevBest = bestCardPerUserTest.get(testKey);
+      if (!prevBest || (Number(c.score) || 0) > (Number(prevBest.score) || 0)) {
+        bestCardPerUserTest.set(testKey, c);
+      }
+    }
+
     const byUser = new Map<
       string,
       { firstName: string; xp: number; totalScore: number; totalMaxMarks: number; testsCount: number; accSum: number }
     >();
 
-    for (const c of cards) {
+    for (const c of bestCardPerUserTest.values()) {
       const firstName = (c.user?.name || 'Student').trim().split(/\s+/)[0] || 'Student';
       const isFull = c.totalQuestions >= 60 && c.maxMarks >= 100;
       const bj = c.breakdownJson && typeof c.breakdownJson === 'object' ? (c.breakdownJson as Record<string, any>) : null;

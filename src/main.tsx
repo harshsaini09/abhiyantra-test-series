@@ -59,11 +59,15 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
 
 // Auto-recover from stale hashed chunk 404s right after a new deployment
 function maybeReloadOnChunkMismatch() {
-  const key = 'abhiyantra_preload_reload_ts';
-  const lastTs = Number(sessionStorage.getItem(key) || '0');
-  const now = Date.now();
-  if (!lastTs || now - lastTs > 15000) {
-    sessionStorage.setItem(key, String(now));
+  try {
+    const key = 'abhiyantra_preload_reload_ts';
+    const lastTs = Number(sessionStorage.getItem(key) || '0');
+    const now = Date.now();
+    if (!lastTs || now - lastTs > 15000) {
+      sessionStorage.setItem(key, String(now));
+      void hardRefreshAppShell();
+    }
+  } catch {
     void hardRefreshAppShell();
   }
 }

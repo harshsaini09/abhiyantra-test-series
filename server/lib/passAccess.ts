@@ -30,13 +30,24 @@ export function getPassTierRank(tier?: string | null): number {
 export function getPassExamScope(user?: PassCheckUser | null): 'GATE' | 'JEE_MAINS' | 'IIT_JAM' | 'OTHER' | null {
   if (!user?.subscriptionTier) return null;
   const tier = user.subscriptionTier.toLowerCase().trim();
-  if (tier.startsWith('skill-')) return null;
+  if (tier.startsWith('skill-') || tier === 'gate-rank-push-pass') return null;
   if (GATE_PASS_TIERS.has(tier) || tier.startsWith('gate-')) return 'GATE';
   if (JEE_PASS_TIERS.has(tier) || tier.startsWith('jee-')) return 'JEE_MAINS';
   if (JAM_PASS_TIERS.has(tier) || tier.startsWith('jam-')) return 'IIT_JAM';
   if (tier === 'class-12-pcm-pass' || tier === 'class-10-pass') return 'OTHER';
   if (tier === 'complete-pro-pass') return null;
   return 'GATE';
+}
+
+export function shouldKeepHigherTier(existingTier?: string | null, newTier?: string | null): boolean {
+  if (!existingTier) return false;
+  const existingNorm = existingTier.toLowerCase().trim();
+  if (existingNorm === 'complete-pro-pass') {
+    return getPassTierRank(existingTier) > getPassTierRank(newTier);
+  }
+  const existingScope = getPassExamScope({ subscriptionTier: existingTier });
+  const newScope = getPassExamScope({ subscriptionTier: newTier });
+  return existingScope === newScope && getPassTierRank(existingTier) > getPassTierRank(newTier);
 }
 
 export function hasExamPassAccess(
@@ -46,7 +57,12 @@ export function hasExamPassAccess(
   if (!user) return false;
   const roleUpper = String(user.role || '').toUpperCase();
   const cleanEmail = String(user.email || '').toLowerCase().trim();
-  if (roleUpper === 'ADMIN' || roleUpper === 'TEACHER' || cleanEmail === 'harshsaini0912@gmail.com') {
+  if (
+    roleUpper === 'ADMIN' ||
+    roleUpper === 'TEACHER' ||
+    cleanEmail === 'harshsaini0912@gmail.com' ||
+    cleanEmail === 'harshsaini0912@gmail'
+  ) {
     return true;
   }
   const cat = String(examCategory || user.targetExam || '').toUpperCase();
@@ -57,7 +73,7 @@ export function hasExamPassAccess(
     if (Number.isFinite(exp) && exp <= Date.now()) return false;
   }
   const tier = String(user.subscriptionTier || '').toLowerCase().trim();
-  if (tier.startsWith('skill-')) return false;
+  if (tier.startsWith('skill-') || tier === 'gate-rank-push-pass') return false;
   const passScope = getPassExamScope(user);
   if (!passScope) return true;
   if (cat === 'GATE' || cat === 'JEE_MAINS' || cat === 'IIT_JAM') {

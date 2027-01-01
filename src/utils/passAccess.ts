@@ -15,10 +15,31 @@ export interface PassCheckUser {
   targetExam?: string | null;
 }
 
+function isStaffOrMasterEmail(user?: PassCheckUser | null): boolean {
+  if (!user) return false;
+  const roleUpper = String(user.role || '').toUpperCase();
+  const cleanEmail = String(user.email || '').toLowerCase().trim();
+  return (
+    roleUpper === 'ADMIN' ||
+    roleUpper === 'TEACHER' ||
+    cleanEmail === 'harshsaini0912@gmail.com' ||
+    cleanEmail === 'harshsaini0912@gmail'
+  );
+}
+
+function hasValidPaidSubscription(user?: PassCheckUser | null): boolean {
+  if (!user?.isSubscribed) return false;
+  if (user.subscriptionUntil) {
+    const exp = new Date(user.subscriptionUntil).getTime();
+    if (Number.isFinite(exp) && exp <= Date.now()) return false;
+  }
+  return true;
+}
+
 export function getTierExamScope(subscriptionTier?: string | null): 'GATE' | 'JEE_MAINS' | 'IIT_JAM' | 'OTHER' | null {
   if (!subscriptionTier) return null;
   const tier = subscriptionTier.toLowerCase().trim();
-  if (tier.startsWith('skill-')) return null;
+  if (tier.startsWith('skill-') || tier === 'gate-rank-push-pass') return null;
   if (GATE_PASS_TIERS.has(tier) || tier.startsWith('gate-')) return 'GATE';
   if (JEE_PASS_TIERS.has(tier) || tier.startsWith('jee-')) return 'JEE_MAINS';
   if (JAM_PASS_TIERS.has(tier) || tier.startsWith('jam-')) return 'IIT_JAM';
@@ -36,20 +57,12 @@ export function hasExamPassAccess(
   examCategory?: string | null
 ): boolean {
   if (!user) return false;
-  const roleUpper = String(user.role || '').toUpperCase();
-  const cleanEmail = String(user.email || '').toLowerCase().trim();
-  if (roleUpper === 'ADMIN' || roleUpper === 'TEACHER' || cleanEmail === 'harshsaini0912@gmail.com') {
-    return true;
-  }
+  if (isStaffOrMasterEmail(user)) return true;
   const cat = String(examCategory || user.targetExam || '').toUpperCase();
   if (cat === 'OTHER') return true;
-  if (!user.isSubscribed) return false;
-  if (user.subscriptionUntil) {
-    const exp = new Date(user.subscriptionUntil).getTime();
-    if (Number.isFinite(exp) && exp <= Date.now()) return false;
-  }
+  if (!hasValidPaidSubscription(user)) return false;
   const tier = String(user.subscriptionTier || '').toLowerCase().trim();
-  if (tier.startsWith('skill-')) return false;
+  if (tier.startsWith('skill-') || tier === 'gate-rank-push-pass') return false;
   const passScope = getPassExamScope(user);
   if (!passScope) return true;
   if (cat === 'GATE' || cat === 'JEE_MAINS' || cat === 'IIT_JAM') {
@@ -60,18 +73,36 @@ export function hasExamPassAccess(
 
 export function hasJamLecturesAccess(user?: PassCheckUser | null): boolean {
   if (!user) return false;
-  const roleUpper = String(user.role || '').toUpperCase();
-  const cleanEmail = String(user.email || '').toLowerCase().trim();
-  if (roleUpper === 'ADMIN' || roleUpper === 'TEACHER' || cleanEmail === 'harshsaini0912@gmail.com') {
+  if (isStaffOrMasterEmail(user)) return true;
+  if (!hasValidPaidSubscription(user)) return false;
+  const tier = String(user.subscriptionTier || '').toLowerCase().trim();
+  return JAM_COMBO_TIERS.has(tier) || tier === 'complete-pro-pass';
+}
+
+export function hasSpecificPlanOwnership(user: PassCheckUser | null | undefined, planId: string): boolean {
+  if (!user) return false;
+  if (isStaffOrMasterEmail(user)) return true;
+  const cleanPlan = planId.toLowerCase().trim();
+  if (cleanPlan.startsWith('skill-')) return false;
+  if (cleanPlan === 'gate-rank-push-pass') return hasRankPushAccess(user);
+  if (!hasValidPaidSubscription(user)) return false;
+  const activeTier = String(user.subscriptionTier || '').toLowerCase().trim();
+  if (activeTier === 'complete-pro-pass') return true;
+  if (cleanPlan === 'complete-pro-pass') return false;
+  if (cleanPlan === 'class-12-pcm-pass' || cleanPlan === 'class-10-pass') {
+    return activeTier === cleanPlan;
+  }
+  if (cleanPlan === 'jam-lectures-combo-pass') {
+    return JAM_COMBO_TIERS.has(activeTier);
+  }
+  const planScope = getTierExamScope(cleanPlan);
+  const userScope = getPassExamScope(user);
+  if (planScope && userScope === planScope) {
+    // Allow Booster holders to upgrade to Complete Pass for the same exam
+    if (BOOSTER_TIERS.has(activeTier) && !BOOSTER_TIERS.has(cleanPlan)) return false;
     return true;
   }
-  if (!user.isSubscribed) return false;
-  if (user.subscriptionUntil) {
-    const exp = new Date(user.subscriptionUntil).getTime();
-    if (Number.isFinite(exp) && exp <= Date.now()) return false;
-  }
-  const tier = String(user.subscriptionTier || '').toLowerCase().trim();
-  return JAM_COMBO_TIERS.has(tier);
+  return activeTier === cleanPlan;
 }
 
 export function formatPassScopeLabel(user?: PassCheckUser | null): string {
@@ -95,11 +126,7 @@ export function formatPassScopeLabel(user?: PassCheckUser | null): string {
 
 export function hasRankPushAccess(user?: PassCheckUser | null): boolean {
   if (!user) return false;
-  const roleUpper = String(user.role || '').toUpperCase();
-  const cleanEmail = String(user.email || '').toLowerCase().trim();
-  if (roleUpper === 'ADMIN' || roleUpper === 'TEACHER' || cleanEmail === 'harshsaini0912@gmail.com') {
-    return true;
-  }
+  if (isStaffOrMasterEmail(user)) return true;
   if (!user.rankPushAccess) return false;
   if (user.rankPushUntil) {
     const exp = new Date(user.rankPushUntil).getTime();

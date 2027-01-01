@@ -7,7 +7,7 @@ import {
   requireAuth,
 } from './auth.js';
 import { getLiveKnownPlans, PlanDefinition } from './payments.js';
-import { getPassExamScope, getPassTierRank } from './lib/passAccess.js';
+import { getPassExamScope, getPassTierRank, shouldKeepHigherTier } from './lib/passAccess.js';
 
 const router = Router();
 
@@ -133,10 +133,16 @@ export async function recordDiscountPromoRedemption(params: {
       const existing = await tx.promoRedemption.findUnique({ where: { userId: params.userId } });
       if (existing) return;
 
-      await tx.promoCode.updateMany({
-        where: { id: params.promoCodeId, usedCount: { lt: 1000000 } },
+      const promo = await tx.promoCode.findUnique({ where: { id: params.promoCodeId } });
+      if (!promo || !promo.isActive || (promo.expiresAt && promo.expiresAt.getTime() <= Date.now())) {
+        return;
+      }
+
+      const incResult = await tx.promoCode.updateMany({
+        where: { id: params.promoCodeId, isActive: true, usedCount: { lt: promo.maxUses } },
         data: { usedCount: { increment: 1 } },
       });
+      if (incResult.count === 0) return;
 
       await tx.promoRedemption.create({
         data: {
@@ -358,6 +364,10 @@ router.patch('/admin/:id', requireAdmin, async (req: AuthenticatedRequest, res: 
 
     res.json({ success: true, promoCode: updated });
   } catch (err: any) {
+    if (err?.code === 'P2025') {
+      res.status(404).json({ error: 'Promo code not found.' });
+      return;
+    }
     console.error('Error updating promo code:', err);
     res.status(500).json({ error: err.message || 'Failed to update promo code.' });
   }
@@ -664,12 +674,7 @@ router.post('/redeem', requireAuth, async (req: AuthenticatedRequest, res: Respo
           dbUser.isSubscribed && dbUser.subscriptionUntil && new Date(dbUser.subscriptionUntil).getTime() > now
             ? new Date(dbUser.subscriptionUntil)
             : null;
-        const existingScope = getPassExamScope({ subscriptionTier: dbUser.subscriptionTier });
-        const promoScope = getPassExamScope({ subscriptionTier: plan.id });
-        const isDowngradeTier =
-          activeUntil &&
-          existingScope === promoScope &&
-          getPassTierRank(dbUser.subscriptionTier) > getPassTierRank(plan.id);
+        const isDowngradeTier = Boolean(activeUntil && shouldKeepHigherTier(dbUser.subscriptionTier, plan.id));
 
         grantedUntil =
           activeUntil && activeUntil.getTime() > promoExpiry.getTime() && isDowngradeTier ? activeUntil : promoExpiry;

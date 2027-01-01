@@ -25,6 +25,7 @@ import Navbar from '../components/Navbar';
 import { AdminReelsManager } from '../components/AdminReelsManager';
 import {
   fetchPyqReelsApi,
+  fetchTestRevisionNotesBlobUrlApi,
   getTestRevisionNotesUrl,
   trackReelEventApi,
 } from '../utils/api';
@@ -86,6 +87,7 @@ export default function PyqReelsPage() {
   const [hasMore, setHasMore] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(true);
   const [loadingMore, setLoadingMore] = useState<boolean>(false);
+  const [retryNonce, setRetryNonce] = useState<number>(0);
   const [error, setError] = useState<string | null>(null);
 
   const [activeIndex, setActiveIndex] = useState<number>(0);
@@ -168,7 +170,7 @@ export default function PyqReelsPage() {
     return () => {
       active = false;
     };
-  }, [selectedExam, deepVideoSlug, showStaffStudio]);
+  }, [selectedExam, deepVideoSlug, showStaffStudio, retryNonce]);
 
   // Load more pages as student scrolls near the end (§5)
   const loadNextPage = useCallback(async () => {
@@ -337,7 +339,7 @@ export default function PyqReelsPage() {
     navigate(getLinkedTestPath(reel));
   };
 
-  const handleOpenNotes = (reel: PyqReelItem) => {
+  const handleOpenNotes = async (reel: PyqReelItem) => {
     trackReelEventApi({
       eventType: 'reel_notes_click',
       reelId: reel.id,
@@ -356,7 +358,12 @@ export default function PyqReelsPage() {
       navigate(getLinkedTestPath(reel));
       return;
     }
-    window.open(getTestRevisionNotesUrl(t.id), '_blank', 'noopener,noreferrer');
+    try {
+      const { blobUrl } = await fetchTestRevisionNotesBlobUrlApi(t.id);
+      window.open(blobUrl, '_blank', 'noopener,noreferrer');
+    } catch {
+      window.open(getTestRevisionNotesUrl(t.id), '_blank', 'noopener,noreferrer');
+    }
   };
 
   const handleShareReel = async (reel: PyqReelItem) => {
@@ -449,7 +456,7 @@ export default function PyqReelsPage() {
             <div className="flex items-center gap-1.5 min-w-0">
               <button
                 type="button"
-                onClick={() => navigate(-1)}
+                onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/'))}
                 className="p-1.5 rounded-xl hover:bg-slate-100 text-slate-700 transition cursor-pointer shrink-0"
                 aria-label="Go back"
               >
@@ -535,7 +542,7 @@ export default function PyqReelsPage() {
               <p className="text-xs text-slate-500">{error}</p>
               <button
                 type="button"
-                onClick={() => setSelectedExam((cur) => cur)}
+                onClick={() => setRetryNonce((n) => n + 1)}
                 className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold cursor-pointer"
               >
                 Retry

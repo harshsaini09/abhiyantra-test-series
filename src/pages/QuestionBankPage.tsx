@@ -851,6 +851,7 @@ export default function QuestionBankPage() {
                 <option value="1">1-Mark Questions</option>
                 <option value="2">2-Mark Questions</option>
                 <option value="3">3-Mark Questions</option>
+                <option value="4">4-Mark Questions</option>
                 <option value="5">5-Mark Questions</option>
               </select>
 

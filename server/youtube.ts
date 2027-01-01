@@ -133,6 +133,7 @@ router.get('/auth-url', requireAdmin, async (req: AuthenticatedRequest, res: Res
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production' || req.secure,
       sameSite: 'lax',
+      path: '/',
       maxAge: 15 * 60 * 1000,
     });
 
@@ -195,7 +196,7 @@ router.get('/callback', async (req: Request, res: Response): Promise<void> => {
       res.redirect(`${origin}${returnTo}?yt_error=${encodeURIComponent('Invalid OAuth browser session. Please retry connecting from Admin settings.')}`);
       return;
     }
-    res.clearCookie(YOUTUBE_CSRF_COOKIE);
+    res.clearCookie(YOUTUBE_CSRF_COOKIE, { path: '/' });
 
     const parsedRedirectOrigin = (() => {
       try {

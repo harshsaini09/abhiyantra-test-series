@@ -103,7 +103,7 @@ export default function HomeHubPage() {
     {
       title: 'My Personal Tests',
       subtitle: 'Create & attempt your own private mock papers',
-      to: '/my-personal-tests',
+      to: '/report-cards?tab=personal-series',
       icon: <BookOpen className="w-4 h-4 text-indigo-600" />,
     },
     {

@@ -837,18 +837,8 @@ router.post('/save-personal', requireAuth, async (req: AuthenticatedRequest, res
       return;
     }
 
-    // Must have Complete Pro Pass or be Teacher/Admin
-    const isTeacherOrAdmin = isStaffUser(user);
-    const isProPassHolder = hasExamPassAccess(user, examCategory) && !isBoosterOnlyTier(user.subscriptionTier);
-
-    if (!isTeacherOrAdmin && !isProPassHolder) {
-      res.status(403).json({
-        error: 'Creating personal test series requires the Complete Pro Pass. Please upgrade your pass to unlock this feature.',
-      });
-      return;
-    }
-
     const { title, description, category = 'PERSONAL', examCategory = 'GATE', gatePaper, subject, testData } = req.body;
+    const isTeacherOrAdmin = isStaffUser(user);
     const requestedExamCategory = examCategory === 'JEE_MAINS' || examCategory === 'IIT_JAM' || examCategory === 'OTHER' ? examCategory : 'GATE';
     const enforcedExamCategory =
       !isTeacherOrAdmin && user.role === 'STUDENT' && user.targetExam
@@ -858,6 +848,16 @@ router.post('/save-personal', requireAuth, async (req: AuthenticatedRequest, res
           ? 'OTHER'
           : user.targetExam
         : requestedExamCategory;
+
+    // Must have Complete Pro Pass or be Teacher/Admin
+    const isProPassHolder = hasExamPassAccess(user, enforcedExamCategory) && !isBoosterOnlyTier(user.subscriptionTier);
+
+    if (!isTeacherOrAdmin && !isProPassHolder) {
+      res.status(403).json({
+        error: 'Creating personal test series requires the Complete Pro Pass. Please upgrade your pass to unlock this feature.',
+      });
+      return;
+    }
     const enforcedGatePaper =
       enforcedExamCategory === 'GATE'
         ? !isTeacherOrAdmin && user.role === 'STUDENT' && user.gateSubject
@@ -1007,7 +1007,14 @@ router.put('/:id', requireTeacherOrAdmin, async (req: AuthenticatedRequest, res:
     }
 
     const updateData: any = {};
-    if (title !== undefined) updateData.title = String(title).trim();
+    if (title !== undefined) {
+      const cleanTitle = String(title).trim();
+      if (!cleanTitle) {
+        res.status(400).json({ error: 'Test title cannot be empty.' });
+        return;
+      }
+      updateData.title = cleanTitle;
+    }
     if (description !== undefined) updateData.description = String(description).trim();
     if (category !== undefined) updateData.category = category;
     if (examCategory !== undefined) {
@@ -1060,6 +1067,10 @@ router.put('/:id', requireTeacherOrAdmin, async (req: AuthenticatedRequest, res:
     }
 
     if (Array.isArray(questions)) {
+      if (questions.length === 0) {
+        res.status(400).json({ error: 'Test must include at least one valid question.' });
+        return;
+      }
       const targetCategory = updateData.examCategory || test.examCategory;
       const defaultPerQMarks = targetCategory === 'JEE_MAINS' ? 4 : 1;
       const sanitizedUpdate = sanitizeTestData(
@@ -1213,7 +1224,10 @@ router.get('/:id/revision-notes', async (req: Request, res: Response): Promise<v
         isOfficial: true,
         isFree: true,
         examCategory: true,
+        gatePaper: true,
+        academicClass: true,
         category: true,
+        opensAt: true,
         revisionNote: true,
       },
     });
@@ -1221,6 +1235,35 @@ router.get('/:id/revision-notes', async (req: Request, res: Response): Promise<v
     if (!test || !test.revisionNote) {
       res.status(404).json({ error: 'Revision notes PDF not found for this test.' });
       return;
+    }
+
+    if (!isTeacherOrAdmin && test.opensAt && Date.now() < test.opensAt.getTime()) {
+      res.status(403).json({ error: 'Revision notes are locked until this scheduled test opens.' });
+      return;
+    }
+
+    if (!isTeacherOrAdmin && user && user.role === 'STUDENT') {
+      if (test.examCategory === 'OTHER') {
+        if (!user.academicClass || (test.academicClass && test.academicClass !== 'ALL' && test.academicClass !== user.academicClass)) {
+          res.status(403).json({ error: 'Access restricted for this class test.' });
+          return;
+        }
+      } else {
+        if (!user.targetExam || user.targetExam === 'OTHER' || user.targetExam === 'SKILLS' || test.examCategory !== user.targetExam) {
+          res.status(403).json({ error: 'Access restricted. Enrolled exam track does not match this test.' });
+          return;
+        }
+        if (user.targetExam === 'GATE' && test.examCategory === 'GATE') {
+          const studentPaper = user.gateSubject?.toUpperCase() || '';
+          const allowedForBranch =
+            Boolean(studentPaper) &&
+            (!test.gatePaper || test.gatePaper === studentPaper || test.gatePaper === 'ALL' || test.gatePaper === 'ENG_MATH');
+          if (!allowedForBranch) {
+            res.status(403).json({ error: 'Access restricted. Paper belongs to another GATE branch.' });
+            return;
+          }
+        }
+      }
     }
 
     if (!isTeacherOrAdmin) {
@@ -1231,6 +1274,10 @@ router.get('/:id/revision-notes', async (req: Request, res: Response): Promise<v
         : isOther || Boolean(test.isFree) || hasExamPassAccess(user, test.examCategory);
       if (!allowed) {
         res.status(403).json({ error: 'Pro Pass required to view these revision notes.' });
+        return;
+      }
+      if (!test.isFree && !isOther && test.category === 'FULL_MOCK' && isBoosterOnlyTier(user?.subscriptionTier)) {
+        res.status(403).json({ error: 'Full Mock revision notes require Complete Pro Pass.' });
         return;
       }
     }

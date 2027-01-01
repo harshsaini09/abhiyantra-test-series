@@ -175,8 +175,14 @@ export default function LandingPage() {
               Browse Test Series
             </button>
             <button
-              onClick={() => navigate('/my-personal-tests')}
-              onMouseEnter={() => prefetchRouteChunk('/my-personal-tests')}
+              onClick={() => {
+                const isStaff =
+                  user?.role === 'ADMIN' ||
+                  user?.role === 'TEACHER' ||
+                  ['harshsaini0912@gmail.com', 'harshsaini0912@gmail'].includes(user?.email?.toLowerCase() || '');
+                navigate(isStaff ? '/my-personal-tests' : '/report-cards?tab=personal-series');
+              }}
+              onMouseEnter={() => prefetchRouteChunk('/report-cards')}
               className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 bg-slate-800 hover:bg-slate-700 text-white text-sm font-bold rounded-xl border border-slate-600 transition-all cursor-pointer"
             >
               <Database className="w-4 h-4 text-indigo-400" />

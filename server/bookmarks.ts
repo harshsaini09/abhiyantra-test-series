@@ -26,7 +26,7 @@ router.get('/', async (req: AuthenticatedRequest, res: Response): Promise<void> 
     }
 
     const dbUser = await prisma.user.findUnique({
-      where: { email: user.email },
+      where: { id: user.id },
       select: { id: true },
     });
 
@@ -80,10 +80,15 @@ router.post('/toggle', async (req: AuthenticatedRequest, res: Response): Promise
       return;
     }
 
+    if (user.isPreview) {
+      res.json({ success: true, bookmarked: true, preview: true });
+      return;
+    }
+
     // Ensure User exists
     let dbUserId = user.id;
     const existingUser = await prisma.user.findUnique({
-      where: { email: user.email },
+      where: { id: user.id },
     });
     if (!existingUser) {
       const createdUser = await prisma.user.create({
@@ -175,10 +180,10 @@ router.patch('/:id', async (req: AuthenticatedRequest, res: Response): Promise<v
 
     const bookmark = await prisma.bookmark.findUnique({
       where: { id },
-      include: { user: { select: { email: true } } },
+      include: { user: { select: { id: true, email: true } } },
     });
 
-    if (!bookmark || bookmark.user.email !== user.email) {
+    if (!bookmark || bookmark.userId !== user.id) {
       res.status(404).json({ error: 'Bookmark not found or unauthorized.' });
       return;
     }

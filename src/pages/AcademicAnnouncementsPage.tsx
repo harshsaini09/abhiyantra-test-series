@@ -264,7 +264,8 @@ export default function AcademicAnnouncementsPage() {
   }, [allOfficialTests, targetTrack]);
 
   const studentTrackPills = useMemo(() => {
-    if (!user || isTeacherOrAdmin) return TARGET_TRACK_OPTIONS;
+    if (isTeacherOrAdmin) return TARGET_TRACK_OPTIONS;
+    if (!user) return TARGET_TRACK_OPTIONS.filter((t) => t.code === 'BOARDS');
     const pills: Array<{ code: AnnouncementTrack; label: string; pillClass: string }> = [];
     if (user.targetExam === 'GATE') {
       pills.push({ code: 'GATE', label: user.gateSubject ? `GATE ${user.gateSubject}` : 'GATE', pillClass: 'bg-indigo-100 text-indigo-800 border-indigo-200' });

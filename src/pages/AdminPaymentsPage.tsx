@@ -69,7 +69,7 @@ function syncBadgePrefix(currentBadge: string, newPct: number): string {
 export const AdminPaymentsPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
 
   const tabParam = (searchParams.get('tab') || '').toLowerCase();
   const [activeTab, setActiveTab] = useState<'PAYMENTS' | 'PRICING' | 'USERS' | 'CAMPAIGNS' | 'PROMO'>(
@@ -241,12 +241,12 @@ export const AdminPaymentsPage: React.FC = () => {
   }, [isMasterAdmin, activeTab]);
 
   const handlePlanMrpChange = (planId: string, rawVal: string) => {
-    const mrp = Math.max(1, Math.min(1000000, Math.round(Number(rawVal) || 0)));
+    const mrp = rawVal === '' ? 0 : Math.max(0, Math.min(1000000, Math.round(Number(rawVal) || 0)));
     setPlanDrafts((prev) => {
       const cur = prev[planId];
       if (!cur) return prev;
-      const safePrice = Math.min(cur.price, mrp);
-      const pct = mrp > 0 ? Math.max(0, Math.min(99, Math.round(((mrp - safePrice) / mrp) * 100))) : 0;
+      const safePrice = mrp > 0 ? Math.min(cur.price, mrp) : cur.price;
+      const pct = mrp > 0 ? Math.max(0, Math.min(99, Math.round(((mrp - safePrice) / mrp) * 100))) : cur.discountPercent;
       return {
         ...prev,
         [planId]: {
@@ -261,11 +261,11 @@ export const AdminPaymentsPage: React.FC = () => {
   };
 
   const handlePlanDiscountChange = (planId: string, rawVal: string) => {
-    const pct = Math.max(0, Math.min(99, Math.round(Number(rawVal) || 0)));
+    const pct = rawVal === '' ? 0 : Math.max(0, Math.min(99, Math.round(Number(rawVal) || 0)));
     setPlanDrafts((prev) => {
       const cur = prev[planId];
       if (!cur) return prev;
-      const computedPrice = Math.max(1, Math.min(cur.originalPrice, Math.round((cur.originalPrice * (100 - pct)) / 100)));
+      const computedPrice = Math.max(1, Math.min(cur.originalPrice || 1, Math.round(((cur.originalPrice || 1) * (100 - pct)) / 100)));
       return {
         ...prev,
         [planId]: {
@@ -279,7 +279,7 @@ export const AdminPaymentsPage: React.FC = () => {
   };
 
   const handlePlanPriceChange = (planId: string, rawVal: string) => {
-    const numeric = Math.max(1, Math.round(Number(rawVal) || 0));
+    const numeric = rawVal === '' ? 0 : Math.max(0, Math.round(Number(rawVal) || 0));
     setPlanDrafts((prev) => {
       const cur = prev[planId];
       if (!cur) return prev;
@@ -512,6 +512,17 @@ export const AdminPaymentsPage: React.FC = () => {
     }
     return Array.from(map.values()).sort((a, b) => b.revenue - a.revenue || b.purchases - a.purchases || b.signups - a.signups);
   }, [usersList, payments]);
+
+  if (authLoading) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+        <div className="flex items-center gap-2 text-sm font-semibold text-slate-500">
+          <Loader2 className="w-5 h-5 animate-spin text-indigo-600" />
+          <span>Checking administrator access...</span>
+        </div>
+      </div>
+    );
+  }
 
   if (!isMasterAdmin) {
     return (
@@ -923,15 +934,25 @@ export const AdminPaymentsPage: React.FC = () => {
                               type="number"
                               min={1}
                               max={3650}
-                              value={draft.durationDays}
+                              value={draft.durationDays || ''}
                               onChange={(e) =>
                                 setPlanDrafts((prev) => ({
                                   ...prev,
                                   [plan.id]: {
                                     ...draft,
-                                    durationDays: Math.max(1, Math.min(3650, Math.round(Number(e.target.value) || 365))),
+                                    durationDays:
+                                      e.target.value === ''
+                                        ? 0
+                                        : Math.max(0, Math.min(3650, Math.round(Number(e.target.value) || 0))),
                                   },
                                 }))
+                              }
+                              onBlur={() =>
+                                setPlanDrafts((prev) => {
+                                  const cur = prev[plan.id];
+                                  if (!cur || cur.durationDays >= 1) return prev;
+                                  return { ...prev, [plan.id]: { ...cur, durationDays: 365 } };
+                                })
                               }
                               className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-800 focus:outline-none focus:border-amber-500"
                             />
@@ -1141,7 +1162,7 @@ export const AdminPaymentsPage: React.FC = () => {
 
                             {/* Plan & Amount */}
                             <td className="py-3.5 px-4">
-                              <p className="font-bold text-slate-900">₹{p.amount.toFixed(2)}</p>
+                              <p className="font-bold text-slate-900">₹{Number(p.amount ?? 0).toFixed(2)}</p>
                               <p className="text-[11px] text-slate-500 truncate max-w-[150px]">{p.planName}</p>
                             </td>
 
@@ -1784,9 +1805,9 @@ export const AdminPaymentsPage: React.FC = () => {
                           if (!promoSearchTerm.trim()) return true;
                           const q = promoSearchTerm.trim().toLowerCase();
                           return (
-                            r.user.name.toLowerCase().includes(q) ||
-                            r.user.email.toLowerCase().includes(q) ||
-                            r.promoCode.code.toLowerCase().includes(q)
+                            (r.user?.name || '').toLowerCase().includes(q) ||
+                            (r.user?.email || '').toLowerCase().includes(q) ||
+                            (r.promoCode?.code || '').toLowerCase().includes(q)
                           );
                         })
                         .map((r) => {

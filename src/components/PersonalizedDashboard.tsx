@@ -1081,14 +1081,27 @@ export const PersonalizedDashboard: React.FC = () => {
             <NearMissNudges
               gamification={data.gamification}
               leaderboard={leaderboardState}
-              quickPracticePath={tracks.includes('COMPETITIVE') ? '/test-series' : '/academics/test-series'}
+              quickPracticePath={
+                tracks.includes('COMPETITIVE')
+                  ? '/test-series'
+                  : tracks.includes('BOARDS')
+                  ? '/academics/test-series'
+                  : '/skills/playground'
+              }
             />
             <GamificationStrip
               summary={data.gamification}
-              quickPracticePath={tracks.includes('COMPETITIVE') ? '/test-series' : '/academics/test-series'}
+              quickPracticePath={
+                tracks.includes('COMPETITIVE')
+                  ? '/test-series'
+                  : tracks.includes('BOARDS')
+                  ? '/academics/test-series'
+                  : '/skills/playground'
+              }
               onUpdated={(next) => setData((prev) => (prev ? { ...prev, gamification: next } : prev))}
             />
-            <CountdownAndLeaderboard
+            {(shouldShowComp || shouldShowBoards) && (
+              <CountdownAndLeaderboard
               countdownSyllabus={data.countdownSyllabus}
               academicClass={data.academicClass}
               examCategory={
@@ -1126,6 +1139,7 @@ export const PersonalizedDashboard: React.FC = () => {
               ]}
               onLeaderboardLoaded={setLeaderboardState}
             />
+            )}
           </div>
         )}
 
@@ -1581,19 +1595,24 @@ export const PersonalizedDashboard: React.FC = () => {
                   ? data.competitive!.announcements
                   : (data.competitive!.scheduledTests || []).map((t) => {
                       const istKey = getIstDateKey(t.opensAt);
-                      const opensTime = new Date(t.opensAt).toLocaleString('en-IN', {
-                        timeZone: 'Asia/Kolkata',
-                        hour: 'numeric',
-                        minute: '2-digit',
-                        hour12: true,
-                      });
+                      const parsedOpens = new Date(t.opensAt);
+                      const opensTime = !Number.isNaN(parsedOpens.getTime())
+                        ? parsedOpens.toLocaleString('en-IN', {
+                            timeZone: 'Asia/Kolkata',
+                            hour: 'numeric',
+                            minute: '2-digit',
+                            hour12: true,
+                          })
+                        : null;
                       return {
                         id: t.id,
                         title: t.title,
                         description: `${t.subject || t.examCategory} • ${t.totalQuestions} Qs • ${t.durationMinutes} mins • ${t.totalMarks} Marks`,
                         targetClass: 'ALL',
                         scheduledDate: istKey ? `${istKey}T00:00:00.000Z` : t.opensAt,
-                        timeSlot: `Opens ${opensTime} IST • ${t.durationMinutes} mins • ${t.totalMarks} Marks`,
+                        timeSlot: opensTime
+                          ? `Opens ${opensTime} IST • ${t.durationMinutes} mins • ${t.totalMarks} Marks`
+                          : `${t.durationMinutes} mins • ${t.totalMarks} Marks`,
                         linkedTest: {
                           id: t.id,
                           totalMarks: t.totalMarks,

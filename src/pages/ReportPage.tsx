@@ -572,7 +572,7 @@ export default function ReportPage() {
                   rankPrediction={pred}
                   gamificationDelta={savedReportCard?.gamificationDelta}
                   onRetryMistakes={mistakeQuestions.length > 0 ? handleRetryMistakes : undefined}
-                  onNextTest={() => navigate(isAcademics ? '/academics/tests' : '/test-series')}
+                  onNextTest={() => navigate(isAcademics ? '/academics/test-series' : '/test-series')}
                   nextTestLabel={isAcademics ? 'Next Test' : 'Browse Next Test'}
                 />
               )}

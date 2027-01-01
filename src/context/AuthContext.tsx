@@ -124,10 +124,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [user?.id, user?.targetExam, user?.gateSubject]);
 
   const setTargetExam = async (exam: TargetExamTrack, gateSubject?: string | null) => {
+    if (isStudentPreview) {
+      throw new Error('Exit Student View before modifying account settings.');
+    }
     const isStaff = user?.role === 'ADMIN' || user?.role === 'TEACHER';
     const isCompetitiveSwitch =
       user &&
       !isStaff &&
+      user.hasCompletedTrackOnboarding &&
       (user.targetExam === 'GATE' || user.targetExam === 'JEE_MAINS' || user.targetExam === 'IIT_JAM') &&
       user.targetExam !== exam;
     if (isCompetitiveSwitch) {
@@ -156,9 +160,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         prev
           ? {
               ...prev,
-              targetExam: (saved.targetExam as TargetExamTrack) || exam,
-              gateSubject: saved.gateSubject ?? null,
-              academicClass: saved.academicClass ?? prev.academicClass ?? null,
+              targetExam: (saved.targetExam !== undefined ? (saved.targetExam as TargetExamTrack) : prev.targetExam) || exam,
+              gateSubject: saved.gateSubject !== undefined ? saved.gateSubject : null,
+              academicClass: saved.academicClass !== undefined ? saved.academicClass : (prev.academicClass ?? null),
               hasCompletedTrackOnboarding: Boolean(saved.hasCompletedTrackOnboarding ?? true),
             }
           : null
@@ -172,6 +176,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     academicClass?: AcademicClassCode | null;
     includeSkills?: boolean;
   }) => {
+    if (isStudentPreview) {
+      throw new Error('Exit Student View before modifying onboarding settings.');
+    }
     const saved = await saveStudentOnboardingApi(payload);
     if (saved.targetExam) {
       setTargetExamState(saved.targetExam as TargetExamTrack);
@@ -189,9 +196,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       prev
         ? {
             ...prev,
-            targetExam: (saved.targetExam as TargetExamTrack) ?? prev.targetExam ?? null,
-            gateSubject: saved.gateSubject ?? prev.gateSubject ?? null,
-            academicClass: saved.academicClass ?? prev.academicClass ?? null,
+            targetExam: saved.targetExam !== undefined ? (saved.targetExam as TargetExamTrack | null) : (prev.targetExam ?? null),
+            gateSubject: saved.gateSubject !== undefined ? saved.gateSubject : (prev.gateSubject ?? null),
+            academicClass: saved.academicClass !== undefined ? saved.academicClass : (prev.academicClass ?? null),
             hasCompletedTrackOnboarding: Boolean(saved.hasCompletedTrackOnboarding ?? true),
           }
         : null
@@ -225,7 +232,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (user && pendingResults) {
       saveReportCardApi(pendingResults)
         .then(() => {
-          sessionStorage.removeItem(PENDING_RESULTS_KEY);
+          try {
+            sessionStorage.removeItem(PENDING_RESULTS_KEY);
+          } catch {}
           setPendingResults(null);
         })
         .catch((err) => {
@@ -258,9 +267,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Auto-save pending test first (before setUser triggers effect) to prevent duplicate saves
       if (pendingResults) {
         const snapshot = pendingResults;
-        clearPendingResults();
         try {
           await saveReportCardApi(snapshot);
+          clearPendingResults();
         } catch (e) {
           console.error('Auto-save error during login:', e);
         }
@@ -385,6 +394,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const updateProfile = async (payload: { name?: string; avatarUrl?: string | null }): Promise<UserProfile> => {
+    if (isStudentPreview) {
+      throw new Error('Exit Student View before modifying profile settings.');
+    }
     const res = await updateUserProfileApi(payload);
     setUser(res.user);
     return res.user;
@@ -395,6 +407,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     gateSubject?: string | null;
     academicClass?: AcademicClassCode | 'NONE' | null;
   }): Promise<UserProfile> => {
+    if (isStudentPreview) {
+      throw new Error('Exit Student View before modifying study settings.');
+    }
     const res = await updateStudySettingsApi(payload);
     clearUserScopedCaches();
     setUser(res.user);
@@ -417,9 +432,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             : null
           : user?.gateSubject || gateSubjectState,
         academicClass: isStudentPreview
-          ? studentPreview.exam === 'OTHER'
-            ? studentPreview.academicClass
-            : null
+          ? (effectiveUser?.academicClass ?? null)
           : user?.academicClass || null,
         setTargetExam,
         saveOnboarding,

@@ -686,7 +686,7 @@ export default function JamLecturesPage() {
                       onChange={(e) => setNewIsFree(!e.target.checked)}
                       className="rounded border-slate-300 text-violet-600 focus:ring-violet-500"
                     />
-                    <span>Requires ₹299 IIT JAM Lectures + Tests Combo (Uncheck = Free for all IIT JAM students)</span>
+                    <span>Requires ₹{jamComboLivePrice} IIT JAM Lectures + Tests Combo (Uncheck = Free for all IIT JAM students)</span>
                   </label>
                 </div>
                 <div className="md:col-span-2">
@@ -736,7 +736,7 @@ export default function JamLecturesPage() {
                           onChange={(e) => setEditIsFree(!e.target.checked)}
                           className="rounded border-slate-300 text-violet-600 focus:ring-violet-500"
                         />
-                        <span>Lock behind ₹299 Combo Pass</span>
+                        <span>Lock behind ₹{jamComboLivePrice} Combo Pass</span>
                       </label>
                       <label className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 cursor-pointer">
                         <input
@@ -1288,7 +1288,7 @@ export default function JamLecturesPage() {
                             <span className="text-[11px] font-black text-emerald-700">Free</span>
                           ) : (
                             <span className="px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-black">
-                              ₹299 Combo Pass
+                              ₹{jamComboLivePrice} Combo Pass
                             </span>
                           )}
                         </div>

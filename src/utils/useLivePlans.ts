@@ -133,7 +133,20 @@ export function useLivePlanCatalog() {
         popular: live.popular,
       };
     }
-    return live || fallback || DEFAULT_PLAN_MAP[planId];
+    return (
+      live ||
+      fallback ||
+      DEFAULT_PLAN_MAP[planId] || {
+        id: planId,
+        name: planId,
+        price: 299,
+        originalPrice: 999,
+        discountBadge: '70% OFF',
+        durationDays: 365,
+        popular: false,
+        features: [],
+      }
+    );
   };
 
   return { planMap, getPlan };

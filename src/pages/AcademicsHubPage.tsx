@@ -32,7 +32,9 @@ export default function AcademicsHubPage() {
   const [courses, setCourses] = useState<CourseSummary[]>(() => getCachedCourses('SCHOOL_COLLEGE') || []);
   const [loading, setLoading] = useState(() => !(getCachedCourses('SCHOOL_COLLEGE')?.length));
   const [announcements, setAnnouncements] = useState<AcademicAnnouncementItem[]>(() =>
-    filterTodayAndUpcomingAnnouncements(getCachedAnnouncements() || []).slice(0, 3)
+    filterTodayAndUpcomingAnnouncements(getCachedAnnouncements() || [])
+      .filter((a) => !a.targetTrack || a.targetTrack === 'BOARDS' || a.targetTrack === 'ALL')
+      .slice(0, 3)
   );
 
   useEffect(() => {
@@ -48,7 +50,7 @@ export default function AcademicsHubPage() {
         if (active) setLoading(false);
       });
 
-    fetchAnnouncementsApi({ upcomingOnly: true, limit: 3 })
+    fetchAnnouncementsApi({ upcomingOnly: true, targetTrack: 'BOARDS', limit: 3 })
       .then((list) => {
         if (active) setAnnouncements(filterTodayAndUpcomingAnnouncements(list).slice(0, 3));
       })

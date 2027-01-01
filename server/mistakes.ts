@@ -33,7 +33,7 @@ router.get('/', async (req: AuthenticatedRequest, res: Response): Promise<void> 
     );
 
     const dbUser = await prisma.user.findUnique({
-      where: isStaffInspector ? { id: studentId } : { email: user.email },
+      where: isStaffInspector ? { id: studentId } : { id: user.id },
       select: { id: true },
     });
 

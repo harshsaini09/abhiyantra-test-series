@@ -310,8 +310,8 @@ export async function ingestQuestions(data: IngestTestInput): Promise<IngestResu
       contentHash,
       optionsJson: q.options ? JSON.stringify(q.options) : null,
       answerJson: q.answer !== undefined ? JSON.stringify(q.answer) : '0',
-      imageUrl: q.imageUrl || null,
-      solutionImageUrl: q.solutionImageUrl || null,
+      imageUrl: typeof q.imageUrl === 'string' && /^https?:\/\//i.test(q.imageUrl.trim()) ? q.imageUrl.trim().slice(0, 1000) : null,
+      solutionImageUrl: typeof q.solutionImageUrl === 'string' && /^https?:\/\//i.test(q.solutionImageUrl.trim()) ? q.solutionImageUrl.trim().slice(0, 1000) : null,
     });
   }
 
@@ -345,31 +345,46 @@ export async function ingestQuestions(data: IngestTestInput): Promise<IngestResu
       const isCommonSub = ['General Aptitude', 'Engineering Mathematics'].some(c => p.subjectName.toLowerCase().includes(c.toLowerCase()));
       const qGatePaper = isCommonSub ? null : (paperCode || (examCat === 'GATE' ? inferGatePaperFromSubject(p.subjectName) : null));
 
-      const created = await prisma.question.create({
-        data: {
-          contentHash: p.contentHash,
-          subjectId,
-          topicId,
-          type: p.qType,
-          marks: p.qMarks,
-          difficulty: p.difficulty,
-          questionText: p.rawQuestionText,
-          optionsJson: p.optionsJson,
-          answerJson: p.answerJson,
-          solution: p.solutionText,
-          imageUrl: p.imageUrl,
-          solutionImageUrl: p.solutionImageUrl,
-          sourceTestTitle: testTitle,
-          gatePaper: qGatePaper,
-          isArchived: false,
-        },
-        select: { id: true },
-      });
-
-      newInserted++;
-      insertedIds.push(created.id);
-      // Mark as existing in current batch to prevent intra-batch duplicates
-      existingMap.set(p.contentHash, { id: created.id, contentHash: p.contentHash, isArchived: false });
+      try {
+        const created = await prisma.question.create({
+          data: {
+            contentHash: p.contentHash,
+            subjectId,
+            topicId,
+            type: p.qType,
+            marks: p.qMarks,
+            difficulty: p.difficulty,
+            questionText: p.rawQuestionText,
+            optionsJson: p.optionsJson,
+            answerJson: p.answerJson,
+            solution: p.solutionText,
+            imageUrl: p.imageUrl,
+            solutionImageUrl: p.solutionImageUrl,
+            sourceTestTitle: testTitle,
+            gatePaper: qGatePaper,
+            isArchived: false,
+          },
+          select: { id: true },
+        });
+        newInserted++;
+        insertedIds.push(created.id);
+        existingMap.set(p.contentHash, { id: created.id, contentHash: p.contentHash, isArchived: false });
+      } catch (createErr: any) {
+        if (createErr?.code === 'P2002') {
+          const raced = await prisma.question.findUnique({
+            where: { contentHash: p.contentHash },
+            select: { id: true, isArchived: true },
+          });
+          if (raced) {
+            duplicatesSkipped++;
+            if (raced.isArchived) unarchiveIds.push(raced.id);
+            insertedIds.push(raced.id);
+            existingMap.set(p.contentHash, { id: raced.id, contentHash: p.contentHash, isArchived: raced.isArchived });
+            continue;
+          }
+        }
+        throw createErr;
+      }
     }
   }
 

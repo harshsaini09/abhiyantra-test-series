@@ -531,7 +531,7 @@ export default function CustomTestBuilderPage() {
         throw new Error('Please configure at least 1 rule with question count greater than 0.');
       }
       const generated = await generateCustomTest({
-        title: testTitle.trim() || `Abhiyantra ${effectiveExam === 'JEE_MAINS' ? 'JEE Mains' : 'GATE'} Mock Test`,
+        title: testTitle.trim() || `Abhiyantra ${effectiveExam === 'JEE_MAINS' ? 'JEE Mains' : effectiveExam === 'IIT_JAM' ? 'IIT JAM' : 'GATE'} Mock Test`,
         description: testDesc.trim(),
         examCategory: effectiveExam,
         gatePaper: effectiveExam === 'GATE' && !isTeacherOrAdmin ? user?.gateSubject || undefined : undefined,
@@ -1097,6 +1097,73 @@ export default function CustomTestBuilderPage() {
                       </div>
                     </div>
                   </div>
+                ) : selectedExam === 'IIT_JAM' ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5">
+                      <div className="flex justify-between items-center text-xs">
+                        <span className="font-bold text-slate-800">Sec A: MCQ (1-Mark)</span>
+                        <span className="font-mono text-violet-700 font-bold">10 Qs (10 Marks)</span>
+                      </div>
+                      <div className="flex justify-between items-center text-[11px] text-slate-500">
+                        <span>Available: {jamMcq1m.length} Qs</span>
+                        <span className={jamMcq1m.length >= 10 ? 'text-emerald-600 font-bold' : 'text-amber-600 font-bold'}>
+                          {jamMcq1m.length >= 10 ? '✓ Ready' : `${10 - jamMcq1m.length} short`}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5">
+                      <div className="flex justify-between items-center text-xs">
+                        <span className="font-bold text-slate-800">Sec A: MCQ (2-Mark)</span>
+                        <span className="font-mono text-violet-700 font-bold">20 Qs (40 Marks)</span>
+                      </div>
+                      <div className="flex justify-between items-center text-[11px] text-slate-500">
+                        <span>Available: {jamMcq2m.length} Qs</span>
+                        <span className={jamMcq2m.length >= 20 ? 'text-emerald-600 font-bold' : 'text-amber-600 font-bold'}>
+                          {jamMcq2m.length >= 20 ? '✓ Ready' : `${20 - jamMcq2m.length} short`}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5">
+                      <div className="flex justify-between items-center text-xs">
+                        <span className="font-bold text-slate-800">Sec B: MSQ (2-Mark)</span>
+                        <span className="font-mono text-violet-700 font-bold">10 Qs (20 Marks)</span>
+                      </div>
+                      <div className="flex justify-between items-center text-[11px] text-slate-500">
+                        <span>Available: {jamMsq2m.length} Qs</span>
+                        <span className={jamMsq2m.length >= 10 ? 'text-emerald-600 font-bold' : 'text-amber-600 font-bold'}>
+                          {jamMsq2m.length >= 10 ? '✓ Ready' : `${10 - jamMsq2m.length} short`}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5">
+                      <div className="flex justify-between items-center text-xs">
+                        <span className="font-bold text-slate-800">Sec C: NAT (1-Mark)</span>
+                        <span className="font-mono text-violet-700 font-bold">10 Qs (10 Marks)</span>
+                      </div>
+                      <div className="flex justify-between items-center text-[11px] text-slate-500">
+                        <span>Available: {jamNat1m.length} Qs</span>
+                        <span className={jamNat1m.length >= 10 ? 'text-emerald-600 font-bold' : 'text-amber-600 font-bold'}>
+                          {jamNat1m.length >= 10 ? '✓ Ready' : `${10 - jamNat1m.length} short`}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5">
+                      <div className="flex justify-between items-center text-xs">
+                        <span className="font-bold text-slate-800">Sec C: NAT (2-Mark)</span>
+                        <span className="font-mono text-violet-700 font-bold">10 Qs (20 Marks)</span>
+                      </div>
+                      <div className="flex justify-between items-center text-[11px] text-slate-500">
+                        <span>Available: {jamNat2m.length} Qs</span>
+                        <span className={jamNat2m.length >= 10 ? 'text-emerald-600 font-bold' : 'text-amber-600 font-bold'}>
+                          {jamNat2m.length >= 10 ? '✓ Ready' : `${10 - jamNat2m.length} short`}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {/* Bucket 1: GA 1-Mark */}
@@ -1167,7 +1234,7 @@ export default function CustomTestBuilderPage() {
                   </div>
                   <p className="leading-relaxed">
                     Your Question Bank currently has <strong>{totalMockAvailable}</strong> matching questions (
-                    {selectedExam === 'JEE_MAINS' ? 75 : 65} needed for full paper). You can generate a{' '}
+                    {selectedExam === 'JEE_MAINS' ? 75 : selectedExam === 'IIT_JAM' ? 60 : 65} needed for full paper). You can generate a{' '}
                     <strong>Best-Available Mock Test</strong> with all available questions, or add more questions in the Question Bank.
                   </p>
                 </div>
@@ -1412,7 +1479,13 @@ export default function CustomTestBuilderPage() {
                     <span>
                       {builderMode === 'full-mock'
                         ? isFullAvailable
-                          ? `Launch Official ${effectiveExam === 'JEE_MAINS' ? 'JEE Mains Full Mock (75 Qs)' : 'GATE Full Mock (65 Qs)'} →`
+                          ? `Launch Official ${
+                              effectiveExam === 'JEE_MAINS'
+                                ? 'JEE Mains Full Mock (75 Qs)'
+                                : effectiveExam === 'IIT_JAM'
+                                ? 'IIT JAM Full Mock (60 Qs)'
+                                : 'GATE Full Mock (65 Qs)'
+                            } →`
                           : 'Generate Best-Available Mock →'
                         : 'Launch Test Directly →'}
                     </span>
@@ -1460,7 +1533,7 @@ export default function CustomTestBuilderPage() {
                   <p className="font-bold">Test saved to your personal vault!</p>
                   <button
                     type="button"
-                    onClick={() => navigate('/report-cards?tab=personal-series')}
+                    onClick={() => navigate(isTeacherOrAdmin ? '/my-personal-tests' : '/report-cards?tab=personal-series')}
                     className="text-[11px] text-indigo-700 underline font-semibold hover:text-indigo-900 cursor-pointer"
                   >
                     View in My Personal Test Series →

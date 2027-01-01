@@ -118,11 +118,11 @@ export default function SkillCoursesPage() {
 
   const loadCourses = async () => {
     try {
-      if (courses.length === 0) setLoading(true);
+      setLoading(true);
       const list = await fetchCoursesApi('SKILL', isTeacherOrAdmin);
-      setCourses(list);
+      setCourses(isTeacherOrAdmin ? list : list.filter((c) => c.isPublished !== false));
     } catch {
-      if (courses.length === 0) setCourses([]);
+      setCourses([]);
     } finally {
       setLoading(false);
     }
@@ -891,14 +891,17 @@ export default function SkillCoursesPage() {
                                         lectureDescription={draft.description}
                                         channelConnected={ytConnected}
                                         onUploaded={(ytUrl, _vidId, detectedDur) =>
-                                          setEditingLessons((prev) => ({
-                                            ...prev,
-                                            [lesson.id]: {
-                                              ...draft,
-                                              youtubeUrl: ytUrl,
-                                              durationLabel: draft.durationLabel || detectedDur || '',
-                                            },
-                                          }))
+                                          setEditingLessons((prev) => {
+                                            const latest = prev[lesson.id] || draft;
+                                            return {
+                                              ...prev,
+                                              [lesson.id]: {
+                                                ...latest,
+                                                youtubeUrl: ytUrl,
+                                                durationLabel: latest.durationLabel || detectedDur || '',
+                                              },
+                                            };
+                                          })
                                         }
                                       />
                                     </div>
@@ -975,14 +978,17 @@ export default function SkillCoursesPage() {
                               lectureDescription={lf.description}
                               channelConnected={ytConnected}
                               onUploaded={(ytUrl, _vidId, detectedDur) =>
-                                setLessonForms((p) => ({
-                                  ...p,
-                                  [mod.id]: {
-                                    ...lf,
-                                    youtubeUrl: ytUrl,
-                                    durationLabel: lf.durationLabel || detectedDur || '',
-                                  },
-                                }))
+                                setLessonForms((p) => {
+                                  const latest = p[mod.id] || lf;
+                                  return {
+                                    ...p,
+                                    [mod.id]: {
+                                      ...latest,
+                                      youtubeUrl: ytUrl,
+                                      durationLabel: latest.durationLabel || detectedDur || '',
+                                    },
+                                  };
+                                })
                               }
                             />
                           </div>

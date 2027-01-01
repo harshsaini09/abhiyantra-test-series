@@ -175,7 +175,7 @@ export default function CourseWorkspacePage() {
     return () => {
       mounted = false;
     };
-  }, [slug, projectId, user?.id]);
+  }, [slug, projectId, user?.id, isAcademicsCourse, isJamRoute]);
 
   const isStaff =
     user?.role === 'ADMIN' ||
@@ -431,6 +431,13 @@ export default function CourseWorkspacePage() {
           <div className="bg-white rounded-2xl border border-slate-200 p-12 flex items-center justify-center gap-2 text-sm text-slate-500">
             <Loader2 className="w-5 h-5 animate-spin text-emerald-600" />
             <span>Loading coding environment...</span>
+          </div>
+        ) : isCourseMode && course && !activeLesson ? (
+          <div className="bg-white rounded-2xl border border-slate-200 p-8 sm:p-10 text-center space-y-3 shadow-xs">
+            <h2 className="text-lg font-black text-slate-900">{course.title}</h2>
+            <p className="text-xs sm:text-sm text-slate-500 max-w-md mx-auto">
+              Lectures &amp; lessons for this course are being added soon. Please check back shortly.
+            </p>
           </div>
         ) : isCourseMode && course && activeLesson ? (
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
@@ -840,40 +847,47 @@ export default function CourseWorkspacePage() {
       <PaymentModal
         isOpen={showCoursePaymentModal}
         onClose={() => setShowCoursePaymentModal(false)}
-        selectedPlan={getPlan(
-          isJamCourse ? 'jam-lectures-combo-pass' : 'skill-python-basic',
-          isJamCourse
-            ? {
-                id: 'jam-lectures-combo-pass',
-                name: 'IIT JAM Complete Combo — Video Lectures + Test Series',
-                price: 299,
-                originalPrice: 1499,
-                discountBadge: '80% OFF - Lectures + Tests',
-                durationDays: 365,
-                popular: true,
-                features: [
-                  'All IIT JAM Video Lectures (Live & Upcoming Modules)',
-                  'All Authentic IIT JAM CBT Mock Tests (MCQ + MSQ + NAT)',
-                  'Linked Topic Practice Tests & Mistake Notebook',
-                  '1 Full Year Unlimited Access',
-                ],
-              }
-            : {
-                id: 'skill-python-basic',
-                name: `${course?.title || 'Python Basic'} — Skill Course & Coding Lab`,
-                price: 299,
-                originalPrice: 999,
-                discountBadge: '70% OFF - Skill Special',
-                durationDays: 365,
-                popular: true,
-                features: [
-                  'Full Python Basic Video Lectures & Guided Modules',
-                  'In-Browser Python IDE & Cloud Project Sync',
-                  'Interactive Lesson Quizzes & Starter Notebooks',
-                  '1 Full Year Unlimited Access',
-                ],
-              }
-        )}
+        selectedPlan={(() => {
+          if (isJamCourse) {
+            return getPlan('jam-lectures-combo-pass', {
+              id: 'jam-lectures-combo-pass',
+              name: 'IIT JAM Complete Combo — Video Lectures + Test Series',
+              price: 299,
+              originalPrice: 1499,
+              discountBadge: '80% OFF - Lectures + Tests',
+              durationDays: 365,
+              popular: true,
+              features: [
+                'All IIT JAM Video Lectures (Live & Upcoming Modules)',
+                'All Authentic IIT JAM CBT Mock Tests (MCQ + MSQ + NAT)',
+                'Linked Topic Practice Tests & Mistake Notebook',
+                '1 Full Year Unlimited Access',
+              ],
+            });
+          }
+          const dynamicSkillPlanId = course?.slug ? `skill-${course.slug}` : 'skill-python-basic';
+          const resolvedSkillPlanId =
+            course?.track === 'SCHOOL_COLLEGE'
+              ? 'class-12-pcm-pass'
+              : course?.slug === 'python-basic'
+              ? 'skill-python-basic'
+              : dynamicSkillPlanId;
+          return getPlan(resolvedSkillPlanId, {
+            id: resolvedSkillPlanId,
+            name: `${course?.title || 'Python Basic'} — Course & Coding Lab`,
+            price: skillCourseLivePrice || 299,
+            originalPrice: 999,
+            discountBadge: '70% OFF - Course Special',
+            durationDays: 365,
+            popular: true,
+            features: [
+              `Full ${course?.title || 'Course'} Video Lectures & Guided Modules`,
+              'In-Browser Python IDE & Cloud Project Sync',
+              'Interactive Lesson Quizzes & Starter Notebooks',
+              '1 Full Year Unlimited Access',
+            ],
+          });
+        })()}
         onSuccess={() => {
           setShowCoursePaymentModal(false);
           if (slug) {

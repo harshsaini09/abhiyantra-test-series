@@ -61,6 +61,7 @@ import {
   fetchPersonalTestSeriesApi,
   fetchPersonalTestByIdApi,
   deleteTestSeriesApi,
+  clearDashboardHomeCache,
   type StudentReportSummary,
 } from '../utils/api';
 import type {
@@ -118,7 +119,7 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
   const [adminScope, setAdminScope] = useState<'ALL' | 'COMPETITIVE' | 'ACADEMICS'>('ALL');
   const [refreshNonce, setRefreshNonce] = useState<number>(0);
   const [studentSearchQuery, setStudentSearchQuery] = useState<string>('');
-  const [studentTrackFilter, setStudentTrackFilter] = useState<'ALL' | 'DA' | 'AE' | 'CE' | 'JEE' | 'BOARD'>('ALL');
+  const [studentTrackFilter, setStudentTrackFilter] = useState<'ALL' | 'DA' | 'AE' | 'CE' | 'JEE' | 'JAM' | 'BOARD'>('ALL');
   const [inspectSheetCard, setInspectSheetCard] = useState<SavedReportCard | null>(null);
   const [viewingCheckedCard, setViewingCheckedCard] = useState<SavedReportCard | null>(null);
 
@@ -391,6 +392,8 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
       if (studentTrackFilter !== 'ALL') {
         if (studentTrackFilter === 'JEE') {
           if (s.targetExam !== 'JEE_MAINS') return false;
+        } else if (studentTrackFilter === 'JAM') {
+          if (s.targetExam !== 'IIT_JAM') return false;
         } else if (studentTrackFilter === 'BOARD') {
           if (s.targetExam !== 'OTHER') return false;
         } else {
@@ -485,16 +488,28 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
       id: idx + 1,
     }));
 
+    const retestExamCat =
+      activeScope === 'ACADEMICS'
+        ? 'OTHER'
+        : mistakesToTest[0]?.examCategory === 'OTHER'
+        ? 'OTHER'
+        : targetExam === 'JEE_MAINS'
+        ? 'JEE_MAINS'
+        : targetExam === 'IIT_JAM'
+        ? 'IIT_JAM'
+        : 'GATE';
+    const retestPortal = retestExamCat === 'OTHER' ? 'ACADEMICS' : portalMode;
+
     const testData: TestData = {
       title: `Mistake Retest (${questions.length} Questions)`,
-      examCategory: isAcademics ? 'OTHER' : targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : targetExam === 'IIT_JAM' ? 'IIT_JAM' : 'GATE',
+      examCategory: retestExamCat,
       subject: mistakesToTest[0]?.subject || 'Mistake Retest',
       topic: 'Adaptive Revision',
       duration: Math.max(10, Math.round((questions.length * 162) / 60)), // ~2.7 min per question in minutes
       questions,
     };
 
-    navigate('/test', { state: { testData, mode: 'exam', portalMode } });
+    navigate('/test', { state: { testData, mode: 'exam', portalMode: retestPortal } });
   };
 
   // Retest Full Test from Report Card
@@ -582,16 +597,28 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
       id: idx + 1,
     }));
 
+    const bmExamCat =
+      activeScope === 'ACADEMICS'
+        ? 'OTHER'
+        : bookmarksToTest[0]?.examCategory === 'OTHER'
+        ? 'OTHER'
+        : targetExam === 'JEE_MAINS'
+        ? 'JEE_MAINS'
+        : targetExam === 'IIT_JAM'
+        ? 'IIT_JAM'
+        : 'GATE';
+    const bmPortal = bmExamCat === 'OTHER' ? 'ACADEMICS' : portalMode;
+
     const testData: TestData = {
       title: `Bookmarked Questions Practice (${questions.length} Qs)`,
-      examCategory: isAcademics ? 'OTHER' : targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : targetExam === 'IIT_JAM' ? 'IIT_JAM' : 'GATE',
+      examCategory: bmExamCat,
       subject: bookmarksToTest[0]?.subject || 'Bookmarks',
       topic: 'Saved Review',
       duration: Math.max(10, Math.round((questions.length * 162) / 60)),
       questions,
     };
 
-    navigate('/test', { state: { testData, mode: 'practice', portalMode } });
+    navigate('/test', { state: { testData, mode: 'practice', portalMode: bmPortal } });
   };
 
   // Practice a specific topic
@@ -618,16 +645,26 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
       return;
     }
 
+    const topicExamCat =
+      activeScope === 'ACADEMICS'
+        ? 'OTHER'
+        : targetExam === 'JEE_MAINS'
+        ? 'JEE_MAINS'
+        : targetExam === 'IIT_JAM'
+        ? 'IIT_JAM'
+        : 'GATE';
+    const topicPortal = topicExamCat === 'OTHER' ? 'ACADEMICS' : portalMode;
+
     const testData: TestData = {
       title: `Targeted Practice: ${topicName}`,
-      examCategory: isAcademics ? 'OTHER' : targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : targetExam === 'IIT_JAM' ? 'IIT_JAM' : 'GATE',
+      examCategory: topicExamCat,
       subject: subjectName,
       topic: topicName,
       duration: Math.max(10, Math.round((matchingQuestions.length * 162) / 60)),
       questions: matchingQuestions,
     };
 
-    navigate('/test', { state: { testData, mode: 'practice', portalMode } });
+    navigate('/test', { state: { testData, mode: 'practice', portalMode: topicPortal } });
   };
 
   // Deduplicate identical submissions within 15 seconds (matching backend metrics rule)
@@ -1038,6 +1075,8 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
                           <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-700">
                             {selectedStudent.targetExam === 'JEE_MAINS'
                               ? 'JEE Mains'
+                              : selectedStudent.targetExam === 'IIT_JAM'
+                              ? 'IIT JAM'
                               : selectedStudent.targetExam === 'OTHER'
                               ? selectedStudent.academicClass?.replace('_', ' ') || 'School / Board'
                               : selectedStudent.targetExam === 'SKILLS'
@@ -1118,7 +1157,7 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
                       />
                     </div>
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      {(['ALL', 'DA', 'AE', 'CE', 'JEE', 'BOARD'] as const).map((track) => (
+                      {(['ALL', 'DA', 'AE', 'CE', 'JEE', 'JAM', 'BOARD'] as const).map((track) => (
                         <button
                           key={track}
                           onClick={() => setStudentTrackFilter(track)}
@@ -1132,6 +1171,8 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
                             ? 'All Tracks'
                             : track === 'JEE'
                             ? 'JEE Mains'
+                            : track === 'JAM'
+                            ? 'IIT JAM'
                             : track === 'BOARD'
                             ? 'School & Board'
                             : `GATE ${track}`}
@@ -1211,6 +1252,8 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
                                   <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-bold text-[10px]">
                                     {stu.targetExam === 'JEE_MAINS'
                                       ? 'JEE Mains'
+                                      : stu.targetExam === 'IIT_JAM'
+                                      ? 'IIT JAM'
                                       : stu.targetExam === 'OTHER'
                                       ? stu.academicClass?.replace('_', ' ') || 'School / Board'
                                       : stu.targetExam === 'SKILLS'
@@ -1752,7 +1795,7 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
 
                 {analytics && analytics.trends.length > 0 ? (
                   <div className="mt-4 overflow-x-auto pb-2">
-                    <div className="h-48 min-w-full w-max relative flex items-end gap-3 pt-10 pb-2 border-b border-slate-200 px-1">
+                    <div className="h-52 min-w-full w-max relative flex items-end gap-3 pt-16 pb-2 border-b border-slate-200 px-1">
                       {analytics.trends.map((pt, idx) => {
                         const scoreHeight = Math.max(8, Math.min(100, pt.scorePercent));
                         const accHeight = Math.max(8, Math.min(100, pt.accuracy));
@@ -2018,6 +2061,8 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
                   {filteredMistakes.map((m) => {
                     const isExpanded = expandedMistakes.has(m.id);
                     const q = m.questionSnapshotJson;
+                    if (!q) return null;
+                    const qContent = q.question || (q as any).questionText || '';
 
                     return (
                       <div
@@ -2052,7 +2097,7 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
                             </div>
 
                             <div className="text-sm font-medium text-slate-800 leading-relaxed pt-1">
-                              <RichContent content={q.question} />
+                              <RichContent content={qContent} />
                             </div>
                           </div>
 
@@ -2191,6 +2236,8 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
                   {filteredBookmarks.map((b) => {
                     const isExpanded = expandedBookmarks.has(b.id);
                     const q = b.questionSnapshotJson;
+                    if (!q) return null;
+                    const bContent = q.question || (q as any).questionText || '';
 
                     return (
                       <div
@@ -2212,7 +2259,7 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
                             </div>
 
                             <div className="text-sm font-medium text-slate-800 leading-relaxed pt-1">
-                              <RichContent content={q.question} />
+                              <RichContent content={bContent} />
                             </div>
 
                             {/* Note snippet or editor */}
@@ -2503,6 +2550,7 @@ export default function ReportCardsPage({ portalMode = 'COMPETITIVE' }: { portal
                 initialDeadlineAt={studentUploadCard.answerSheetSubmission.uploadDeadlineAt}
                 initialStatus={studentUploadCard.answerSheetSubmission.status}
                 onFinalized={(updatedSub) => {
+                  clearDashboardHomeCache();
                   setReportCards((prev) =>
                     prev.map((item) =>
                       item.id === studentUploadCard.id

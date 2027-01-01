@@ -26,7 +26,8 @@ export function getAnnouncementScheduleDateKey(item: SchedulableAnnouncement): s
   if (item.scheduledDate) {
     const d = item.scheduledDate instanceof Date ? item.scheduledDate : new Date(item.scheduledDate);
     if (!Number.isNaN(d.getTime())) {
-      return d.toISOString().slice(0, 10);
+      const iso = d.toISOString();
+      return iso.endsWith('T00:00:00.000Z') ? iso.slice(0, 10) : getIstDateKey(d);
     }
   }
   if (item.linkedTest?.opensAt) {

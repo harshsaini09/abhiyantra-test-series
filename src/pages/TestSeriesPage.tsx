@@ -391,7 +391,15 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
 
   // Sync upload modal defaults if user switches between Competitive and School portals
   useEffect(() => {
-    setUploadExamCategory(isAcademics ? 'OTHER' : targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : 'GATE');
+    setUploadExamCategory(
+      isAcademics
+        ? 'OTHER'
+        : targetExam === 'JEE_MAINS'
+        ? 'JEE_MAINS'
+        : targetExam === 'IIT_JAM'
+        ? 'IIT_JAM'
+        : 'GATE'
+    );
     setUploadIsFree(isAcademics);
     setUploadRequiresAnswerSheet(isAcademics);
   }, [isAcademics, targetExam]);
@@ -612,7 +620,15 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
     setUploadTitle('');
     setUploadDescription('');
     setUploadSubject('');
-    setUploadExamCategory(isAcademics ? 'OTHER' : targetExam === 'JEE_MAINS' ? 'JEE_MAINS' : 'GATE');
+    setUploadExamCategory(
+      isAcademics
+        ? 'OTHER'
+        : targetExam === 'JEE_MAINS'
+        ? 'JEE_MAINS'
+        : targetExam === 'IIT_JAM'
+        ? 'IIT_JAM'
+        : 'GATE'
+    );
     setUploadIsFree(isAcademics);
     setUploadRequiresAnswerSheet(isAcademics);
     setUploadWindowMinutes(10);
@@ -853,15 +869,23 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
     return () => window.clearTimeout(timer);
   }, [highlightedTestId, loading, tests.length]);
 
+  const resolvePlanIdForExam = (cat?: string | null): string => {
+    const c = (cat || examFilter || user?.targetExam || targetExam || 'GATE').toUpperCase();
+    if (c === 'IIT_JAM') return 'jam-complete-pass';
+    if (c === 'JEE_MAINS') return 'jee-complete-pass';
+    return 'gate-complete-pass';
+  };
+
   useEffect(() => {
-    fetchPricingPlansApi(user?.targetExam || targetExam)
+    const activeExam = examFilter === 'ALL' ? (user?.targetExam || targetExam) : examFilter;
+    fetchPricingPlansApi(activeExam)
       .then((data) => {
         if (data.plans && data.plans.length > 0) {
           setBoosterPlan(data.plans[0]);
         }
       })
       .catch(() => {});
-  }, [user?.targetExam, targetExam]);
+  }, [user?.targetExam, targetExam, examFilter]);
 
   // Sync Duration when Per-Question Time is modified
   const handlePerQuestionMinutesChange = (minutesPerQ: number) => {
@@ -1253,9 +1277,19 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
       alert(`This test is locked until ${formatIstUnlockLabel(targetTest.opensAt)} IST.`);
       return;
     }
-    if (!isTeacherOrAdmin && targetTest && targetTest.examCategory !== 'OTHER' && !targetTest.isFree && !hasExamPassAccess(user, targetTest.examCategory)) {
-      setIsPaymentModalOpen(true);
-      return;
+    if (!isTeacherOrAdmin && targetTest && targetTest.examCategory !== 'OTHER' && !targetTest.isFree) {
+      const blockedByPaywall =
+        targetTest.category === 'RANK_PUSH'
+          ? !hasRankPushAccess(user)
+          : !hasExamPassAccess(user, targetTest.examCategory);
+      if (blockedByPaywall) {
+        const desiredPlanId =
+          targetTest.category === 'RANK_PUSH' ? 'gate-rank-push-pass' : resolvePlanIdForExam(targetTest.examCategory);
+        const live = planMap[desiredPlanId];
+        if (live) setBoosterPlan(live);
+        setIsPaymentModalOpen(true);
+        return;
+      }
     }
     try {
       setLaunchingId(testId);
@@ -1488,7 +1522,11 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
 
             {!effectiveAcademics && (!hasAccess ? (
               <button
-                onClick={() => setIsPaymentModalOpen(true)}
+                onClick={() => {
+                  const live = planMap[resolvePlanIdForExam(examFilter)];
+                  if (live) setBoosterPlan(live);
+                  setIsPaymentModalOpen(true);
+                }}
                 className="px-4 py-2 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-bold rounded-xl text-xs shadow-md shadow-amber-500/20 transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
               >
                 <Sparkles className="w-3.5 h-3.5" />
@@ -1552,6 +1590,7 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
 
           const handleExamSelect = (nextExam: 'GATE' | 'IIT_JAM' | 'JEE_MAINS' | 'OTHER' | 'ALL') => {
             setExamFilter(nextExam);
+            setSelectedCategory('ALL');
             if ((!user || hasBothTracks) && examQueryParam && nextExam !== 'ALL') {
               const next = new URLSearchParams(searchParams);
               next.set('exam', nextExam);
@@ -2340,7 +2379,13 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                         <span>Included in Pro Pass</span>
                       </div>
                       <button
-                        onClick={() => setIsPaymentModalOpen(true)}
+                        onClick={() => {
+                          const desiredPlanId =
+                            test.category === 'RANK_PUSH' ? 'gate-rank-push-pass' : resolvePlanIdForExam(test.examCategory);
+                          const live = planMap[desiredPlanId];
+                          if (live) setBoosterPlan(live);
+                          setIsPaymentModalOpen(true);
+                        }}
                         className="w-full py-2.5 px-3 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md shadow-amber-500/20 transition cursor-pointer active:scale-98"
                       >
                         <Sparkles className="w-3.5 h-3.5" />

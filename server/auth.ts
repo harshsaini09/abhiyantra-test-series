@@ -46,6 +46,7 @@ export interface AuthUser {
   rankPushAccess?: boolean;
   rankPushUntil?: string | null;
   githubStudentRepo?: string | null;
+  isPreview?: boolean;
 }
 
 export interface AuthenticatedRequest extends Request {
@@ -269,7 +270,8 @@ export function applyAdminStudentPreview(liveUser: AuthUser | null, req: Request
     role: isMasterAdminEmail(liveUser.email) ? 'ADMIN' : liveUser.role,
   };
   const viewAs = String(req.headers['x-admin-view-as'] || '').toUpperCase();
-  const isAuthMe = (req.originalUrl || req.path || '').startsWith('/api/auth/me');
+  const fullPath = `${req.baseUrl || ''}${req.path || ''}` || req.originalUrl || '';
+  const isAuthMe = fullPath.startsWith('/api/auth/me') || fullPath.startsWith('/auth/me');
   if (baseUser.role === 'ADMIN' && viewAs === 'STUDENT' && !isAuthMe) {
     const previewExamRaw = String(req.headers['x-preview-exam'] || 'GATE').toUpperCase();
     const previewExam = ['GATE', 'JEE_MAINS', 'IIT_JAM', 'OTHER', 'SKILLS'].includes(previewExamRaw)
@@ -308,6 +310,7 @@ export function applyAdminStudentPreview(liveUser: AuthUser | null, req: Request
         : 'gate-complete-pass',
       rankPushAccess: previewExam === 'GATE' && previewRankPush,
       rankPushUntil: null,
+      isPreview: true,
     };
   }
   return baseUser;
@@ -454,6 +457,10 @@ router.post('/google', async (req: Request, res: Response): Promise<void> => {
           dbUser.isSubscribed &&
           (!dbUser.subscriptionUntil || new Date(dbUser.subscriptionUntil) > new Date())
         );
+        const isRankPushActive = Boolean(
+          (dbUser as any).rankPushAccess &&
+          (!(dbUser as any).rankPushUntil || new Date((dbUser as any).rankPushUntil) > new Date())
+        );
         user = {
           id: dbUser.id,
           email: dbUser.email,
@@ -467,6 +474,8 @@ router.post('/google', async (req: Request, res: Response): Promise<void> => {
           isSubscribed: isSubActive,
           subscriptionTier: dbUser.subscriptionTier,
           subscriptionUntil: dbUser.subscriptionUntil?.toISOString() || null,
+          rankPushAccess: isRankPushActive,
+          rankPushUntil: (dbUser as any).rankPushUntil?.toISOString() || null,
           githubStudentRepo: dbUser.githubStudentRepo ?? null,
         };
         setLiveAuthCache(email, user);
@@ -777,9 +786,13 @@ router.patch('/profile', requireAuth, async (req: AuthenticatedRequest, res: Res
       res.status(400).json({ error: 'No editable profile fields provided.' });
       return;
     }
+    if (authUser.isPreview) {
+      res.status(403).json({ error: 'Exit Student Preview before modifying profile settings.' });
+      return;
+    }
 
     const updatedDbUser = await prisma.user.update({
-      where: { email: authUser.email },
+      where: { id: authUser.id },
       data: updateData,
       select: {
         id: true,
@@ -838,8 +851,12 @@ router.patch('/study-settings', requireAuth, async (req: AuthenticatedRequest, r
       res.status(503).json({ error: 'Database unavailable.' });
       return;
     }
+    if (authUser.isPreview) {
+      res.status(403).json({ error: 'Exit Student Preview before modifying study settings.' });
+      return;
+    }
 
-    const existingUser = await prisma.user.findUnique({ where: { email: authUser.email } });
+    const existingUser = await prisma.user.findUnique({ where: { id: authUser.id } });
     if (!existingUser) {
       res.status(404).json({ error: 'Account not found.' });
       return;

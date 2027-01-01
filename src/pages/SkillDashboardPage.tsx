@@ -197,11 +197,11 @@ export default function SkillDashboardPage() {
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6 pt-5 border-t border-white/10">
                   <div className="bg-white/5 rounded-2xl p-3">
                     <span className="block text-[11px] text-slate-400 font-semibold">Saved Projects</span>
-                    <span className="text-xl font-black text-white">{summary.projects.length}</span>
+                    <span className="text-xl font-black text-white">{summary.projects?.length ?? 0}</span>
                   </div>
                   <div className="bg-white/5 rounded-2xl p-3">
                     <span className="block text-[11px] text-slate-400 font-semibold">Enrolled Courses</span>
-                    <span className="text-xl font-black text-white">{summary.enrolledCourses.length}</span>
+                    <span className="text-xl font-black text-white">{summary.enrolledCourses?.length ?? 0}</span>
                   </div>
                   <div className="bg-white/5 rounded-2xl p-3">
                     <span className="block text-[11px] text-slate-400 font-semibold">Lessons Completed</span>
@@ -290,7 +290,7 @@ export default function SkillDashboardPage() {
                   </form>
 
                   {/* Saved Projects Grid */}
-                  {summary && summary.projects.length === 0 ? (
+                  {summary && (summary.projects?.length ?? 0) === 0 ? (
                     <div className="p-8 rounded-2xl border border-dashed border-slate-300 text-center space-y-2">
                       <FileCode2 className="w-8 h-8 text-slate-400 mx-auto" />
                       <p className="text-sm font-bold text-slate-700">No saved projects yet</p>
@@ -300,7 +300,7 @@ export default function SkillDashboardPage() {
                     </div>
                   ) : (
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                      {summary?.projects.map((proj) => (
+                      {(summary?.projects || []).map((proj) => (
                         <div
                           key={proj.id}
                           className="rounded-2xl border border-slate-200 bg-white hover:border-emerald-300 hover:shadow-sm transition p-4 flex flex-col justify-between gap-4"
@@ -380,7 +380,7 @@ export default function SkillDashboardPage() {
                 {/* Enrolled Courses Progress */}
                 <section className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-xs space-y-4">
                   <h2 className="text-lg font-black text-slate-900">Enrolled Courses Progress</h2>
-                  {summary && summary.enrolledCourses.length === 0 ? (
+                  {summary && (summary.enrolledCourses?.length ?? 0) === 0 ? (
                     <div className="p-6 rounded-2xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-3">
                       <p className="text-xs sm:text-sm text-slate-600">
                         You haven&apos;t enrolled in any video/coding course yet.
@@ -395,7 +395,7 @@ export default function SkillDashboardPage() {
                     </div>
                   ) : (
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      {summary?.enrolledCourses.map((c) => {
+                      {(summary?.enrolledCourses || []).map((c) => {
                         const pct =
                           c.totalLessons > 0
                             ? Math.round((c.completedLessons / c.totalLessons) * 100)

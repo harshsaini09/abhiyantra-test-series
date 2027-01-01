@@ -211,7 +211,7 @@ router.get('/', async (req: AuthenticatedRequest, res: Response): Promise<void> 
     let trackPrefs: string[] = [];
     if (examParam === 'ALL' || examParam === 'SAB') {
       const authHeader = req.headers.authorization;
-      const cookieToken = (req as any).cookies?.abhiyantra_token;
+      const cookieToken = (req as any).cookies?.token || (req as any).cookies?.abhiyantra_token;
       const token =
         authHeader && authHeader.startsWith('Bearer ')
           ? authHeader.slice(7).trim()
@@ -268,7 +268,11 @@ router.get('/', async (req: AuthenticatedRequest, res: Response): Promise<void> 
     const paged = items.slice(startOffset, startOffset + limit);
     const hasMore = startOffset + paged.length < total;
 
-    res.setHeader('Cache-Control', 'public, max-age=20, s-maxage=45, stale-while-revalidate=120');
+    if (trackPrefs.length > 0 || req.headers.authorization || (req as any).cookies?.token) {
+      res.setHeader('Cache-Control', 'private, no-store');
+    } else {
+      res.setHeader('Cache-Control', 'public, max-age=20, s-maxage=45, stale-while-revalidate=120');
+    }
     res.json({
       items: paged,
       total,
@@ -311,7 +315,7 @@ router.post('/events', async (req: AuthenticatedRequest, res: Response): Promise
 
     let userId: string | null = null;
     const authHeader = req.headers.authorization;
-    const cookieToken = (req as any).cookies?.abhiyantra_token;
+    const cookieToken = (req as any).cookies?.token || (req as any).cookies?.abhiyantra_token;
     const token =
       authHeader && authHeader.startsWith('Bearer ')
         ? authHeader.slice(7).trim()
@@ -800,6 +804,10 @@ router.delete('/admin/:id', requireTeacherOrAdmin, async (req: AuthenticatedRequ
     clearOfficialTestsCache();
     res.json({ success: true });
   } catch (err: any) {
+    if (err?.code === 'P2025') {
+      res.status(404).json({ error: 'PYQ reel not found.' });
+      return;
+    }
     console.error('Error deleting PYQ reel:', err);
     res.status(500).json({ error: err.message || 'Failed to delete PYQ reel.' });
   }

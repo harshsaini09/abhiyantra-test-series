@@ -744,17 +744,19 @@ router.post('/:id/upload-part', requireStudentOrHandoff, async (req: HandoffRequ
       return;
     }
 
-    // Enforce max distinct files & cumulative byte size across staged chunks
-    const existingChunksMeta = await prisma.answerSheetChunk.findMany({
-      where: { submissionId: submission.id },
-      select: { fileKey: true, data: true },
-    });
+    // Enforce max distinct files & cumulative byte size across staged chunks using SQL octet_length (avoids loading Bytes blobs into Node)
+    const existingChunksMeta = await prisma.$queryRaw<Array<{ fileKey: string; bytes: number }>>`
+      SELECT "fileKey", COALESCE(SUM(octet_length("data")), 0)::int AS bytes
+      FROM "AnswerSheetChunk"
+      WHERE "submissionId" = ${submission.id}
+      GROUP BY "fileKey"
+    `;
     const distinctKeys = new Set(existingChunksMeta.map((k) => k.fileKey));
-    if (!distinctKeys.has(String(fileKey)) && distinctKeys.size >= MAX_FILES_COUNT) {
+    if (!distinctKeys.has(cleanFileKey) && distinctKeys.size >= MAX_FILES_COUNT) {
       res.status(400).json({ error: `Maximum ${MAX_FILES_COUNT} files allowed per submission.` });
       return;
     }
-    const existingTotalBytes = existingChunksMeta.reduce((acc, c) => acc + (c.data?.length || 0), 0);
+    const existingTotalBytes = existingChunksMeta.reduce((acc, c) => acc + Number(c.bytes || 0), 0);
     if (existingTotalBytes + buffer.length > MAX_TOTAL_BYTES) {
       res.status(400).json({ error: 'Total staged upload size exceeds the 25 MB limit.' });
       return;

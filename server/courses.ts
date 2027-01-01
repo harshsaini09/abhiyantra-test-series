@@ -273,9 +273,14 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
     if (!includeDrafts) {
       where.isPublished = true;
     }
-    if (track === 'IIT_JAM' && user && !isStaff && user.role === 'STUDENT' && user.targetExam !== 'IIT_JAM') {
-      res.json({ success: true, courses: [] });
-      return;
+    if (user && !isStaff && user.role === 'STUDENT' && user.targetExam !== 'IIT_JAM') {
+      if (track === 'IIT_JAM') {
+        res.json({ success: true, courses: [] });
+        return;
+      }
+      if (!track) {
+        where.track = { not: 'IIT_JAM' };
+      }
     }
     if (track === 'SCHOOL_COLLEGE' && user && !isStaff && user.role === 'STUDENT' && user.academicClass) {
       where.OR = [{ academicClass: user.academicClass }, { academicClass: null }];
@@ -369,17 +374,25 @@ async function hasPaidCourseAccess(
   if (course.track === 'IIT_JAM') {
     return hasJamLecturesAccess(user);
   }
+  const activeTier = String(user.subscriptionTier || '').toLowerCase().trim();
+  const notExpired = !user.subscriptionUntil || new Date(user.subscriptionUntil).getTime() > Date.now();
+  if (user.isSubscribed && notExpired && (activeTier === 'complete-pro-pass' || activeTier === 'skill-pro')) {
+    return true;
+  }
   const tierFilters = [`skill-${course.slug}`, `course-${course.id}`];
   if (course.slug === 'python-basic') tierFilters.push('skill-python-basic');
-  const paid = await prisma.paymentRecord.findFirst({
+  const paidRows = await prisma.paymentRecord.findMany({
     where: {
       userId: user.id,
       status: 'VERIFIED',
       planId: { in: tierFilters },
     },
-    select: { id: true },
+    select: { verifiedAt: true, createdAt: true },
+    orderBy: { verifiedAt: 'desc' },
+    take: 5,
   });
-  return Boolean(paid);
+  const now = Date.now();
+  return paidRows.some((r) => (r.verifiedAt || r.createdAt).getTime() + 365 * 86_400_000 > now);
 }
 
 // ─── GET /api/courses/jam-linkable-tests (Teacher/Admin) ─────────────────
@@ -669,7 +682,7 @@ router.post('/:courseId/enroll', requireAuth, async (req: AuthenticatedRequest, 
       res.status(403).json({
         error:
           course.track === 'IIT_JAM'
-            ? 'Please unlock the ₹99 IIT JAM Pro Pass to access this lecture course.'
+            ? 'Please unlock the IIT JAM Lectures + Tests Combo Pass to access this lecture course.'
             : 'Please unlock this ₹299 Skill Course to enroll.',
       });
       return;
@@ -733,7 +746,7 @@ router.put('/lessons/:lessonId/progress', requireAuth, async (req: Authenticated
       res.status(403).json({
         error:
           lesson.module.course.track === 'IIT_JAM'
-            ? 'IIT JAM Pro Pass (₹99) required to access this lecture.'
+            ? 'IIT JAM Lectures + Tests Combo Pass required to access this lecture.'
             : 'Course purchase (₹299) required to access this lesson.',
       });
       return;

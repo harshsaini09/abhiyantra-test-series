@@ -14,6 +14,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { ACTIVE_GATE_PAPERS, formatGatePaperLabel } from '../utils/gatePapers';
+import { loadTestState } from '../utils/storage';
 
 const EXAM_ONBOARDING_PATHS = [
   '/competitive',
@@ -51,11 +52,13 @@ export const ExamOnboardingModal: React.FC = () => {
   }, [user?.id, user?.targetExam, user?.gateSubject]);
 
   const routeState = (location.state as any) || {};
+  const savedTestCat = location.pathname === '/test' ? loadTestState()?.testData?.examCategory : null;
   const isAcademicsFlow =
     location.pathname.startsWith('/academics') ||
     routeState.portalMode === 'ACADEMICS' ||
     routeState.testData?.examCategory === 'OTHER' ||
-    routeState.results?.examCategory === 'OTHER';
+    routeState.results?.examCategory === 'OTHER' ||
+    savedTestCat === 'OTHER';
 
   const isStaff =
     user?.role === 'ADMIN' ||

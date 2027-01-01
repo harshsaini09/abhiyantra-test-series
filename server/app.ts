@@ -591,7 +591,18 @@ const handleStats = async (req: Request, res: Response) => {
       subjWhere.examCategory = liveUser.targetExam;
       topicWhere.subject = { examCategory: liveUser.targetExam };
       if (liveUser.targetExam === 'GATE' && liveUser.gateSubject) {
-        qWhere.OR = buildGateBranchOrCondition(liveUser.gateSubject);
+        const branchOr = buildGateBranchOrCondition(liveUser.gateSubject);
+        qWhere.OR = branchOr;
+        const paper = liveUser.gateSubject.toUpperCase();
+        subjWhere.OR = [
+          { gatePaper: paper },
+          { gatePaper: 'ENG_MATH' },
+          { gatePaper: 'ALL' },
+          { gatePaper: null, name: 'General Aptitude' },
+          ...(paper !== 'DA' ? [{ gatePaper: null, name: 'Engineering Mathematics' }] : []),
+          ...(paper === 'DA' ? [{ name: 'Probability and Statistics' }] : []),
+        ];
+        topicWhere.subject = { examCategory: 'GATE', OR: subjWhere.OR };
       }
     }
 
@@ -747,7 +758,7 @@ const handleHierarchy = async (req: Request, res: Response) => {
       if (subjPaper === effectivePaper || subjPaper === 'ENG_MATH' || subjPaper === 'ALL') return true;
       if (!s.gatePaper && subjName === 'General Aptitude') return true;
       if (effectivePaper !== 'DA' && !s.gatePaper && subjName === 'Engineering Mathematics') return true;
-      if (subjName === 'Probability and Statistics') return true;
+      if (effectivePaper === 'DA' && subjName === 'Probability and Statistics') return true;
       return false;
     });
   }
@@ -863,7 +874,7 @@ const handleQuestions = async (req: Request, res: Response) => {
 
     const parsedTake = Number(limit);
     const parsedSkip = Number(offset);
-    const take = limit && Number.isFinite(parsedTake) ? Math.min(500, Math.max(1, Math.trunc(parsedTake))) : undefined;
+    const take = limit && Number.isFinite(parsedTake) ? Math.min(500, Math.max(1, Math.trunc(parsedTake))) : 300;
     const skip = offset && Number.isFinite(parsedSkip) ? Math.max(0, Math.trunc(parsedSkip)) : undefined;
 
     const questions = await prisma.question.findMany({
@@ -942,8 +953,20 @@ const handleQuestionFeed = async (req: AuthenticatedRequest, res: Response) => {
       }
     }
 
+    if (resolvedExam === 'SKILLS') {
+      res.json({
+        questions: [],
+        totalAvailable: 0,
+        examCategory: resolvedExam,
+        gatePaper: null,
+      });
+      return;
+    }
+
     if (resolvedExam === 'JEE_MAINS') {
       where.subject = { examCategory: 'JEE_MAINS' };
+    } else if (resolvedExam === 'IIT_JAM') {
+      where.subject = { examCategory: 'IIT_JAM' };
     } else if (resolvedExam === 'OTHER') {
       where.subject = { examCategory: 'OTHER' };
     } else if (resolvedExam === 'GATE') {
@@ -1401,20 +1424,26 @@ const handleCustomTest = async (req: Request, res: Response) => {
         if (rule.type && typeof rule.type === 'string') where.type = rule.type.toUpperCase();
         if (rule.marks && Number.isInteger(Number(rule.marks))) where.marks = Number(rule.marks);
 
-        const pool = await prisma.question.findMany({
-          where,
-          include: {
-            subject: { select: { name: true, examCategory: true } },
-            topic: { select: { name: true } },
-          },
-        });
-
-        for (let i = pool.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [pool[i], pool[j]] = [pool[j], pool[i]];
-        }
         const safeCount = Math.max(1, Math.min(100, Number.isFinite(Number(rule.count)) ? Math.floor(Number(rule.count)) : 5));
-        const chosen = pool.slice(0, safeCount);
+        const poolIds = await prisma.question.findMany({
+          where,
+          select: { id: true },
+        });
+        for (let i = poolIds.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [poolIds[i], poolIds[j]] = [poolIds[j], poolIds[i]];
+        }
+        const pickedRuleIds = poolIds.slice(0, safeCount).map((p) => p.id);
+        const chosen =
+          pickedRuleIds.length > 0
+            ? await prisma.question.findMany({
+                where: { id: { in: pickedRuleIds } },
+                include: {
+                  subject: { select: { name: true, examCategory: true } },
+                  topic: { select: { name: true } },
+                },
+              })
+            : [];
         chosen.forEach((c) => pickedIds.add(c.id));
         selectedQuestions.push(...chosen);
       }

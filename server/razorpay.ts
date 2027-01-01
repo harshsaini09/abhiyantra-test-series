@@ -4,8 +4,8 @@ import crypto from 'crypto';
 import { prisma, isDbConfigured } from './db.js';
 import { AuthenticatedRequest, invalidateLiveAuthUserCache, requireAdmin, requireAuth, verifyUserToken } from './auth.js';
 import { activateSkillCoursePurchase, getLiveKnownPlans, getLivePlanById } from './payments.js';
-import { getPassExamScope, getPassTierRank } from './lib/passAccess.js';
-import { recordDiscountPromoRedemption, validateDiscountPromoForPlan } from './promoCodes.js';
+import { shouldKeepHigherTier } from './lib/passAccess.js';
+import { computeDiscountPricing, recordDiscountPromoRedemption, validateDiscountPromoForPlan } from './promoCodes.js';
 
 const router = Router();
 
@@ -75,12 +75,9 @@ async function ensureUserAndActivateSub(
       user.isSubscribed && user.subscriptionUntil && new Date(user.subscriptionUntil) > new Date()
         ? new Date(user.subscriptionUntil)
         : null;
-    const existingScope = getPassExamScope({ subscriptionTier: user.subscriptionTier });
-    const newScope = getPassExamScope({ subscriptionTier: resolvedPlan.id });
-    const isDowngradeTier =
-      existingActiveUntil &&
-      existingScope === newScope &&
-      getPassTierRank(user.subscriptionTier) > getPassTierRank(resolvedPlan.id);
+    const isDowngradeTier = Boolean(
+      existingActiveUntil && shouldKeepHigherTier(user.subscriptionTier, resolvedPlan.id)
+    );
     const nextExpiry =
       existingActiveUntil && existingActiveUntil > newExpiry ? existingActiveUntil : newExpiry;
     const nextTier = isDowngradeTier ? user.subscriptionTier : resolvedPlan.id;
@@ -167,13 +164,26 @@ export async function handleCreateOrder(req: AuthenticatedRequest, res: Response
     }
 
     const razorpay = getRazorpayClient();
-    const safeNotes = notes && typeof notes === 'object' && !Array.isArray(notes) ? { ...notes } : {};
+    const rawNotes = notes && typeof notes === 'object' && !Array.isArray(notes) ? { ...notes } : {};
+    for (const reserved of [
+      'planId',
+      'planName',
+      'userId',
+      'userEmail',
+      'promoCodeId',
+      'promoCode',
+      'discountPercent',
+      'discountAmountInr',
+      'expectedAmountPaise',
+    ]) {
+      delete (rawNotes as Record<string, unknown>)[reserved];
+    }
     const orderOptions = {
       amount: parsedAmount,
       currency: 'INR',
       receipt: typeof receipt === 'string' && receipt.trim() ? receipt.trim().slice(0, 40) : `rcpt_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`,
       notes: {
-        ...safeNotes,
+        ...rawNotes,
         planId: knownPlan.id,
         planName: knownPlan.name,
         userId: req.user?.id || '',
@@ -508,7 +518,29 @@ export async function handleSyncRazorpay(req: AuthenticatedRequest, res: Respons
           : amountPaise >= 5900
           ? await resolveKnownPlan('gate-complete-pass')
           : undefined);
-      if (!inferredPlan || amountPaise < Math.round(inferredPlan.price * 100)) continue;
+      if (!inferredPlan) continue;
+      let requiredAmountPaise = Math.round(inferredPlan.price * 100);
+      let validatedDiscountPromo: {
+        id: string;
+        discountPercent: number;
+        discountAmountInr: number;
+        finalPrice: number;
+      } | null = null;
+      const notePromoId = typeof p.notes?.promoCodeId === 'string' ? p.notes.promoCodeId.trim() : '';
+      if (notePromoId) {
+        const promoRow = await prisma.promoCode.findUnique({ where: { id: notePromoId } });
+        if (promoRow && promoRow.promoType === 'DISCOUNT_PERCENT' && promoRow.discountPercent) {
+          const pricing = computeDiscountPricing(inferredPlan.price, promoRow.discountPercent);
+          requiredAmountPaise = pricing.finalAmountPaise;
+          validatedDiscountPromo = {
+            id: promoRow.id,
+            discountPercent: pricing.discountPercent,
+            discountAmountInr: pricing.savings,
+            finalPrice: pricing.finalPrice,
+          };
+        }
+      }
+      if (amountPaise < requiredAmountPaise) continue;
       const planId = inferredPlan.id;
       const planName = p.notes?.planName || inferredPlan.name;
 
@@ -546,6 +578,19 @@ export async function handleSyncRazorpay(req: AuthenticatedRequest, res: Respons
               utmCampaign: syncUtmCampaign,
             },
           });
+
+          if (validatedDiscountPromo) {
+            await recordDiscountPromoRedemption({
+              promoCodeId: validatedDiscountPromo.id,
+              userId,
+              planId,
+              durationDays: inferredPlan.durationDays,
+              grantedUntil: new Date(Date.now() + inferredPlan.durationDays * 24 * 60 * 60 * 1000),
+              discountPercent: validatedDiscountPromo.discountPercent,
+              discountAmountInr: validatedDiscountPromo.discountAmountInr,
+              paidAmountInr: amount,
+            });
+          }
 
           syncedCount++;
           syncedPayments.push(paymentId);
@@ -610,7 +655,27 @@ export async function handleRazorpayWebhook(req: Request, res: Response): Promis
           ? await resolveKnownPlan('gate-complete-pass')
           : undefined);
 
-      if (currencyOk && inferredPlan && amountPaise >= Math.round(inferredPlan.price * 100) && email && isDbConfigured && prisma) {
+      let requiredWebhookPaise = inferredPlan ? Math.round(inferredPlan.price * 100) : 0;
+      let webhookDiscountPromo: {
+        id: string;
+        discountPercent: number;
+        discountAmountInr: number;
+      } | null = null;
+      const whPromoId = typeof payment.notes?.promoCodeId === 'string' ? payment.notes.promoCodeId.trim() : '';
+      if (inferredPlan && whPromoId) {
+        const promoRow = await prisma.promoCode.findUnique({ where: { id: whPromoId } });
+        if (promoRow && promoRow.promoType === 'DISCOUNT_PERCENT' && promoRow.discountPercent) {
+          const pricing = computeDiscountPricing(inferredPlan.price, promoRow.discountPercent);
+          requiredWebhookPaise = pricing.finalAmountPaise;
+          webhookDiscountPromo = {
+            id: promoRow.id,
+            discountPercent: pricing.discountPercent,
+            discountAmountInr: pricing.savings,
+          };
+        }
+      }
+
+      if (currencyOk && inferredPlan && amountPaise >= requiredWebhookPaise && email && isDbConfigured && prisma) {
         const existing = await prisma.paymentRecord.findUnique({ where: { utrNumber: paymentId } });
         if (!existing || existing.status !== 'VERIFIED') {
           const userId = await ensureUserAndActivateSub(email, name, inferredPlan.id);
@@ -633,6 +698,18 @@ export async function handleRazorpayWebhook(req: Request, res: Response): Promis
                 adminNote: `Order: ${payment.order_id || 'N/A'} (Webhook)`,
               },
             });
+            if (webhookDiscountPromo) {
+              await recordDiscountPromoRedemption({
+                promoCodeId: webhookDiscountPromo.id,
+                userId,
+                planId: inferredPlan.id,
+                durationDays: inferredPlan.durationDays,
+                grantedUntil: new Date(Date.now() + inferredPlan.durationDays * 24 * 60 * 60 * 1000),
+                discountPercent: webhookDiscountPromo.discountPercent,
+                discountAmountInr: webhookDiscountPromo.discountAmountInr,
+                paidAmountInr: amountPaise / 100,
+              });
+            }
           }
         }
       }

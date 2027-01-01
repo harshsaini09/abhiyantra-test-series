@@ -174,7 +174,7 @@ export default function Navbar({ portalOverride }: NavbarProps) {
     }
     window.addEventListener('resize', updateCapacity);
     return () => window.removeEventListener('resize', updateCapacity);
-  }, []);
+  }, [user?.id, user?.role, user?.targetExam, user?.academicClass, user?.hasCompletedTrackOnboarding, loading]);
 
   // Build strictly segregated portal links
   const passLink = {
@@ -311,7 +311,7 @@ export default function Navbar({ portalOverride }: NavbarProps) {
     if (to === '/skills/playground' && location.pathname.startsWith('/skills/playground')) return true;
     if (to === '/academics' && location.pathname === '/academics') return true;
     if (to === '/academics/test-series' && location.pathname === '/academics/test-series') return true;
-    if (to === '/academics/report-cards' && location.pathname === '/academics/report-cards') return true;
+    if (to === '/academics/report-cards' && location.pathname === '/academics/report-cards' && !location.search) return true;
     if (to === '/academics/my-tests' && location.pathname === '/academics/my-tests') return true;
     if (to === '/test-series') {
       return (
@@ -349,7 +349,7 @@ export default function Navbar({ portalOverride }: NavbarProps) {
   const mobileOverflowLinks = mobileSourceLinks.slice(4);
 
   const showCompMore = isTeacherOrAdmin || !user || studentHasComp;
-  const showBoardsMore = isTeacherOrAdmin;
+  const showBoardsMore = isTeacherOrAdmin || isDualTrack;
   const showSkillsMore = isTeacherOrAdmin || isSkillsOnly;
   const showJamMore = isTeacherOrAdmin || (studentHasComp && competitiveExam === 'IIT_JAM');
   const showStoreMore =
@@ -381,14 +381,18 @@ export default function Navbar({ portalOverride }: NavbarProps) {
       : []),
     ...(isSchoolOnly
       ? [
+          { to: '/academics', label: 'School & Board Hub', icon: <School className="w-4 h-4 text-amber-600" /> },
           { to: '/academics/report-cards?tab=mistakes', label: 'Mistake Notebook', icon: <Sparkles className="w-4 h-4 text-rose-500" /> },
           { to: '/academics/report-cards?tab=bookmarks', label: 'Bookmarks', icon: <BookOpen className="w-4 h-4 text-amber-500" /> },
         ]
       : []),
     ...(showBoardsMore
       ? [
+          { to: '/academics', label: 'School & Board Hub', icon: <School className="w-4 h-4 text-amber-600" /> },
           { to: '/academics/test-series', label: 'Board Tests', icon: <School className="w-4 h-4 text-amber-600" /> },
-          { to: '/academics/my-tests', label: 'Academic Tests & AI Prompt', icon: <BookOpen className="w-4 h-4 text-amber-600" /> },
+          ...(isTeacherOrAdmin
+            ? [{ to: '/academics/my-tests', label: 'Academic Tests & AI Prompt', icon: <BookOpen className="w-4 h-4 text-amber-600" /> }]
+            : []),
           { to: '/academics/report-cards', label: 'Board Reports', icon: <Award className="w-4 h-4 text-amber-600" /> },
         ]
       : []),
@@ -411,7 +415,7 @@ export default function Navbar({ portalOverride }: NavbarProps) {
     ...(showStoreMore
       ? [{ to: '/store', label: 'Store', icon: <ShoppingBag className="w-4 h-4 text-emerald-600" /> }]
       : []),
-    ...(!isTeacherOrAdmin && !isPassUnlocked
+    ...(!isTeacherOrAdmin && !isPassUnlocked && (!user || studentHasComp)
       ? [{ to: '/pricing', label: 'Pricing & Passes', icon: <Sparkles className="w-4 h-4 text-amber-500" /> }]
       : []),
     { to: '/settings', label: 'Settings', icon: <Settings className="w-4 h-4" /> },
@@ -841,7 +845,7 @@ export default function Navbar({ portalOverride }: NavbarProps) {
                         </Link>
                       )}
 
-                      {portal === 'COMPETITIVE' && (
+                      {(portal === 'COMPETITIVE' || (portal === 'HUB' && (isTeacherOrAdmin || studentHasComp))) && (
                         <>
                           <Link
                             to="/test-series"
@@ -902,7 +906,7 @@ export default function Navbar({ portalOverride }: NavbarProps) {
                         </>
                       )}
 
-                      {portal === 'SKILLS' && (
+                      {(portal === 'SKILLS' || (portal === 'HUB' && (isTeacherOrAdmin || isSkillsOnly))) && (
                         <>
                           <Link
                             to="/skills/dashboard"
@@ -931,7 +935,7 @@ export default function Navbar({ portalOverride }: NavbarProps) {
                         </>
                       )}
 
-                      {portal === 'ACADEMICS' && (
+                      {(portal === 'ACADEMICS' || (portal === 'HUB' && (isTeacherOrAdmin || studentHasBoards))) && (
                         <>
                           <Link
                             to="/academics/test-series"
@@ -1004,7 +1008,7 @@ export default function Navbar({ portalOverride }: NavbarProps) {
               /* Signed Out: Show Exam Target Switcher ONLY in Competitive Portal (sm+ inline, mobile inside portal pill) */
               <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                 {canSwitchCompetitiveTrack && (
-                  <div className="hidden sm:block relative shrink-0 z-50" ref={examDropdownRef} style={{ zIndex: 50 }}>
+                  <div className="relative shrink-0 z-50" ref={examDropdownRef} style={{ zIndex: 50 }}>
                     <button
                       type="button"
                       onClick={() => setExamDropdownOpen(!examDropdownOpen)}
@@ -1238,7 +1242,7 @@ export default function Navbar({ portalOverride }: NavbarProps) {
     />
 
     {isRealAdmin && isStudentPreview && (
-      <div className="sticky top-14 sm:top-16 z-40 w-full max-w-full overflow-x-clip bg-gradient-to-r from-violet-900 via-indigo-900 to-slate-900 text-white border-b border-violet-500/30 shadow-md">
+      <div className="sticky top-12 sm:top-14 z-40 w-full max-w-full overflow-x-clip bg-gradient-to-r from-violet-900 via-indigo-900 to-slate-900 text-white border-b border-violet-500/30 shadow-md">
         <div className="max-w-[1400px] mx-auto px-3 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 w-full">
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-violet-500/30 border border-violet-400/40 text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-violet-100 shrink-0">

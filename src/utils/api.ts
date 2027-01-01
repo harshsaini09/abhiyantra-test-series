@@ -251,7 +251,10 @@ export function getLocalStats(): QuestionBankStats | null {
 
 export async function fetchStats(): Promise<QuestionBankStats> {
   try {
-    const res = await fetch(`${API_BASE}/stats`);
+    const res = await fetch(`${API_BASE}/stats`, {
+      headers: getAuthHeaders(),
+      credentials: 'include',
+    });
     if (res.ok) {
       const data = await res.json();
       if (!data.fallback && typeof data.totalQuestions === 'number') {
@@ -295,7 +298,10 @@ export async function fetchHierarchy(examCategory?: string, gatePaper?: string):
     if (examCategory) params.append('examCategory', examCategory);
     if (gatePaper) params.append('gatePaper', gatePaper);
     const url = `${API_BASE}/hierarchy${params.toString() ? `?${params.toString()}` : ''}`;
-    const res = await fetch(url);
+    const res = await fetch(url, {
+      headers: getAuthHeaders(),
+      credentials: 'include',
+    });
     if (res.ok) {
       const data = await res.json();
       if (Array.isArray(data) && data.length > 0) {
@@ -628,51 +634,15 @@ export interface CustomTestPayload {
 }
 
 export async function generateCustomTest(payload: CustomTestPayload): Promise<TestData> {
-  try {
-    const res = await fetch(`${API_BASE}/custom-test/generate`, {
-      method: 'POST',
-      headers: getAuthHeaders(),
-      credentials: 'include',
-      body: JSON.stringify(payload),
-    });
-    if (res.ok) return await res.json();
-  } catch {
-    // fallback
-  }
-
-  const existing = getLocalQuestions().filter((q) => !q.isArchived);
-  let selected: QuestionBankItem[] = [];
-
-  if (payload.questionIds && payload.questionIds.length > 0) {
-    const set = new Set(payload.questionIds);
-    selected = existing.filter((q) => set.has(q.id));
-  } else if (payload.rules && payload.rules.length > 0) {
-    payload.rules.forEach((rule) => {
-      let pool = existing;
-      if (rule.type) pool = pool.filter((q) => q.type === rule.type);
-      if (rule.marks) pool = pool.filter((q) => q.marks === rule.marks);
-      const shuffled = [...pool].sort(() => 0.5 - Math.random());
-      selected.push(...shuffled.slice(0, rule.count || 5));
-    });
-  }
-
-  if (selected.length === 0) selected = existing.slice(0, 5);
-
-  return {
-    title: payload.title || 'Abhiyantra Custom GATE Mock Test',
-    description: payload.description || 'Custom mock test synthesized by Abhiyantra Question Bank.',
-    questions: selected.map((q, idx) => ({
-      id: idx + 1,
-      subject: q.subject.name,
-      topic: q.topic.name,
-      type: q.type,
-      marks: q.marks,
-      question: q.questionText,
-      options: q.options,
-      answer: q.answer,
-      solution: q.solution || (q as any).explanation || '',
-    })),
-  };
+  const res = await fetch(`${API_BASE}/custom-test/generate`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    credentials: 'include',
+    body: JSON.stringify(payload),
+  });
+  if (res.ok) return await res.json();
+  const errData = await res.json().catch(() => ({}));
+  throw new Error(errData?.error || 'Failed to generate custom test from the selected rules.');
 }
 
 export function getExportUrl(subjectId?: number, topicId?: number): string {
@@ -715,18 +685,26 @@ export async function fetchCurrentUser(): Promise<UserProfile | null> {
           clearDashboardHomeCache();
           invalidateOfficialTestSeriesCache();
         }
-        localStorage.setItem('abhiyantra_user_profile', JSON.stringify(data.user));
+        try {
+          localStorage.setItem('abhiyantra_user_profile', JSON.stringify(data.user));
+        } catch {}
         return data.user;
       }
       // Server explicitly confirmed signed out — clear stale cached session & caches
-      localStorage.removeItem('abhiyantra_user_profile');
+      try {
+        localStorage.removeItem('abhiyantra_user_profile');
+      } catch {}
       setStoredAuthToken(null);
+      setStoredStudentPreview(null);
       clearUserScopedCaches();
       return null;
     }
     if (res.status === 401 || res.status === 403) {
-      localStorage.removeItem('abhiyantra_user_profile');
+      try {
+        localStorage.removeItem('abhiyantra_user_profile');
+      } catch {}
       setStoredAuthToken(null);
+      setStoredStudentPreview(null);
       clearUserScopedCaches();
       return null;
     }
@@ -766,7 +744,9 @@ export async function loginWithGoogleApi(credential: string): Promise<UserProfil
         setStoredAuthToken(data.token);
       }
       if (data.user) {
-        localStorage.setItem('abhiyantra_user_profile', JSON.stringify(data.user));
+        try {
+          localStorage.setItem('abhiyantra_user_profile', JSON.stringify(data.user));
+        } catch {}
         return data.user;
       }
     }
@@ -1038,7 +1018,9 @@ export async function syncLocalReportCardsToCloud(): Promise<void> {
       if (remoteRes.ok) {
         const cloudCards = await remoteRes.json();
         if (Array.isArray(cloudCards) && cloudCards.length > 0) {
-          localStorage.setItem(SAVED_REPORTS_KEY, JSON.stringify(cloudCards));
+          try {
+            localStorage.setItem(SAVED_REPORTS_KEY, JSON.stringify(cloudCards));
+          } catch {}
         }
       }
     }
@@ -1207,14 +1189,16 @@ export async function fetchReportCardsApi(
 
         // Only update localStorage for signed-in student's own reports (preserving other-scope cached cards)
         if (!studentId) {
-          if (!effectiveScope || effectiveScope === 'ALL') {
-            localStorage.setItem(SAVED_REPORTS_KEY, JSON.stringify(deduped));
-          } else {
-            const otherScopeCards = getLocalReportCards().filter(
-              (c) => !matchesLocalScope(c.examCategory, effectiveScope)
-            );
-            localStorage.setItem(SAVED_REPORTS_KEY, JSON.stringify([...deduped, ...otherScopeCards]));
-          }
+          try {
+            if (!effectiveScope || effectiveScope === 'ALL') {
+              localStorage.setItem(SAVED_REPORTS_KEY, JSON.stringify(deduped));
+            } else {
+              const otherScopeCards = getLocalReportCards().filter(
+                (c) => !matchesLocalScope(c.examCategory, effectiveScope)
+              );
+              localStorage.setItem(SAVED_REPORTS_KEY, JSON.stringify([...deduped, ...otherScopeCards]));
+            }
+          } catch {}
         }
         return deduped;
       }
@@ -1676,18 +1660,20 @@ export async function fetchAnalyticsSummaryApi(studentId?: string, scope?: strin
 
 // ─── Reset / Clear Database Function ───
 export async function clearPlatformDataApi(target: 'all' | 'questions' | 'report-cards' = 'all'): Promise<boolean> {
-  if (target === 'all' || target === 'questions') {
-    localStorage.removeItem(LOCAL_STORAGE_KEY);
-    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify([]));
-  }
-  if (target === 'all' || target === 'report-cards') {
-    localStorage.removeItem(SAVED_REPORTS_KEY);
-    localStorage.setItem(SAVED_REPORTS_KEY, JSON.stringify([]));
-    localStorage.removeItem(SAVED_MISTAKES_KEY);
-    localStorage.setItem(SAVED_MISTAKES_KEY, JSON.stringify([]));
-    localStorage.removeItem(SAVED_BOOKMARKS_KEY);
-    localStorage.setItem(SAVED_BOOKMARKS_KEY, JSON.stringify([]));
-  }
+  try {
+    if (target === 'all' || target === 'questions') {
+      localStorage.removeItem(LOCAL_STORAGE_KEY);
+      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify([]));
+    }
+    if (target === 'all' || target === 'report-cards') {
+      localStorage.removeItem(SAVED_REPORTS_KEY);
+      localStorage.setItem(SAVED_REPORTS_KEY, JSON.stringify([]));
+      localStorage.removeItem(SAVED_MISTAKES_KEY);
+      localStorage.setItem(SAVED_MISTAKES_KEY, JSON.stringify([]));
+      localStorage.removeItem(SAVED_BOOKMARKS_KEY);
+      localStorage.setItem(SAVED_BOOKMARKS_KEY, JSON.stringify([]));
+    }
+  } catch {}
 
   try {
     const res = await fetch(`${API_BASE}/admin/clear-data`, {
@@ -1705,10 +1691,12 @@ export async function clearPlatformDataApi(target: 'all' | 'questions' | 'report
 // ─── Payment & Subscription APIs ───
 
 const pricingPlansCache = new Map<string, { data: any; ts: number }>();
+const pricingPlansInFlight = new Map<string, Promise<any>>();
 const PRICING_CACHE_TTL_MS = 5 * 60 * 1000;
 
 export function clearPricingPlansCache(): void {
   pricingPlansCache.clear();
+  pricingPlansInFlight.clear();
 }
 
 export async function fetchPricingPlansApi(examCategory?: 'GATE' | 'JEE_MAINS' | 'IIT_JAM' | 'ALL' | string): Promise<{
@@ -1731,19 +1719,35 @@ export async function fetchPricingPlansApi(examCategory?: 'GATE' | 'JEE_MAINS' |
     return memCached.data;
   }
 
-  try {
-    const query = examCategory ? `?exam=${encodeURIComponent(examCategory)}` : '';
-    const res = await fetch(`${API_BASE}/payment/plans${query}`, {
-      headers: getAuthHeaders(),
-      credentials: 'include',
-    });
-    if (res.ok) {
-      const data = await res.json();
-      pricingPlansCache.set(cacheKey, { data, ts: Date.now() });
-      return data;
+  const inFlight = pricingPlansInFlight.get(cacheKey);
+  if (inFlight) {
+    return await inFlight;
+  }
+
+  const reqPromise = (async () => {
+    try {
+      const query = examCategory ? `?exam=${encodeURIComponent(examCategory)}` : '';
+      const res = await fetch(`${API_BASE}/payment/plans${query}`, {
+        headers: getAuthHeaders(),
+        credentials: 'include',
+      });
+      if (res.ok) {
+        const data = await res.json();
+        pricingPlansCache.set(cacheKey, { data, ts: Date.now() });
+        return data;
+      }
+    } catch {
+      // fallback
     }
-  } catch {
-    // fallback
+    return null;
+  })();
+
+  pricingPlansInFlight.set(cacheKey, reqPromise);
+  try {
+    const liveData = await reqPromise;
+    if (liveData) return liveData;
+  } finally {
+    pricingPlansInFlight.delete(cacheKey);
   }
 
   const isJee = examCategory === 'JEE_MAINS';
@@ -2096,9 +2100,9 @@ export async function saveStudentOnboardingApi(payload: {
     const raw = localStorage.getItem('abhiyantra_user_profile');
     if (raw) {
       const u = JSON.parse(raw);
-      u.targetExam = data.targetExam ?? u.targetExam ?? null;
-      u.gateSubject = data.gateSubject ?? null;
-      u.academicClass = data.academicClass ?? u.academicClass ?? null;
+      u.targetExam = data.targetExam !== undefined ? data.targetExam : (u.targetExam ?? null);
+      u.gateSubject = data.gateSubject !== undefined ? data.gateSubject : null;
+      u.academicClass = data.academicClass !== undefined ? data.academicClass : (u.academicClass ?? null);
       u.hasCompletedTrackOnboarding = Boolean(data.hasCompletedTrackOnboarding ?? true);
       localStorage.setItem('abhiyantra_user_profile', JSON.stringify(u));
     }

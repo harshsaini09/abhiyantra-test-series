@@ -857,7 +857,7 @@ function answer(i){
   if (!G || G.locked || G.over) return;
   var q = G.pool[G.idx];
   var opts = document.querySelectorAll(".opt");
-  if (opts[i].disabled) return;
+  if (!opts[i] || opts[i].disabled) return;
   G.locked = true;
   G.attempted++;
   var fb = $("feedback");
@@ -1034,7 +1034,7 @@ function endGame(){
   Object.keys(G.bySubject).forEach(function(s){
     var b = G.bySubject[s];
     var pct = b.total ? Math.round(b.right / b.total * 100) : 0;
-    bars += '<div class="bar-row"><span>'+s+'</span><span class="bar"><i style="width:'+pct+'%"></i></span>'
+    bars += '<div class="bar-row"><span>'+escapeHtml(s)+'</span><span class="bar"><i style="width:'+pct+'%"></i></span>'
           + '<span class="frac">'+b.right+'/'+b.total+'</span></div>';
   });
   $("subjBars").innerHTML = bars;

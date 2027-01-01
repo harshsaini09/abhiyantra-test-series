@@ -271,7 +271,9 @@ export default function MyPersonalTestsPage({ portalMode = 'COMPETITIVE' }: { po
         qCount >= 50 ? 'FULL_MOCK' : qCount >= 15 ? 'SUBJECT_PACK' : 'TOPIC_TEST';
       const opensAtIso = pubOpensAt.trim()
         ? (() => {
-            const d = new Date(`${pubOpensAt.trim()}:00+05:30`);
+            const rawDt = pubOpensAt.trim();
+            const normalizedDt = rawDt.length === 16 ? `${rawDt}:00+05:30` : `${rawDt}+05:30`;
+            const d = new Date(normalizedDt);
             return Number.isNaN(d.getTime()) ? null : d.toISOString();
           })()
         : null;
