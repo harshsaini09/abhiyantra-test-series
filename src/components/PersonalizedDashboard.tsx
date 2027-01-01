@@ -30,6 +30,7 @@ import GamificationStrip from './GamificationStrip';
 import CountdownAndLeaderboard from './CountdownAndLeaderboard';
 import NearMissNudges from './NearMissNudges';
 import { GamesForExamSection } from './GamesForExamSection';
+import AajKePyqReelsStrip from './AajKePyqReelsStrip';
 import { useAuth } from '../context/AuthContext';
 import { prefetchRouteChunk } from '../App';
 import { hasInProgressTest } from '../utils/storage';
@@ -1680,6 +1681,7 @@ export const PersonalizedDashboard: React.FC = () => {
             </div>
           </section>
         )}
+        <AajKePyqReelsStrip />
         <GamesForExamSection />
       </main>
     </div>

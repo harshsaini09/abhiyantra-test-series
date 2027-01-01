@@ -86,6 +86,7 @@ interface OfficialTestItem {
   hasRevisionNotes?: boolean;
   revisionNotesFileName?: string | null;
   revisionNotesSizeBytes?: number | null;
+  matchingReelSlug?: string | null;
   _count?: {
     answerSheetSubmissions: number;
   };
@@ -2189,6 +2190,16 @@ export const TestSeriesPage: React.FC<TestSeriesPageProps> = ({ portalMode = 'CO
                     <p className="text-[11px] text-slate-500 line-clamp-1 mt-1">
                       {test.description || `Official mock paper for ${test.examCategory === 'JEE_MAINS' ? 'JEE Mains' : test.examCategory === 'IIT_JAM' ? 'IIT JAM' : 'GATE'} preparation.`}
                     </p>
+                    {test.matchingReelSlug && (
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/reels?video=${encodeURIComponent(test.matchingReelSlug!)}`)}
+                        className="mt-1.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-[11px] font-extrabold transition cursor-pointer"
+                      >
+                        <Play className="w-3 h-3 fill-current shrink-0" />
+                        <span>PYQ Reel dekho</span>
+                      </button>
+                    )}
                   </div>
 
                   {/* Test Metrics Grid */}

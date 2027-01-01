@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ShieldCheck,
   CheckCircle2,
@@ -24,8 +24,10 @@ import {
   BadgePercent,
   RotateCcw,
   Save,
+  Film,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { AdminReelsManager } from '../components/AdminReelsManager';
 import {
   fetchAdminPaymentsApi,
   fetchAdminUsersApi,
@@ -68,9 +70,24 @@ function syncBadgePrefix(currentBadge: string, newPct: number): string {
 
 export const AdminPaymentsPage: React.FC = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { user } = useAuth();
 
-  const [activeTab, setActiveTab] = useState<'PAYMENTS' | 'PRICING' | 'USERS' | 'CAMPAIGNS' | 'PROMO'>('PAYMENTS');
+  const tabParam = (searchParams.get('tab') || '').toLowerCase();
+  const [activeTab, setActiveTab] = useState<'PAYMENTS' | 'PRICING' | 'REELS' | 'USERS' | 'CAMPAIGNS' | 'PROMO'>(
+    tabParam === 'reels'
+      ? 'REELS'
+      : tabParam === 'pricing'
+      ? 'PRICING'
+      : tabParam === 'promo'
+      ? 'PROMO'
+      : tabParam === 'users'
+      ? 'USERS'
+      : tabParam === 'campaigns'
+      ? 'CAMPAIGNS'
+      : 'PAYMENTS'
+  );
+  const [reelsCount, setReelsCount] = useState<number>(0);
 
   // Payments State
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
@@ -601,6 +618,17 @@ export const AdminPaymentsPage: React.FC = () => {
               <span>Pricing ({planConfigs.length})</span>
             </button>
             <button
+              onClick={() => setActiveTab('REELS')}
+              className={`px-3 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                activeTab === 'REELS'
+                  ? 'bg-rose-600 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+              }`}
+            >
+              <Film className="w-3.5 h-3.5 shrink-0" />
+              <span>Reels Feed{reelsCount > 0 ? ` (${reelsCount})` : ''}</span>
+            </button>
+            <button
               onClick={() => setActiveTab('USERS')}
               className={`px-3 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
                 activeTab === 'USERS'
@@ -661,6 +689,11 @@ export const AdminPaymentsPage: React.FC = () => {
             </button>
           </div>
         </div>
+
+        {/* ═══════════ TAB: PYQ REELS FEED MANAGER ═══════════ */}
+        {activeTab === 'REELS' && (
+          <AdminReelsManager onCountChange={setReelsCount} />
+        )}
 
         {/* ═══════════ TAB 2: COURSE & PLAN PRICING MANAGEMENT ═══════════ */}
         {activeTab === 'PRICING' && (

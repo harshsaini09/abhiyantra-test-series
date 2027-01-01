@@ -21,6 +21,7 @@ import workspaceRouter from './workspace.js';
 import announcementsRouter from './announcements.js';
 import dashboardRouter from './dashboard.js';
 import youtubeRouter from './youtube.js';
+import pyqReelsRouter from './pyqReels.js';
 import path from 'path';
 
 const app = express();
@@ -146,6 +147,10 @@ app.use('/dashboard', dashboardRouter);
 // ─── Direct YouTube Channel OAuth & Resumable Upload Routes ───
 app.use('/api/youtube', youtubeRouter);
 app.use('/youtube', youtubeRouter);
+
+// ─── Phase 2: PYQ Reels Vertical Feed & Analytics Routes ───
+app.use('/api/pyq-reels', pyqReelsRouter);
+app.use('/pyq-reels', pyqReelsRouter);
 
 // ─── Diagram Upload & Management Routes ───
 app.use('/api/diagrams', diagramsRouter);

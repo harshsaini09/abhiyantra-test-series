@@ -28,6 +28,7 @@ import Navbar from '../components/Navbar';
 import PersonalizedDashboard from '../components/PersonalizedDashboard';
 import StudentCarousel from '../components/StudentCarousel';
 import { GamesForExamSection } from '../components/GamesForExamSection';
+import AajKePyqReelsStrip from '../components/AajKePyqReelsStrip';
 import { useAuth } from '../context/AuthContext';
 import { hasInProgressTest } from '../utils/storage';
 import { prefetchRouteChunk } from '../App';
@@ -427,6 +428,8 @@ export default function HomeHubPage() {
             </div>
           </div>
         </section>
+
+        <AajKePyqReelsStrip />
 
         <GamesForExamSection />
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-5 items-stretch">

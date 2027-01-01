@@ -15,6 +15,7 @@ import {
   GraduationCap,
   Atom,
   Lock,
+  Film,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -484,6 +485,14 @@ export default function BloomscrollPage() {
               <span className="font-black text-sm sm:text-base tracking-tight bg-gradient-to-r from-emerald-300 to-cyan-300 bg-clip-text text-transparent">
                 Bloomscroll
               </span>
+              <button
+                type="button"
+                onClick={() => navigate('/reels')}
+                className="ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/35 text-rose-200 text-[10px] font-extrabold cursor-pointer transition"
+              >
+                <Film className="w-3 h-3" />
+                <span>PYQ Reels</span>
+              </button>
             </div>
 
             {/* Locked Track Badge (or Teacher/Admin Preview Switcher) */}

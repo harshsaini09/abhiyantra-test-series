@@ -315,6 +315,12 @@ router.get('/official', async (req: Request, res: Response): Promise<void> => {
             sizeBytes: true,
           },
         },
+        pyqReels: {
+          where: { isActive: true },
+          orderBy: [{ isPinned: 'desc' }, { sortOrder: 'asc' }, { createdAt: 'desc' }],
+          take: 1,
+          select: { slug: true },
+        },
         ...(isTeacherOrAdmin
           ? {
               _count: {
@@ -353,7 +359,7 @@ router.get('/official', async (req: Request, res: Response): Promise<void> => {
     const currentMs = Date.now();
     const sanitizedTests = tests.map((t: any) => {
       const annClose = t.academicAnnouncements?.[0]?.closesAt || null;
-      const { academicAnnouncements: _omit, revisionNote, ...rest } = t;
+      const { academicAnnouncements: _omit, revisionNote, pyqReels, ...rest } = t;
       return {
         ...rest,
         opensAt: t.opensAt ? t.opensAt.toISOString() : null,
@@ -364,6 +370,7 @@ router.get('/official', async (req: Request, res: Response): Promise<void> => {
         hasRevisionNotes: Boolean(revisionNote),
         revisionNotesFileName: revisionNote?.fileName || null,
         revisionNotesSizeBytes: revisionNote?.sizeBytes ?? null,
+        matchingReelSlug: Array.isArray(pyqReels) && pyqReels[0]?.slug ? pyqReels[0].slug : null,
       };
     });
 

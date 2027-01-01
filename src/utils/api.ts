@@ -2206,6 +2206,7 @@ export interface OfficialTestItem {
   hasRevisionNotes?: boolean;
   revisionNotesFileName?: string | null;
   revisionNotesSizeBytes?: number | null;
+  matchingReelSlug?: string | null;
   _count?: { answerSheetSubmissions: number };
   createdAt: string;
   creator?: { name: string; email: string };
@@ -3090,6 +3091,188 @@ export async function resetAdminPlanPricingApi(planId: string): Promise<{ succes
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || 'Failed to reset course pricing.');
   clearPricingPlansCache();
+  return data;
+}
+
+// ─── Phase 2: PYQ Reels Feed & Admin Manager APIs ───
+
+export async function fetchPyqReelsApi(params?: {
+  exam?: string;
+  video?: string;
+  offset?: number;
+  limit?: number;
+}): Promise<{
+  items: import('../types').PyqReelItem[];
+  total: number;
+  hasMore: boolean;
+  activeIndex: number;
+}> {
+  const qs = new URLSearchParams();
+  if (params?.exam) qs.set('exam', params.exam);
+  if (params?.video) qs.set('video', params.video);
+  if (params?.offset !== undefined) qs.set('offset', String(params.offset));
+  if (params?.limit !== undefined) qs.set('limit', String(params.limit));
+  const queryStr = qs.toString() ? `?${qs.toString()}` : '';
+  const memKey = `pyq_reels_${params?.exam || 'ALL'}_${params?.video || ''}_${params?.offset || 0}_${params?.limit || 10}`;
+
+  return dedupedMemoryFetch(
+    memKey,
+    async () => {
+      const res = await fetch(`${API_BASE}/pyq-reels${queryStr}`, {
+        headers: getAuthHeaders(),
+        credentials: 'include',
+      });
+      const data = await res.json().catch(() => ({ items: [], total: 0, hasMore: false, activeIndex: 0 }));
+      if (!res.ok) throw new Error(data.error || 'Failed to load PYQ reels.');
+      return data;
+    },
+    30_000
+  );
+}
+
+export function trackReelEventApi(payload: {
+  eventType: import('../types').PyqReelEventType;
+  reelId?: string | null;
+  slug?: string | null;
+  exam?: string | null;
+  filterChip?: string | null;
+}): void {
+  try {
+    void fetch(`${API_BASE}/pyq-reels/events`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+      credentials: 'include',
+      keepalive: true,
+      body: JSON.stringify(payload),
+    }).catch(() => {});
+  } catch {
+    // non-fatal telemetry
+  }
+}
+
+export async function fetchYoutubeReelMetaApi(url: string): Promise<{
+  success: boolean;
+  youtubeVideoId: string;
+  normalizedUrl: string;
+  thumbnailUrl: string;
+  title: string | null;
+  authorName: string | null;
+  duplicateWarning: { id: string; title: string; slug: string } | null;
+}> {
+  const res = await fetch(`${API_BASE}/pyq-reels/admin/youtube-meta?url=${encodeURIComponent(url)}`, {
+    headers: getAuthHeaders(),
+    credentials: 'include',
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Invalid YouTube URL.');
+  return data;
+}
+
+export async function fetchAdminManageReelsApi(): Promise<{
+  reels: import('../types').PyqReelAdminItem[];
+  linkableTests: import('../types').PyqReelLinkableTest[];
+}> {
+  const res = await fetch(`${API_BASE}/pyq-reels/admin/manage`, {
+    headers: getAuthHeaders(),
+    credentials: 'include',
+    cache: 'no-store',
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Failed to load Reels manager.');
+  return data;
+}
+
+export async function createPyqReelApi(payload: {
+  youtubeUrl: string;
+  title: string;
+  exam: string;
+  yearLabel?: string | null;
+  subject?: string | null;
+  chapter?: string | null;
+  linkedTestId?: string | null;
+  notesUrl?: string | null;
+  isPinned?: boolean;
+  isActive?: boolean;
+  slug?: string | null;
+  allowDuplicate?: boolean;
+}): Promise<{ success: boolean; reel: import('../types').PyqReelItem }> {
+  const res = await fetch(`${API_BASE}/pyq-reels/admin`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+    credentials: 'include',
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err: any = new Error(data.error || 'Failed to add reel.');
+    err.code = data.code;
+    err.duplicate = data.duplicate;
+    throw err;
+  }
+  invalidateMemoryCachePrefix('pyq_reels_');
+  invalidateOfficialTestSeriesCache();
+  return data;
+}
+
+export async function updatePyqReelApi(
+  id: string,
+  payload: Partial<{
+    youtubeUrl: string;
+    title: string;
+    exam: string;
+    yearLabel: string | null;
+    subject: string | null;
+    chapter: string | null;
+    linkedTestId: string | null;
+    notesUrl: string | null;
+    isPinned: boolean;
+    isActive: boolean;
+    sortOrder: number;
+    slug: string;
+    allowDuplicate: boolean;
+  }>
+): Promise<{ success: boolean; reel: import('../types').PyqReelItem }> {
+  const res = await fetch(`${API_BASE}/pyq-reels/admin/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+    credentials: 'include',
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err: any = new Error(data.error || 'Failed to update reel.');
+    err.code = data.code;
+    err.duplicate = data.duplicate;
+    throw err;
+  }
+  invalidateMemoryCachePrefix('pyq_reels_');
+  invalidateOfficialTestSeriesCache();
+  return data;
+}
+
+export async function reorderPyqReelsApi(orderedIds: string[]): Promise<{ success: boolean }> {
+  const res = await fetch(`${API_BASE}/pyq-reels/admin/reorder`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+    credentials: 'include',
+    body: JSON.stringify({ orderedIds }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Failed to save reel order.');
+  invalidateMemoryCachePrefix('pyq_reels_');
+  return data;
+}
+
+export async function deletePyqReelApi(id: string): Promise<{ success: boolean }> {
+  const res = await fetch(`${API_BASE}/pyq-reels/admin/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    headers: getAuthHeaders(),
+    credentials: 'include',
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Failed to delete reel.');
+  invalidateMemoryCachePrefix('pyq_reels_');
+  invalidateOfficialTestSeriesCache();
   return data;
 }
 

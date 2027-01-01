@@ -30,6 +30,7 @@ import {
   Gamepad2,
   LayoutGrid,
   X,
+  Film,
 } from 'lucide-react';
 import { GoogleLogin } from '@react-oauth/google';
 import { useAuth } from '../context/AuthContext';
@@ -193,6 +194,7 @@ export default function Navbar({ portalOverride }: NavbarProps) {
   const guestCompetitiveLinks = [
     { to: '/test-series', label: 'Test Series', shortLabel: 'Series', icon: <Layers className="w-4 h-4 text-indigo-600" /> },
     { to: '/bloomscroll', label: 'Bloomscroll', shortLabel: 'Bloomscroll', icon: <Flame className="w-4 h-4 text-rose-500" /> },
+    { to: '/reels', label: 'PYQ Reels', shortLabel: 'Reels', icon: <Film className="w-4 h-4 text-rose-600" /> },
     { to: '/store', label: 'Store', shortLabel: 'Store', icon: <ShoppingBag className="w-4 h-4 text-emerald-600" /> },
     passLink,
     { to: '/announcements', label: 'Schedule', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4 text-sky-600" /> },
@@ -210,6 +212,7 @@ export default function Navbar({ portalOverride }: NavbarProps) {
           { to: '/announcements', label: 'Schedule', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4 text-sky-600" /> },
           { to: '/report-cards', label: 'Reports', shortLabel: 'Reports', icon: <Award className="w-4 h-4 text-amber-500" /> },
           { to: '/bloomscroll', label: 'Bloomscroll', shortLabel: 'Bloomscroll', icon: <Flame className="w-4 h-4 text-rose-500" /> },
+          { to: '/reels', label: 'PYQ Reels', shortLabel: 'Reels', icon: <Film className="w-4 h-4 text-rose-600" /> },
           ...(isProPassHolder
             ? [
                 customBuilderLink,
@@ -225,6 +228,7 @@ export default function Navbar({ portalOverride }: NavbarProps) {
       : [
           { to: '/test-series', label: 'Test Series', shortLabel: 'Series', icon: <Layers className="w-4 h-4 text-indigo-600" /> },
           { to: '/bloomscroll', label: 'Bloomscroll', shortLabel: 'Bloomscroll', icon: <Flame className="w-4 h-4 text-rose-500" /> },
+          { to: '/reels', label: 'PYQ Reels', shortLabel: 'Reels', icon: <Film className="w-4 h-4 text-rose-600" /> },
           { to: '/announcements', label: 'Schedule', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4 text-sky-600" /> },
           { to: '/report-cards', label: 'Reports', shortLabel: 'Reports', icon: <Award className="w-4 h-4 text-amber-500" /> },
           ...(isProPassHolder
@@ -251,6 +255,7 @@ export default function Navbar({ portalOverride }: NavbarProps) {
     { to: '/academics/test-series', label: 'Tests', shortLabel: 'Tests', icon: <Layers className="w-4 h-4 text-indigo-600" /> },
     { to: '/announcements', label: 'Schedule', shortLabel: 'Schedule', icon: <Calendar className="w-4 h-4 text-sky-600" /> },
     { to: '/academics/report-cards', label: 'Reports', shortLabel: 'Reports', icon: <Award className="w-4 h-4 text-amber-500" /> },
+    { to: '/reels', label: 'PYQ Reels', shortLabel: 'Reels', icon: <Film className="w-4 h-4 text-rose-600" /> },
     { to: '/challenge', label: '60s Game', shortLabel: '60s Game', icon: <Gamepad2 className="w-4 h-4 text-violet-600" />, external: true },
   ];
 
@@ -266,6 +271,7 @@ export default function Navbar({ portalOverride }: NavbarProps) {
       ? [{ to: '/jam/lectures', label: 'Lectures', shortLabel: 'Lectures', icon: <Video className="w-4 h-4 text-violet-600" /> }]
       : []),
     { to: '/bloomscroll', label: 'Bloomscroll', shortLabel: 'Bloomscroll', icon: <Flame className="w-4 h-4 text-rose-500" /> },
+    { to: '/reels', label: 'PYQ Reels', shortLabel: 'Reels', icon: <Film className="w-4 h-4 text-rose-600" /> },
     { to: '/store', label: 'Store', shortLabel: 'Store', icon: <ShoppingBag className="w-4 h-4 text-emerald-600" /> },
     ...(isMasterAdmin
       ? [{ to: '/admin/payments', label: 'Payments & Users', shortLabel: 'Payments', icon: <ShieldCheck className="w-4 h-4 text-sky-600" /> }]
@@ -366,6 +372,7 @@ export default function Navbar({ portalOverride }: NavbarProps) {
               ]
             : []),
           { to: '/bloomscroll', label: 'Bloomscroll', icon: <Flame className="w-4 h-4 text-rose-500" /> },
+          { to: '/reels', label: 'PYQ Reels', icon: <Film className="w-4 h-4 text-rose-600" /> },
           { to: '/challenge', label: '60s Challenge Game', icon: <Gamepad2 className="w-4 h-4 text-indigo-600" />, external: true },
           ...(isTeacherOrAdmin || competitiveExam === 'GATE'
             ? [{ to: '/games/gate-maths', label: 'GATE Maths Revision', icon: <Gamepad2 className="w-4 h-4 text-violet-600" />, external: true }]

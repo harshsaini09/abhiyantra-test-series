@@ -39,6 +39,7 @@ model User {
   mistakes    MistakeEntry[]
   bookmarks   Bookmark[]
   publishedTests PublishedTest[]
+  pyqReels       PyqReel[]
   answerSheetSubmissions AnswerSheetSubmission[]
   courseEnrollments CourseEnrollment[]
   lessonProgresses  LessonProgress[]
@@ -259,6 +260,7 @@ model PublishedTest {
   academicAnnouncements AcademicAnnouncement[]
   linkedLessons         CourseLesson[]
   revisionNote          TestRevisionNote?
+  pyqReels              PyqReel[]
 
   @@index([creatorId])
   @@index([isOfficial])
@@ -561,5 +563,48 @@ model PlanConfig {
   updatedById   String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
+}
+
+model PyqReel {
+  id             String         @id @default(cuid())
+  slug           String         @unique
+  youtubeVideoId String
+  youtubeUrl     String
+  title          String
+  exam           String         @default("JEE_MAIN") // "JEE_MAIN" | "JEE_ADVANCED" | "GATE" | "IIT_JAM" | "CLASS_12" | "CLASS_10"
+  yearLabel      String?
+  subject        String?
+  chapter        String?
+  linkedTestId   String?
+  linkedTest     PublishedTest? @relation(fields: [linkedTestId], references: [id], onDelete: SetNull)
+  notesUrl       String?
+  isPinned       Boolean        @default(false)
+  sortOrder      Int            @default(0)
+  isActive       Boolean        @default(true)
+  createdById    String
+  createdBy      User           @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  events         ReelEvent[]
+
+  @@index([isActive, isPinned(sort: Desc), sortOrder(sort: Asc), createdAt(sort: Desc)])
+  @@index([exam, isActive])
+  @@index([linkedTestId])
+  @@index([youtubeVideoId])
+}
+
+model ReelEvent {
+  id         String   @id @default(cuid())
+  eventType  String   // "reel_view" | "reel_test_click" | "reel_notes_click" | "reel_share" | "reel_filter"
+  reelId     String?
+  reel       PyqReel? @relation(fields: [reelId], references: [id], onDelete: SetNull)
+  slug       String?
+  exam       String?
+  filterChip String?
+  userId     String?
+  createdAt  DateTime @default(now())
+
+  @@index([eventType, createdAt(sort: Desc)])
+  @@index([reelId, eventType])
 }
 

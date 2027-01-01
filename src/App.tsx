@@ -180,6 +180,7 @@ const StorePage = lazy(() => import('./pages/StorePage'));
 const RankJourneyPage = lazy(() => import('./pages/RankJourneyPage'));
 const AdminPaymentsPage = lazy(() => import('./pages/AdminPaymentsPage'));
 const BloomscrollPage = lazy(() => import('./pages/BloomscrollPage'));
+const PyqReelsPage = lazy(() => import('./pages/PyqReelsPage'));
 const MyPersonalTestsPage = lazy(() => import('./pages/MyPersonalTestsPage'));
 const MobileUploadSheetPage = lazy(() => import('./pages/MobileUploadSheetPage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
@@ -200,6 +201,7 @@ export function prefetchRouteChunk(path: string) {
   else if (path.startsWith('/skills/dashboard')) void import('./pages/SkillDashboardPage');
   else if (path.startsWith('/skills/')) void import('./pages/CourseWorkspacePage');
   else if (path.startsWith('/bloomscroll')) void import('./pages/BloomscrollPage');
+  else if (path.startsWith('/reels') || path.startsWith('/pyq-reels')) void import('./pages/PyqReelsPage');
   else if (path.startsWith('/my-personal-tests')) void import('./pages/MyPersonalTestsPage');
   else if (path.startsWith('/test-series') || path.startsWith('/competitive/test-series') || path === '/series')
     void import('./pages/TestSeriesPage');
@@ -429,6 +431,8 @@ export default function App() {
               </RequireAuthView>
             }
           />
+          <Route path="/reels" element={<PyqReelsPage />} />
+          <Route path="/pyq-reels" element={<PyqReelsPage />} />
           <Route path="/admin/payments" element={<AdminPaymentsPage />} />
           <Route
             path="/bloomscroll"

@@ -947,3 +947,64 @@ export interface AdminPlanConfig {
     popular: boolean;
   };
 }
+
+export type PyqReelExam = 'JEE_MAIN' | 'JEE_ADVANCED' | 'GATE' | 'IIT_JAM' | 'CLASS_12' | 'CLASS_10';
+
+export type PyqReelEventType = 'reel_view' | 'reel_test_click' | 'reel_notes_click' | 'reel_share' | 'reel_filter';
+
+export interface PyqReelLinkedTest {
+  id: string;
+  title: string;
+  examCategory: string;
+  academicClass?: string | null;
+  subject?: string | null;
+  totalQuestions: number;
+  totalMarks: number;
+  durationMinutes: number;
+  isFree: boolean;
+  hasRevisionNotes: boolean;
+}
+
+export interface PyqReelItem {
+  id: string;
+  slug: string;
+  youtubeVideoId: string;
+  youtubeUrl: string;
+  title: string;
+  exam: PyqReelExam | string;
+  yearLabel: string | null;
+  subject: string | null;
+  chapter: string | null;
+  linkedTestId: string | null;
+  linkedTest: PyqReelLinkedTest | null;
+  notesUrl: string | null;
+  hasNotes: boolean;
+  isPinned: boolean;
+  sortOrder: number;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PyqReelAdminItem extends PyqReelItem {
+  stats: {
+    views: number;
+    testClicks: number;
+    notesClicks: number;
+    shares: number;
+  };
+}
+
+export interface PyqReelLinkableTest {
+  id: string;
+  title: string;
+  examCategory: string;
+  academicClass?: string | null;
+  subject?: string | null;
+  totalQuestions: number;
+  totalMarks: number;
+  durationMinutes: number;
+  isFree: boolean;
+  hasRevisionNotes: boolean;
+  revisionNotesFileName?: string | null;
+}
